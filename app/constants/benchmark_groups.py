@@ -17,3 +17,27 @@ BENCHMARK_GROUPS: dict[str, str] = {
 
 # 실제 벤치마크 비교(경고 임계값)가 있는 그룹 — "other" 제외.
 COMPARABLE_BENCHMARK_GROUPS: tuple[str, ...] = tuple(g for g in BENCHMARK_GROUPS if g != "other")
+
+# 흔한 카테고리 이름 → 벤치마크 그룹. 기본 시드(scripts/seed_data.py)와, 그룹이 비어 있는 기존 카테고리를 채운
+# 데이터 마이그레이션(d3a7e1c5b9f2)이 같은 표를 쓴다 — 그룹이 비어 있으면 벤치마크 조언(코칭·절감 점검)이 영영
+# 안 나오고, 주거비가 "구독 해지 후보"로 잡혔다. 뜻이 섞인 이름(자동차세/보험료, 건강보험 같은 준조세, 쇼핑·구독료)은
+# 넣지 않는다 — 틀린 그룹보다 비어 있는 편이 낫다. 마이그레이션은 이 시점의 사본을 따로 갖는다(이후 수정과 무관).
+DEFAULT_CATEGORY_BENCHMARKS: dict[str, str] = {
+    "주거비": "housing",
+    "임대료": "housing",
+    "월세": "housing",
+    "관리비": "housing",
+    "보험료": "insurance",
+    "자동차보험료": "insurance",
+    "식비": "food",
+    "장보기": "food",
+    "외식": "food",
+    "여가": "leisure",
+    "교통": "transport",
+    "교통비": "transport",
+    "의료": "healthcare",
+    "의료비": "healthcare",
+    "통신비": "communication",
+    "교육": "education",
+    "교육비": "education",
+}

@@ -34,6 +34,10 @@ class Insight:
     rule_code: str
     severity: str  # 'info' | 'warning' | 'critical'
     message: str
+    # 화면이 "가계부 보기" 대신 그 카테고리·그 달로 바로 보내도록 — 카테고리 단위 규칙만 채운다.
+    category_id: int | None = None
+    # 어느 달을 본 조언인지(compute_insights가 채운다). 홈은 이번 달, 월간 회고는 지난달이다.
+    year_month: str | None = None
 
 
 def _pct(numerator: Decimal, denominator: Decimal) -> float:
@@ -84,6 +88,7 @@ def budget_overrun_insights(budget_rows: list[dict]) -> list[Insight]:
                 severity,
                 f"{row['name']} 예산 {row['pct']:.0f}% 사용 "
                 f"({row['actual']:,.0f}원 / {row['budget']:,.0f}원)",
+                category_id=row.get("category_id"),
             )
         )
     return insights
@@ -104,6 +109,7 @@ def variable_spend_trend_insights(current_breakdown: list[dict], trailing_avg: d
                     "variable_spend_trend",
                     "warning",
                     f"{row['name']} 지출이 최근 3개월 평균보다 {change_pct:.0f}% 늘었습니다.",
+                    category_id=row["category_id"],
                 )
             )
     return insights
@@ -314,7 +320,7 @@ def compute_insights(
     goal_rows = goals if goals is not None else goal_service.list_goals(db)
     planned_savings, deposits = savings_product_plan_service.plan_totals_for_month(db, year_month)
     pace_actual, pace_target = savings_coaching_service.savings_pace_basis(
-        planned_savings, deposits, savings_coaching_service.goals_monthly_total(goal_rows), totals["savings"]
+        planned_savings, deposits, savings_coaching_service.goals_monthly_total(db, goal_rows), totals["savings"]
     )
 
     insights: list[Insight] = []
@@ -350,5 +356,7 @@ def compute_insights(
         if ef_insight:
             insights.append(ef_insight)
 
+    for insight in insights:
+        insight.year_month = year_month
     insights.sort(key=lambda i: severity_rank(i.severity))
     return insights

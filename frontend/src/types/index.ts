@@ -171,6 +171,10 @@ export interface InsightOut {
   rule_code: string;
   severity: InsightSeverityLevel;
   message: string;
+  /** 카테고리 단위 조언(예산 초과·지출 증가)만 — 링크가 그 카테고리 지출로 간다. */
+  category_id: number | null;
+  /** 어느 달을 본 조언인지(YYYY-MM). */
+  year_month: string | null;
 }
 
 export interface OwnerOverspendHighlightOut {

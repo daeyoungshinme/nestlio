@@ -4,13 +4,17 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
 
-function setup(initialUrl: string, onValue: (value: string) => void) {
+function setup(
+  initialUrl: string,
+  onValue: (value: string, companions: Record<string, string | null>) => void,
+  companions: readonly string[] = [],
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[initialUrl]}>{children}</MemoryRouter>
   );
   return renderHook(
     () => {
-      useConsumeSearchParam("date", onValue);
+      useConsumeSearchParam("date", onValue, companions);
       return useLocation();
     },
     { wrapper },
@@ -24,7 +28,15 @@ describe("useConsumeSearchParam", () => {
 
     await waitFor(() => expect(result.current.search).toBe(`?view=${encodeURIComponent("달력")}`));
     expect(onValue).toHaveBeenCalledTimes(1);
-    expect(onValue).toHaveBeenCalledWith("2026-08-15");
+    expect(onValue).toHaveBeenCalledWith("2026-08-15", {});
+  });
+
+  it("보조 파라미터는 값을 함께 넘기고 같이 지운다", async () => {
+    const onValue = vi.fn();
+    const { result } = setup("/transactions?date=7&month=2026-08&view=x", onValue, ["month"]);
+
+    await waitFor(() => expect(result.current.search).toBe("?view=x"));
+    expect(onValue).toHaveBeenCalledWith("7", { month: "2026-08" });
   });
 
   it("파라미터가 없으면 아무것도 하지 않는다", () => {

@@ -54,13 +54,13 @@ export default function LedgerResults({
 }: Props) {
   const emptyAction = onResetFilters ? { label: "필터 초기화", onClick: onResetFilters } : undefined;
   const breakdownQuery = useQuery({
-    queryKey: QUERY_KEYS.categoryBreakdown({ date_from: dateFrom, date_to: dateTo, type: "expense", user_id: userFilter }),
+    queryKey: QUERY_KEYS.categoryBreakdown({ date_from: dateFrom, date_to: dateTo, type: "expense", owner: userFilter }),
     queryFn: () =>
       fetchCategoryBreakdown({
         date_from: dateFrom,
         date_to: dateTo,
         type: "expense",
-        user_id: userFilter === "all" ? undefined : userFilter,
+        owner: userFilter === "all" ? undefined : userFilter,
       }),
     placeholderData: keepPreviousData,
     enabled: showExpenseGroups && !searchActive,

@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.constants.benchmark_groups import DEFAULT_CATEGORY_BENCHMARKS
 from app.database import SessionLocal
 from app.models.annual_plan_item import AnnualPlanItem
 from app.models.annual_plan_item_monthly_target import AnnualPlanItemMonthlyTarget
@@ -95,6 +96,7 @@ def seed_categories(db):
             is_discretionary=is_discretionary,
             is_debt=is_debt,
             is_savings=is_savings,
+            benchmark_group=None if is_savings or is_debt else DEFAULT_CATEGORY_BENCHMARKS.get(name),
             sort_order=order,
         ))
         print(f"created category: {name}")
