@@ -15,6 +15,8 @@ export const QUERY_KEYS = {
     ["transactions", filters] as const,
   /** Prefix for invalidating every transactions filter variant at once. */
   transactionsAll: ["transactions"] as const,
+  /** 최근 지운 거래(되돌리기 목록) — transactionsAll 하위라 거래 삭제·되돌리기 때 함께 무효화된다. */
+  deletedTransactions: ["transactions", "deleted"] as const,
   recentTransactions: (filters: Record<string, string | number | boolean | undefined>) =>
     ["recent-transactions", filters] as const,
   /** Prefix for invalidating every recent-transactions filter variant at once. */

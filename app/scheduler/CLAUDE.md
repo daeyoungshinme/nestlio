@@ -12,12 +12,13 @@
 
 | id (JOB_REGISTRY 키) | 스케줄 (KST) | 호출 |
 |---|---|---|
-| `daily-due-date-check` | 매일 07:00 | `recurring_service.generate_due_transactions` |
+| `daily-due-date-check` | 매일 07:00 | `transaction_service.purge_deleted`(30일 지난 지운 거래 스냅샷 정리) + `recurring_service.generate_due_transactions` |
 | `weekly-summary-email` | 매주 월 08:00 | `notification_service.send_weekly_summary(db, today=today_kst())` — 방금 끝난 지난주를 요약한다(dedup 키는 발송한 주의 월요일) |
 | `monthly-summary-email` | 매월 1일 08:00 | `notification_service.send_monthly_summary(db, today=today_kst())` |
 | `daily-threshold-safety-net` | 매일 20:00 | `notification_service.check_all_categories_threshold` + `goal_service.sync_challenge_statuses` + `check_all_goal_milestones` + `check_savings_pace_reminder`(월말 3일 전 저축 계획 미달 알림, 월 1회) + `notification_inbox_service.log_partner_daily_spending`(오늘 각자 기록한 손 입력 지출 요약을 알림함에, (날짜, 사람)당 1회) (실시간 체크 누락 대비 백스톱, 저장 이벤트 없이 연동 잔액만 자연 증가한 챌린지 상태 전환 포함) |
 | `monthly-net-worth-snapshot` | 매월 1일 08:05 | `net_worth_service.record_snapshot` (순자산 추이 차트용 월별 스냅샷 기록) |
 | `event-reminder-check` | 15분 간격 | `event_reminder_service.send_due_reminders` (일정 시작 전 리마인더 — 인앱 + 연결 시 메일) |
+| `weekly-backup` | 매주 월 03:00 | `backup_service.upload_weekly_backup` (가구 데이터 전체 → Supabase Storage `backups/YYYY-MM-DD.json.gz`, 최근 8개 유지, Storage 미설정이면 경고 로그만) |
 
 ## 세션 패턴
 

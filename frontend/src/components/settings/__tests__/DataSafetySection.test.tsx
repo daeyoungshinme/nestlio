@@ -1,0 +1,65 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DeletedTransactionOut } from "@/types";
+
+const fetchDeletedTransactions = vi.fn();
+const restoreDeletedTransaction = vi.fn();
+vi.mock("@/api/transactions", () => ({
+  fetchDeletedTransactions: () => fetchDeletedTransactions(),
+  restoreDeletedTransaction: (...args: unknown[]) => restoreDeletedTransaction(...args),
+}));
+const fetchHouseholdExport = vi.fn();
+vi.mock("@/api/settings", () => ({ fetchHouseholdExport: () => fetchHouseholdExport() }));
+const triggerBlobDownload = vi.fn();
+vi.mock("@/utils/download", () => ({ triggerBlobDownload: (...args: unknown[]) => triggerBlobDownload(...args) }));
+vi.mock("@/utils/toast", () => ({ toast: vi.fn() }));
+
+const { default: DataSafetySection } = await import("@/components/settings/DataSafetySection");
+
+const row: DeletedTransactionOut = {
+  id: 7,
+  deleted_at: "2026-08-10T12:00:00",
+  deleted_by_name: "배우자",
+  transaction_date: "2026-08-03",
+  type: "expense",
+  amount: "12000.00",
+  description: "점심",
+  category_name: "식비",
+};
+
+function renderSection() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <DataSafetySection />
+    </QueryClientProvider>,
+  );
+}
+
+describe("DataSafetySection", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("최근 삭제한 거래를 보여 주고 되돌리기를 누르면 그 거래를 되살린다", async () => {
+    fetchDeletedTransactions.mockResolvedValue([row]);
+    restoreDeletedTransaction.mockResolvedValue({ transaction: { id: 7 }, warnings: [] });
+    renderSection();
+
+    expect(await screen.findByText("점심 · 12,000원")).toBeInTheDocument();
+    expect(screen.getByText(/2026\.08\.10 배우자님이 삭제/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "점심 되돌리기" }));
+
+    await waitFor(() => expect(restoreDeletedTransaction.mock.calls[0]?.[0]).toBe(7));
+  });
+
+  it("지운 거래가 없으면 안내 문구, 내려받기는 JSON 파일로 저장한다", async () => {
+    fetchDeletedTransactions.mockResolvedValue([]);
+    const blob = new Blob(["{}"], { type: "application/json" });
+    fetchHouseholdExport.mockResolvedValue(blob);
+    renderSection();
+
+    expect(await screen.findByText("최근 30일 안에 지운 거래가 없어요.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "전체 데이터 내려받기" }));
+
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledWith(blob, expect.stringMatching(/^nestlio-backup-\d{8}\.json$/)));
+  });
+});

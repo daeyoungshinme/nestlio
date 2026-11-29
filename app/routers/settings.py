@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -17,6 +17,7 @@ from app.schemas.settings import (
 )
 from app.services import (
     allowance_service,
+    backup_service,
     coaching_settings_service,
     couple_photo_service,
     insurance_target_service,
@@ -25,7 +26,7 @@ from app.services import (
     settings_service,
     user_service,
 )
-from app.utils.dates import today_kst
+from app.utils.dates import now_kst, today_kst
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -33,6 +34,17 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 @router.get("", response_model=SettingsOut)
 def get_settings(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return settings_service.build_settings_out(db, current_user.id)
+
+
+@router.get("/export")
+def export_household_data(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """가구 데이터 전체(JSON) 내려받기 — 토큰·전송 큐는 빠진다(backup_service.EXCLUDED_TABLES)."""
+    now = now_kst()
+    return Response(
+        content=backup_service.export_json_bytes(db, now=now),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="nestlio-backup-{now:%Y%m%d}.json"'},
+    )
 
 
 @router.put("/notify-emails", response_model=SettingsOut)

@@ -3,7 +3,7 @@ name: nestlio scheduled jobs
 # Render 무료 웹서비스는 15분 미사용 시 슬립하고, 인프로세스 스케줄러를 유지할 수 없다.
 # 대신 이 워크플로가 GitHub Actions cron으로 깨어나 /internal/jobs/{name}을 호출한다.
 # 시간은 전부 UTC (GitHub Actions는 cron에 타임존을 지원하지 않음, KST = UTC+9).
-# workflow_dispatch(수동 실행)로 돌리면 요일/말일 조건과 무관하게 6개 잡이 모두 실행된다 (동작 확인용).
+# workflow_dispatch(수동 실행)로 돌리면 요일/말일 조건과 무관하게 7개 잡이 모두 실행된다 (동작 확인용).
 on:
   schedule:
     # daily_due_date_check: 매일 07:00 KST = 전날 22:00 UTC
@@ -17,6 +17,8 @@ on:
     - cron: "0 11 * * *"
     # event_reminder_check: 15분 간격
     - cron: "*/15 * * * *"
+    # weekly_backup: 매주 월 03:00 KST = 일 18:00 UTC (요일을 cron에 둔다 — 늦게 돌아도 같은 날짜 키를 덮어써 멱등)
+    - cron: "0 18 * * 0"
   workflow_dispatch: {}
 
 # 같은 cron끼리만 직렬화한다(느린 event_reminder_check(*/15)가 다음 틱과 겹치지 않게). 진행 중인
@@ -106,6 +108,12 @@ jobs:
         if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '*/15 * * * *' || github.event_name == 'workflow_dispatch') }}
         run: |
           curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/event-reminder-check" \
+            -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
+
+      - name: weekly_backup
+        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '0 18 * * 0' || github.event_name == 'workflow_dispatch') }}
+        run: |
+          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/weekly-backup" \
             -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
 
       # growlio(자산관리 앱)는 Render 무료 티어라 15분 미사용 시 슬립하는데 nestlio처럼

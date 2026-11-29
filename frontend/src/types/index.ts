@@ -330,6 +330,24 @@ export interface BulkDeleteResultOut {
   failed: number[];
 }
 
+/** 되돌릴 수 있는 지운 거래(최근 30일, `GET /transactions/deleted`). id = 지운 거래 id(되돌리면 같은 id로 다시 생긴다). */
+export interface DeletedTransactionOut {
+  id: number;
+  deleted_at: string;
+  deleted_by_name: string | null;
+  transaction_date: string;
+  type: TransactionType;
+  amount: string;
+  description: string | null;
+  category_name: string | null;
+}
+
+export interface TransactionRestoreOut {
+  transaction: TransactionOut;
+  /** 없어졌거나 비활성이라 비우고 되돌린 계좌·저축상품·결제카드 안내 */
+  warnings: string[];
+}
+
 export type RecurringFrequency = "weekly" | "monthly" | "yearly";
 
 export interface RecurringOut {

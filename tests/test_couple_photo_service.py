@@ -3,7 +3,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from app.services import couple_photo_service, user_setting_service
+from app.services import couple_photo_service, storage_client, user_setting_service
 
 
 def _configure_storage(monkeypatch):
@@ -48,7 +48,7 @@ def test_network_error_is_converted_to_photo_storage_error(monkeypatch, seeded_d
         "delete_photo": lambda: couple_photo_service.delete_photo(db, user.id),
     }[func_name]
 
-    with patch(f"app.services.couple_photo_service.httpx.{httpx_func}", side_effect=httpx.ConnectError("boom")):
+    with patch(f"app.services.storage_client.httpx.{httpx_func}", side_effect=httpx.ConnectError("boom")):
         with pytest.raises(couple_photo_service.PhotoStorageError):
             call()
 
@@ -58,18 +58,18 @@ def test_photo_url_comes_from_stored_version_without_storage_requests(monkeypatc
     db, user = seeded_db["db"], seeded_db["user"]
     _configure_storage(monkeypatch)
 
-    with patch("app.services.couple_photo_service.httpx.put", return_value=_ok("PUT")):
+    with patch("app.services.storage_client.httpx.put", return_value=_ok("PUT")):
         uploaded_url = couple_photo_service.save_photo(db, b"fake-bytes", "image/jpeg", user.id)
 
-    with patch("app.services.couple_photo_service.httpx") as mock_httpx:
+    with patch("app.services.storage_client.httpx") as mock_httpx:
         assert couple_photo_service.get_photo_url(db, user.id) == uploaded_url
         assert couple_photo_service.get_photo_url(db, user.id) == uploaded_url
     assert mock_httpx.mock_calls == []
     assert uploaded_url.startswith("/media/couple-photo?v=")
 
-    with patch("app.services.couple_photo_service.httpx.request", return_value=_ok("DELETE")):
+    with patch("app.services.storage_client.httpx.request", return_value=_ok("DELETE")):
         couple_photo_service.delete_photo(db, user.id)
-    with patch("app.services.couple_photo_service.httpx") as mock_httpx:
+    with patch("app.services.storage_client.httpx") as mock_httpx:
         assert couple_photo_service.get_photo_url(db, user.id) is None
     assert mock_httpx.mock_calls == []
 
@@ -81,7 +81,7 @@ def test_legacy_photo_is_probed_once_and_recorded(monkeypatch, seeded_db, head_s
     _configure_storage(monkeypatch)
     head = httpx.Response(head_status, request=httpx.Request("HEAD", "https://example.com"))
 
-    with patch("app.services.couple_photo_service.httpx.head", return_value=head) as mock_head:
+    with patch("app.services.storage_client.httpx.head", return_value=head) as mock_head:
         first = couple_photo_service.get_photo_url(db, user.id)
         second = couple_photo_service.get_photo_url(db, user.id)
 
@@ -96,9 +96,9 @@ def test_is_not_found_treats_404_and_400_as_not_found_but_not_500():
     resp_400 = httpx.Response(400, request=httpx.Request("GET", "https://example.com"))
     resp_500 = httpx.Response(500, request=httpx.Request("GET", "https://example.com"))
 
-    assert couple_photo_service._is_not_found(resp_404) is True
-    assert couple_photo_service._is_not_found(resp_400) is True
-    assert couple_photo_service._is_not_found(resp_500) is False
+    assert storage_client.is_not_found(resp_404) is True
+    assert storage_client.is_not_found(resp_400) is True
+    assert storage_client.is_not_found(resp_500) is False
 
 
 def test_storage_error_detail_does_not_include_upstream_body(monkeypatch, seeded_db):
@@ -107,7 +107,7 @@ def test_storage_error_detail_does_not_include_upstream_body(monkeypatch, seeded
     _configure_storage(monkeypatch)
     failed = httpx.Response(500, text='{"error":"internal bucket secret-xyz"}', request=httpx.Request("HEAD", "https://e"))
 
-    with patch("app.services.couple_photo_service.httpx.head", return_value=failed):
+    with patch("app.services.storage_client.httpx.head", return_value=failed):
         with pytest.raises(couple_photo_service.PhotoStorageError) as exc_info:
             couple_photo_service.get_photo_url(db, user.id)
     assert "secret-xyz" not in str(exc_info.value)

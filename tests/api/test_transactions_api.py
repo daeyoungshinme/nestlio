@@ -422,3 +422,25 @@ def test_category_suggestion_skips_savings_category(client, seeded_db):
     resp = client.get("/api/v1/transactions/category-suggestion", params={"type": "expense", "memo": "적금 이체"})
 
     assert resp.json() is None
+
+
+def test_deleted_transactions_list_and_restore(client, seeded_db, frozen_today):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("3000"), transaction_date=date(2026, 7, 5), description="커피"
+    )
+    assert client.delete(f"/api/v1/transactions/{tx.id}").status_code == 204
+
+    listed = client.get("/api/v1/transactions/deleted")
+    assert listed.status_code == 200
+    [row] = listed.json()
+    assert (row["id"], row["description"], row["category_name"], row["amount"]) == (tx.id, "커피", "식비", "3000.00")
+    assert row["deleted_by_name"] == user.display_name
+
+    restored = client.post(f"/api/v1/transactions/deleted/{tx.id}/restore")
+    assert restored.status_code == 200
+    body = restored.json()
+    assert body["transaction"]["id"] == tx.id and body["transaction"]["description"] == "커피"
+    assert body["warnings"] == []
+    assert client.get("/api/v1/transactions/deleted").json() == []
+    assert client.post(f"/api/v1/transactions/deleted/{tx.id}/restore").status_code == 404

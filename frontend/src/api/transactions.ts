@@ -3,11 +3,13 @@ import type {
   BulkDeleteResultOut,
   CategoryAmountOut,
   CategorySuggestionOut,
+  DeletedTransactionOut,
   ImportResultOut,
   TransactionCreateIn,
   TransactionFilters,
   TransactionListOut,
   TransactionOut,
+  TransactionRestoreOut,
   TransactionType,
   TransactionUpdateIn,
 } from "@/types";
@@ -39,6 +41,11 @@ export const deleteTransaction = (id: number) => apiDelete(`/transactions/${id}`
 
 export const bulkDeleteTransactions = (ids: number[]) =>
   apiPost<BulkDeleteResultOut>("/transactions/bulk-delete", { ids });
+
+export const fetchDeletedTransactions = () => apiGet<DeletedTransactionOut[]>("/transactions/deleted");
+
+export const restoreDeletedTransaction = (id: number) =>
+  apiPost<TransactionRestoreOut>(`/transactions/deleted/${id}/restore`);
 
 export const importTransactionsCsv = (file: File, fallbackCategoryId?: number) => {
   const form = new FormData();

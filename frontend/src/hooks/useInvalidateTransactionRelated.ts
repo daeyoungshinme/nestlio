@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createTransaction } from "@/api/transactions";
+import { createTransaction, restoreDeletedTransaction } from "@/api/transactions";
 import { TRANSACTION_RELATED_KEYS } from "@/constants/queryKeys";
 import { invalidateKeys } from "@/utils/queryClient";
+import { toast } from "@/utils/toast";
 import type { TransactionOut } from "@/types";
 
 /** Invalidates every cache a transaction create/update/delete/import can affect
@@ -22,6 +23,19 @@ export function useCreateTransaction(onCreated: (created: TransactionOut) => voi
     onSuccess: (created) => {
       invalidateAll();
       onCreated(created);
+    },
+  });
+}
+
+/** 지운 거래 되돌리기 — 삭제 토스트의 "되돌리기"와 설정 › 최근 삭제한 거래가 공유한다. 같은 id로 다시 생기고
+ * 저축상품 잔액도 다시 반영되므로 거래 묶음 전체를 무효화한다. 비우고 되돌린 참조가 있으면 그 안내를 띄운다. */
+export function useRestoreDeletedTransaction() {
+  const invalidateAll = useInvalidateTransactionRelated();
+  return useMutation({
+    mutationFn: restoreDeletedTransaction,
+    onSuccess: ({ warnings }) => {
+      invalidateAll();
+      toast(warnings.length > 0 ? `내역을 되돌렸어요. ${warnings.join(" ")}` : "내역을 되돌렸어요.", "success");
     },
   });
 }

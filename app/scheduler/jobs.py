@@ -4,12 +4,14 @@ from collections.abc import Callable
 
 from app.database import SessionLocal
 from app.services import (
+    backup_service,
     event_reminder_service,
     goal_service,
     net_worth_service,
     notification_inbox_service,
     notification_service,
     recurring_service,
+    transaction_service,
 )
 from app.utils.dates import now_kst, today_kst, year_month_str
 
@@ -41,7 +43,9 @@ def _job(fail_message: str) -> Callable[[Callable[..., None]], Callable[[], None
 
 @_job("고정지출 거래 생성 실패")
 def daily_due_date_check(db) -> None:
-    """Post transactions for any recurring expense whose due date has arrived."""
+    """Post transactions for any recurring expense whose due date has arrived. 먼저 보관 기간(30일)이 지난
+    지운 거래 스냅샷을 정리한다 — 반복거래 생성이 부분 실패(PartialFailureError)해도 정리는 끝나 있게."""
+    transaction_service.purge_deleted(db, now=now_kst())
     recurring_service.generate_due_transactions(db, today=today_kst())
 
 
@@ -105,3 +109,10 @@ def event_reminder_check(db) -> None:
     유실된다. 중복 발송은 send_due_reminders의 NotificationLog dedup이 막는다. Google 미연결이어도
     돌린다 — 인앱 리마인더는 남고 메일만 건너뛴다(다른 잡과 같은 규칙)."""
     event_reminder_service.send_due_reminders(db, now=now_kst(), window_minutes=30)
+
+
+@_job("주간 백업 실패")
+def weekly_backup(db) -> None:
+    """가구 데이터 전체를 Supabase Storage `backups/YYYY-MM-DD.json.gz`에 올리고 최근 8개만 남긴다(같은 날 재실행은
+    덮어쓰기라 멱등). Storage가 설정되지 않았으면 경고 로그만 남기고 성공으로 끝난다."""
+    backup_service.upload_weekly_backup(db, now=now_kst())

@@ -6,9 +6,11 @@ import type { TransactionOut } from "@/types";
 
 const createTransaction = vi.fn();
 const deleteTransaction = vi.fn();
+const restoreDeletedTransaction = vi.fn();
 vi.mock("@/api/transactions", () => ({
   createTransaction: (...args: unknown[]) => createTransaction(...args),
   deleteTransaction: (...args: unknown[]) => deleteTransaction(...args),
+  restoreDeletedTransaction: (...args: unknown[]) => restoreDeletedTransaction(...args),
   updateTransaction: vi.fn(),
 }));
 
@@ -84,8 +86,31 @@ describe("useTransactionActions", () => {
     const action = toast.mock.calls[0][2] as { onClick: () => void };
     act(() => action.onClick());
 
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("내역을 삭제했습니다.", "success"));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("내역을 삭제했습니다.", "success", expect.objectContaining({ label: "되돌리기" })),
+    );
     expect(screen.getByRole("button", { name: "제출" })).toBeInTheDocument();
+  });
+
+  it("삭제 토스트의 '되돌리기'는 지운 거래를 되살리고 비운 참조 안내를 띄운다", async () => {
+    createTransaction.mockResolvedValue({ id: 42 });
+    deleteTransaction.mockResolvedValue(undefined);
+    restoreDeletedTransaction.mockResolvedValue({ transaction: { id: 42 }, warnings: ["계좌이(가) 더 이상 없어서 비워 두고 되돌렸어요."] });
+    const { result } = renderHook(() => useTransactionActions(args), { wrapper });
+
+    act(() => result.current.openCreate("2026-07-15"));
+    render(<>{result.current.modals}</>, { wrapper });
+    act(() => screen.getByRole("button", { name: "제출" }).click());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("내역을 추가했습니다.", "success", expect.anything()));
+    act(() => (toast.mock.calls[0][2] as { onClick: () => void }).onClick());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("내역을 삭제했습니다.", "success", expect.anything()));
+
+    const undo = toast.mock.calls[1][2] as { label: string; onClick: () => void };
+    expect(undo.label).toBe("되돌리기");
+    act(() => undo.onClick());
+
+    await waitFor(() => expect(restoreDeletedTransaction.mock.calls[0]?.[0]).toBe(42));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^내역을 되돌렸어요\. 계좌/), "success"));
   });
 
   it("수정 폼은 카드·계좌·소유자·저축상품을 채운다", () => {
