@@ -12,6 +12,7 @@ const allOff: NotificationPrefsOut = {
   event_reminder: false,
   savings_pace_reminder: false,
   partner_saving: false,
+  partner_daily_spending: false,
   todo: false,
 };
 const settingsWith = (prefs: NotificationPrefsOut) =>

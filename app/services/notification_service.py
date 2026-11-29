@@ -7,6 +7,7 @@ from typing import Literal
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.errors import ConflictError, PartialFailureError
 from app.services import (
     budget_service,
@@ -152,8 +153,19 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
     body = email_templates.summary_text(
         "월간 가계부 요약", start, end, totals, breakdown, owner_totals=owner_totals, streak=streak, insights=insights
     )
+    overspent = r["overspent_categories"]
+    links = email_templates.retrospective_links(period_key, overspent, settings.app_base_url)
     html = email_templates.build_monthly_summary_html(
-        start, end, totals, breakdown, insights, owner_totals=owner_totals, streak=streak
+        start,
+        end,
+        totals,
+        breakdown,
+        insights,
+        owner_totals=owner_totals,
+        streak=streak,
+        plan_summary=r["plan_summary"],
+        overspent=overspent,
+        links=links,
     )
     return f"[Nestlio] {period_key} 월간 요약", body, html
 

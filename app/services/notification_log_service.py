@@ -34,16 +34,23 @@ def log_sent(
     related_id: int | None = None,
     related_type: str | None = None,
     detail: str = "",
+    read_by: uuid.UUID | None = None,
+    now: datetime | None = None,
 ) -> None:
-    db.add(
-        NotificationLog(
-            notif_type=notif_type,
-            related_type=related_type or ("category" if related_id else None),
-            related_id=related_id,
-            year_month=period_key,
-            detail=detail[:500],
-        )
+    """`read_by`를 주면 그 사람에게는 바로 읽음으로 남긴다(본인 행동을 알리는 요약 — 배우자 지출 하루 요약)."""
+    log = NotificationLog(
+        notif_type=notif_type,
+        related_type=related_type or ("category" if related_id else None),
+        related_id=related_id,
+        year_month=period_key,
+        detail=detail[:500],
     )
+    db.add(log)
+    if read_by is not None:
+        if now is None:
+            raise ValueError("read_by를 주면 now도 넘긴다(읽음 시각)")
+        db.flush()
+        db.add(NotificationRead(notification_log_id=log.id, user_id=read_by, read_at=now))
     db.commit()
 
 

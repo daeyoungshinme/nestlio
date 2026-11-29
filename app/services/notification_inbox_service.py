@@ -1,7 +1,10 @@
 import logging
 import uuid
-from datetime import datetime
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
+from sqlalchemy import not_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,7 +14,12 @@ from app.models.notification_reaction import NotificationReaction
 from app.models.notification_read import NotificationRead
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services import notification_log_service, notification_settings_service
+from app.services import (
+    notification_log_service,
+    notification_settings_service,
+    transaction_report_service,
+    user_service,
+)
 from app.utils.dates import now_kst
 
 logger = logging.getLogger(__name__)
@@ -241,3 +249,60 @@ def log_partner_saving_best_effort(db: Session, actor: User, tx: Transaction) ->
         log_partner_saving(db, actor.id, actor.display_name, tx)
     except Exception:
         logger.exception("배우자 저축 알림 기록 실패 (거래는 정상 저장됨)")
+
+
+PARTNER_DAILY_SPENDING_NOTIF_TYPE = "partner_daily_spending"
+
+
+def partner_daily_spending_key(day: date, spender_id: uuid.UUID) -> str:
+    """dedup 키 — (날짜, 기록한 사람). NotificationLog.year_month가 String(20)이라 사용자 id는 앞 8자리만 쓴다
+    (가구는 최대 2명이라 충분하다). 화면은 앞 10자(날짜)로 그날 가계부 링크를 만든다."""
+    return f"{day.isoformat()}:{spender_id.hex[:8]}"
+
+
+def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> int:
+    """오늘 한 사람이 기록한 지출을 하루 한 번 요약해 알림함에 남긴다 — 배우자가 가계부를 열어 보지 않아도 서로의 지출을
+    알 수 있게(배우자 저축 알림 partner_saving의 지출판). 기준은 **오늘 기록한**(created_at) 사람의 손 입력 지출이다:
+    반복거래 자동 생성분은 정해진 지출이라 빼고, 저축·투자도 뺀다(저축은 partner_saving이 건마다 알린다).
+    기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
+    if not notification_settings_service.is_enabled(db, PARTNER_DAILY_SPENDING_NOTIF_TYPE):
+        return 0
+    users = user_service.list_users(db)
+    if len(users) < 2:
+        return 0  # 혼자 쓰는 가구는 알릴 상대가 없다
+    start = datetime.combine(today, time.min)
+    rows = (
+        db.query(Transaction)
+        .filter(
+            Transaction.type == "expense",
+            Transaction.created_at >= start,
+            Transaction.created_at < start + timedelta(days=1),
+            Transaction.recurring_expense_id.is_(None),
+            Transaction.user_id.in_([u.id for u in users]),
+            not_(transaction_report_service.is_savings_transaction()),
+        )
+        .order_by(Transaction.created_at)
+        .all()
+    )
+    by_spender: dict[uuid.UUID, list[Transaction]] = defaultdict(list)
+    for tx in rows:
+        by_spender[tx.user_id].append(tx)
+
+    logged = 0
+    for spender in users:
+        spent = by_spender.get(spender.id)
+        key = partner_daily_spending_key(today, spender.id)
+        if not spent or notification_log_service.already_sent(db, PARTNER_DAILY_SPENDING_NOTIF_TYPE, key):
+            continue
+        total = sum((tx.amount for tx in spent), Decimal("0"))
+        shared = sum(1 for tx in spent if tx.owner_user_id is None)
+        biggest = max(spent, key=lambda tx: tx.amount)
+        detail = f"오늘 {spender.display_name}님이 지출 {len(spent)}건, {total:,.0f}원을 기록했어요"
+        if shared:
+            detail += f" (공통 {shared}건)"
+        detail += f"\n가장 큰 지출: {biggest.description or biggest.category.name} {biggest.amount:,.0f}원"
+        notification_log_service.log_sent(
+            db, PARTNER_DAILY_SPENDING_NOTIF_TYPE, key, related_type="user", detail=detail, read_by=spender.id, now=now
+        )
+        logged += 1
+    return logged

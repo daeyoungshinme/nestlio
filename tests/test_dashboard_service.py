@@ -71,3 +71,31 @@ def test_retrospective_limits_top_categories_to_three(seeded_db):
 
     assert len(r["breakdown"]) == 4
     assert [row["amount"] for row in r["top_categories"]] == [Decimal("3000"), Decimal("2000"), Decimal("1000")]
+
+
+def test_retrospective_plan_vs_actual_and_overspent_categories(seeded_db):
+    """회고는 지난달 계획 대비 실적과 예산을 가장 많이 넘긴 카테고리(최대 2개, 넘친 금액 순)를 함께 준다."""
+    from app.services import cashflow_plan_service
+
+    db, user, food, rent, events = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"], seeded_db["events"]
+    ym = "2026-09"
+    for cat, budget in ((food, "100000"), (rent, "500000"), (events, "50000")):
+        cashflow_plan_service.upsert_item(db, None, cat.type, None, cat.name, Decimal(budget), 0, ym, user.id, category_id=cat.id)
+    for cat, spent in ((food, "130000"), (rent, "800000"), (events, "40000")):
+        transaction_service.create_transaction(db, user_id=user.id, category_id=cat.id, type_="expense", amount=Decimal(spent), transaction_date=date(2026, 9, 5))
+
+    r = dashboard_service.build_retrospective(db, date(2026, 10, 6))
+
+    assert r["plan_summary"]["variable"]["planned"] == Decimal("100000")
+    assert r["plan_summary"]["variable"]["actual"] == Decimal("130000")
+    assert [row["category_id"] for row in r["overspent_categories"]] == [rent.id, food.id]  # 30만 > 3만, 경조사비는 안 넘음
+
+
+def test_retrospective_without_plan_has_no_plan_summary(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 9, 5))
+
+    r = dashboard_service.build_retrospective(db, date(2026, 10, 6))
+
+    assert r["plan_summary"] is None
+    assert r["overspent_categories"] == []

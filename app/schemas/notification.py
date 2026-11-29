@@ -19,6 +19,7 @@ NotifType = Literal[
     "goal_cheer",
     "savings_pace_reminder",
     "partner_saving",
+    "partner_daily_spending",
     "todo",
     "google_reauth",
     "other",

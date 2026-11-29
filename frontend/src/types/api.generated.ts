@@ -3722,6 +3722,12 @@ export interface components {
             top_categories: components["schemas"]["CategoryAmountOut"][];
             /** Insights */
             insights: components["schemas"]["InsightOut"][];
+            plan_summary?: components["schemas"]["CashflowPlanSummaryOut"] | null;
+            /**
+             * Overspent Categories
+             * @default []
+             */
+            overspent_categories: components["schemas"]["CategoryBudgetRowOut"][];
         };
         /** NetWorthBreakdownOut */
         NetWorthBreakdownOut: {
@@ -3783,7 +3789,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "todo" | "google_reauth" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "partner_daily_spending" | "todo" | "google_reauth" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -3830,6 +3836,11 @@ export interface components {
              */
             partner_saving: boolean;
             /**
+             * Partner Daily Spending
+             * @default true
+             */
+            partner_daily_spending: boolean;
+            /**
              * Todo
              * @default true
              */
@@ -3859,6 +3870,11 @@ export interface components {
              * @default true
              */
             partner_saving: boolean;
+            /**
+             * Partner Daily Spending
+             * @default true
+             */
+            partner_daily_spending: boolean;
             /**
              * Todo
              * @default true

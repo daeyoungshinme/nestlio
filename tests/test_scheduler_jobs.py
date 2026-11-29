@@ -2,6 +2,7 @@
 스텁으로 바꿔 인증/라우팅만 검증하므로, 여기서는 잡 함수를 직접 호출해 래퍼(_job)의 예외 전파와
 안전망 잡의 단계별 에러 누적/롤백을 검증한다. 잡의 SessionLocal()은 conftest가 테스트 DB로 돌린다."""
 
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -56,11 +57,12 @@ def test_safety_net_rolls_back_failed_step_and_runs_the_rest(seeded_db, monkeypa
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", later_step)
     # 4번째 단계도 막아 둔다 — 안 막으면 실제 today_kst()로 돌아 말일 3일간만 결과가 달라진다.
     monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", later_step)
+    monkeypatch.setattr(jobs.notification_inbox_service, "log_partner_daily_spending", later_step)
 
     with pytest.raises(RuntimeError, match="예산 초과 체크") as exc_info:
         jobs.daily_threshold_safety_net()
 
-    assert ran == ["later", "later", "later"]
+    assert ran == ["later", "later", "later", "later"]
     assert "목표 달성 체크" not in str(exc_info.value)
 
 
@@ -73,6 +75,7 @@ def test_safety_net_runs_savings_pace_reminder_with_kst_today(seeded_db, monkeyp
     monkeypatch.setattr(
         jobs.notification_service, "check_savings_pace_reminder", lambda db, today: seen.append(today)
     )
+    monkeypatch.setattr(jobs.notification_inbox_service, "log_partner_daily_spending", noop)
     monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 9, 28))
 
     jobs.daily_threshold_safety_net()
@@ -88,11 +91,48 @@ def test_safety_net_injects_kst_today_into_every_dated_step(seeded_db, monkeypat
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", lambda db, now: None)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", lambda db, today: seen.update(goal=today))
     monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", lambda db, today: None)
+    monkeypatch.setattr(
+        jobs.notification_inbox_service, "log_partner_daily_spending", lambda db, today, now: seen.update(spending=today)
+    )
     monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 9, 28))
 
     jobs.daily_threshold_safety_net()
 
-    assert seen == {"ym": "2026-09", "goal": date(2026, 9, 28)}
+    assert seen == {"ym": "2026-09", "goal": date(2026, 9, 28), "spending": date(2026, 9, 28)}
+
+
+def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypatch):
+    """20:00 안전망이 오늘 배우자가 기록한 지출을 요약해 남기고, 재실행해도 하루 한 번만."""
+    from datetime import datetime
+
+    from app.models.user import User
+    from app.services import transaction_service
+
+    db, food = seeded_db["db"], seeded_db["food"]
+    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="배우자")
+    db.add(spouse)
+    db.commit()
+    for amount in ("12000", "3000"):
+        tx = transaction_service.create_transaction(
+            db, user_id=spouse.id, category_id=food.id, type_="expense", amount=Decimal(amount),
+            transaction_date=date(2026, 9, 28), description="점심",
+        )
+        tx.created_at = datetime(2026, 9, 28, 12, 0)
+    db.commit()
+    noop = lambda db, **_kwargs: []  # noqa: E731
+    monkeypatch.setattr(jobs.notification_service, "check_all_categories_threshold", noop)
+    monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", noop)
+    monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", noop)
+    monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", noop)
+    monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 9, 28))
+    monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 28, 20, 0))
+
+    jobs.daily_threshold_safety_net()
+    jobs.daily_threshold_safety_net()
+
+    logs = db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending").all()
+    assert len(logs) == 1
+    assert "배우자님이 지출 2건, 15,000원" in logs[0].detail
 
 
 def test_daily_due_date_check_fails_job_when_an_item_fails(seeded_db, monkeypatch):

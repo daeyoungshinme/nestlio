@@ -1,12 +1,34 @@
 import { memo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { ChevronDown, Crown } from "lucide-react";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import { fetchMonthlyRetrospective } from "@/api/dashboard";
 import { QUERY_KEYS } from "@/constants/queryKeys";
+import { ROUTES, ledgerCategoryLink, planViewLink } from "@/constants/routes";
+import { cautionTextClass } from "@/utils/colors";
 import { coupleContribution } from "@/utils/contribution";
-import { formatKrw, formatYearMonth } from "@/utils/format";
-import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+import { formatKrw, formatKrwCompact, formatYearMonth } from "@/utils/format";
+import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+import type { CashflowPlanSummaryOut } from "@/types";
+
+const PLAN_SECTIONS: { key: "income" | "fixed" | "variable" | "irregular"; label: string }[] = [
+  { key: "income", label: "수입" },
+  { key: "fixed", label: "고정" },
+  { key: "variable", label: "변동" },
+  { key: "irregular", label: "비정기" },
+];
+
+/** 계획이 있던 섹션만 "실적 / 계획(%)". */
+function planRows(summary: CashflowPlanSummaryOut) {
+  return PLAN_SECTIONS.flatMap(({ key, label }) => {
+    const row = summary[key];
+    if (Number(row.planned) <= 0 || row.actual === null) return [];
+    return [{ key, label, planned: row.planned, actual: row.actual, pct: row.pct }];
+  });
+}
+
+const actionLinkClass = `inline-flex items-center px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border border-primary-300 dark:border-primary-700 text-xs font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950`;
 
 function MonthlyRetrospectiveCard() {
   const [open, setOpen] = useState(false);
@@ -24,6 +46,8 @@ function MonthlyRetrospectiveCard() {
   }
 
   const { total: totalSavings, leaderName } = coupleContribution(data.owner_totals);
+  // 영속 캐시(24h)의 옛 응답엔 이 필드가 없다 — 없으면 빈 목록으로 본다.
+  const overspent = data.overspent_categories ?? [];
 
   return (
     <div className="card">
@@ -68,6 +92,27 @@ function MonthlyRetrospectiveCard() {
               </div>
             </div>
           )}
+          {data.plan_summary && planRows(data.plan_summary).length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">계획 대비 실적</p>
+              <div className="space-y-1">
+                {planRows(data.plan_summary).map((r) => (
+                  <div key={r.key} className="flex items-center justify-between text-sm">
+                    <span className="text-gray-700 dark:text-gray-300">{r.label}</span>
+                    <span className="text-gray-500 dark:text-gray-400">
+                      {formatKrwCompact(Number(r.actual))} / {formatKrwCompact(Number(r.planned))}
+                      {r.pct !== null && ` (${Math.round(r.pct)}%)`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {overspent.map((c) => (
+                <p key={c.category_id} className={`mt-1 text-xs ${cautionTextClass()}`}>
+                  {c.name} 예산보다 {formatKrw(String(Number(c.actual) - Number(c.budget)))} 더 썼어요
+                </p>
+              ))}
+            </div>
+          )}
           {data.top_categories.length > 0 && (
             <div>
               <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">많이 쓴 카테고리</p>
@@ -88,6 +133,22 @@ function MonthlyRetrospectiveCard() {
               </div>
             </div>
           )}
+          <div>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">이번 달에 해볼 것</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Link to={planViewLink("이번 달")} className={actionLinkClass}>
+                이번 달 계획 다듬기
+              </Link>
+              {overspent.map((c) => (
+                <Link key={c.category_id} to={ledgerCategoryLink(c.category_id, data.year_month)} className={actionLinkClass}>
+                  {c.name} 지출 보기
+                </Link>
+              ))}
+              <Link to={ROUTES.savingsReview} className={actionLinkClass}>
+                절감 점검 보기
+              </Link>
+            </div>
+          </div>
         </div>
       )}
     </div>

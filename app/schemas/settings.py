@@ -68,6 +68,7 @@ class NotificationPrefsOut(BaseModel):
     event_reminder: bool
     savings_pace_reminder: bool = True
     partner_saving: bool = True
+    partner_daily_spending: bool = True
     todo: bool = True
 
 

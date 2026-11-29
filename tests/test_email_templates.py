@@ -162,3 +162,40 @@ def test_summary_html_escapes_user_input():
     assert "<b>외식</b>" not in html and "&lt;b&gt;외식&lt;/b&gt;" in html
     assert "<script>" not in html and "&lt;script&gt;" in html
     assert "onmouseover" not in html
+
+
+def test_monthly_summary_html_plan_section_and_next_step_links():
+    """월간 메일은 계획 대비 실적과 '이번 달에 해볼 것' 링크(계획·넘친 카테고리·절감 점검)를 싣고, 이름은 이스케이프한다."""
+    from datetime import date
+
+    totals = {
+        "income": Decimal("3000000"),
+        "expense": Decimal("1300000"),
+        "savings": Decimal("500000"),
+        "fixed": Decimal("800000"),
+        "variable": Decimal("500000"),
+        "irregular": Decimal("0"),
+    }
+    section = lambda planned, actual, pct: {"planned": Decimal(planned), "actual": Decimal(actual), "pct": pct}  # noqa: E731
+    plan_summary = {
+        "income": section("3000000", "3000000", 100.0),
+        "fixed": section("800000", "800000", 100.0),
+        "variable": section("400000", "500000", 125.0),
+        "irregular": {"planned": Decimal("0"), "actual": Decimal("0"), "pct": None},
+    }
+    overspent = [{"category_id": 7, "name": "<i>식비</i>", "budget": Decimal("300000"), "actual": Decimal("420000")}]
+    links = email_templates.retrospective_links("2026-09", overspent, "https://app.example.com/")
+
+    assert links == [
+        ("이번 달 계획 다듬기", "https://app.example.com/plan"),
+        ("<i>식비</i> 지출 보기", "https://app.example.com/transactions?category=7&month=2026-09"),
+        ("절감 점검 보기", "https://app.example.com/review"),
+    ]
+    html = email_templates.build_monthly_summary_html(
+        date(2026, 9, 1), date(2026, 9, 30), totals, [], [], plan_summary=plan_summary, overspent=overspent, links=links
+    )
+    assert "계획 대비 실적" in html and "변동지출" in html and "(125%)" in html
+    assert "비정기지출" not in html.split("계획 대비 실적")[1].split("이번 달에 해볼 것")[0]  # 계획 없는 섹션은 생략
+    assert "12만원 더 썼어요" in html or "120,000원 더 썼어요" in html
+    assert "<i>식비</i>" not in html and "&lt;i&gt;식비&lt;/i&gt;" in html
+    assert 'href="https://app.example.com/transactions?category=7&amp;month=2026-09"' in html

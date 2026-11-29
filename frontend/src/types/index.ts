@@ -225,6 +225,10 @@ export interface MonthlyRetrospectiveOut {
   owner_totals: OwnerTotalsOut[];
   top_categories: CategoryAmountOut[];
   insights: InsightOut[];
+  /** 지난달 계획 대비 실적 — 계획 항목이 없던 달이면 null. */
+  plan_summary: CashflowPlanSummaryOut | null;
+  /** 예산을 넘긴 카테고리(넘친 금액 큰 순, 최대 2개). */
+  overspent_categories: BudgetRowOut[];
 }
 
 export type TransactionType = "income" | "expense";
@@ -529,6 +533,7 @@ export interface NotificationPrefsOut {
   event_reminder: boolean;
   savings_pace_reminder: boolean;
   partner_saving: boolean;
+  partner_daily_spending: boolean;
   todo: boolean;
 }
 
@@ -683,6 +688,7 @@ export type NotifType =
   | "goal_cheer"
   | "savings_pace_reminder"
   | "partner_saving"
+  | "partner_daily_spending"
   | "todo"
   | "google_reauth"
   | "other";
