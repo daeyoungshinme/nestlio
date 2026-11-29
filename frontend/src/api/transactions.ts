@@ -2,6 +2,7 @@ import { api, apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
 import type {
   BulkDeleteResultOut,
   CategoryAmountOut,
+  CategorySuggestionOut,
   ImportResultOut,
   TransactionCreateIn,
   TransactionFilters,
@@ -20,6 +21,9 @@ export const fetchCategoryBreakdown = (filters: {
   type?: "income" | "expense";
   user_id?: string;
 }) => apiGet<CategoryAmountOut[]>("/transactions/category-breakdown", { params: filters });
+
+export const fetchCategorySuggestion = (params: { type: "income" | "expense"; memo: string }) =>
+  apiGet<CategorySuggestionOut | null>("/transactions/category-suggestion", { params });
 
 export const fetchRecentTransactions = (params: { type: TransactionType; is_savings?: boolean; limit?: number }) =>
   apiGet<TransactionOut[]>("/transactions/recent-items", { params });

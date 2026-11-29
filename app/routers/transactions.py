@@ -13,6 +13,7 @@ from app.schemas.common import CategoryAmountOut
 from app.schemas.transaction import (
     BulkDeleteIn,
     BulkDeleteResultOut,
+    CategorySuggestionOut,
     ImportResultOut,
     TransactionCreateIn,
     TransactionListOut,
@@ -22,6 +23,7 @@ from app.schemas.transaction import (
 from app.services import (
     notification_inbox_service,
     notification_service,
+    transaction_import_inference,
     transaction_import_service,
     transaction_report_service,
     transaction_service,
@@ -91,6 +93,21 @@ def category_breakdown(
 ):
     df, dt = transaction_service.period_or_this_month(date_from, date_to, today_kst())
     return transaction_report_service.category_breakdown(db, df, dt, type, user_id)
+
+
+@router.get("/category-suggestion", response_model=CategorySuggestionOut | None)
+def category_suggestion(
+    type: Literal["income", "expense"],
+    memo: str = Query(max_length=255),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """메모로 고를 만한 카테고리 하나(없으면 null) — 폼은 제안 칩으로만 보여주고 자동 선택하지 않는다."""
+    found = transaction_import_inference.suggest_category(db, type, memo)
+    if found is None:
+        return None
+    category, source = found
+    return CategorySuggestionOut(category_id=category.id, category_name=category.name, source=source)
 
 
 @router.get("/recent-items", response_model=list[TransactionOut])

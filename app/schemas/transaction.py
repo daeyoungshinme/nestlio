@@ -87,6 +87,15 @@ class AutoCategorizedRowOut(BaseModel):
     source: Literal["history", "keyword", "fallback"]
 
 
+class CategorySuggestionOut(BaseModel):
+    """거래 입력 폼의 메모 → 카테고리 제안(`transaction_import_inference.suggest_category`)."""
+
+    category_id: int
+    category_name: str
+    # history=과거 거래 이력, keyword=가맹점 키워드 사전
+    source: Literal["history", "keyword"]
+
+
 class MergedRowsOut(BaseModel):
     lines: list[int]
     description: str

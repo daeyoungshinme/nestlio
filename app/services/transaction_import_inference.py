@@ -114,3 +114,20 @@ def infer_category(
         candidates = best[2]
     best_id = max(candidates, key=lambda cid: (candidates[cid][0], candidates[cid][1]))
     return categories_by_id[best_id]
+
+
+def suggest_category(db: Session, tx_type: str, memo: str | None) -> tuple[Category, str] | None:
+    """거래 입력 폼에서 메모를 먼저 쓴 경우의 카테고리 제안 — CSV 가져오기와 같은 순서(메모 이력 → 가맹점 키워드,
+    지출만)이고 (카테고리, 출처 "history"|"keyword")를 돌려준다. 저축 카테고리는 폼의 지출 칩에 없으므로 제안하지
+    않는다(저축은 유형 토글로 고른다)."""
+    if not parsing.normalize_memo(memo):
+        return None
+    categories = [c for c in db.query(Category).all() if c.is_active and not c.is_savings]
+    by_id = {c.id: c for c in categories}
+    if (category := infer_category(build_memo_index(db), tx_type, memo, by_id)) is not None:
+        return category, "history"
+    if tx_type == "expense":
+        by_name = {c.name: c for c in categories if c.kind == "expense"}
+        if (category := keyword_category(memo, by_name)) is not None:
+            return category, "keyword"
+    return None
