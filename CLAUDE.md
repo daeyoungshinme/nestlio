@@ -15,7 +15,7 @@
 - **인증**: 프론트가 `@supabase/supabase-js`로 직접 로그인해 JWT를 받고, 백엔드는 `app/dependencies.py`에서 JWKS(`PyJWKClient`)로 서명만 검증한다. 백엔드엔 로그인 엔드포인트·세션 쿠키가 없다(`Authorization: Bearer`만)
 - **예약 작업**: in-process 스케줄러가 아니라 GitHub Actions(`.github/workflows/scheduled-jobs.yml`)가 `POST /internal/jobs/{job_name}`을 호출한다(Render 무료 티어가 15분 미사용 시 슬립)
 - **외부 연동**: Gmail(알림 메일 발송만 — 구글 캘린더·시트 연동은 2026-10 제거), growlio 자산 API(`app/services/growlio_client.py` — 사용자 JWT를 그대로 전달, 별도 API 키 없음). growlio 연동은 **읽기전용이 아니다** — 저축/투자 거래 입력 시 growlio 계좌에 입출금을 쓰는 `push_transaction`이 있다(실패분은 `growlio_push_service` 아웃박스가 재전송)
-- **배포**: Render 무료 웹서비스 1개(`render.yaml`). FastAPI가 `frontend/dist`를 정적 서빙하는 단일 프로세스. 헬스 체크는 DB 왕복까지 하는 `GET /healthz`(`app/routers/health.py`, OpenAPI 밖). 디스크가 휘발성이라 부부 사진은 Supabase Storage, Google OAuth 토큰은 Postgres(`household.google_oauth_tokens`)에 저장한다
+- **배포**: `render.yaml`에 서비스 둘 — 백엔드 무료 웹서비스 `nestlio`(FastAPI, `/api`·`/media`·`/internal`·`/healthz`)와 정적 프론트 `nestlio-web`(`frontend/dist`, 잠들지 않음). 정적 사이트가 `/api/*`·`/media/*`를 백엔드로 rewrite해 같은 오리진으로 쓰고(CORS 불필요), 보안 헤더는 `app/middleware.SECURITY_HEADERS`와 같은 값을 static `headers`에 적는다(`tests/test_dev_tooling.py`가 대조). 백엔드도 여전히 `frontend/dist`를 서빙한다(전환기 롤백용 — 백엔드 URL로 접속해도 동작). 백엔드가 잠든 동안 프론트는 "서버를 깨우는 중" 배너(`utils/serverWaking.ts`)를 띄운다. 헬스 체크는 DB 왕복까지 하는 `GET /healthz`(`app/routers/health.py`, OpenAPI 밖). 디스크가 휘발성이라 부부 사진은 Supabase Storage, Google OAuth 토큰은 Postgres(`household.google_oauth_tokens`)에 저장한다
 
 ## 아키텍처 규칙
 

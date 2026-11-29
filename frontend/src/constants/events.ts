@@ -6,4 +6,6 @@ export const APP_EVENTS = {
   sessionExpired: "nestlio:session-expired",
   /** 토스트 표시 요청 (utils/toast.ts dispatch → components/Toaster.tsx listen). */
   toast: "nestlio:toast",
+  /** 잠든 백엔드를 깨우는 중 여부 (utils/serverWaking.ts dispatch → layout/ServerWakingBanner.tsx listen). */
+  serverWaking: "nestlio:server-waking",
 } as const;

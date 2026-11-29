@@ -95,3 +95,35 @@ def test_render_env_keys_are_known():
 
     frontend_example = (ROOT / "frontend" / ".env.example").read_text(encoding="utf-8")
     assert vite_keys - set(re.findall(r"^(VITE_[A-Z0-9_]*)=", frontend_example, re.M)) == set()
+
+
+def _static_site_block() -> str:
+    text = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    assert "name: nestlio-web" in text, "render.yaml에 정적 프론트(nestlio-web)가 없다"
+    return text.split("name: nestlio-web", 1)[1]
+
+
+def test_static_site_headers_match_backend_middleware():
+    """정적 프론트가 백엔드 SPA 서빙과 같은 보안 헤더·자산 캐시를 내보낸다 — 한쪽만 바꾸면 CSP가 어긋난다."""
+    from app.middleware import ASSET_CACHE_CONTROL, SECURITY_HEADERS
+
+    block = _static_site_block()
+    headers = {
+        (path, name): value.strip('"')
+        for path, name, value in re.findall(r"- path: (\S+)\s+name: (\S+)\s+value: (.+)", block)
+    }
+    assert {name: value for (path, name), value in headers.items() if path == "/*"} == SECURITY_HEADERS
+    assert headers[("/assets/*", "Cache-Control")] == ASSET_CACHE_CONTROL
+
+
+def test_static_site_proxies_api_and_media_before_spa_fallback():
+    block = _static_site_block()
+    routes = re.findall(r"- type: (\w+)\s+source: (\S+)\s+destination: (\S+)", block)
+    assert [(kind, source) for kind, source, _ in routes] == [
+        ("rewrite", "/api/*"),
+        ("rewrite", "/media/*"),
+        ("rewrite", "/*"),
+    ]
+    api_host = routes[0][2].removesuffix("/api/*")
+    assert api_host.startswith("https://") and routes[1][2] == f"{api_host}/media/*"
+    assert routes[2][2] == "/index.html"

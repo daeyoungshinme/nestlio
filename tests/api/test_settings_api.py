@@ -338,3 +338,20 @@ def test_export_household_data_downloads_json(client, seeded_db, frozen_today):
     data = json.loads(resp.content)
     assert data["app"] == "nestlio" and "google_oauth_tokens" not in data["tables"]
     assert {c["name"] for c in data["tables"]["categories"]} >= {"식비"}
+
+
+def test_list_job_status_lists_every_registered_job(client, seeded_db):
+    from datetime import datetime
+
+    from app.routers.internal_jobs import JOB_REGISTRY
+    from app.services import job_run_service
+
+    job_run_service.record_success("weekly-backup", now=datetime(2026, 8, 10, 3, 0))
+
+    resp = client.get("/api/v1/settings/jobs")
+
+    assert resp.status_code == 200
+    rows = {r["job_name"]: r for r in resp.json()}
+    assert list(rows) == list(JOB_REGISTRY)
+    assert rows["weekly-backup"]["last_succeeded_at"] == "2026-08-10T03:00:00"
+    assert rows["event-reminder-check"]["last_succeeded_at"] is None

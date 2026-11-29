@@ -10,7 +10,19 @@ vi.mock("@/api/transactions", () => ({
   restoreDeletedTransaction: (...args: unknown[]) => restoreDeletedTransaction(...args),
 }));
 const fetchHouseholdExport = vi.fn();
-vi.mock("@/api/settings", () => ({ fetchHouseholdExport: () => fetchHouseholdExport() }));
+vi.mock("@/api/settings", () => ({
+  fetchHouseholdExport: () => fetchHouseholdExport(),
+  fetchJobStatus: () =>
+    Promise.resolve([
+      {
+        job_name: "weekly-backup",
+        last_started_at: null,
+        last_succeeded_at: "2026-08-10T03:00:00",
+        last_failed_at: "2026-08-17T03:00:00",
+        last_error: "BackupStorageError",
+      },
+    ]),
+}));
 const triggerBlobDownload = vi.fn();
 vi.mock("@/utils/download", () => ({ triggerBlobDownload: (...args: unknown[]) => triggerBlobDownload(...args) }));
 vi.mock("@/utils/toast", () => ({ toast: vi.fn() }));
@@ -61,5 +73,16 @@ describe("DataSafetySection", () => {
     fireEvent.click(screen.getByRole("button", { name: "전체 데이터 내려받기" }));
 
     await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledWith(blob, expect.stringMatching(/^nestlio-backup-\d{8}\.json$/)));
+  });
+});
+
+describe("JobStatusList", () => {
+  it("작업별 마지막 성공과, 성공보다 나중의 실패를 보여 준다", async () => {
+    fetchDeletedTransactions.mockResolvedValue([]);
+    renderSection();
+
+    expect(await screen.findByText("자동 백업 (월 3시)")).toBeInTheDocument();
+    expect(screen.getByText(/성공$/)).toBeInTheDocument();
+    expect(screen.getByText(/실패$/)).toBeInTheDocument();
   });
 });

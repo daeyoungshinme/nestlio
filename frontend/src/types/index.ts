@@ -215,6 +215,8 @@ export interface DashboardBootstrapOut {
   goals: FinancialGoalOut[];
   savings_products: SavingsProductOut[];
   users: UserOut[];
+  /** 15분 예약 작업이 하루 넘게 성공하지 않음 — 홈 "자동 작업이 멈췄어요" 배너. 옛 영속 캐시엔 없다(undefined). */
+  jobs_stale?: boolean;
 }
 
 export interface MonthlyRetrospectiveOut {
@@ -1465,4 +1467,13 @@ export interface InsurancePolicyIn {
   riders?: InsuranceRiderIn[] | null;
   recurring_expense_id?: number | null;
   memo?: string | null;
+}
+
+/** 예약 작업 하나의 마지막 실행 기록(`GET /settings/jobs`) — 한 번도 돌지 않았으면 시각이 전부 null. */
+export interface JobStatusOut {
+  job_name: string;
+  last_started_at: string | null;
+  last_succeeded_at: string | null;
+  last_failed_at: string | null;
+  last_error: string | null;
 }

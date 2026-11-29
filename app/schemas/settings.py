@@ -1,6 +1,7 @@
 import json
 import re
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -159,3 +160,13 @@ class AllowanceStatusOut(BaseModel):
     remaining: Decimal
     pct: float
     status: Literal["ok", "warn", "critical"]
+
+
+class JobStatusOut(BaseModel):
+    """예약 작업 하나의 마지막 실행 기록(`GET /settings/jobs`) — 한 번도 돌지 않았으면 시각이 전부 None."""
+
+    job_name: str
+    last_started_at: datetime | None
+    last_succeeded_at: datetime | None
+    last_failed_at: datetime | None
+    last_error: str | None

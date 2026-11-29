@@ -16,6 +16,7 @@ from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.insurance_policy import InsurancePolicy
 from app.models.insurance_rider import InsuranceRider
 from app.models.invite import Invite
+from app.models.job_run import JobRun
 from app.models.loan import Loan
 from app.models.net_worth_snapshot import NetWorthSnapshot
 from app.models.notification_log import NotificationLog
@@ -50,6 +51,7 @@ __all__ = [
     "InsurancePolicy",
     "InsuranceRider",
     "Invite",
+    "JobRun",
     "Loan",
     "NetWorthSnapshot",
     "NotificationLog",

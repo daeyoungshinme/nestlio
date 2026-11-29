@@ -10,6 +10,7 @@ from app.schemas.settings import (
     AllowancesIn,
     CoachingThresholdsIn,
     InsuranceTargetsIn,
+    JobStatusOut,
     NotificationPrefsIn,
     NotifyEmailsIn,
     SettingsOut,
@@ -21,6 +22,7 @@ from app.services import (
     coaching_settings_service,
     couple_photo_service,
     insurance_target_service,
+    job_run_service,
     notification_service,
     notification_settings_service,
     settings_service,
@@ -45,6 +47,14 @@ def export_household_data(db: Session = Depends(get_db), _: User = Depends(get_c
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="nestlio-backup-{now:%Y%m%d}.json"'},
     )
+
+
+@router.get("/jobs", response_model=list[JobStatusOut])
+def list_job_status(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """예약 작업별 마지막 시작·성공·실패 시각(등록 순)."""
+    from app.routers.internal_jobs import JOB_REGISTRY  # 잡 목록의 정본 — 라우터 모듈 간 순환을 피해 지연 import
+
+    return job_run_service.list_runs(db, list(JOB_REGISTRY))
 
 
 @router.put("/notify-emails", response_model=SettingsOut)
