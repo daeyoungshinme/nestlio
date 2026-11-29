@@ -177,3 +177,104 @@ def test_add_reaction_double_tap_updates_the_winning_row(seeded_db):
 
     reaction = db.query(NotificationReaction).one()
     assert (reaction.emoji, reaction.message) == ("👏", "최고")
+
+
+# --- 배우자 지출 하루 요약(partner_daily_spending) ------------------------------------------------
+
+
+def _expense(db, recorder, category, amount, *, created_at, owner=None, **extra):
+    from decimal import Decimal
+
+    from app.models.transaction import Transaction
+
+    tx = Transaction(
+        user_id=recorder.id,
+        owner_user_id=owner,
+        category_id=category.id,
+        type="expense",
+        amount=Decimal(amount),
+        transaction_date=created_at.date(),
+        description=extra.pop("description", None),
+        created_at=created_at,
+        **extra,
+    )
+    db.add(tx)
+    db.commit()
+    return tx
+
+
+def _spouse(db):
+    import uuid
+
+    from app.models.user import User
+
+    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="지은")
+    db.add(spouse)
+    db.commit()
+    return spouse
+
+
+_DAY = datetime(2026, 10, 8, 12, 0)
+_NOW = datetime(2026, 10, 8, 20, 0)
+
+
+def test_partner_daily_spending_summarizes_each_recorder_and_marks_own_read(seeded_db):
+    from app.models.notification_read import NotificationRead
+
+    db, food, rent = seeded_db["db"], seeded_db["food"], seeded_db["rent"]
+    spouse = _spouse(db)
+    _expense(db, spouse, food, "12000", created_at=_DAY, owner=spouse.id, description="점심")
+    _expense(db, spouse, rent, "40000", created_at=_DAY, owner=None, description="장보기")
+
+    assert notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW) == 1
+
+    log = db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending").one()
+    assert log.detail == "오늘 지은님이 지출 2건, 52,000원을 기록했어요 (공통 1건)\n가장 큰 지출: 장보기 40,000원"
+    assert log.year_month == f"2026-10-08:{spouse.id.hex[:8]}"
+    readers = {r.user_id for r in db.query(NotificationRead).filter(NotificationRead.notification_log_id == log.id)}
+    assert readers == {spouse.id}  # 기록한 본인은 읽음, 배우자(user)에겐 안 읽음
+    # 재실행해도 하루 한 번
+    assert notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW) == 0
+
+
+def test_partner_daily_spending_skips_recurring_savings_other_days_and_solo_household(seeded_db):
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from app.models.recurring_expense import RecurringExpense
+    from app.models.savings_product import SavingsProduct
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    # 혼자면 알릴 상대가 없다
+    _expense(db, user, food, "1000", created_at=_DAY)
+    assert notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW) == 0
+
+    spouse = _spouse(db)
+    product = SavingsProduct(name="ETF", current_balance=Decimal("0"), monthly_saving_amount=Decimal("0"))
+    db.add(product)
+    db.flush()
+    recurring = RecurringExpense(
+        name="구독", category_id=food.id, type="expense", amount=Decimal("9900"), frequency="monthly",
+        start_date=_DAY.date(), next_due_date=_DAY.date(), created_by=spouse.id,
+    )
+    db.add(recurring)
+    db.commit()
+    _expense(db, spouse, food, "9900", created_at=_DAY, recurring_expense_id=recurring.id)  # 반복 자동 생성
+    _expense(db, spouse, food, "300000", created_at=_DAY, savings_product_id=product.id)  # 저축
+    _expense(db, spouse, food, "5000", created_at=_DAY - timedelta(days=1))  # 어제 기록
+
+    notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW)
+
+    details = [log.detail for log in db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending")]
+    assert details == ["오늘 Spouse 1님이 지출 1건, 1,000원을 기록했어요 (공통 1건)\n가장 큰 지출: 식비 1,000원"]
+
+
+def test_partner_daily_spending_respects_toggle(seeded_db):
+    from app.services import notification_settings_service
+
+    db, food = seeded_db["db"], seeded_db["food"]
+    spouse = _spouse(db)
+    _expense(db, spouse, food, "1000", created_at=_DAY)
+    notification_settings_service.set_prefs(db, {"partner_daily_spending": False}, spouse.id)
+
+    assert notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW) == 0

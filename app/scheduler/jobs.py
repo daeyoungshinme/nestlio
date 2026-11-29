@@ -7,6 +7,7 @@ from app.services import (
     event_reminder_service,
     goal_service,
     net_worth_service,
+    notification_inbox_service,
     notification_service,
     recurring_service,
 )
@@ -73,6 +74,7 @@ def daily_threshold_safety_net() -> None:
             ("챌린지 상태 재평가", lambda: goal_service.sync_challenge_statuses(db, now=now)),
             ("목표 달성 체크", lambda: notification_service.check_all_goal_milestones(db, today=today)),
             ("월말 저축 리마인더", lambda: notification_service.check_savings_pace_reminder(db, today=today)),
+            ("배우자 지출 하루 요약", lambda: notification_inbox_service.log_partner_daily_spending(db, today=today, now=now)),
         ):
             try:
                 step()

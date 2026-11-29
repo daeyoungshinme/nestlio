@@ -32,6 +32,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   goal_cheer: "목표 응원",
   savings_pace_reminder: "월말 저축 리마인더",
   partner_saving: "배우자 저축",
+  partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
   google_reauth: "Gmail 연동 만료",
   other: "알림",
@@ -40,6 +41,16 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
 
 function notificationTitle(n: NotificationOut): string {
   return NOTIF_TYPE_LABEL[n.notif_type];
+}
+
+const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+
+/** 알림에서 바로 갈 화면 — 배우자 지출 하루 요약은 그날 가계부(키 앞 10자가 날짜, notification_inbox_service). */
+function notificationLink(n: NotificationOut): { to: string; label: string } | null {
+  if (n.notif_type === "partner_daily_spending" && n.year_month && ISO_DATE_PREFIX.test(n.year_month)) {
+    return { to: `${ROUTES.transactions}?date=${n.year_month.slice(0, 10)}`, label: "그날 가계부 보기" };
+  }
+  return null;
 }
 
 export default function Header() {
@@ -136,6 +147,7 @@ export default function Header() {
               {data?.items.map((n) => {
                 const myReaction = me ? n.reactions.find((r) => r.user_id === me.id) : undefined;
                 const otherReactions = me ? n.reactions.filter((r) => r.user_id !== me.id) : n.reactions;
+                const link = notificationLink(n);
                 return (
                   <div
                     key={n.id}
@@ -163,6 +175,18 @@ export default function Header() {
                         </span>
                       )}
                     </button>
+                    {link && (
+                      <Link
+                        to={link.to}
+                        onClick={() => {
+                          if (!n.is_read) readMutation.mutate(n.id);
+                          setShowInbox(false);
+                        }}
+                        className={`mt-1 inline-flex items-center ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline`}
+                      >
+                        {link.label}
+                      </Link>
+                    )}
                     {REACTABLE_NOTIF_TYPES.has(n.notif_type) && (
                       <div className="mt-2 flex items-center flex-wrap gap-1.5">
                         {CHEER_EMOJIS.map((emoji) => (

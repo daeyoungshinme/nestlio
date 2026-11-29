@@ -257,6 +257,58 @@ def build_weekly_summary_html(
     return _shell(f"이번 주 지출 {format_won(totals['expense'])}", "주간 가계부 요약", subtitle, body)
 
 
+_PLAN_SECTION_LABELS = {"income": "수입", "fixed": "고정지출", "variable": "변동지출", "irregular": "비정기지출"}
+
+
+def retrospective_links(year_month: str, overspent: list[dict], base_url: str) -> list[tuple[str, str]]:
+    """월간 회고의 "다음 행동" 링크 (라벨, 절대 URL) — 회고 카드(프론트)와 같은 목적지: 이번 달 계획, 넘친 카테고리의
+    지난달 지출, 절감 점검. 경로는 frontend/src/constants/routes.ts(ROUTES.plan·savingsReview·ledgerCategoryLink)와 맞춘다."""
+    base = base_url.rstrip("/")
+    links = [("이번 달 계획 다듬기", f"{base}/plan")]
+    links += [
+        (f"{row['name']} 지출 보기", f"{base}/transactions?category={row['category_id']}&month={year_month}")
+        for row in overspent
+    ]
+    links.append(("절감 점검 보기", f"{base}/review"))
+    return links
+
+
+def _plan_section(plan_summary: dict | None, overspent: list[dict]) -> str:
+    """지난달 계획 대비 실적 — 섹션별 "실적 / 계획 (%)"과 예산을 넘긴 카테고리."""
+    if not plan_summary:
+        return ""
+    rows = []
+    for section, label in _PLAN_SECTION_LABELS.items():
+        row = plan_summary[section]
+        if row["planned"] <= 0 or row["actual"] is None:
+            continue
+        pct = f" ({row['pct']:.0f}%)" if row["pct"] is not None else ""
+        rows.append(f"""<tr>
+<td style="padding:4px 0; font-size:13px; color:{_TEXT};">{label}</td>
+<td align="right" style="padding:4px 0; font-size:13px; color:{_TEXT};">{format_won(row['actual'])} / {format_won(row['planned'])}{pct}</td>
+</tr>""")
+    over = "".join(
+        f'<div style="font-size:13px; color:{_DANGER}; margin-top:4px;">{_esc(row["name"])} 예산보다 '
+        f"{format_won(row['actual'] - row['budget'])} 더 썼어요</div>"
+        for row in overspent
+    )
+    if not rows and not over:
+        return ""
+    table = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(rows)}</table>'
+    return _section_title("계획 대비 실적") + table + over
+
+
+def _link_buttons(links: list[tuple[str, str]]) -> str:
+    if not links:
+        return ""
+    buttons = "".join(
+        f'<a href="{_esc(url)}" style="display:inline-block; margin:0 6px 8px 0; padding:8px 14px; border-radius:6px; '
+        f'background-color:{_PRIMARY}; color:#FFFFFF; font-size:13px; font-weight:600; text-decoration:none;">{_esc(label)}</a>'
+        for label, url in links
+    )
+    return _section_title("이번 달에 해볼 것") + f"<div>{buttons}</div>"
+
+
 def build_monthly_summary_html(
     start: date,
     end: date,
@@ -265,10 +317,15 @@ def build_monthly_summary_html(
     insights: list[Insight],
     owner_totals: list[dict] | None = None,
     streak: int = 0,
+    plan_summary: dict | None = None,
+    overspent: list[dict] | None = None,
+    links: list[tuple[str, str]] | None = None,
 ) -> str:
     body = _summary_body(totals, breakdown, owner_totals, streak)
+    body += _plan_section(plan_summary, overspent or [])
     if insights:
         body += _section_title("자산증식 코칭") + _insight_cards(insights)
+    body += _link_buttons(links or [])
     subtitle = f"{start.isoformat()} ~ {end.isoformat()}"
     return _shell(f"이번 달 지출 {format_won(totals['expense'])}", "월간 가계부 요약", subtitle, body)
 

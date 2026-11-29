@@ -165,6 +165,7 @@ def test_set_notification_prefs_overrides_and_persists(client, gmail_disconnecte
         "event_reminder": True,
         "savings_pace_reminder": False,
         "partner_saving": False,
+        "partner_daily_spending": False,
         "todo": False,
     }
     resp = client.put("/api/v1/settings/notification-prefs", json=payload)

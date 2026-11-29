@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
+from app.schemas.cashflow_plan import CashflowPlanSummaryOut, CategoryBudgetRowOut
 from app.schemas.coaching import InsightOut, SurplusAllocationOut
 from app.schemas.common import CategoryAmountOut, OwnerTotalsOut, TotalsOut, TrendRowOut
 from app.schemas.financial_goal import FinancialGoalOut
@@ -57,3 +58,7 @@ class MonthlyRetrospectiveOut(BaseModel):
     owner_totals: list[OwnerTotalsOut]
     top_categories: list[CategoryAmountOut]
     insights: list[InsightOut]
+    # 지난달 계획 대비 실적 — 계획 항목이 없던 달이면 None
+    plan_summary: CashflowPlanSummaryOut | None = None
+    # 예산을 넘긴 카테고리(넘친 금액 큰 순, 최대 2개) — 회고 카드·메일의 "이 카테고리 보기" 링크
+    overspent_categories: list[CategoryBudgetRowOut] = []

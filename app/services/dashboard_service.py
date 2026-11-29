@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.category import Category
 from app.services import (
+    cashflow_plan_service,
     coaching_engine,
     coaching_settings_service,
     goal_progress_service,
@@ -104,6 +105,7 @@ def build_retrospective(db: Session, today: date) -> dict:
     insights = coaching_engine.compute_insights(
         db, year_month, totals=snapshot["totals"], breakdown=breakdown, today=today
     )
+    plan_summary, overspent = _retrospective_plan(db, year_month, today)
     return {
         "year_month": year_month,
         "start": start,
@@ -111,7 +113,27 @@ def build_retrospective(db: Session, today: date) -> dict:
         **snapshot,
         "top_categories": breakdown[:3],
         "insights": insights,
+        "plan_summary": plan_summary,
+        "overspent_categories": overspent,
     }
+
+
+RETROSPECTIVE_OVERSPENT_LIMIT = 2
+
+
+def _retrospective_plan(db: Session, year_month: str, today: date) -> tuple[dict | None, list[dict]]:
+    """지난달 계획 대비 실적(섹션 요약)과 예산을 가장 많이 넘긴 카테고리 — 회고가 "얼마 썼다"에서 끝나지 않고
+    "계획보다 어디서 넘쳤나 → 이번 달 계획을 고치자"로 이어지게. 계획 항목이 하나도 없던 달이면 (None, [])."""
+    plan = cashflow_plan_service.plan_view(db, year_month, today)
+    summary = plan["summary"]
+    if not any(summary[section]["planned"] > 0 for section in ("income", "fixed", "variable", "irregular")):
+        return None, []
+    overspent = sorted(
+        (row for row in plan["category_budgets"] if row["budget"] > 0 and row["actual"] > row["budget"]),
+        key=lambda row: row["actual"] - row["budget"],
+        reverse=True,
+    )
+    return summary, overspent[:RETROSPECTIVE_OVERSPENT_LIMIT]
 
 
 def bootstrap(db: Session, today: date, user_id: uuid.UUID) -> dict:
