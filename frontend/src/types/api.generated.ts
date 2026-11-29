@@ -319,6 +319,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Deleted Transactions
+         * @description 최근 30일 안에 지운 거래 — 되돌리기 목록.
+         */
+        get: operations["list_deleted_transactions_api_v1_transactions_deleted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/deleted/{tx_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Deleted Transaction */
+        post: operations["restore_deleted_transaction_api_v1_transactions_deleted__tx_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{tx_id}": {
         parameters: {
             query?: never;
@@ -753,6 +790,26 @@ export interface paths {
         };
         /** Get Settings */
         get: operations["get_settings_api_v1_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Household Data
+         * @description 가구 데이터 전체(JSON) 내려받기 — 토큰·전송 큐는 빠진다(backup_service.EXCLUDED_TABLES).
+         */
+        get: operations["export_household_data_api_v1_settings_export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2765,6 +2822,37 @@ export interface components {
             investable_surplus: string;
             surplus_allocation: components["schemas"]["SurplusAllocationOut"];
         };
+        /**
+         * DeletedTransactionOut
+         * @description 되돌릴 수 있는 지운 거래(스냅샷 요약). id = 지운 거래의 id(되돌리면 같은 id로 다시 생긴다).
+         */
+        DeletedTransactionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /** Deleted By Name */
+            deleted_by_name: string | null;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "income" | "expense";
+            /** Amount */
+            amount: string;
+            /** Description */
+            description: string | null;
+            /** Category Name */
+            category_name: string | null;
+        };
         /** EventCompleteIn */
         EventCompleteIn: {
             /** Completed */
@@ -4746,6 +4834,12 @@ export interface components {
              */
             updated_at: string;
         };
+        /** TransactionRestoreOut */
+        TransactionRestoreOut: {
+            transaction: components["schemas"]["TransactionOut"];
+            /** Warnings */
+            warnings: string[];
+        };
         /** TransactionUpdateIn */
         TransactionUpdateIn: {
             /** Amount */
@@ -5566,6 +5660,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkDeleteResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deleted_transactions_api_v1_transactions_deleted_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedTransactionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_deleted_transaction_api_v1_transactions_deleted__tx_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionRestoreOut"];
                 };
             };
             /** @description Validation Error */
@@ -6680,6 +6838,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_household_data_api_v1_settings_export_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

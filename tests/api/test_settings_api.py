@@ -266,7 +266,7 @@ def _storage_ok(method):
 def test_upload_then_delete_couple_photo(client, monkeypatch, gmail_disconnected):
     _configure_photo_storage(monkeypatch)
 
-    with patch("app.services.couple_photo_service.httpx.put", return_value=_storage_ok("PUT")) as put:
+    with patch("app.services.storage_client.httpx.put", return_value=_storage_ok("PUT")) as put:
         resp = client.post(
             "/api/v1/settings/couple-photo", files={"file": ("us.jpg", b"jpeg-bytes", "image/jpeg")}
         )
@@ -274,7 +274,7 @@ def test_upload_then_delete_couple_photo(client, monkeypatch, gmail_disconnected
     assert resp.json()["couple_photo_url"].startswith("/media/couple-photo?v=")
     assert put.call_args.kwargs["content"] == b"jpeg-bytes"
 
-    with patch("app.services.couple_photo_service.httpx.request", return_value=_storage_ok("DELETE")):
+    with patch("app.services.storage_client.httpx.request", return_value=_storage_ok("DELETE")):
         resp = client.delete("/api/v1/settings/couple-photo")
     assert resp.status_code == 200
     assert resp.json()["couple_photo_url"] is None
@@ -286,7 +286,7 @@ def test_upload_couple_photo_over_limit_is_rejected_before_storage(client, monke
 
     _configure_photo_storage(monkeypatch)
     monkeypatch.setattr(settings, "max_upload_size_mb", 0.001)  # ≈ 1KB
-    with patch("app.services.couple_photo_service.httpx.put") as put:
+    with patch("app.services.storage_client.httpx.put") as put:
         resp = client.post(
             "/api/v1/settings/couple-photo", files={"file": ("big.jpg", b"x" * 5000, "image/jpeg")}
         )
@@ -296,7 +296,7 @@ def test_upload_couple_photo_over_limit_is_rejected_before_storage(client, monke
 
 def test_upload_couple_photo_rejects_non_image(client, monkeypatch, gmail_disconnected):
     _configure_photo_storage(monkeypatch)
-    with patch("app.services.couple_photo_service.httpx.put") as put:
+    with patch("app.services.storage_client.httpx.put") as put:
         resp = client.post("/api/v1/settings/couple-photo", files={"file": ("a.txt", b"hello", "text/plain")})
     assert resp.status_code == 400
     put.assert_not_called()
@@ -325,3 +325,16 @@ def test_allowances_get_put_round_trip_and_validation(client, seeded_db):
     stranger = "00000000-0000-0000-0000-000000000001"
     assert client.put("/api/v1/settings/allowances", json={"items": [{"user_id": stranger, "amount": "1"}]}).status_code == 400
     assert client.put("/api/v1/settings/allowances", json={"items": [{"user_id": str(user.id), "amount": "-1"}]}).status_code == 422
+
+
+def test_export_household_data_downloads_json(client, seeded_db, frozen_today):
+    import json
+
+    resp = client.get("/api/v1/settings/export")
+
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/json")
+    assert resp.headers["content-disposition"] == 'attachment; filename="nestlio-backup-20260715.json"'
+    data = json.loads(resp.content)
+    assert data["app"] == "nestlio" and "google_oauth_tokens" not in data["tables"]
+    assert {c["name"] for c in data["tables"]["categories"]} >= {"식비"}

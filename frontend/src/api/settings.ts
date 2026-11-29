@@ -1,4 +1,5 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
+import { api, apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
+import { withJsonErrorBody } from "@/api/transactions";
 import type {
   AllowanceOut,
   AllowancesIn,
@@ -41,3 +42,12 @@ export const deleteCouplePhoto = () => apiDelete<SettingsOut>("/settings/couple-
 export const testWeeklyEmail = () => apiPost<TestEmailResultOut>("/settings/test-weekly-email");
 
 export const testMonthlyEmail = () => apiPost<TestEmailResultOut>("/settings/test-monthly-email");
+
+/** 가구 데이터 전체(JSON) — 토큰·전송 큐는 서버가 뺀다. */
+export const fetchHouseholdExport = () =>
+  api
+    .get<Blob>("/settings/export", { responseType: "blob" })
+    .then((r) => r.data)
+    .catch(async (err: unknown) => {
+      throw await withJsonErrorBody(err);
+    });

@@ -10,6 +10,7 @@ from app.scheduler.jobs import (
     event_reminder_check,
     monthly_net_worth_snapshot,
     monthly_summary_email,
+    weekly_backup,
     weekly_summary_email,
 )
 from app.schemas.internal import JobRunOut
@@ -23,6 +24,7 @@ JOB_REGISTRY = {
     "daily-threshold-safety-net": daily_threshold_safety_net,
     "monthly-net-worth-snapshot": monthly_net_worth_snapshot,
     "event-reminder-check": event_reminder_check,
+    "weekly-backup": weekly_backup,
 }
 
 

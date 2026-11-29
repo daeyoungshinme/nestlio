@@ -6,7 +6,11 @@ import TransactionForm from "@/components/transactions/TransactionForm";
 import type { TransactionFormValues } from "@/components/transactions/TransactionForm";
 import { deleteTransaction, updateTransaction } from "@/api/transactions";
 import { useConfirmDelete } from "@/hooks/useConfirmDelete";
-import { useCreateTransaction, useInvalidateTransactionRelated } from "@/hooks/useInvalidateTransactionRelated";
+import {
+  useCreateTransaction,
+  useInvalidateTransactionRelated,
+  useRestoreDeletedTransaction,
+} from "@/hooks/useInvalidateTransactionRelated";
 import { toast } from "@/utils/toast";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
@@ -59,14 +63,15 @@ export function useTransactionActions({
     },
   });
 
+  const restore = useRestoreDeletedTransaction();
   const { openDelete, deleteNow, modal: deleteModal } = useConfirmDelete<TransactionOut>({
     remove: deleteTransaction,
-    message: () => "이 내역을 삭제할까요? 되돌릴 수 없습니다.",
+    message: () => "이 내역을 삭제할까요? 30일 안에는 설정 › 데이터 지키기에서 되돌릴 수 있어요.",
     onDeleted: (deletedId) => {
       invalidateAll();
       // 수정 폼에서 지운 거래면 그 폼을 닫는다. 추가 직후 "취소"(deleteNow)는 그 사이 새로 연 폼을 건드리지 않는다.
       setFormTarget((current) => (current !== null && current !== "new" && current.id === deletedId ? null : current));
-      toast("내역을 삭제했습니다.", "success");
+      toast("내역을 삭제했습니다.", "success", { label: "되돌리기", onClick: () => restore.mutate(deletedId) });
     },
   });
 

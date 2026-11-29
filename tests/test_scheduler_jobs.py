@@ -39,6 +39,41 @@ def test_daily_due_date_check_posts_due_recurring_without_google(seeded_db, monk
     assert [(t.description, t.transaction_date) for t in posted] == [("월세", date(2026, 7, 5))]
 
 
+def test_daily_due_date_check_purges_expired_deleted_snapshots(seeded_db, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from app.models.deleted_transaction import DeletedTransaction
+    from app.services import transaction_service
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    now = datetime(2026, 9, 1, 7, 0)
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 7, 1)
+    )
+    transaction_service.delete_transaction(db, tx.id)
+    db.get(DeletedTransaction, tx.id).deleted_at = now - timedelta(days=31)
+    db.commit()
+    monkeypatch.setattr(jobs, "now_kst", lambda: now)
+    monkeypatch.setattr(jobs, "today_kst", lambda: now.date())
+
+    jobs.daily_due_date_check()
+    jobs.daily_due_date_check()
+
+    db.expire_all()
+    assert db.query(DeletedTransaction).count() == 0
+
+
+def test_weekly_backup_uploads_with_job_clock(seeded_db, monkeypatch):
+    from datetime import datetime
+    from unittest.mock import patch
+
+    now = datetime(2026, 8, 10, 3, 0)
+    monkeypatch.setattr(jobs, "now_kst", lambda: now)
+    with patch.object(jobs.backup_service, "upload_weekly_backup", return_value="backups/2026-08-10.json.gz") as upload:
+        jobs.weekly_backup()
+    assert upload.call_args.kwargs == {"now": now}
+
+
 def test_safety_net_rolls_back_failed_step_and_runs_the_rest(seeded_db, monkeypatch):
     ran: list[str] = []
 

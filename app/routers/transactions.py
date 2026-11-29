@@ -14,10 +14,12 @@ from app.schemas.transaction import (
     BulkDeleteIn,
     BulkDeleteResultOut,
     CategorySuggestionOut,
+    DeletedTransactionOut,
     ImportResultOut,
     TransactionCreateIn,
     TransactionListOut,
     TransactionOut,
+    TransactionRestoreOut,
     TransactionUpdateIn,
 )
 from app.services import (
@@ -28,7 +30,7 @@ from app.services import (
     transaction_report_service,
     transaction_service,
 )
-from app.utils.dates import today_kst
+from app.utils.dates import now_kst, today_kst
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 # 검색어는 거래 내역·카테고리명 LIKE 검색에만 쓴다 — 무제한이면 긴 문자열이 그대로 쿼리에 실린다.
@@ -173,6 +175,29 @@ def bulk_delete_transactions(
         db, payload.ids, bearer_token=bearer_token, caller_id=current_user.id
     )
     return {"deleted": deleted, "failed": failed}
+
+
+@router.get("/deleted", response_model=list[DeletedTransactionOut])
+def list_deleted_transactions(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """최근 30일 안에 지운 거래 — 되돌리기 목록."""
+    return [transaction_service.deleted_out(row) for row in transaction_service.list_deleted(db, now=now_kst())]
+
+
+@router.post("/deleted/{tx_id}/restore", response_model=TransactionRestoreOut)
+def restore_deleted_transaction(
+    tx_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    bearer_token: str = Depends(get_bearer_token),
+):
+    result = transaction_service.restore_deleted(db, tx_id, bearer_token=bearer_token, caller_id=current_user.id)
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="되돌릴 수 있는 삭제 내역이 없습니다.")
+    tx, warnings = result
+    if tx.growlio_sync_failed:
+        response.headers["X-Growlio-Sync-Warning"] = "1"
+    return {"transaction": tx, "warnings": warnings}
 
 
 @router.put("/{tx_id}", response_model=TransactionOut)

@@ -132,3 +132,22 @@ class BulkDeleteIn(BaseModel):
 class BulkDeleteResultOut(BaseModel):
     deleted: int
     failed: list[int]
+
+
+class DeletedTransactionOut(BaseModel):
+    """되돌릴 수 있는 지운 거래(스냅샷 요약). id = 지운 거래의 id(되돌리면 같은 id로 다시 생긴다)."""
+
+    id: int
+    deleted_at: datetime
+    deleted_by_name: str | None
+    transaction_date: date
+    type: Literal["income", "expense"]
+    amount: Decimal
+    description: str | None
+    category_name: str | None
+
+
+class TransactionRestoreOut(BaseModel):
+    transaction: TransactionOut
+    # 없어졌거나 비활성이라 비우고 되돌린 참조(계좌·저축상품·결제카드) 안내
+    warnings: list[str]

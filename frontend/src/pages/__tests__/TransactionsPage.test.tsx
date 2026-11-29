@@ -19,6 +19,7 @@ vi.mock("@/api/transactions", () => ({
   createTransaction: vi.fn(),
   updateTransaction: vi.fn(),
   deleteTransaction: vi.fn(),
+  restoreDeletedTransaction: vi.fn(),
 }));
 const fetchEvents = vi.fn();
 vi.mock("@/api/events", () => ({
