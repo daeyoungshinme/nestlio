@@ -316,6 +316,56 @@ def update_goal(
     return goal
 
 
+ARCHIVABLE_KINDS = ("goal", "challenge")
+
+
+class GoalNotArchivableError(ConflictError):
+    pass
+
+
+def record_achievement(goal: FinancialGoal, current_amount: Decimal, today: date) -> bool:
+    """진행금액이 목표금액에 처음 닿았으면 achieved_on을 채운다(커밋은 호출자). 이미 채웠거나 보관했거나 목표금액이
+    없으면 그대로. 진행금액이 다시 내려가도 지우지 않는다 — 언제 이뤘는지는 기록이다. 바뀌었으면 True."""
+    if goal.achieved_on is not None or goal.archived_at is not None or not goal.required_amount:
+        return False
+    if current_amount < goal.required_amount:
+        return False
+    goal.achieved_on = today
+    return True
+
+
+def archive_goal(db: Session, goal_id: int, *, release_funding: bool, now: datetime) -> FinancialGoal | None:
+    """목표 보관(장기 목표·챌린지만 — 순자산·통합 목표는 가구에 하나뿐인 기준 목표라 보관하지 않는다, 409).
+    `release_funding`이면 자금원 연결을 풀어 그 상품을 다음 목표에 연결할 수 있게 하고, 진행금액은 지금 값으로
+    얼린다(manual_current_amount — goal_progress_service.current_amount_from_breakdown이 보관+미연동이면 이 값을 쓴다).
+    이미 보관된 목표는 그대로 돌려준다(멱등). 없으면 None."""
+    goal = db.get(FinancialGoal, goal_id)
+    if goal is None:
+        return None
+    if goal.kind not in ARCHIVABLE_KINDS:
+        raise GoalNotArchivableError("순자산·통합 목표는 보관할 수 없어요. 목표 금액을 올려 이어가 보세요.")
+    if goal.archived_at is not None:
+        return goal
+    if release_funding and goal.funding_sources:
+        goal.manual_current_amount = goal_progress_service.compute_current_amount(db, goal)
+        goal.funding_sources.clear()
+    goal.archived_at = now
+    db.commit()
+    db.refresh(goal)
+    return goal
+
+
+def unarchive_goal(db: Session, goal_id: int) -> FinancialGoal | None:
+    """보관 해제 — 풀어 둔 자금원 연결은 되살리지 않는다(그 사이 다른 목표에 연결했을 수 있다). 없으면 None."""
+    goal = db.get(FinancialGoal, goal_id)
+    if goal is None:
+        return None
+    goal.archived_at = None
+    db.commit()
+    db.refresh(goal)
+    return goal
+
+
 def delete_goal(db: Session, goal_id: int) -> bool:
     """대상 목표가 있으면 삭제하고 True, 없으면 False (라우터가 404로 변환)."""
     goal = db.get(FinancialGoal, goal_id)

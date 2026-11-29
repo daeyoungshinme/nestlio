@@ -126,6 +126,10 @@ class FinancialGoalOut(BaseModel):
     effective_status: Literal["active", "succeeded", "expired"] | None = None
     created_by_id: uuid.UUID | None = None
     completed_at: datetime | None = None
+    # 진행금액이 목표금액에 처음 닿은 날(모든 kind) — 한 번 채우면 유지된다.
+    achieved_on: date | None = None
+    # 보관 시각(goal/challenge만) — 보관된 목표는 홈·저축 페이스·목록 기본 보기에서 빠진다.
+    archived_at: datetime | None = None
     # kind="goal"이면서 미연동(funding_sources 없음)일 때 월별 계획을 쓰면 채워진다.
     monthly_targets: list[GoalMonthlyTargetOut] = []
     # kind="combined"(부부 통합 목표)만: 구성과, 현재금액에서 뺀 겹침(growlio 투자자산에 이미 잡힌 구성 목표 자금원).
@@ -244,3 +248,9 @@ class GrowlioGoalInsightOut(BaseModel):
     # 연동 계좌의 실제 XIRR로 월 복리를 적용한 예상 도달 달 — 목표에 직접 넣은 기대수익률(eta_with_return_year_month) 대신.
     eta_with_actual_return_year_month: str | None = None
     direct_deposits: list[GrowlioDirectDepositOut] = []
+
+
+class GoalArchiveIn(BaseModel):
+    # True면 연동한 저축상품·계좌·대출 연결을 푼다 — 그 상품을 다음 목표에 연결할 수 있게(상품 하나는 목표 하나에만).
+    # 진행금액은 보관 시점 값으로 얼린다.
+    release_funding: bool = True

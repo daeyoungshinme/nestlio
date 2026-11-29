@@ -4,6 +4,7 @@ import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import CombinedMembersCard from "@/components/financialPlan/goalDetail/CombinedMembersCard";
+import GoalAchievedBanner from "@/components/financialPlan/goalDetail/GoalAchievedBanner";
 import GoalCheerCard from "@/components/financialPlan/goalDetail/GoalCheerCard";
 import GoalFundingSourcesCard from "@/components/financialPlan/goalDetail/GoalFundingSourcesCard";
 import GoalMonthlyHistoryCard from "@/components/financialPlan/goalDetail/GoalMonthlyHistoryCard";
@@ -57,6 +58,7 @@ function GoalDetail({ goal }: { goal: FinancialGoalOut }) {
         <ArrowLeft size={16} aria-hidden="true" />
         목표 목록
       </Link>
+      <GoalAchievedBanner goal={goal} />
       <GoalSummaryCard goal={goal} />
       {!isChallenge && <GoalScenarioCard goal={goal} />}
       {!isChallenge && GROWLIO_APP_URL && <GrowlioInsightCard goalId={goal.id} />}

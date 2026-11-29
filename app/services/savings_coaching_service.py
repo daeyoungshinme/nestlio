@@ -92,7 +92,11 @@ def goals_monthly_total(db: Session, goals: list[FinancialGoal]) -> Decimal:
     0(상품 계획이 원본이라 목표에 남은 옛 monthly_saving_amount를 다시 세지 않는다), 미연동 목표만 직접 입력값.
     챌린지는 저축 페이스 대상이 아니고, 이미 목표금액에 닿은 목표도 뺀다 — 다 모은 목표의 월 저축액이 계속
     "이번 달 저축 목표"에 더해져 매달 미달로 보였다."""
-    planned = {g.id: goal_progress_service.planned_monthly_for_goal(g, {}) for g in goals if g.kind == "goal"}
+    planned = {
+        g.id: goal_progress_service.planned_monthly_for_goal(g, {})
+        for g in goals
+        if g.kind == "goal" and g.achieved_on is None and g.archived_at is None
+    }
     candidates = [g for g in goals if planned.get(g.id, Decimal("0")) > 0]
     if not candidates:
         return Decimal("0")

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Target, Trophy } from "lucide-react";
+import { Archive, Plus, Target, Trophy } from "lucide-react";
 import Button from "@/components/common/Button";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import CollapsibleHint from "@/components/common/CollapsibleHint";
@@ -15,6 +15,7 @@ import { EMPTY_GOAL_DRAFT, draftFromGoal, toPayload, type Draft } from "@/compon
 import { createGoal, deleteGoal, refreshGrowlioGoalSnapshot, updateGoal } from "@/api/goals";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { planViewLink } from "@/constants/routes";
+import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { useAccounts, useGoals, useLoans, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { celebrateIfCrossed } from "@/utils/goalMilestone";
@@ -38,6 +39,8 @@ export default function GoalsTab() {
   const [formTarget, setFormTarget] = useState<"new-goal" | FinancialGoalOut | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [sortOption, setSortOption] = useState<GoalSortLabel>("우선순위순");
+  // 목표 상세의 "다음 목표 만들기"(?new=goal)는 새 목표 폼을 바로 연다.
+  useConsumeSearchParam("new", () => setFormTarget("new-goal"));
 
   const goalsQuery = useGoals();
   const { data: savingsProducts } = useSavingsProducts();
@@ -78,10 +81,15 @@ export default function GoalsTab() {
       {(data) => {
         const isSaving = createMutation.isPending || updateMutation.isPending;
         const priorityOrderedGoals = data.slice().sort((a, b) => a.priority - b.priority);
-        // 달성한 목표는 활성 목록에서 분리해 아래 접이식으로 옮긴다 — 완료된 항목이 계속 쌓여
-        // 목록을 채우는 것을 막기 위함(백엔드에 별도 archive 필드는 없음, 순수 프론트 판정).
-        const activeGoalsByPriority = priorityOrderedGoals.filter((g) => !isGoalAchieved(g));
-        const achievedGoals = priorityOrderedGoals.filter((g) => isGoalAchieved(g));
+        // 보관한 목표(archived_at)는 맨 아래 "보관함"으로, 달성했지만 아직 보관하지 않은 목표는 "달성한 목표"로
+        // 분리한다 — 완료된 항목이 계속 쌓여 목록을 채우는 것을 막기 위함. 달성 판정은 저장된 달성일(achieved_on)
+        // 또는 지금 진행률(isGoalAchieved — 아직 20:00 안전망이 달성일을 안 남긴 경우).
+        const archivedGoals = priorityOrderedGoals.filter((g) => g.archived_at != null);
+        const unarchived = priorityOrderedGoals.filter((g) => g.archived_at == null);
+        const isAchieved = (g: FinancialGoalOut) =>
+          (g.achieved_on != null && (g.kind === "goal" || g.kind === "challenge")) || isGoalAchieved(g);
+        const activeGoalsByPriority = unarchived.filter((g) => !isAchieved(g));
+        const achievedGoals = unarchived.filter(isAchieved);
         const activeGoals = pinHouseholdGoalsFirst(sortGoals(activeGoalsByPriority, sortOption));
 
         const handleSubmit = (draft: Draft) => {
@@ -171,6 +179,21 @@ export default function GoalsTab() {
                     defaultOpen={false}
                   >
                     {achievedGoals.map(renderGoalCard)}
+                  </CollapsibleGroup>
+                )}
+
+                {archivedGoals.length > 0 && (
+                  <CollapsibleGroup
+                    header={
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-500 dark:text-gray-400">
+                        <Archive size={14} aria-hidden="true" />
+                        보관함
+                      </span>
+                    }
+                    amount={`${archivedGoals.length}개`}
+                    defaultOpen={false}
+                  >
+                    {archivedGoals.map(renderGoalCard)}
                   </CollapsibleGroup>
                 )}
               </div>

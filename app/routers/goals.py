@@ -10,6 +10,7 @@ from app.schemas.financial_goal import (
     FinancialGoalCreateIn,
     FinancialGoalOut,
     FinancialGoalUpdateIn,
+    GoalArchiveIn,
     GoalCheerIn,
     GoalCheerOut,
     GoalMonthlyTargetAchievedIn,
@@ -134,6 +135,29 @@ def update_monthly_target(
     today = today_kst()
     notification_service.celebrate_goal_milestone_best_effort(db, goal.id, today)
     return goal_progress_service.to_out(db, goal, today)
+
+
+@router.post("/{goal_id}/archive", response_model=FinancialGoalOut)
+def archive_goal(
+    goal_id: int,
+    payload: GoalArchiveIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """다 이룬(또는 접은) 목표 보관 — 홈·저축 페이스·목록 기본 보기에서 빠진다. 순자산·통합 목표는 409."""
+    now = now_kst()
+    goal = goal_service.archive_goal(db, goal_id, release_funding=payload.release_funding, now=now)
+    if goal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="목표를 찾을 수 없습니다.")
+    return goal_progress_service.to_out(db, goal, now.date())
+
+
+@router.post("/{goal_id}/unarchive", response_model=FinancialGoalOut)
+def unarchive_goal(goal_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    goal = goal_service.unarchive_goal(db, goal_id)
+    if goal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="목표를 찾을 수 없습니다.")
+    return goal_progress_service.to_out(db, goal, today_kst())
 
 
 @router.delete("/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)

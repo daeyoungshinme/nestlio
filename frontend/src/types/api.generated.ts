@@ -1098,6 +1098,43 @@ export interface paths {
         patch: operations["update_monthly_target_api_v1_financial_goals__goal_id__monthly_targets__year_month__patch"];
         trace?: never;
     };
+    "/api/v1/financial-goals/{goal_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Goal
+         * @description 다 이룬(또는 접은) 목표 보관 — 홈·저축 페이스·목록 기본 보기에서 빠진다. 순자산·통합 목표는 409.
+         */
+        post: operations["archive_goal_api_v1_financial_goals__goal_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/financial-goals/{goal_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Goal */
+        post: operations["unarchive_goal_api_v1_financial_goals__goal_id__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/financial-goals/{goal_id}/cheer": {
         parameters: {
             query?: never;
@@ -2966,6 +3003,10 @@ export interface components {
             created_by_id?: string | null;
             /** Completed At */
             completed_at?: string | null;
+            /** Achieved On */
+            achieved_on?: string | null;
+            /** Archived At */
+            archived_at?: string | null;
             /**
              * Monthly Targets
              * @default []
@@ -3046,6 +3087,14 @@ export interface components {
             name: string;
             /** Amount */
             amount: string;
+        };
+        /** GoalArchiveIn */
+        GoalArchiveIn: {
+            /**
+             * Release Funding
+             * @default true
+             */
+            release_funding: boolean;
         };
         /** GoalCheerIn */
         GoalCheerIn: {
@@ -7400,6 +7449,76 @@ export interface operations {
                 "application/json": components["schemas"]["GoalMonthlyTargetAchievedIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialGoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_goal_api_v1_financial_goals__goal_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalArchiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialGoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_goal_api_v1_financial_goals__goal_id__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

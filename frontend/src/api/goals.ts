@@ -3,6 +3,7 @@ import type {
   FinancialGoalCreateIn,
   FinancialGoalOut,
   FinancialGoalUpdateIn,
+  GoalArchiveIn,
   GoalCheerIn,
   GoalCheerOut,
   GrowlioGoalInsightOut,
@@ -25,6 +26,12 @@ export const updateGoal = (id: number, payload: FinancialGoalUpdateIn) =>
   apiPut<FinancialGoalOut>(`/financial-goals/${id}`, payload);
 
 export const deleteGoal = (id: number) => apiDelete(`/financial-goals/${id}`);
+
+/** 목표 보관 — release_funding(기본 true)이면 연결한 상품을 풀어 다음 목표에 쓸 수 있게 한다. 순자산·통합 목표는 409. */
+export const archiveGoal = (id: number, payload: GoalArchiveIn = {}) =>
+  apiPost<FinancialGoalOut>(`/financial-goals/${id}/archive`, payload);
+
+export const unarchiveGoal = (id: number) => apiPost<FinancialGoalOut>(`/financial-goals/${id}/unarchive`, {});
 
 export const updateGoalMonthlyTarget = (goalId: number, yearMonth: string, achievedAmount: string) =>
   apiPatch<FinancialGoalOut>(`/financial-goals/${goalId}/monthly-targets/${yearMonth}`, {

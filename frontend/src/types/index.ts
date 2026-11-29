@@ -811,6 +811,10 @@ export interface FinancialGoalOut {
   effective_status: "active" | "succeeded" | "expired" | null;
   created_by_id: string | null;
   completed_at: string | null;
+  /** 진행금액이 목표금액에 처음 닿은 날(YYYY-MM-DD) — 한 번 채우면 유지된다. */
+  achieved_on: string | null;
+  /** 보관 시각(goal/challenge만) — 보관된 목표는 목록 기본 보기·홈에서 빠진다. */
+  archived_at: string | null;
   // kind==="goal"이면서 미연동(funding_sources 없음)일 때 월별 계획을 쓰면 채워진다.
   monthly_targets: GoalMonthlyTargetOut[];
   // kind==="combined"만: 구성과, 현재금액에서 뺀 겹침(growlio 투자자산에 이미 잡힌 구성 목표 자금원).
@@ -842,6 +846,10 @@ export interface FinancialGoalCreateIn {
 }
 
 export type FinancialGoalUpdateIn = Omit<FinancialGoalCreateIn, "kind">;
+
+export interface GoalArchiveIn {
+  release_funding?: boolean;
+}
 
 export interface GoalCheerIn {
   emoji: string;
