@@ -1,11 +1,13 @@
 import json
 import re
+import uuid
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.config import threshold_order_errors
-from app.schemas.common import KrwBalance
+from app.schemas.common import KrwAmount, KrwBalance
 
 MAX_NOTIFY_RECIPIENTS = 5
 # 이메일 주소 최대 길이(RFC 5321). 목록은 JSON으로 user_settings.value(String(500))에 저장되므로 그 길이도 본다.
@@ -128,3 +130,32 @@ class NotifyEmailsIn(BaseModel):
 class TestEmailResultOut(BaseModel):
     sent: bool
     message: str
+
+
+class AllowanceOut(BaseModel):
+    """사람별 월 용돈액(0 = 용돈 예산 안 씀). allowance_service 참고."""
+
+    user_id: uuid.UUID
+    display_name: str
+    amount: Decimal
+
+
+class AllowanceItemIn(BaseModel):
+    user_id: uuid.UUID
+    amount: KrwAmount
+
+
+class AllowancesIn(BaseModel):
+    items: list[AllowanceItemIn] = Field(max_length=2)
+
+
+class AllowanceStatusOut(BaseModel):
+    """그 달 용돈 대비 실적 — 쓴 돈은 그 사람이 쓴(owner) 변동·비정기 지출(공통·고정비·저축 제외)."""
+
+    user_id: uuid.UUID
+    display_name: str
+    allowance: Decimal
+    spent: Decimal
+    remaining: Decimal
+    pct: float
+    status: Literal["ok", "warn", "critical"]

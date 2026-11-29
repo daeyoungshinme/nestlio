@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.errors import ConflictError, PartialFailureError
 from app.services import (
+    allowance_service,
     budget_service,
     coaching_settings_service,
     dashboard_service,
@@ -347,6 +348,29 @@ def check_savings_pace_reminder(db: Session, today: date | None = None) -> bool:
     return True
 
 
+ALLOWANCE_ALERT_NOTIF_TYPE = "allowance_alert"
+
+
+def check_allowance_alert(db: Session, owner_user_id, year_month: str) -> bool:
+    """그 사람의 그 달 용돈이 경고/위험 기준을 넘었으면 알림함에 한 번 남긴다(단계마다 월 1회, 메일 없음 — 용돈은
+    개인 몫이라 메일까지 보낼 일이 아니다). 켜고 끄기는 예산 경보(`threshold_alert`) 토글을 같이 쓴다."""
+    if owner_user_id is None or not notification_settings_service.is_enabled(db, "threshold_alert"):
+        return False
+    row = next((r for r in allowance_service.month_status(db, year_month) if r["user_id"] == owner_user_id), None)
+    if row is None or row["status"] not in ("warn", "critical"):
+        return False
+    # String(20) 안: "YYYY-MM:w:<id 앞 8자>"
+    period_key = f"{year_month}:{row['status'][0]}:{owner_user_id.hex[:8]}"
+    if notification_log_service.already_sent(db, ALLOWANCE_ALERT_NOTIF_TYPE, period_key):
+        return False
+    detail = (
+        f"{row['display_name']}님 {int(year_month[5:])}월 용돈 {row['pct']:.0f}% 사용 "
+        f"({row['spent']:,.0f}원 / {row['allowance']:,.0f}원)"
+    )
+    notification_log_service.log_sent(db, ALLOWANCE_ALERT_NOTIF_TYPE, period_key, related_type="user", detail=detail)
+    return True
+
+
 def alert_budget_after_transaction_save(db: Session, tx, background_tasks: BackgroundTasks | None = None) -> None:
     """지출 거래 저장 직후 그 카테고리 예산 임계치 알림 — 실패해도 거래는 이미 저장됐으니 로그만 남긴다
     (check_and_alert_budget_threshold가 실패 시 롤백까지 하므로 호출자는 같은 세션으로 응답을 만들 수 있다).
@@ -359,6 +383,11 @@ def alert_budget_after_transaction_save(db: Session, tx, background_tasks: Backg
         )
     except Exception:
         logger.exception("예산 초과 알림 발송 실패 (거래는 정상 저장됨)")
+    try:
+        check_allowance_alert(db, tx.owner_user_id, year_month_str(tx.transaction_date))
+    except Exception:
+        db.rollback()  # 같은 세션으로 응답을 직렬화하므로 오염된 세션을 남기지 않는다
+        logger.exception("용돈 알림 기록 실패 (거래는 정상 저장됨)")
 
 
 def celebrate_goal_milestone_best_effort(db: Session, goal_id: int, today: date | None = None) -> None:

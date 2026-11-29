@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import CoachingInsights from "@/components/home/CoachingInsights";
 import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
 import HomeGoalHero from "@/components/home/HomeGoalHero";
+import AllowanceCard from "@/components/home/AllowanceCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthlyRetrospectiveCard from "@/components/dashboard/MonthlyRetrospectiveCard";
 import TodayScheduleCard from "@/components/dashboard/TodayScheduleCard";
@@ -168,6 +169,8 @@ export default function DashboardPage() {
           />
         }
       />
+
+      <AllowanceCard meId={me?.id} />
 
       <CoachingInsights insights={data.insights} ownerOverspend={data.owner_overspend_highlights} />
 

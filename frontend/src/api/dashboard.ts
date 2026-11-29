@@ -1,8 +1,11 @@
 import { apiGet } from "@/api/client";
-import type { DashboardOut, MonthlyRetrospectiveOut } from "@/types";
+import type { AllowanceStatusOut, DashboardOut, MonthlyRetrospectiveOut } from "@/types";
 
 export const fetchDashboard = (yearMonth: string) =>
   apiGet<DashboardOut>("/dashboard", { params: { year_month: yearMonth } });
+
+export const fetchAllowanceStatus = (yearMonth: string) =>
+  apiGet<AllowanceStatusOut[]>("/dashboard/allowance-status", { params: { year_month: yearMonth } });
 
 export const fetchMonthlyRetrospective = () =>
   apiGet<MonthlyRetrospectiveOut>("/dashboard/monthly-retrospective");

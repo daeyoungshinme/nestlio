@@ -524,6 +524,33 @@ export interface CoachingThresholdsOut {
 
 export type CoachingThresholdsIn = CoachingThresholdsOut;
 
+/** 사람별 월 용돈액(0 = 용돈 예산 안 씀). */
+export interface AllowanceOut {
+  user_id: string;
+  display_name: string;
+  amount: string;
+}
+
+export interface AllowanceItemIn {
+  user_id: string;
+  amount: string;
+}
+
+export interface AllowancesIn {
+  items: AllowanceItemIn[];
+}
+
+/** 그 달 용돈 대비 실적 — 쓴 돈은 그 사람이 쓴 변동·비정기 지출(공통·고정비·저축 제외). */
+export interface AllowanceStatusOut {
+  user_id: string;
+  display_name: string;
+  allowance: string;
+  spent: string;
+  remaining: string;
+  pct: number;
+  status: "ok" | "warn" | "critical";
+}
+
 export interface NotificationPrefsOut {
   email_weekly: boolean;
   email_monthly: boolean;
@@ -688,6 +715,7 @@ export type NotifType =
   | "goal_cheer"
   | "savings_pace_reminder"
   | "partner_saving"
+  | "allowance_alert"
   | "partner_daily_spending"
   | "todo"
   | "google_reauth"

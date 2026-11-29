@@ -32,6 +32,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   goal_cheer: "목표 응원",
   savings_pace_reminder: "월말 저축 리마인더",
   partner_saving: "배우자 저축",
+  allowance_alert: "용돈 사용",
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
   google_reauth: "Gmail 연동 만료",
