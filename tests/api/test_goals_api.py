@@ -611,3 +611,21 @@ def test_refresh_growlio_snapshot_maps_growlio_errors(client):
         assert client.post("/api/v1/financial-goals/growlio-snapshot/refresh").status_code == 501
     with patch(_SNAPSHOT_FETCH, side_effect=growlio_client.GrowlioRequestError("down", upstream_status=503)):
         assert client.post("/api/v1/financial-goals/growlio-snapshot/refresh").status_code == 502
+
+
+def test_archive_and_unarchive_goal_http(client, seeded_db):
+    from app.services import goal_service
+
+    db = seeded_db["db"]
+    goal = goal_service.create_goal(db, priority=1, name="여행", target_age=None, required_amount=Decimal("100"), monthly_saving_amount=Decimal("0"))
+
+    resp = client.post(f"/api/v1/financial-goals/{goal.id}/archive", json={"release_funding": True})
+    assert resp.status_code == 200
+    assert resp.json()["archived_at"] is not None
+    assert "achieved_on" in resp.json()
+
+    assert client.post(f"/api/v1/financial-goals/{goal.id}/unarchive").json()["archived_at"] is None
+    assert client.post("/api/v1/financial-goals/999999/archive", json={}).status_code == 404
+
+    net_worth = goal_service.create_goal(db, priority=1, name="순자산", target_age=None, required_amount=Decimal("1"), monthly_saving_amount=Decimal("0"), kind="net_worth")
+    assert client.post(f"/api/v1/financial-goals/{net_worth.id}/archive", json={}).status_code == 409

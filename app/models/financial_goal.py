@@ -52,6 +52,11 @@ class FinancialGoal(Base):
     status: Mapped[str] = mapped_column(String(10), default="active")  # 'active' | 'succeeded'
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    # 진행금액이 목표금액에 처음 닿은 날(모든 kind). 한 번 채우면 진행금액이 다시 내려가도 지우지 않는다 —
+    # "언제 이뤘나"는 기록이다(goal_service.record_achievement, 20:00 안전망과 저장 직후 마일스톤 확인이 채운다).
+    achieved_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # 보관한 시각 — 보관된 목표는 홈·저축 페이스·목록 기본 보기에서 빠진다(goal/challenge만, goal_service.archive_goal).
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)
 
     # 컬렉션 두 개를 모두 joined로 걸면 목표당 (funding_sources × monthly_targets) 행이 곱으로

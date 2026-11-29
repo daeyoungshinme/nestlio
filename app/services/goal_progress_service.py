@@ -87,7 +87,10 @@ def _sum_breakdown_amounts(goal: FinancialGoal, breakdown: list[dict]) -> Decima
 
 def current_amount_from_breakdown(goal: FinancialGoal, breakdown: list[dict]) -> Decimal:
     """compute_current_amount의 본체 — 이미 계산한 breakdown을 재사용한다(to_out이 breakdown을
-    두 번 계산하지 않도록)."""
+    두 번 계산하지 않도록). 보관하면서 자금원 연결을 푼 목표는 보관 때 얼린 값(manual_current_amount)이다
+    (goal_service.archive_goal) — 월별 달성액 합으로 다시 계산하면 보관 전과 달라진다."""
+    if goal.archived_at is not None and not goal.funding_sources:
+        return goal.manual_current_amount
     if goal.kind == "goal" and not goal.funding_sources and goal.monthly_targets:
         return sum((mt.achieved_amount for mt in goal.monthly_targets), Decimal("0"))
     return _sum_breakdown_amounts(goal, breakdown)
@@ -500,6 +503,8 @@ def to_out(
         "effective_status": effective_status(goal, today),
         "created_by_id": goal.created_by_id,
         "completed_at": goal.completed_at,
+        "achieved_on": goal.achieved_on,
+        "archived_at": goal.archived_at,
         "monthly_targets": [
             {
                 "year_month": mt.year_month,

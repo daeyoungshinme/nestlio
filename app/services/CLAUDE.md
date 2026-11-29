@@ -88,6 +88,12 @@
 - `elapsed_months(year, today)`: 그 해 몇 월까지 실적을 집계할 수 있는지.
 - `budget_status(section, pct)`(income일 때만 invert) / `savings_status(pct)`(항상 invert): `utils/plan_status.status_from_pct` 래퍼.
 
+## 목표 달성·보관 (achieved_on / archived_at)
+
+- `achieved_on`: 진행금액이 목표금액에 처음 닿은 날. `goal_service.record_achievement`가 채우고(커밋은 호출자), 진행금액이 내려가도 지우지 않는다. 부르는 곳은 마일스톤 확인(`notification_service._celebrate_goal_milestone` — 저장 직후·20:00 안전망) 하나이고, 알림 켜짐과 무관하게 기록한다.
+- `archived_at`: `goal_service.archive_goal`(goal/challenge만 — 순자산·통합은 `GoalNotArchivableError` 409). `release_funding`이면 진행금액을 `manual_current_amount`로 얼리고 자금원 연결을 지운다(상품 하나는 목표 하나에만이라 다음 목표에 쓰려면 풀어야 한다) — 보관+미연동 목표의 진행금액은 이 얼린 값(`current_amount_from_breakdown`). 해제(`unarchive_goal`)는 연결을 되살리지 않는다.
+- 보관한 목표는 마일스톤 축하에서 빠지고, 달성·보관한 목표는 저축 페이스 폴백(`savings_coaching_service.goals_monthly_total`)에서 빠진다.
+
 ## 순자산 목표 (FinancialGoal.kind="net_worth")
 
 부부 자산증식 목표. 가구당 하나(`goal_service.NetWorthGoalExistsError` → 409). 진행금액은 `net_worth_service.compute_current`의 순자산(`exclude_real_estate`면 부동산 상품 잔액 − 짝 담보대출 = `real_estate_service.real_estate_net`을 뺀다 — growlio 투자자산 기준. 짝은 `growlio_account_id`가 같은 대출뿐이라 손으로 만든 담보대출은 남는다. 부동산 상품을 비활성화하면 짝 대출도 함께 비활성화되고(`savings_product_service.deactivate_product` — 상품 연동을 지우기 전에), 다시 가져오면 같은 대출이 되살아난다. 다른 kind는 항상 False), 월 계획액은 모든 저축·투자 상품의 그 달 계획 합(`goal_progress_service.planned_monthly_for_goal`)이라 자금원 연동·월별 목표·수동 진행금액은 생성/수정 시 버린다. 새 kind 분기는 `goal_progress_service`의 `compute_current_amount`/`to_out`/`planned_monthly_for_goal` 세 곳을 함께 본다.

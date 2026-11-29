@@ -1141,3 +1141,85 @@ def test_cannot_newly_link_inactive_funding_source_but_existing_link_survives_up
     # 이미 연결된 비활성 상품을 그대로 다시 보내는 수정은 거부하지 않는다.
     goal_service._apply_funding_sources(db, goal, [{"type": "savings_product", "id": product.id}])
     assert [fs.savings_product_id for fs in goal.funding_sources] == [product.id]
+
+
+# --- 목표 달성 기록·보관 -----------------------------------------------------------------------------
+
+
+def test_milestone_check_records_achieved_on_even_with_alerts_off(seeded_db, gmail_disconnected):
+    """달성일은 알림 켜짐과 무관하게 남고, 진행금액이 내려가도 지우지 않는다."""
+    from app.services import notification_service, notification_settings_service
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    notification_settings_service.set_prefs(db, {"goal_milestone": False}, user.id)
+    goal = goal_service.create_goal(db, priority=1, name="비상금", target_age=None, required_amount=Decimal("1000000"), monthly_saving_amount=Decimal("100000"), current_amount=Decimal("900000"))
+
+    notification_service.check_all_goal_milestones(db, today=date(2026, 8, 1))
+    assert goal.achieved_on is None
+
+    goal.manual_current_amount = Decimal("1000000")
+    db.commit()
+    notification_service.check_all_goal_milestones(db, today=date(2026, 8, 2))
+    assert goal.achieved_on == date(2026, 8, 2)
+
+    goal.manual_current_amount = Decimal("500000")
+    db.commit()
+    notification_service.check_all_goal_milestones(db, today=date(2026, 8, 3))
+    assert goal.achieved_on == date(2026, 8, 2)
+
+
+def test_archive_releases_funding_and_freezes_amount(seeded_db):
+    """보관하면서 연결을 풀면 그 상품을 다음 목표에 연결할 수 있고, 보관한 목표의 진행금액은 그때 값으로 남는다."""
+    db = seeded_db["db"]
+    product = savings_product_service.create_product(db, "적금", Decimal("3000000"), Decimal("100000"))
+    done = goal_service.create_goal(
+        db, priority=1, name="여행", target_age=None, required_amount=Decimal("3000000"),
+        monthly_saving_amount=Decimal("0"), funding_sources=[{"type": "savings_product", "id": product.id}],
+    )
+    with pytest.raises(goal_service.DuplicateFundingSourceProductError):
+        goal_service.create_goal(
+            db, priority=1, name="다음", target_age=None, required_amount=Decimal("5000000"),
+            monthly_saving_amount=Decimal("0"), funding_sources=[{"type": "savings_product", "id": product.id}],
+        )
+
+    archived = goal_service.archive_goal(db, done.id, release_funding=True, now=datetime(2026, 8, 5, 9, 0))
+
+    assert archived.archived_at == datetime(2026, 8, 5, 9, 0)
+    assert archived.funding_sources == []
+    assert goal_progress_service.compute_current_amount(db, archived) == Decimal("3000000")
+    nxt = goal_service.create_goal(
+        db, priority=1, name="다음", target_age=None, required_amount=Decimal("5000000"),
+        monthly_saving_amount=Decimal("0"), funding_sources=[{"type": "savings_product", "id": product.id}],
+    )
+    assert [fs.savings_product_id for fs in nxt.funding_sources] == [product.id]
+    # 멱등, 해제는 연결을 되살리지 않는다
+    assert goal_service.archive_goal(db, done.id, release_funding=True, now=datetime(2026, 8, 6)).archived_at == datetime(2026, 8, 5, 9, 0)
+    restored = goal_service.unarchive_goal(db, done.id)
+    assert restored.archived_at is None and restored.funding_sources == []
+
+
+def test_archive_keeps_funding_when_not_released_and_rejects_household_goals(seeded_db):
+    db = seeded_db["db"]
+    product = savings_product_service.create_product(db, "적금", Decimal("1000000"), Decimal("100000"))
+    goal = goal_service.create_goal(
+        db, priority=1, name="차", target_age=None, required_amount=Decimal("1000000"),
+        monthly_saving_amount=Decimal("0"), funding_sources=[{"type": "savings_product", "id": product.id}],
+    )
+    kept = goal_service.archive_goal(db, goal.id, release_funding=False, now=datetime(2026, 8, 5))
+    assert [fs.savings_product_id for fs in kept.funding_sources] == [product.id]
+
+    net_worth = goal_service.create_goal(db, priority=1, name="순자산", target_age=None, required_amount=Decimal("1"), monthly_saving_amount=Decimal("0"), kind="net_worth")
+    with pytest.raises(goal_service.GoalNotArchivableError):
+        goal_service.archive_goal(db, net_worth.id, release_funding=True, now=datetime(2026, 8, 5))
+    assert goal_service.archive_goal(db, 999999, release_funding=True, now=datetime(2026, 8, 5)) is None
+
+
+def test_archived_or_achieved_goal_is_out_of_pace_fallback(seeded_db):
+    from app.services.savings_coaching_service import goals_monthly_total
+
+    db = seeded_db["db"]
+    a = goal_service.create_goal(db, priority=1, name="A", target_age=None, required_amount=Decimal("5000000"), monthly_saving_amount=Decimal("200000"))
+    b = goal_service.create_goal(db, priority=1, name="B", target_age=None, required_amount=Decimal("5000000"), monthly_saving_amount=Decimal("300000"))
+    goal_service.archive_goal(db, b.id, release_funding=True, now=datetime(2026, 8, 5))
+
+    assert goals_monthly_total(db, [a, b]) == Decimal("200000")

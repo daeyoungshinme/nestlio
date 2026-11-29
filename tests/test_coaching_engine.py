@@ -598,8 +598,8 @@ def test_savings_pace_history_uses_plan_when_present_and_falls_back_per_month(mo
     from app.services import goal_progress_service
 
     goals = [
-        SimpleNamespace(id=1, kind="goal", funding_sources=[], monthly_saving_amount=Decimal("200000"), required_amount=Decimal("5000000")),
-        SimpleNamespace(id=2, kind="goal", funding_sources=[], monthly_saving_amount=Decimal("100000"), required_amount=Decimal("5000000")),
+        SimpleNamespace(id=1, kind="goal", funding_sources=[], monthly_saving_amount=Decimal("200000"), required_amount=Decimal("5000000"), achieved_on=None, archived_at=None),
+        SimpleNamespace(id=2, kind="goal", funding_sources=[], monthly_saving_amount=Decimal("100000"), required_amount=Decimal("5000000"), achieved_on=None, archived_at=None),
     ]
     monkeypatch.setattr(goal_progress_service, "current_amounts", lambda _db, gs: {g.id: Decimal("0") for g in gs})
 

@@ -254,8 +254,13 @@ def _celebrate_goal_milestone(
     if goal is None or not goal.required_amount:
         return False
     is_challenge = goal.kind == "challenge"
+    if goal.archived_at is not None:
+        return False  # 보관한 목표는 더 축하하지 않는다
     if current_amount is None:
         current_amount = goal_progress_service.compute_current_amount(db, goal)
+    # 달성 기록은 알림 켜짐과 무관하게 남긴다(목표 화면의 "달성" 배너·보관 흐름이 이 값을 본다).
+    if goal_service.record_achievement(goal, current_amount, today):
+        db.commit()
     progress_pct = goal_progress_service.compute_progress_pct(current_amount, goal.required_amount)
     milestone = notification_log_service.highest_crossed_milestone(
         progress_pct, milestones=(100,) if is_challenge else notification_log_service.MILESTONES
