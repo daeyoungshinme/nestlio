@@ -6,6 +6,8 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.settings import (
+    AllowanceOut,
+    AllowancesIn,
     CoachingThresholdsIn,
     InsuranceTargetsIn,
     NotificationPrefsIn,
@@ -14,12 +16,14 @@ from app.schemas.settings import (
     TestEmailResultOut,
 )
 from app.services import (
+    allowance_service,
     coaching_settings_service,
     couple_photo_service,
     insurance_target_service,
     notification_service,
     notification_settings_service,
     settings_service,
+    user_service,
 )
 from app.utils.dates import today_kst
 
@@ -59,6 +63,30 @@ def set_insurance_targets(
 ):
     insurance_target_service.set_targets(db, payload.model_dump(), current_user.id)
     return settings_service.build_settings_out(db, current_user.id)
+
+
+def _allowances_out(db: Session) -> list[dict]:
+    names = {u.id: u.display_name for u in user_service.list_users(db)}
+    return [
+        {"user_id": user_id, "display_name": names[user_id], "amount": amount}
+        for user_id, amount in sorted(allowance_service.get_allowances(db).items(), key=lambda kv: names[kv[0]])
+    ]
+
+
+@router.get("/allowances", response_model=list[AllowanceOut])
+def get_allowances(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """부부 각자의 월 용돈액(가구 공유 설정)."""
+    return _allowances_out(db)
+
+
+@router.put("/allowances", response_model=list[AllowanceOut])
+def set_allowances(
+    payload: AllowancesIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    allowance_service.set_allowances(db, {item.user_id: item.amount for item in payload.items}, current_user.id)
+    return _allowances_out(db)
 
 
 @router.put("/notification-prefs", response_model=SettingsOut)

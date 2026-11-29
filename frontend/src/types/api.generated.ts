@@ -155,6 +155,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/allowance-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Allowance Status
+         * @description 용돈을 정한 사람마다 그 달 용돈 대비 실적(기본 이번 달). 용돈을 아무도 안 정했으면 빈 목록.
+         */
+        get: operations["allowance_status_api_v1_dashboard_allowance_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/monthly-retrospective": {
         parameters: {
             query?: never;
@@ -785,6 +805,27 @@ export interface paths {
         get?: never;
         /** Set Insurance Targets */
         put: operations["set_insurance_targets_api_v1_settings_insurance_targets_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/allowances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Allowances
+         * @description 부부 각자의 월 용돈액(가구 공유 설정).
+         */
+        get: operations["get_allowances_api_v1_settings_allowances_get"];
+        /** Set Allowances */
+        put: operations["set_allowances_api_v1_settings_allowances_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1857,6 +1898,62 @@ export interface components {
             account: components["schemas"]["AccountOut"];
             /** Balance */
             balance: string;
+        };
+        /** AllowanceItemIn */
+        AllowanceItemIn: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Amount */
+            amount: number | string;
+        };
+        /**
+         * AllowanceOut
+         * @description 사람별 월 용돈액(0 = 용돈 예산 안 씀). allowance_service 참고.
+         */
+        AllowanceOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * AllowanceStatusOut
+         * @description 그 달 용돈 대비 실적 — 쓴 돈은 그 사람이 쓴(owner) 변동·비정기 지출(공통·고정비·저축 제외).
+         */
+        AllowanceStatusOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Allowance */
+            allowance: string;
+            /** Spent */
+            spent: string;
+            /** Remaining */
+            remaining: string;
+            /** Pct */
+            pct: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "warn" | "critical";
+        };
+        /** AllowancesIn */
+        AllowancesIn: {
+            /** Items */
+            items: components["schemas"]["AllowanceItemIn"][];
         };
         /** AnnualCategoryBudgetRowOut */
         AnnualCategoryBudgetRowOut: {
@@ -3789,7 +3886,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "partner_daily_spending" | "todo" | "google_reauth" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "partner_daily_spending" | "todo" | "google_reauth" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -5068,6 +5165,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardBootstrapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allowance_status_api_v1_dashboard_allowance_status_get: {
+        parameters: {
+            query?: {
+                year_month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllowanceStatusOut"][];
                 };
             };
             /** @description Validation Error */
@@ -6606,6 +6736,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_allowances_api_v1_settings_allowances_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllowanceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_allowances_api_v1_settings_allowances_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowancesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllowanceOut"][];
                 };
             };
             /** @description Validation Error */

@@ -7,8 +7,9 @@ from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
 from app.schemas.common import YearMonth
 from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut
-from app.services import dashboard_service, net_worth_service
-from app.utils.dates import now_kst, today_kst
+from app.schemas.settings import AllowanceStatusOut
+from app.services import allowance_service, dashboard_service, net_worth_service
+from app.utils.dates import now_kst, today_kst, year_month_str
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -32,6 +33,16 @@ def dashboard_bootstrap(
     """대시보드 첫 화면 묶음 조회(dashboard_service.bootstrap) — GET /net-worth와 같은 기회주의적 growlio 후크도 건다."""
     net_worth_service.schedule_background_refresh(background_tasks, bearer_token, user.id, now=now_kst())
     return dashboard_service.bootstrap(db, today_kst(), user.id)
+
+
+@router.get("/allowance-status", response_model=list[AllowanceStatusOut])
+def allowance_status(
+    year_month: YearMonth | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """용돈을 정한 사람마다 그 달 용돈 대비 실적(기본 이번 달). 용돈을 아무도 안 정했으면 빈 목록."""
+    return allowance_service.month_status(db, year_month or year_month_str(today_kst()))
 
 
 @router.get("/monthly-retrospective", response_model=MonthlyRetrospectiveOut)

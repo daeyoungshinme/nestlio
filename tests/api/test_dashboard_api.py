@@ -116,3 +116,22 @@ def test_monthly_retrospective_summarizes_previous_completed_month(client, seede
     assert Decimal(body["totals"]["expense"]) == Decimal("20000")
     assert body["owner_totals"][0]["display_name"] == "Spouse 1"
     assert body["top_categories"][0]["name"] == "식비"
+
+
+def test_allowance_status_defaults_to_this_month(client, seeded_db, frozen_today):
+    from app.services import allowance_service
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    assert client.get("/api/v1/dashboard/allowance-status").json() == []  # 아무도 용돈을 안 정함
+
+    allowance_service.set_allowances(db, {user.id: Decimal("100000")}, user.id)
+    transaction_service.create_transaction(
+        db, user_id=user.id, owner_user_id=user.id, category_id=food.id, type_="expense",
+        amount=Decimal("25000"), transaction_date=frozen_today,
+    )
+
+    [row] = client.get("/api/v1/dashboard/allowance-status").json()
+    assert row["user_id"] == str(user.id)
+    assert Decimal(row["spent"]) == Decimal("25000")
+    assert row["status"] == "ok"
+    assert client.get("/api/v1/dashboard/allowance-status", params={"year_month": "2026-13"}).status_code == 422

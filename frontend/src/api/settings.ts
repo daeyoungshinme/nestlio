@@ -1,5 +1,7 @@
 import { apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
 import type {
+  AllowanceOut,
+  AllowancesIn,
   CoachingThresholdsIn,
   InsuranceTargetsIn,
   NotificationPrefsIn,
@@ -9,6 +11,10 @@ import type {
 } from "@/types";
 
 export const fetchSettings = () => apiGet<SettingsOut>("/settings");
+
+export const fetchAllowances = () => apiGet<AllowanceOut[]>("/settings/allowances");
+
+export const setAllowances = (payload: AllowancesIn) => apiPut<AllowanceOut[]>("/settings/allowances", payload);
 
 export const setNotifyEmails = (emails: string[]) =>
   apiPut<SettingsOut>("/settings/notify-emails", { emails } satisfies NotifyEmailsIn);

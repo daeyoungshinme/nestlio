@@ -85,6 +85,10 @@ export const QUERY_KEYS = {
   savingsReviewAll: ["dashboard", "savings-review"] as const,
   insurancePolicies: ["insurance-policies"] as const,
   notifications: ["notifications"] as const,
+  /** 사람별 월 용돈액(설정). 저장하면 allowanceStatus(dashboardAll 하위)도 함께 무효화한다. */
+  allowances: ["settings", "allowances"] as const,
+  /** 그 달 용돈 대비 실적 — dashboardAll 하위라 거래·카테고리·사용자 변경에 자동 갱신된다. */
+  allowanceStatus: (yearMonth: string) => ["dashboard", "allowance-status", yearMonth] as const,
 };
 
 /** 계좌/대출/저축·투자 상품/부동산 중 하나라도 바뀌면 함께 무효화해야 하는 캐시 묶음.
