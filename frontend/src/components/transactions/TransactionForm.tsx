@@ -1,20 +1,26 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { fetchCategorySuggestion } from "@/api/transactions";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import CategoryChipPicker from "@/components/common/CategoryChipPicker";
 import FormInput from "@/components/common/FormInput";
-import OwnerSelect from "@/components/common/OwnerSelect";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
 import {
   AccountSelect,
+  CategorySuggestionChip,
+  OwnerSegment,
   PaymentSelect,
   SavingsProductSelect,
   TransactionTypeToggle,
 } from "@/components/transactions/TransactionFormFields";
 import { useTransactionForm, type TransactionFormValues } from "@/components/transactions/useTransactionForm";
 import { LABEL_SM } from "@/constants/inputStyles";
+import { QUERY_KEYS } from "@/constants/queryKeys";
+import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import type {
   AccountWithBalanceOut,
@@ -65,10 +71,25 @@ export default function TransactionForm({
   const form = useTransactionForm({ categories, initialValues, isNew, currentUserId, editingCard, onSubmit });
   const { values, setField, uiType, payment } = form;
 
-  /** 계좌·소유자 등 부가 필드 접기/펼치기. 이미 값이 있는 상태(수정 모드 포함)로 시작하면 숨겨져 놀라지 않도록 펼친 채로 시작한다. */
+  /** 결제·계좌 접기/펼치기. 프리필로 값이 들어온 상태(수정 모드 포함)로 시작하면 숨겨져 놀라지 않도록 펼친 채로 시작한다.
+   * 마지막 결제를 기억해 채운 값은 접힌 채로 두고 버튼에 요약을 보여준다. */
   const [showDetails, setShowDetails] = useState(
-    () => !isNew || Boolean(initialValues?.account_id || initialValues?.owner_user_id || initialValues?.card_id),
+    () => !isNew || Boolean(initialValues?.account_id || initialValues?.card_id),
   );
+  const paymentSummary =
+    uiType === "expense"
+      ? (payment.selectedCard?.name ?? (values.payment_method ? PAYMENT_METHOD_LABEL[values.payment_method] : null))
+      : null;
+
+  // 메모를 먼저 썼는데 카테고리가 비었으면 메모로 카테고리를 제안한다(새 거래만, 저축은 카테고리가 정해져 있다).
+  const memo = useDebouncedValue(values.description.trim(), 400);
+  const suggestionType = values.type;
+  const suggestionQuery = useQuery({
+    queryKey: QUERY_KEYS.categorySuggestion(suggestionType, memo),
+    queryFn: () => fetchCategorySuggestion({ type: suggestionType, memo }),
+    enabled: isNew && uiType !== "savings" && !values.category_id && memo.length >= 2,
+    staleTime: 60_000,
+  });
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -96,10 +117,6 @@ export default function TransactionForm({
       onChange={(accountId) => setField("account_id", accountId)}
     />
   );
-  const ownerSelect = () =>
-    users.length > 1 && (
-      <OwnerSelect value={values.owner_user_id} onChange={(owner) => setField("owner_user_id", owner)} users={users} />
-    );
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 max-w-sm">
@@ -156,6 +173,22 @@ export default function TransactionForm({
         onChange={(e) => setField("description", e.target.value)}
         className="w-full"
       />
+      {uiType !== "savings" && !values.category_id && (
+        <CategorySuggestionChip
+          suggestion={suggestionQuery.data}
+          categories={form.kindCategories}
+          onPick={(categoryId) => setField("category_id", categoryId)}
+        />
+      )}
+
+      {users.length > 1 && (
+        <OwnerSegment
+          users={users}
+          currentUserId={currentUserId}
+          value={values.owner_user_id}
+          onChange={(owner) => setField("owner_user_id", owner)}
+        />
+      )}
 
       <div className="w-full">
         <button
@@ -164,14 +197,16 @@ export default function TransactionForm({
           aria-expanded={showDetails}
           className={`flex items-center gap-1 ${LABEL_SM} font-medium ${TOUCH_TARGET_MIN_HEIGHT}`}
         >
-          상세 입력 (결제 · 계좌 · 소유자)
+          {uiType === "expense" ? "상세 입력 (결제 · 계좌)" : "상세 입력 (계좌)"}
+          {!showDetails && paymentSummary && (
+            <span className="font-normal text-gray-500 dark:text-gray-400">— {paymentSummary}</span>
+          )}
           {showDetails ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
         </button>
         {showDetails && (
           <div className="grid gap-3 mt-1 grid-cols-2">
             {uiType === "expense" && paymentSelect(`${fieldId}-1`, "w-full")}
             {accountSelect(`${fieldId}-0`, "w-full")}
-            {ownerSelect()}
           </div>
         )}
       </div>

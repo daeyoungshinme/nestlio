@@ -1,10 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchCategorySuggestion } from "@/api/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
-import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut } from "@/types";
+import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, UserOut } from "@/types";
 
-vi.mock("@/api/transactions", () => ({ fetchRecentTransactions: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/api/transactions", () => ({
+  fetchRecentTransactions: vi.fn().mockResolvedValue([]),
+  fetchCategorySuggestion: vi.fn().mockResolvedValue(null),
+}));
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan: vi.fn().mockResolvedValue({ items: [] }) }));
 vi.mock("@/api/cards", () => ({
   fetchCards: vi.fn().mockResolvedValue([
@@ -26,27 +30,43 @@ const accounts = [
   { account: { id: 4, name: "비상금통장" }, balance: "0" },
 ] as AccountWithBalanceOut[];
 
-function renderForm(onSubmit = vi.fn(), formAccounts: AccountWithBalanceOut[] = []) {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TransactionForm
-        categories={categories}
-        accounts={formAccounts}
-        savingsProducts={[]}
-        users={[]}
-        submitLabel="추가"
-        onSubmit={onSubmit}
-        isNew
-      />
-    </QueryClientProvider>,
-  );
-  return onSubmit;
+const users = [
+  { id: "me", display_name: "대영" },
+  { id: "spouse", display_name: "지은" },
+] as UserOut[];
+
+function renderForm(
+  onSubmit = vi.fn(),
+  formAccounts: AccountWithBalanceOut[] = [],
+  extra: { users?: UserOut[]; currentUserId?: string } = {},
+) {
+  return {
+    onSubmit,
+    ...render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TransactionForm
+          categories={categories}
+          accounts={formAccounts}
+          savingsProducts={[]}
+          users={extra.users ?? []}
+          currentUserId={extra.currentUserId}
+          submitLabel="추가"
+          onSubmit={onSubmit}
+          isNew
+        />
+      </QueryClientProvider>,
+    ),
+  };
 }
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 // 신규 입력에 카테고리를 미리 골라 두면 바꾸지 않고 저장해 오분류된다 — 고르기 전엔 제출되지 않아야 한다.
 describe("TransactionForm category", () => {
   it("starts without a category and blocks submit until one is chosen", () => {
-    const onSubmit = renderForm();
+    const { onSubmit } = renderForm();
     fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "12000" } });
     expect(screen.getByRole("button", { name: "식비" })).toHaveAttribute("aria-pressed", "false");
 
@@ -63,7 +83,7 @@ describe("TransactionForm category", () => {
 // 카드를 고르면 계좌가 카드의 결제계좌로 잠기고, 카드가 아닌 결제수단으로 바꾸면 다시 고를 수 있다.
 describe("TransactionForm card", () => {
   it("links the account to the chosen card's payment account", async () => {
-    const onSubmit = renderForm(vi.fn(), accounts);
+    const { onSubmit } = renderForm(vi.fn(), accounts);
     fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
     fireEvent.click(screen.getByRole("button", { name: "식비" }));
     fireEvent.click(screen.getByRole("button", { name: /상세 입력/ }));
@@ -92,7 +112,7 @@ describe("TransactionForm card", () => {
 // 결제 선택칸은 지출에만 보인다 — 지출에서 고른 값이 수입으로 바꾼 뒤 숨은 채 저장되면 안 된다.
 describe("TransactionForm type toggle", () => {
   it("clears the hidden payment method when switching to income", () => {
-    const onSubmit = renderForm();
+    const { onSubmit } = renderForm();
     fireEvent.click(screen.getByRole("button", { name: /상세 입력/ }));
     fireEvent.change(screen.getByLabelText("결제"), { target: { value: "method:cash" } });
 
@@ -134,5 +154,69 @@ describe("TransactionForm savings prefill", () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ type: "expense", category_id: 9, savings_product_id: 5, amount: "300000" }),
     );
+  });
+});
+
+// 새 지출은 이 사람이 마지막에 쓴 결제로 시작한다 — 매번 '상세 입력'을 펼쳐 같은 카드를 고르지 않게.
+describe("TransactionForm last payment", () => {
+  it("prefills the card used in the previous new expense, per user", async () => {
+    const first = renderForm(vi.fn(), accounts, { currentUserId: "me" });
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.click(screen.getByRole("button", { name: /상세 입력/ }));
+    await screen.findByRole("option", { name: "신한카드 (체크카드)" });
+    fireEvent.change(screen.getByLabelText("결제"), { target: { value: "card:7" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    first.unmount();
+
+    const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "me" });
+    // 접힌 버튼에 기억한 카드가 요약으로 보인다
+    expect(await screen.findByRole("button", { name: /상세 입력.*신한카드/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "7000" } });
+    fireEvent.click(screen.getByRole("button", { name: "교통" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ card_id: 7, account_id: 3 }));
+  });
+
+  it("does not carry one person's card to the other", () => {
+    window.localStorage.setItem("nestlio:last-payment:me", JSON.stringify({ card_id: "7", payment_method: "", account_id: "3" }));
+    const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "spouse" });
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "7000" } });
+    fireEvent.click(screen.getByRole("button", { name: "교통" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ card_id: null, account_id: null }));
+  });
+});
+
+// "누가 썼나"는 상세 입력 밖의 [나 | 배우자 | 공통] — 부부별·공통 집계가 이 값을 본다.
+describe("TransactionForm owner segment", () => {
+  it("defaults to me and can mark a shared expense in one tap", () => {
+    const { onSubmit } = renderForm(vi.fn(), [], { users, currentUserId: "me" });
+    const group = screen.getByRole("group", { name: "누가 썼나요" });
+    expect(group).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "나" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "공통" }));
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "30000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ owner_user_id: null }));
+  });
+});
+
+// 메모를 먼저 쓰면 카테고리를 제안하되 고르지는 않는다.
+describe("TransactionForm category suggestion", () => {
+  it("shows a suggestion chip for the memo and picks it on tap", async () => {
+    vi.mocked(fetchCategorySuggestion).mockResolvedValue({ category_id: 2, category_name: "교통", source: "history" });
+    const { onSubmit } = renderForm();
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "1500" } });
+    fireEvent.change(screen.getByLabelText("메모"), { target: { value: "지하철" } });
+
+    const chip = await screen.findByRole("button", { name: /카테고리 추천: 교통/ }, { timeout: 2000 });
+    expect(screen.getByRole("button", { name: "교통" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(chip);
+    expect(screen.getByRole("button", { name: "교통" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2, description: "지하철" }));
   });
 });

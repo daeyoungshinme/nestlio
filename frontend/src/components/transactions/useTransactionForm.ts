@@ -4,6 +4,7 @@ import type { UiType } from "@/components/transactions/TransactionQuickPicks";
 import { NON_CARD_PAYMENT_METHODS } from "@/constants/transactions";
 import { useCards } from "@/hooks/useReferenceData";
 import { currentDateIso } from "@/utils/date";
+import { loadLastPayment, saveLastPayment } from "@/utils/lastPayment";
 import { toAmountInputValue } from "@/utils/format";
 import type {
   CardOut,
@@ -77,6 +78,13 @@ export function useTransactionForm({
     initialCategory?.is_savings || (initialValues?.savings_product_id && savingsCategory),
   );
   const [uiType, setUiType] = useState<UiType>(initialIsSavings ? "savings" : (initialValues?.type ?? "expense"));
+  // 새 지출은 이 사람이 마지막에 쓴 결제·계좌로 시작한다 — 매번 '상세 입력'을 펼쳐 같은 카드를 고르지 않게.
+  // 프리필로 결제·계좌가 들어온 경우(계획 항목·딥링크 등)는 그 값을 쓴다.
+  const [lastPayment] = useState(() => {
+    const prefilled = initialValues?.card_id || initialValues?.payment_method || initialValues?.account_id;
+    const startsAsExpense = !initialIsSavings && (initialValues?.type ?? "expense") === "expense";
+    return isNew && startsAsExpense && !prefilled ? loadLastPayment(currentUserId) : null;
+  });
 
   const [values, setValues] = useState<TransactionFormValues>({
     amount: initialValues?.amount ? toAmountInputValue(initialValues.amount) : "",
@@ -86,11 +94,11 @@ export function useTransactionForm({
       initialValues?.category_id || (initialIsSavings && savingsCategory ? String(savingsCategory.id) : ""),
     transaction_date: initialValues?.transaction_date ?? currentDateIso(),
     description: initialValues?.description ?? "",
-    payment_method: initialValues?.payment_method ?? "",
-    account_id: initialValues?.account_id ?? "",
+    payment_method: initialValues?.payment_method ?? lastPayment?.payment_method ?? "",
+    account_id: initialValues?.account_id ?? lastPayment?.account_id ?? "",
     savings_product_id: initialValues?.savings_product_id ?? "",
     owner_user_id: initialValues?.owner_user_id ?? (isNew ? (currentUserId ?? "") : ""),
-    card_id: initialValues?.card_id ?? "",
+    card_id: initialValues?.card_id ?? lastPayment?.card_id ?? "",
   });
   const setField = <K extends keyof TransactionFormValues>(key: K, value: TransactionFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -118,7 +126,18 @@ export function useTransactionForm({
       setShowCategoryError(true);
       return;
     }
-    onSubmit(buildPayload(values, uiType === "savings"));
+    // 기억해 둔 카드가 그 사이 비활성화·삭제됐으면 빼고 저장한다(새 거래엔 활성 카드만 지정할 수 있다 — 400).
+    // 카드 목록을 아직 못 받았으면 판단하지 않는다(서버가 마지막으로 검증한다).
+    const staleCard = Boolean(values.card_id) && cardRows !== undefined && !cardOptions.some((c) => String(c.id) === values.card_id);
+    const submitted = staleCard ? { ...values, card_id: "" } : values;
+    if (isNew && uiType === "expense") {
+      saveLastPayment(currentUserId, {
+        card_id: submitted.card_id,
+        payment_method: submitted.payment_method,
+        account_id: submitted.account_id,
+      });
+    }
+    onSubmit(buildPayload(submitted, uiType === "savings"));
   };
 
   /** "자주 쓰는 항목" 칩 탭 = 현재 선택된 날짜로 즉시 등록 (탭 1회 = 등록 완료). */

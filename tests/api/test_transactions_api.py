@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+from app.models.category import Category
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.services import transaction_service
@@ -385,3 +386,39 @@ def test_creating_savings_transaction_leaves_partner_saving_notification(client,
     assert partner[0]["detail"] == 'Spouse 1님이 "적금"에 50,000원 저축했어요'
     # 기록한 본인에게는 읽음 처리돼 안 읽은 알림으로 잡히지 않는다
     assert partner[0]["is_read"] is True
+
+
+def test_category_suggestion_history_then_keyword_then_null(client, seeded_db):
+    """폼의 메모 → 카테고리 제안: 과거 이력이 키워드보다 먼저, 둘 다 없으면 null."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=rent.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 7, 1), description="스타벅스 역삼점",
+    )
+
+    def suggest(memo: str, type_: str = "expense"):
+        resp = client.get("/api/v1/transactions/category-suggestion", params={"type": type_, "memo": memo})
+        assert resp.status_code == 200
+        return resp.json()
+
+    assert suggest("스타벅스 역삼점") == {"category_id": rent.id, "category_name": "주거비", "source": "history"}
+    keyword = suggest("쿠팡이츠 주문")
+    assert keyword["category_name"] == "식비" and keyword["source"] == "keyword"
+    assert suggest("처음보는가게") is None
+    assert suggest("쿠팡이츠 주문", "income") is None  # 키워드 사전은 지출만
+    assert suggest("  ") is None
+
+
+def test_category_suggestion_skips_savings_category(client, seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    savings = Category(name="저축/투자", type="fixed", color="#10b981", sort_order=0, is_savings=True)
+    db.add(savings)
+    db.commit()
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=savings.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 7, 1), description="적금 이체",
+    )
+
+    resp = client.get("/api/v1/transactions/category-suggestion", params={"type": "expense", "memo": "적금 이체"})
+
+    assert resp.json() is None

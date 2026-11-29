@@ -211,6 +211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/category-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Category Suggestion
+         * @description 메모로 고를 만한 카테고리 하나(없으면 null) — 폼은 제안 칩으로만 보여주고 자동 선택하지 않는다.
+         */
+        get: operations["category_suggestion_api_v1_transactions_category_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/recent-items": {
         parameters: {
             query?: never;
@@ -2396,6 +2416,21 @@ export interface components {
             sort_order: number;
             /** Benchmark Group */
             benchmark_group?: ("food" | "housing" | "communication" | "transport" | "leisure" | "healthcare" | "education" | "insurance" | "other") | null;
+        };
+        /**
+         * CategorySuggestionOut
+         * @description 거래 입력 폼의 메모 → 카테고리 제안(`transaction_import_inference.suggest_category`).
+         */
+        CategorySuggestionOut: {
+            /** Category Id */
+            category_id: number;
+            /** Category Name */
+            category_name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "history" | "keyword";
         };
         /** CategoryTrendOut */
         CategoryTrendOut: {
@@ -5159,6 +5194,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryAmountOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    category_suggestion_api_v1_transactions_category_suggestion_get: {
+        parameters: {
+            query: {
+                type: "income" | "expense";
+                memo: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorySuggestionOut"] | null;
                 };
             };
             /** @description Validation Error */

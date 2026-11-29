@@ -1,10 +1,11 @@
+import { useId } from "react";
 import type { UiType } from "@/components/transactions/TransactionQuickPicks";
 import { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/useTransactionForm";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { CARD_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/constants/transactions";
-import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { errorMessageTextClass } from "@/utils/colors";
-import type { AccountWithBalanceOut, CardOut, PaymentMethod, SavingsProductOut } from "@/types";
+import type { AccountWithBalanceOut, CardOut, CategoryOut, CategorySuggestionOut, PaymentMethod, SavingsProductOut, UserOut } from "@/types";
 
 const TYPE_TOGGLE_LABEL: Record<UiType, string> = { expense: "지출", income: "수입", savings: "저축/투자" };
 
@@ -157,5 +158,75 @@ export function SavingsProductSelect({
         ))}
       </select>
     </div>
+  );
+}
+
+/** "누가 썼나" — [나 | 배우자 | 공통]. 부부별·공통 지출 집계가 이 값(owner_user_id)을 보므로 '상세 입력' 안에 숨기지
+ * 않고 금액·카테고리 옆에 둔다(숨겨 두면 공통 지출도 입력한 사람 몫으로 쌓였다). 기본은 나. */
+export function OwnerSegment({
+  users,
+  currentUserId,
+  value,
+  onChange,
+}: {
+  users: UserOut[];
+  currentUserId?: string;
+  value: string;
+  onChange: (ownerUserId: string) => void;
+}) {
+  const labelId = useId();
+  // 나를 맨 앞에, 그다음 배우자, 마지막에 공통("")
+  const people = [...users].sort((a, b) => Number(b.id === currentUserId) - Number(a.id === currentUserId));
+  const options = [
+    ...people.map((u) => ({ value: u.id, label: u.id === currentUserId ? "나" : u.display_name })),
+    { value: "", label: "공통" },
+  ];
+  return (
+    <div>
+      <p id={labelId} className={`block mb-1 font-medium ${LABEL_SM}`}>누가 썼나요</p>
+      <div role="group" aria-labelledby={labelId} className="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+        {options.map((o) => (
+          <button
+            key={o.value || "shared"}
+            type="button"
+            onClick={() => onChange(o.value)}
+            aria-pressed={value === o.value}
+            className={`flex-1 px-3 py-1.5 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} text-sm font-medium rounded-md transition-colors truncate ${
+              value === o.value
+                ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-gray-50"
+                : "text-gray-500 dark:text-gray-400"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 메모로 찾은 카테고리 제안 — 누르면 고른다(자동으로 고르지 않는다: 틀린 제안을 그대로 저장하게 된다). */
+export function CategorySuggestionChip({
+  suggestion,
+  categories,
+  onPick,
+}: {
+  suggestion: CategorySuggestionOut | null | undefined;
+  categories: CategoryOut[];
+  onPick: (categoryId: string) => void;
+}) {
+  const category = suggestion ? categories.find((c) => c.id === suggestion.category_id) : undefined;
+  if (!suggestion || !category) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(String(category.id))}
+      className={`self-start inline-flex items-center gap-1 px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border border-primary-300 dark:border-primary-700 text-sm text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950`}
+    >
+      카테고리 추천: <span className="font-semibold">{category.name}</span>
+      <span className="text-xs text-gray-500 dark:text-gray-400">
+        ({suggestion.source === "history" ? "예전 기록" : "가맹점"})
+      </span>
+    </button>
   );
 }

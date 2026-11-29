@@ -19,6 +19,9 @@ export const QUERY_KEYS = {
     ["recent-transactions", filters] as const,
   /** Prefix for invalidating every recent-transactions filter variant at once. */
   recentTransactionsAll: ["recent-transactions"] as const,
+  /** 메모 → 카테고리 제안. 거래 이력에서 배우므로 recentTransactionsAll 하위에 두어 거래 저장 때 함께 무효화된다. */
+  categorySuggestion: (type: "income" | "expense", memo: string) =>
+    ["recent-transactions", "category-suggestion", type, memo] as const,
   categoryBreakdown: (filters: Record<string, string | number | undefined>) =>
     ["category-breakdown", filters] as const,
   /** Prefix for invalidating every category-breakdown filter variant at once. */

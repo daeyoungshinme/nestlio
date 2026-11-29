@@ -2,6 +2,7 @@ import { api, apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
 import type {
   BulkDeleteResultOut,
   CategoryAmountOut,
+  CategorySuggestionOut,
   ImportResultOut,
   TransactionCreateIn,
   TransactionFilters,
@@ -21,6 +22,9 @@ export const fetchCategoryBreakdown = (filters: {
   /** 실제로 쓴 사람 — 사용자 id 또는 "shared"(공통). */
   owner?: string;
 }) => apiGet<CategoryAmountOut[]>("/transactions/category-breakdown", { params: filters });
+
+export const fetchCategorySuggestion = (params: { type: "income" | "expense"; memo: string }) =>
+  apiGet<CategorySuggestionOut | null>("/transactions/category-suggestion", { params });
 
 export const fetchRecentTransactions = (params: { type: TransactionType; is_savings?: boolean; limit?: number }) =>
   apiGet<TransactionOut[]>("/transactions/recent-items", { params });

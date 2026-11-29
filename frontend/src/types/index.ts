@@ -296,6 +296,13 @@ export interface AutoCategorizedRowOut {
   source: AutoCategorySource;
 }
 
+/** 거래 입력 폼의 메모 → 카테고리 제안(`GET /transactions/category-suggestion`, 없으면 null). */
+export interface CategorySuggestionOut {
+  category_id: number;
+  category_name: string;
+  source: "history" | "keyword";
+}
+
 export interface MergedRowsOut {
   lines: number[];
   description: string;
