@@ -3309,6 +3309,10 @@ export interface components {
             severity: "info" | "warning" | "critical";
             /** Message */
             message: string;
+            /** Category Id */
+            category_id?: number | null;
+            /** Year Month */
+            year_month?: string | null;
         };
         /** InsuranceFindingOut */
         InsuranceFindingOut: {
@@ -5172,6 +5176,8 @@ export interface operations {
                 date_to?: string | null;
                 type?: "income" | "expense";
                 user_id?: string | null;
+                /** @description 실제로 쓴 사람(owner_user_id) 기준 — 사용자 id 또는 "shared"(공통). user_id(기록자)보다 우선 */
+                owner?: string | "shared" | null;
             };
             header?: {
                 authorization?: string | null;

@@ -88,10 +88,15 @@ def category_breakdown(
     date_to: date | None = None,
     type: Literal["income", "expense"] = "expense",
     user_id: uuid.UUID | None = None,
+    owner: uuid.UUID | Literal["shared"] | None = Query(
+        default=None, description='실제로 쓴 사람(owner_user_id) 기준 — 사용자 id 또는 "shared"(공통). user_id(기록자)보다 우선'
+    ),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     df, dt = transaction_service.period_or_this_month(date_from, date_to, today_kst())
+    if owner is not None:
+        return transaction_report_service.category_breakdown_by_owner(db, df, dt, type, owner)
     return transaction_report_service.category_breakdown(db, df, dt, type, user_id)
 
 

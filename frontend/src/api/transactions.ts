@@ -19,7 +19,8 @@ export const fetchCategoryBreakdown = (filters: {
   date_from: string;
   date_to: string;
   type?: "income" | "expense";
-  user_id?: string;
+  /** 실제로 쓴 사람 — 사용자 id 또는 "shared"(공통). */
+  owner?: string;
 }) => apiGet<CategoryAmountOut[]>("/transactions/category-breakdown", { params: filters });
 
 export const fetchCategorySuggestion = (params: { type: "income" | "expense"; memo: string }) =>

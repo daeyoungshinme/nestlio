@@ -121,6 +121,7 @@ def test_variable_spend_trend_flags_at_20_percent_increase():
 
     flagged = {i.message.split()[0] for i in insights}
     assert flagged == {"식비"}  # 20% increase flagged, 19% not, fixed/irregular categories never considered
+    assert [i.category_id for i in insights] == [1]  # 화면이 그 카테고리로 바로 보낸다
 
 
 # --- discretionary ratio: (여가+쇼핑)/income >= 15% ------------------------------------------
@@ -417,6 +418,10 @@ def test_compute_insights_end_to_end(seeded_db):
     rule_codes = {i.rule_code for i in insights}
     assert "fixed_cost_ratio" in rule_codes  # 53% fixed >= 50% critical
     assert "budget_overrun" in rule_codes  # 식비 at 100%
+    overrun = next(i for i in insights if i.rule_code == "budget_overrun")
+    assert overrun.category_id == food.id
+    # 모든 조언이 어느 달 기준인지 싣는다 — 링크가 그 달 가계부로 간다.
+    assert {i.year_month for i in insights} == {ym}
     # critical items should sort before warning items
     severities = [i.severity for i in insights]
     assert severities == sorted(severities, key=lambda s: {"critical": 0, "warning": 1, "info": 2}[s])
@@ -590,10 +595,13 @@ def test_savings_pace_history_uses_plan_when_present_and_falls_back_per_month(mo
         {"year_month": "2026-06", "income": Decimal("3000000"), "expense": Decimal("2600000")},
         {"year_month": "2026-07", "income": Decimal("3000000"), "expense": Decimal("2000000")},
     ]
+    from app.services import goal_progress_service
+
     goals = [
-        SimpleNamespace(kind="goal", funding_sources=[], monthly_saving_amount=Decimal("200000")),
-        SimpleNamespace(kind="goal", funding_sources=[], monthly_saving_amount=Decimal("100000")),
+        SimpleNamespace(id=1, kind="goal", funding_sources=[], monthly_saving_amount=Decimal("200000"), required_amount=Decimal("5000000")),
+        SimpleNamespace(id=2, kind="goal", funding_sources=[], monthly_saving_amount=Decimal("100000"), required_amount=Decimal("5000000")),
     ]
+    monkeypatch.setattr(goal_progress_service, "current_amounts", lambda _db, gs: {g.id: Decimal("0") for g in gs})
 
     history = savings_coaching_service.savings_pace_history(None, trend, goals)
 

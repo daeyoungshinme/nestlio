@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
-import type { ExpenseTypeFilter, TopFilter, UserFilter } from "@/types/ledgerFilters";
+import { SHARED_OWNER_FILTER, type ExpenseTypeFilter, type TopFilter, type UserFilter } from "@/types/ledgerFilters";
 import type { CategoryOut, TransactionOut } from "@/types";
+
+/** 사람 필터는 기록한 사람이 아니라 실제로 쓴 사람(owner_user_id) 기준 — 목록 행·부부별 집계와 같은 축이다.
+ * 배우자 몫을 내가 대신 입력해도 배우자 쪽에 잡히고, "shared"는 쓴 사람이 지정되지 않은 공통 거래다. */
+export function matchesOwner(tx: TransactionOut, userFilter: UserFilter): boolean {
+  if (userFilter === "all") return true;
+  if (userFilter === SHARED_OWNER_FILTER) return tx.owner_user_id === null;
+  return tx.owner_user_id === userFilter;
+}
 
 /** 가계부 목록의 필터 조건 하나가 거래에 맞는지 검사한다. */
 function matchesFilter(
@@ -10,7 +18,7 @@ function matchesFilter(
   expenseTypeFilter: ExpenseTypeFilter,
   userFilter: UserFilter,
 ): boolean {
-  if (userFilter !== "all" && tx.user.id !== userFilter) return false;
+  if (!matchesOwner(tx, userFilter)) return false;
   if (topFilter === "savings") return tx.category.is_savings;
   if (topFilter !== "all" && tx.type !== topFilter) return false;
   if (topFilter === "expense" && tx.category.is_savings) return false;
@@ -64,7 +72,7 @@ export function useLedgerFilters(items: TransactionOut[]) {
     const byId = new Map<number, CategoryOut>();
     for (const tx of items) {
       if (tx.type !== topFilter || tx.category.is_savings) continue;
-      if (userFilter !== "all" && tx.user.id !== userFilter) continue;
+      if (!matchesOwner(tx, userFilter)) continue;
       byId.set(tx.category.id, tx.category);
     }
     const options = Array.from(byId.values());

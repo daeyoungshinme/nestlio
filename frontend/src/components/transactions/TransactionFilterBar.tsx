@@ -95,7 +95,7 @@ export default function TransactionFilterBar({
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <PillGroup ariaLabel="구분" options={TOP_FILTER_OPTIONS} value={topFilter} onChange={onChangeTopFilter} />
-        {userOptions.length > 2 && (
+        {userOptions.length > 3 && (
           <PillGroup ariaLabel="누가" options={userOptions} value={userFilter} onChange={onChangeUserFilter} />
         )}
       </div>

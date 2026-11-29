@@ -20,6 +20,7 @@ import RecurringManageSheet from "@/components/transactions/RecurringManageSheet
 import { useSwipeMonth } from "@/hooks/useSwipeMonth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLedgerFilters } from "@/hooks/useLedgerFilters";
+import { SHARED_OWNER_FILTER } from "@/types/ledgerFilters";
 import { useLedgerMonth } from "@/hooks/useLedgerMonth";
 import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
 import { useRecurringDeepLink } from "@/hooks/useRecurringDeepLink";
@@ -30,6 +31,8 @@ import { formatKrwCompact } from "@/utils/format";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const CATEGORY_LINK_COMPANIONS = ["month"] as const;
 
 function defaultDateHint(yearMonth: string): string {
   return yearMonth === currentYearMonth() ? currentDateIso() : `${yearMonth}-01`;
@@ -44,7 +47,10 @@ export default function TransactionsPage() {
   const [view, changeView] = useTabParam("view", LEDGER_VIEWS, "내역");
   const [yearMonth, setYearMonth] = useState(() => {
     const d = searchParams.get("date");
-    return d && ISO_DATE_RE.test(d) ? d.slice(0, 7) : currentYearMonth();
+    if (d && ISO_DATE_RE.test(d)) return d.slice(0, 7);
+    // 코칭 링크(?category=&month=)는 처음부터 그 달을 받는다 — 이번 달을 먼저 받았다가 바꾸지 않게.
+    const ym = searchParams.get("month");
+    return searchParams.has("category") && ym && YEAR_MONTH_RE.test(ym) ? ym : currentYearMonth();
   });
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -96,14 +102,30 @@ export default function TransactionsPage() {
 
   const filters = useLedgerFilters(month.items);
 
+  // ?category=<id>[&month=YYYY-MM] — 코칭 조언의 "보기"가 그 카테고리 지출을 그 달로 연다.
+  useConsumeSearchParam(
+    "category",
+    (raw, { month: ym }) => {
+      const categoryId = Number(raw);
+      if (!Number.isInteger(categoryId) || categoryId <= 0) return;
+      if (ym && YEAR_MONTH_RE.test(ym)) setYearMonth(ym);
+      setSelectedDate(null);
+      filters.onChangeTopFilter("expense");
+      filters.onChangeCategoryFilter(categoryId);
+    },
+    CATEGORY_LINK_COMPANIONS,
+  );
+
   const userOptions = useMemo(() => {
     if (!me || !users) return [];
     return [
       { value: "all", label: "전체" },
       ...users.map((u) => ({ value: u.id, label: u.id === me.id ? "나" : u.display_name })),
+      { value: SHARED_OWNER_FILTER, label: "공통" },
     ];
   }, [me, users]);
-  const showUser = userOptions.length > 2;
+  // 사람이 둘 이상일 때만 의미가 있다(혼자면 전부 나 아니면 공통).
+  const showUser = (users?.length ?? 0) > 1;
 
   return (
     <QueryBoundary
