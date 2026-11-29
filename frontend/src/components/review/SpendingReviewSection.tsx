@@ -1,8 +1,8 @@
 import { PiggyBank } from "lucide-react";
 import EmptyState from "@/components/common/EmptyState";
 import ReviewFindingCard from "@/components/review/ReviewFindingCard";
-import { planViewLink, recurringManageLink } from "@/constants/routes";
-import type { SavingOpportunityRule, SpendingReviewOut } from "@/types";
+import { ledgerCategoryLink, planViewLink, recurringManageLink } from "@/constants/routes";
+import type { SavingOpportunityOut, SavingOpportunityRule, SpendingReviewOut } from "@/types";
 
 const RULE_LINKS: Record<SavingOpportunityRule, { to: string; label: string }> = {
   trend_up: { to: planViewLink("이번 달"), label: "이번 달 예산 보기" },
@@ -12,6 +12,18 @@ const RULE_LINKS: Record<SavingOpportunityRule, { to: string; label: string }> =
   subscription: { to: recurringManageLink(), label: "반복 내역 관리" },
   unregistered_recurring: { to: recurringManageLink(), label: "반복 내역으로 등록" },
 };
+
+/** "지출이 늘었다"·"자잘한 결제가 많다"처럼 카테고리 하나를 짚는 항목은 예산 화면보다 그 카테고리 거래 목록이
+ * 먼저 필요하다 — 무엇에 썼는지 봐야 줄일 곳이 보인다. 예산을 다시 잡으라는 항목(chronic_overrun)과 반복 내역
+ * 항목은 원래 링크를 쓴다. */
+const LEDGER_FIRST_RULES = new Set<SavingOpportunityRule>(["trend_up", "benchmark_excess", "small_frequent"]);
+
+function findingLink(item: SavingOpportunityOut, yearMonth: string): { to: string; label: string } {
+  if (item.category_id != null && LEDGER_FIRST_RULES.has(item.rule_code)) {
+    return { to: ledgerCategoryLink(item.category_id, yearMonth), label: "이 카테고리 지출 보기" };
+  }
+  return RULE_LINKS[item.rule_code];
+}
 
 export default function SpendingReviewSection({ data }: { data: SpendingReviewOut }) {
   if (data.items.length === 0) {
@@ -41,7 +53,7 @@ export default function SpendingReviewSection({ data }: { data: SpendingReviewOu
           detail={item.detail}
           saving={item.estimated_monthly_saving}
           related={item.related}
-          link={RULE_LINKS[item.rule_code]}
+          link={findingLink(item, data.year_month)}
         />
       ))}
     </div>

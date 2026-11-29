@@ -912,7 +912,26 @@ def test_goals_monthly_total_counts_only_unlinked_long_term_goals(seeded_db):
     )
     challenge = goal_service.create_goal(db, priority=1, name="커피 줄이기", target_age=None, required_amount=Decimal("100000"), monthly_saving_amount=Decimal("50000"), kind="challenge")
 
-    assert goals_monthly_total([unlinked, linked, challenge]) == Decimal("200000")
+    assert goals_monthly_total(db, [unlinked, linked, challenge]) == Decimal("200000")
+
+
+def test_goals_monthly_total_skips_goal_that_already_reached_target(seeded_db):
+    """다 모은 목표의 월 저축액은 저축 페이스 폴백 목표에서 빠진다 — 안 그러면 매달 '미달'로 보인다."""
+    from app.services.savings_coaching_service import goals_monthly_total
+
+    db = seeded_db["db"]
+    going = goal_service.create_goal(db, priority=1, name="여행", target_age=None, required_amount=Decimal("5000000"), monthly_saving_amount=Decimal("200000"))
+    done = goal_service.create_goal(
+        db,
+        priority=1,
+        name="비상금",
+        target_age=None,
+        required_amount=Decimal("3000000"),
+        monthly_saving_amount=Decimal("300000"),
+        current_amount=Decimal("3000000"),
+    )
+
+    assert goals_monthly_total(db, [going, done]) == Decimal("200000")
 
 
 def _make_linked_goals(db, user, salary, count, start):

@@ -1,8 +1,10 @@
+import uuid
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
 from app.models.transaction import Transaction
+from app.models.user import User
 from app.services import transaction_service
 
 
@@ -271,6 +273,29 @@ def test_category_breakdown(client, seeded_db):
     assert Decimal(body[0]["amount"]) == Decimal("30000")
     assert body[1]["category_id"] == food.id
     assert Decimal(body[1]["amount"]) == Decimal("15000")
+
+
+def test_category_breakdown_owner_filter_uses_who_spent_not_who_recorded(client, seeded_db):
+    """가계부 사람 필터는 실제로 쓴 사람(owner_user_id) 기준 — 배우자 몫을 내가 대신 입력해도 배우자 쪽에 잡힌다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="배우자")
+    db.add(spouse)
+    db.commit()
+    common = {"user_id": user.id, "category_id": food.id, "type_": "expense", "transaction_date": date(2026, 7, 5)}
+    transaction_service.create_transaction(db, amount=Decimal("1000"), owner_user_id=user.id, **common)
+    transaction_service.create_transaction(db, amount=Decimal("2000"), owner_user_id=spouse.id, **common)
+    transaction_service.create_transaction(db, amount=Decimal("4000"), owner_user_id=None, **common)
+    params = {"date_from": "2026-07-01", "date_to": "2026-07-31"}
+
+    def total(owner: str) -> Decimal:
+        resp = client.get("/api/v1/transactions/category-breakdown", params={**params, "owner": owner})
+        assert resp.status_code == 200
+        return sum((Decimal(r["amount"]) for r in resp.json()), Decimal("0"))
+
+    assert total(str(user.id)) == Decimal("1000")
+    assert total(str(spouse.id)) == Decimal("2000")
+    assert total("shared") == Decimal("4000")
+    assert client.get("/api/v1/transactions/category-breakdown", params={**params, "owner": "nobody"}).status_code == 422
 
 
 def test_category_breakdown_defaults_to_expense_type(client, seeded_db):

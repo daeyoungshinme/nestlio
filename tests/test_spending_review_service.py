@@ -147,6 +147,9 @@ def test_is_cuttable_category():
     assert not is_cuttable_category(RENT)  # housing group
     assert not is_cuttable_category(INSURANCE)  # 이름에 "보험"
     assert not is_cuttable_category(LOAN)
+    # 그룹을 안 붙인 가구의 주거비도 이름으로 제외 — "관리비 정기결제를 해지하세요"는 틀린 조언이다.
+    for name in ("관리비", "월세", "임대료", "주거비"):
+        assert not is_cuttable_category(CategoryMeta(9, name, "fixed")), name
 
 
 def test_subscription_opportunities_monthly_equivalent_and_filters():

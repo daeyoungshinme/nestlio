@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
-import { ROUTES, accountsSectionLink, planAnalysisLink, planViewLink } from "@/constants/routes";
+import { ROUTES, accountsSectionLink, ledgerCategoryLink, planAnalysisLink, planViewLink } from "@/constants/routes";
 import { insightSeverityStyle } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
 import type { InsightOut, OwnerOverspendHighlightOut } from "@/types";
@@ -18,6 +18,12 @@ const INSIGHT_LINKS: Partial<Record<string, { to: string; label: string }>> = {
   emergency_fund: { to: accountsSectionLink("저축·투자"), label: "저축·투자 보기" },
   savings_execution: { to: accountsSectionLink("저축·투자"), label: "저축·투자 보기" },
 };
+
+/** 카테고리를 아는 조언은 "가계부 보기"가 아니라 그 카테고리·그 달 지출로 바로 보낸다. */
+function insightLink(i: InsightOut): { to: string; label: string } | undefined {
+  if (i.category_id != null) return { to: ledgerCategoryLink(i.category_id, i.year_month), label: "이 카테고리 지출 보기" };
+  return INSIGHT_LINKS[i.rule_code];
+}
 
 const VISIBLE_COUNT = 2;
 
@@ -47,7 +53,7 @@ export default function CoachingInsights({
   const insightItems: Item[] = insights
     .filter((i) => i.rule_code !== "goal_pace" && !HOME_DUPLICATE_RULES.has(i.rule_code))
     .filter((i) => !(ownerOverspend.length > 0 && i.rule_code === "variable_spend_trend"))
-    .map((i) => ({ key: `${i.rule_code}-${i.message}`, message: i.message, severity: i.severity, link: INSIGHT_LINKS[i.rule_code] }));
+    .map((i) => ({ key: `${i.rule_code}-${i.message}`, message: i.message, severity: i.severity, link: insightLink(i) }));
   const overspendItems: Item[] = ownerOverspend.map((h) => ({
     key: `overspend-${h.owner_user_id ?? "shared"}-${h.category_name}`,
     message: `${h.display_name} · ${h.category_name} 지출이 최근 3개월 평균보다 ${formatKrw(h.delta)} 늘었어요`,

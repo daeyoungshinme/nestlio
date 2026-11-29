@@ -90,13 +90,24 @@ def is_insurance_category(name: str, benchmark_group: str | None) -> bool:
     return benchmark_group == "insurance" or "보험" in name
 
 
+# 그룹을 안 붙인 가구도 주거비를 "구독 해지 후보"로 잡지 않게 이름으로도 본다(보험의 이름 폴백과 같은 이유).
+_HOUSING_NAME_KEYWORDS = ("주거", "월세", "전세", "임대료", "관리비")
+
+
+def is_housing_category(name: str, benchmark_group: str | None) -> bool:
+    """주거비 카테고리 — benchmark_group "housing"이거나 이름에 주거 키워드가 있으면."""
+    return benchmark_group == "housing" or any(k in name for k in _HOUSING_NAME_KEYWORDS)
+
+
 def is_cuttable_category(meta: CategoryMeta) -> bool:
     """정기결제(구독) 후보가 될 수 있는 카테고리 — 대출상환·저축·주거·보험은 제외."""
     if meta.is_debt or meta.is_savings:
         return False
     if meta.benchmark_group in _NON_CUTTABLE_GROUPS:
         return False
-    return not is_insurance_category(meta.name, meta.benchmark_group)
+    return not (
+        is_insurance_category(meta.name, meta.benchmark_group) or is_housing_category(meta.name, meta.benchmark_group)
+    )
 
 
 

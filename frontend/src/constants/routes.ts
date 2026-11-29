@@ -45,6 +45,14 @@ export function recurringManageLink(): string {
   return `${ROUTES.transactions}?recurring=manage`;
 }
 
+/** 가계부를 그 카테고리 지출 필터로 연다(코칭 조언의 "보기") — TransactionsPage가 `category`·`month`를 소비한다.
+ * `yearMonth`가 없으면 지금 보고 있던 달 그대로. */
+export function ledgerCategoryLink(categoryId: number, yearMonth?: string | null): string {
+  const params = new URLSearchParams({ category: String(categoryId) });
+  if (yearMonth) params.set("month", yearMonth);
+  return `${ROUTES.transactions}?${params.toString()}`;
+}
+
 export function goalDetailLink(goalId: number): string {
   return `${ROUTES.goals}/${goalId}`;
 }

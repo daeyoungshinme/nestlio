@@ -19,14 +19,16 @@ const tx = (category: CategoryOut, t: Partial<TransactionOut> = {}) =>
     transaction_date: "2026-10-01",
     category,
     user: { id: "u1" },
+    owner_user_id: "u1",
     ...t,
   }) as TransactionOut;
 
 const items = [
   tx(FOOD, { transaction_date: "2026-10-02" }),
-  tx(RENT, { transaction_date: "2026-10-01", user: { id: "u2" } as TransactionOut["user"] }),
+  // u1이 대신 기록했지만 실제로 쓴 사람은 u2
+  tx(RENT, { transaction_date: "2026-10-01", owner_user_id: "u2" }),
   tx(SAVINGS, { transaction_date: "2026-10-03" }),
-  tx(SALARY, { type: "income", transaction_date: "2026-10-05" }),
+  tx(SALARY, { type: "income", transaction_date: "2026-10-05", owner_user_id: null }),
 ];
 
 describe("useLedgerFilters", () => {
@@ -69,12 +71,19 @@ describe("useLedgerFilters", () => {
     expect(result.current.filteredTransactions.map((t) => t.category.id)).toEqual([4]);
   });
 
-  it("사용자 필터는 모든 구분에 걸리고 카테고리 칩도 그 사용자 거래로 좁힌다", () => {
+  it("사용자 필터는 기록자가 아니라 실제로 쓴 사람 기준이고 모든 구분에 걸리며 카테고리 칩도 좁힌다", () => {
     const { result } = renderHook(() => useLedgerFilters(items));
 
     act(() => result.current.onChangeUserFilter("u2"));
     expect(result.current.filteredTransactions.map((t) => t.category.id)).toEqual([2]);
     act(() => result.current.onChangeTopFilter("expense"));
     expect(result.current.categoryOptions.map((c) => c.id)).toEqual([2]);
+  });
+
+  it("'공통' 필터는 쓴 사람이 지정되지 않은 거래만", () => {
+    const { result } = renderHook(() => useLedgerFilters(items));
+
+    act(() => result.current.onChangeUserFilter("shared"));
+    expect(result.current.filteredTransactions.map((t) => t.category.id)).toEqual([4]);
   });
 });

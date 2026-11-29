@@ -86,18 +86,27 @@ def savings_pace_basis(
     return surplus, goals_monthly
 
 
-def goals_monthly_total(goals: list[FinancialGoal]) -> Decimal:
+def goals_monthly_total(db: Session, goals: list[FinancialGoal]) -> Decimal:
     """상품 계획이 없는 달의 폴백 목표치 — savings_pace_basis가 상품 계획이 0일 때만 쓰므로, 목표 월 계획액
     규칙(goal_progress_service.planned_monthly_for_goal)에 빈 상품 계획을 넘긴 값의 합이다: 상품 연동 목표는
     0(상품 계획이 원본이라 목표에 남은 옛 monthly_saving_amount를 다시 세지 않는다), 미연동 목표만 직접 입력값.
-    챌린지는 저축 페이스 대상이 아니다."""
-    return sum((goal_progress_service.planned_monthly_for_goal(g, {}) for g in goals if g.kind == "goal"), Decimal("0"))
+    챌린지는 저축 페이스 대상이 아니고, 이미 목표금액에 닿은 목표도 뺀다 — 다 모은 목표의 월 저축액이 계속
+    "이번 달 저축 목표"에 더해져 매달 미달로 보였다."""
+    planned = {g.id: goal_progress_service.planned_monthly_for_goal(g, {}) for g in goals if g.kind == "goal"}
+    candidates = [g for g in goals if planned.get(g.id, Decimal("0")) > 0]
+    if not candidates:
+        return Decimal("0")
+    current = goal_progress_service.current_amounts(db, candidates)
+    return sum(
+        (planned[g.id] for g in candidates if not (g.required_amount > 0 and current[g.id] >= g.required_amount)),
+        Decimal("0"),
+    )
 
 
 def savings_pace_history(db: Session, trend: list[dict], goals: list[FinancialGoal]) -> list[tuple[Decimal, Decimal]]:
     """trend(transaction_trend_service.monthly_trend 출력, 오래된 달부터)의 각 달에 대해 savings_pace_basis를
     계산하는 DB-aware 래퍼 — 대시보드와 요약 메일이 같은 연속 달성 개월 수를 보이도록 공유한다."""
-    goals_monthly = goals_monthly_total(goals)
+    goals_monthly = goals_monthly_total(db, goals)
     totals_by_month = savings_product_plan_service.plan_totals_for_months(db, [row["year_month"] for row in trend])
     history = []
     for row in trend:

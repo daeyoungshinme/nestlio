@@ -10,6 +10,8 @@ class InsightOut(BaseModel):
     rule_code: str
     severity: Literal["info", "warning", "critical"]
     message: str
+    category_id: int | None = None
+    year_month: str | None = None
 
 
 class SurplusAllocationOut(BaseModel):
