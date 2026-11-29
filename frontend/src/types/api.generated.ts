@@ -818,6 +818,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Job Status
+         * @description 예약 작업별 마지막 시작·성공·실패 시각(등록 순).
+         */
+        get: operations["list_job_status_api_v1_settings_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/notify-emails": {
         parameters: {
             query?: never;
@@ -2790,6 +2810,11 @@ export interface components {
             savings_products: components["schemas"]["SavingsProductOut"][];
             /** Users */
             users: components["schemas"]["UserOut"][];
+            /**
+             * Jobs Stale
+             * @default false
+             */
+            jobs_stale: boolean;
         };
         /** DashboardOut */
         DashboardOut: {
@@ -3842,6 +3867,22 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "skipped";
+        };
+        /**
+         * JobStatusOut
+         * @description 예약 작업 하나의 마지막 실행 기록(`GET /settings/jobs`) — 한 번도 돌지 않았으면 시각이 전부 None.
+         */
+        JobStatusOut: {
+            /** Job Name */
+            job_name: string;
+            /** Last Started At */
+            last_started_at: string | null;
+            /** Last Succeeded At */
+            last_succeeded_at: string | null;
+            /** Last Failed At */
+            last_failed_at: string | null;
+            /** Last Error */
+            last_error: string | null;
         };
         /** LoanCreateIn */
         LoanCreateIn: {
@@ -6869,6 +6910,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_job_status_api_v1_settings_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusOut"][];
                 };
             };
             /** @description Validation Error */

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import CoachingInsights from "@/components/home/CoachingInsights";
+import JobsStaleBanner from "@/components/home/JobsStaleBanner";
 import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
 import HomeGoalHero from "@/components/home/HomeGoalHero";
 import AllowanceCard from "@/components/home/AllowanceCard";
@@ -132,6 +133,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4">
+      {bootstrap.data?.jobs_stale && <JobsStaleBanner />}
       {showRetrospective && <MonthlyRetrospectiveCard />}
 
       <HomeGoalHero

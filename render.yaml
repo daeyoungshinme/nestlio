@@ -56,3 +56,55 @@ services:
       # growlio 프론트엔드 오리진 — 목표/자산 화면의 growlio 딥링크 버튼용. 비어 있으면 버튼이 숨겨진다.
       - key: VITE_GROWLIO_APP_URL
         sync: false
+
+  # 프론트 정적 호스팅 — 무료 웹서비스는 15분 미사용 시 잠들어 첫 접속이 30~60초 빈 화면이었다. 정적 사이트는 잠들지
+  # 않으므로 화면(영속 캐시 포함)은 바로 뜨고, API만 깨우는 동안 기다린다(프론트 "서버를 깨우는 중" 배너).
+  # /api·/media는 백엔드로 rewrite(같은 오리진 — baseURL "/api/v1"·CSP 'self'·CORS 설정 그대로). 백엔드의 SPA 서빙
+  # (app/spa.py)은 전환기 롤백용으로 남긴다 — 백엔드 URL로 접속해도 지금처럼 동작한다.
+  # destination의 백엔드 도메인은 실제 Render 서비스 URL과 같아야 한다(대시보드에서 확인).
+  - type: web
+    name: nestlio-web
+    runtime: static
+    buildCommand: "cd frontend && npm ci && npm run build"
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_GROWLIO_APP_URL
+        sync: false
+    # app/middleware.py add_security_headers와 같은 값 — 바꾸면 둘 다 바꾼다(tests/test_dev_tooling.py가 CSP를 대조).
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=63072000; includeSubDomains
+      # Vite 산출물은 콘텐츠 해시 파일명이라 장기 캐시가 안전하다
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    # 위에서부터 처음 맞는 규칙 하나만 적용되고, 실제 파일(assets·manifest·아이콘)이 있는 경로엔 규칙을 적용하지 않는다.
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://nestlio.onrender.com/api/*
+      - type: rewrite
+        source: /media/*
+        destination: https://nestlio.onrender.com/media/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

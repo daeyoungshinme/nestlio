@@ -5,7 +5,7 @@
 couple_photo_service.get_photo_url).
 """
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from app.services import (
     goal_progress_service,
     goal_service,
     insurance_review_service,
+    job_run_service,
     net_worth_service,
     savings_coaching_service,
     savings_product_plan_service,
@@ -136,7 +137,7 @@ def _retrospective_plan(db: Session, year_month: str, today: date) -> tuple[dict
     return summary, overspent[:RETROSPECTIVE_OVERSPENT_LIMIT]
 
 
-def bootstrap(db: Session, today: date, user_id: uuid.UUID) -> dict:
+def bootstrap(db: Session, today: date, user_id: uuid.UUID, *, now: datetime) -> dict:
     """대시보드 첫 화면에 필요한 settings/net-worth/financial-goals/savings-products/users를 한 번에 — 모바일 등
     고지연 환경에서 마운트 시 병렬 요청 수를 줄이기 위함. 각 리소스의 개별 엔드포인트(GET /settings 등)는
     대시보드 밖 화면들이 계속 쓰므로 그대로 둔다(응답 모양도 그 엔드포인트들과 같다)."""
@@ -146,6 +147,7 @@ def bootstrap(db: Session, today: date, user_id: uuid.UUID) -> dict:
         "goals": goal_progress_service.list_out(db, goal_service.list_goals(db), today),
         "savings_products": savings_product_service.list_products(db),
         "users": user_service.list_users(db),
+        "jobs_stale": job_run_service.is_stale(db, now=now),
     }
 
 

@@ -14,6 +14,8 @@ from app.scheduler.jobs import (
     weekly_summary_email,
 )
 from app.schemas.internal import JobRunOut
+from app.services import job_run_service
+from app.utils.dates import now_kst
 
 router = APIRouter(prefix="/internal/jobs", tags=["internal"])
 
@@ -46,12 +48,16 @@ def run_job(job_name: str):
             # curl 재시도가 아직 도는 첫 실행과 겹친 경우 — 첫 실행이 일을 끝내므로 성공(200)으로 돌려
             # 워크플로를 실패로 만들지 않는다. 첫 실행이 실패하면 그쪽이 로그를 남긴다.
             return {"job": job_name, "status": "skipped"}
+        # 기록은 자체 세션·best-effort(job_run_service) — 기록 실패가 잡을 막지 않는다. skipped는 남기지 않는다.
+        job_run_service.record_start(job_name, now=now_kst())
         try:
             job()
         except Exception as exc:
+            job_run_service.record_failure(job_name, now=now_kst(), error=exc)
             # 예외 클래스명을 detail에 싣는다 — GitHub Actions 로그(curl)만으로 원인 갈래를 알 수 있게.
             # 메시지 본문은 싣지 않는다(시크릿 보호 엔드포인트지만 내부 상세가 로그에 남는 것을 피함).
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"job '{job_name}' failed: {type(exc).__name__}"
             ) from exc
+    job_run_service.record_success(job_name, now=now_kst())
     return {"job": job_name, "status": "ok"}

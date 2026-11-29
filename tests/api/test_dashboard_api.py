@@ -135,3 +135,16 @@ def test_allowance_status_defaults_to_this_month(client, seeded_db, frozen_today
     assert Decimal(row["spent"]) == Decimal("25000")
     assert row["status"] == "ok"
     assert client.get("/api/v1/dashboard/allowance-status", params={"year_month": "2026-13"}).status_code == 422
+
+
+def test_dashboard_bootstrap_flags_stalled_jobs(client, seeded_db, frozen_today):
+    from datetime import datetime, timedelta
+
+    from app.services import job_run_service
+
+    assert client.get("/api/v1/dashboard/bootstrap").json()["jobs_stale"] is False
+
+    noon = datetime.combine(frozen_today, datetime.min.time()).replace(hour=12)
+    job_run_service.record_success(job_run_service.WATCHED_JOB, now=noon - timedelta(days=2))
+    seeded_db["db"].expire_all()
+    assert client.get("/api/v1/dashboard/bootstrap").json()["jobs_stale"] is True

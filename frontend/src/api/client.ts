@@ -5,9 +5,12 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "@/utils/toast";
 import { APP_EVENTS } from "@/constants/events";
 import { ROUTES } from "@/constants/routes";
+import { isGatewayStatus, onRequestEnd, onRequestStart } from "@/utils/serverWaking";
 
 interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
+  /** 깨우는 중 배너 타이머(utils/serverWaking) — 시도마다 새로 건다. */
+  _wakeTimer?: ReturnType<typeof setTimeout>;
 }
 
 type QueueEntry = { resolve: (token: string) => void; reject: (err: unknown) => void };
@@ -35,23 +38,44 @@ function processQueue(error: unknown, token: string | null = null) {
 }
 
 export const api = axios.create({
-  // dev: Vite 프록시(/api -> 127.0.0.1:8899), prod: FastAPI가 SPA와 같은 오리진에서 서빙
+  // dev: Vite 프록시(/api -> 127.0.0.1:8899), prod: 정적 프론트(render.yaml nestlio-web)가 /api를 백엔드로 rewrite —
+  // 같은 오리진이라 CORS가 필요 없다(백엔드 URL로 직접 접속해도 FastAPI가 SPA를 같은 오리진에서 서빙)
   baseURL: "/api/v1",
   headers: { "Content-Type": "application/json" },
   timeout: 15_000,
 });
 
-// 응답 자체를 못 받은(네트워크 끊김/타임아웃) GET류 요청만 재시도한다 - 서버가 응답을 준
-// 4xx/5xx는 재시도해도 무의미하거나(인증 만료 등) 위험하므로 대상에서 제외하고,
-// POST/PUT/DELETE는 "요청이 서버에 도달했지만 응답만 유실"된 경우 재시도가 중복 실행을
-// 유발할 수 있어 idempotent 메서드로만 제한한다.
+api.interceptors.request.use((config: RetryableConfig) => {
+  if (config._wakeTimer !== undefined) clearTimeout(config._wakeTimer);
+  config._wakeTimer = onRequestStart();
+  return config;
+});
+
+// 깨우는 중 판정 — 응답 인터셉터는 등록 순으로 돌므로 axios-retry보다 먼저 등록해 시도마다 깨우는 중 판정을 갱신한다
+// (재시도 사이에도 배너가 유지·해제되게).
+api.interceptors.response.use(
+  (res) => {
+    onRequestEnd((res.config as RetryableConfig)._wakeTimer, res.status);
+    return res;
+  },
+  (error) => {
+    onRequestEnd((error.config as RetryableConfig | undefined)?._wakeTimer, error.response?.status);
+    return Promise.reject(error);
+  },
+);
+
+// 응답 자체를 못 받은(네트워크 끊김/타임아웃) GET류 요청과, 정적 프론트의 rewrite 게이트웨이가 잠든 백엔드를
+// 못 기다려 준 502/503/504만 재시도한다 — 앱이 직접 낸 4xx/5xx는 재시도해도 무의미하거나(인증 만료 등) 위험하므로
+// 대상에서 제외하고, POST/PUT/DELETE는 "요청이 서버에 도달했지만 응답만 유실"된 경우 재시도가 중복 실행을
+// 유발할 수 있어 idempotent 메서드로만 제한한다. 콜드스타트(30~60초)를 넘길 수 있게 3회·간격을 넉넉히.
 axiosRetry(api, {
-  retries: 2,
-  retryDelay: axiosRetry.exponentialDelay,
+  retries: 3,
+  retryDelay: (retryCount, error) => Math.max(axiosRetry.exponentialDelay(retryCount, error), 2_000),
   retryCondition: (error) =>
-    !error.response &&
     ["get", "head", "options"].includes(error.config?.method ?? "") &&
-    (error.code === "ECONNABORTED" || axiosRetry.isNetworkError(error)),
+    (error.response
+      ? isGatewayStatus(error.response.status)
+      : error.code === "ECONNABORTED" || axiosRetry.isNetworkError(error)),
 });
 
 api.interceptors.request.use(async (config) => {

@@ -5,6 +5,7 @@ import type {
   AllowancesIn,
   CoachingThresholdsIn,
   InsuranceTargetsIn,
+  JobStatusOut,
   NotificationPrefsIn,
   NotifyEmailsIn,
   SettingsOut,
@@ -51,3 +52,5 @@ export const fetchHouseholdExport = () =>
     .catch(async (err: unknown) => {
       throw await withJsonErrorBody(err);
     });
+
+export const fetchJobStatus = () => apiGet<JobStatusOut[]>("/settings/jobs");
