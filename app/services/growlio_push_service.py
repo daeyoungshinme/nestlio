@@ -41,6 +41,12 @@ _DENIED_STATUSES = {403, 404}
 # DENIED 공동 행을 이 사용자가 보낼 수 없음(그 사용자 재전송에서 뺌) / PERMANENT 확정 오류(attempts +1).
 SENT, OFFLINE, SERVER_ERROR, DENIED, PERMANENT = "sent", "offline", "server_error", "denied", "permanent"
 
+# 아웃박스 도입(#116, 2026-10-08 배포) — 이 뒤에 만든 거래는 growlio에 보낸 입금이 있으면 반드시 큐 행이 있다. 큐 행이
+# 하나도 없으면 만들 때 상품이 미연동이라 보낸 적이 없는 것이므로 출금도 보내지 않는다(그 뒤 연동한 계좌에 없는 입금을
+# 빼는 고아 출금 방지). 이 전에 만든 거래는 직접 보낸 입금일 수 있어 지금 연동된 계좌 기준으로 뺀다.
+# 늦게 잡을수록 예전 동작(출금 보냄)이 유지되는 안전한 쪽이라 배포 다음 날 0시로 둔다.
+OUTBOX_STARTED_AT = datetime(2026, 10, 9)
+
 
 def external_ref(row: GrowlioPushQueue) -> str:
     return f"{EXTERNAL_REF_PREFIX}q{row.id}"
@@ -53,12 +59,23 @@ def stage(
     amount: Decimal,
     transaction_date: date,
     transaction_id: int | None = None,
+    transaction_created_at: datetime | None = None,
 ) -> GrowlioPushQueue | None:
     """반영할 동작을 큐 행으로 세션에 올리기만 한다(커밋 안 함) — growlio 연동 상품이 아니면 None.
 
     호출자는 이 행을 거래 저장과 **같은 커밋**으로 묶는다. 따로 커밋하면 그 사이에 실패했을 때 거래만 남고
-    큐 행이 없어 growlio 반영이 영영 빠진다(아웃박스를 둔 이유가 사라짐). 보내기는 커밋 뒤 `send_staged`로."""
-    deposit = _last_deposit_row(db, transaction_id) if transaction_type == "WITHDRAWAL" else None
+    큐 행이 없어 growlio 반영이 영영 빠진다(아웃박스를 둔 이유가 사라짐). 보내기는 커밋 뒤 `send_staged`로.
+
+    출금(거래 수정·삭제)은 growlio가 받은 적 없는 입금을 빼지 않는다 — 그 거래의 마지막 입금 행을 포기했으면(한 번도
+    못 보냄) 그 행을 지우고 출금도 만들지 않고, 큐 행이 아예 없는데 아웃박스 이후(`transaction_created_at`) 만든 거래면
+    만들 때 미연동이었던 것이라 None."""
+    deposit = None
+    if transaction_type == "WITHDRAWAL":
+        if _cancel_abandoned_deposit(db, transaction_id):
+            return None
+        deposit = _last_deposit_row(db, transaction_id)
+        if deposit is None and _never_staged_since_outbox(db, transaction_id, transaction_created_at):
+            return None
     if deposit is not None:
         # 입금을 보낸 그 계좌에서 뺀다 — 그 사이 상품을 다른 growlio 계좌로 다시 연결했거나 연동을 끊었어도.
         growlio_account_id, owner_user_id = deposit.growlio_account_id, deposit.owner_user_id
@@ -78,6 +95,34 @@ def stage(
     )
     db.add(row)
     return row
+
+
+def _cancel_abandoned_deposit(db: Session, transaction_id: int | None) -> bool:
+    """그 거래의 마지막 큐 행이 포기한(보내지 못한) 입금이면 지우고 True — growlio에 없는 입금이라 되돌릴 출금도
+    필요 없고, 남기면 실패 배너에 이미 지운 거래의 입금이 계속 뜬다. 지금 다른 요청이 그 행을 다시 보내는 중이면
+    (수동 `retry` — 잠김) 건드리지 않고 False(평소처럼 출금을 만든다)."""
+    if transaction_id is None:
+        return False
+    last = (
+        db.query(GrowlioPushQueue)
+        .filter(GrowlioPushQueue.transaction_id == transaction_id)
+        .order_by(GrowlioPushQueue.id.desc())
+        .first()
+    )
+    if last is None or last.transaction_type != "DEPOSIT" or last.sent_at is not None:
+        return False
+    if last.attempts < MAX_ATTEMPTS and last.server_errors < MAX_SERVER_ERRORS:
+        return False
+    if _claim(db, last.id) is None:
+        return False
+    db.delete(last)
+    return True
+
+
+def _never_staged_since_outbox(db: Session, transaction_id: int | None, created_at: datetime | None) -> bool:
+    if transaction_id is None or created_at is None or created_at < OUTBOX_STARTED_AT:
+        return False
+    return db.query(GrowlioPushQueue.id).filter(GrowlioPushQueue.transaction_id == transaction_id).first() is None
 
 
 def _last_deposit_row(db: Session, transaction_id: int | None) -> GrowlioPushQueue | None:

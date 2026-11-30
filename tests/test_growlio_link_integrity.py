@@ -1,6 +1,6 @@
 """growlio 연결 정합성 — 같은 계좌의 중복 연결, 출금 반영 계좌, 비활성 항목에 새 거래."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -14,6 +14,7 @@ from app.models.user import User
 from app.services import (
     account_service,
     growlio_client,
+    growlio_push_service,
     savings_product_growlio_service,
     savings_product_service,
     transaction_service,
@@ -102,12 +103,53 @@ def test_withdrawal_without_queue_record_uses_current_link(seeded_db):
     category, product = _savings(db)
     tx = _deposit(db, user, category, product)
     db.query(GrowlioPushQueue).delete()
+    tx.created_at = growlio_push_service.OUTBOX_STARTED_AT - timedelta(days=1)
     db.commit()
 
     transaction_service.delete_transaction(db, tx.id)
 
     rows = db.query(GrowlioPushQueue).all()
     assert [(r.transaction_type, r.growlio_account_id) for r in rows] == [("WITHDRAWAL", "g-5")]
+
+
+def test_no_withdrawal_for_deposit_made_while_unlinked(seeded_db):
+    """미연동 상품에 기록한 거래(큐 행 없음)는 growlio에 간 적이 없다 — 나중에 연동한 뒤 지워도 그 계좌에서 빼지 않는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, product = _savings(db, growlio_account_id=None)
+    tx = _deposit(db, user, category, product)
+    assert db.query(GrowlioPushQueue).count() == 0
+    savings_product_service.set_growlio_link(db, product.id, "g-7", auto_sync_enabled=True)
+
+    transaction_service.delete_transaction(db, tx.id)
+
+    assert db.query(GrowlioPushQueue).count() == 0
+
+
+def test_no_withdrawal_for_abandoned_deposit_and_it_leaves_failed_list(seeded_db):
+    """보내기를 포기한 입금은 growlio에 없다 — 거래를 지우면 출금 대신 그 입금 행을 지워 실패 배너에서도 사라진다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, product = _savings(db)
+    tx = _deposit(db, user, category, product)
+    deposit = db.query(GrowlioPushQueue).one()
+    deposit.attempts = growlio_push_service.MAX_ATTEMPTS
+    db.commit()
+
+    transaction_service.delete_transaction(db, tx.id)
+
+    assert db.query(GrowlioPushQueue).count() == 0
+
+
+def test_pending_deposit_still_gets_withdrawal(seeded_db):
+    """아직 재전송 중인(포기 안 한) 입금은 곧 growlio에 갈 수 있어 지금처럼 출금을 뒤에 쌓는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, product = _savings(db)
+    tx = _deposit(db, user, category, product)
+    db.query(GrowlioPushQueue).one().attempts = 1
+    db.commit()
+
+    transaction_service.delete_transaction(db, tx.id)
+
+    assert [r.transaction_type for r in db.query(GrowlioPushQueue).order_by(GrowlioPushQueue.id)] == ["DEPOSIT", "WITHDRAWAL"]
 
 
 def test_new_transaction_rejects_inactive_product_and_account(seeded_db):
