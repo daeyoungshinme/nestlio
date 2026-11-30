@@ -10,7 +10,8 @@ from app.errors import ConflictError, InvalidInputError, PartialFailureError
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.services.transaction_service import create_transaction, validate_category_kind, validate_savings_link
+from app.services.transaction_service import create_transaction
+from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import advance_recurring_date, first_monthly_date_on_or_after, today_kst
 
 logger = logging.getLogger(__name__)

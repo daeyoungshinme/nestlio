@@ -19,7 +19,7 @@ from app.services import (
     growlio_client,
     invite_service,
     notification_inbox_service,
-    transaction_service,
+    transaction_validation,
     user_service,
 )
 
@@ -44,7 +44,7 @@ from app.services import (
         (annual_plan_service.PlanAlreadyExistsError, 409),
         (cashflow_plan_service.RecurringExpenseNotFoundError, 404),
         (cashflow_plan_service.AlreadyLinkedError, 409),
-        (transaction_service.InvalidSavingsLinkError, 400),
+        (transaction_validation.InvalidSavingsLinkError, 400),
         (couple_photo_service.InvalidPhotoError, 400),
         (couple_photo_service.PhotoStorageError, 502),
         (gmail_service.GmailSendError, 502),

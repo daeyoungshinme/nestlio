@@ -9,7 +9,7 @@ import pytest
 from app.models.category import Category
 from app.models.savings_product import SavingsProduct
 from app.services import recurring_service, transaction_report_service, transaction_service
-from app.services.transaction_service import InvalidSavingsLinkError
+from app.services.transaction_validation import InvalidSavingsLinkError
 
 
 def _savings_category_and_product(db):

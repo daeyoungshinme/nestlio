@@ -12,6 +12,7 @@
 - 거래·챌린지는 `tests/factories.py`(`make_transaction`, `make_challenge`)로 만든다 — 서비스 함수를 거치므로 검증·부수효과가 실제와 같다. `transaction_service.create_transaction`·`goal_service.create_goal`은 `db` 뒤 인자가 keyword-only라 직접 부를 때도 키워드로 넘긴다.
 - `db_session`은 `PRAGMA foreign_keys=ON`으로 FK를 강제한다 — 없는 id를 넣으면 운영 Postgres처럼 IntegrityError가 난다. 소유자 등으로 쓸 사용자는 실제 행을 만든다.
 - SQLite는 `VARCHAR(n)` 길이를 강제하지 않으므로 `conftest.py`의 `before_insert`/`before_update` 리스너가 `String(n)` 초과를 `AssertionError`로 잡는다.
+- SQLite는 `FOR UPDATE`를 무시하므로 `conftest.py`의 `before_execute` 리스너(`_guard_for_update_outer_join`)가 실행되는 모든 잠금 문장을 Postgres 방언으로 컴파일해 OUTER JOIN이 섞이면 실패시킨다 — `lazy="joined"` 관계가 있는 모델은 엔티티째가 아니라 `select(Model.id)...with_for_update()`로 잠근다(운영에서만 "FOR UPDATE cannot be applied to the nullable side of an outer join" 500).
 - **자체 `SessionLocal()`을 여는 코드**(스케줄러 잡, `google_auth`, `refresh_stale_growlio_links` 같은 백그라운드 작업)는 `conftest.py`의 autouse 픽스처가 테스트 DB로 돌린다. 그런 모듈을 새로 만들면 그 픽스처에 추가한다 — 빠지면 로컬 `.env`의 **운영 DB에 붙는다**(TestClient는 `BackgroundTasks`까지 실행한다). 함수 안에서 `from app.database import SessionLocal`로 늦게 import하는 곳은 `app.database.SessionLocal` 패치로 잡힌다.
 
 ## 라우터/HTTP 테스트 (`tests/api/`)
@@ -33,7 +34,7 @@
 
 - 원칙은 서비스 모듈 1:1(`test_<module>.py`). 새 서비스 모듈을 만들면 전용 테스트 파일도 만든다.
 - 예외 — 모듈을 분할하면서 테스트 파일은 나누지 않은 곳:
-  - `test_transaction_service.py`: `transaction_service` + `transaction_report_service` + `transaction_trend_service` + `transaction_trash_service`(지운 거래 되돌리기)
+  - `test_transaction_service.py`: `transaction_service` + `transaction_report_service` + `transaction_trend_service` + `transaction_trash_service`(지운 거래 되돌리기) + `transaction_validation`(입력 규칙 — 구분 불일치는 `test_csv_import_validation.py`, 저축 연결은 `test_savings_classification.py`에도)
   - `test_csv_and_accounts.py`: `transaction_import_service`·`transaction_import_parsing`·`transaction_import_inference`(CSV 가져오기·내보내기 — 계좌 매칭 때문에 계좌도 만든다) + 연간 집계(`transaction_trend_service`). 계좌 CRUD·growlio 동기화는 전용 `test_account_service.py`
   - `test_event_service.py`: `event_service` + `event_reminder_service`
   - `test_savings_product_service.py`: `savings_product_*` 세 모듈

@@ -19,6 +19,7 @@ from app.services import (
     transaction_service,
     transaction_trash_service,
     transaction_trend_service,
+    transaction_validation,
 )
 
 
@@ -147,7 +148,7 @@ def test_create_transaction_savings_link_rejects_non_savings_category(seeded_db)
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
     _, product = _add_savings_category_and_product(db)
 
-    with pytest.raises(transaction_service.InvalidSavingsLinkError):
+    with pytest.raises(transaction_validation.InvalidSavingsLinkError):
         transaction_service.create_transaction(
             db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("10000"), transaction_date=date(2026, 7, 1), savings_product_id=product.id
         )
@@ -157,7 +158,7 @@ def test_create_transaction_savings_link_rejects_income_type(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     savings_category, product = _add_savings_category_and_product(db)
 
-    with pytest.raises(transaction_service.InvalidSavingsLinkError):
+    with pytest.raises(transaction_validation.InvalidSavingsLinkError):
         transaction_service.create_transaction(
             db,
             user_id=user.id,
@@ -968,6 +969,36 @@ def test_delete_keeps_snapshot_and_restore_recreates_same_id(seeded_db):
     assert db.get(DeletedTransaction, tx_id) is None
     # 이미 되돌렸으면 None(404)
     assert transaction_trash_service.restore_deleted(db, tx_id) is None
+
+
+def test_snapshot_covers_every_transaction_column(seeded_db):
+    """스냅샷은 손 목록이 아니라 테이블 칸 전체 — 새 칸을 더해도 되돌릴 때 기본값으로 바뀌지 않는다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 8, 3), payment_method="cash",
+    )
+    expected = {c.key for c in Transaction.__table__.columns} - {"id", "updated_at"} | {"category_name"}
+    assert set(transaction_trash_service.snapshot_of(tx)) == expected
+
+    transaction_service.delete_transaction(db, tx.id, caller_id=user.id)
+    restored, _ = transaction_trash_service.restore_deleted(db, tx.id, caller_id=user.id)
+    assert (restored.payment_method, restored.source, restored.user_id) == ("cash", "manual", user.id)
+
+
+def test_restore_without_created_at_in_snapshot_uses_default(seeded_db):
+    """created_at이 빈 옛 스냅샷도 NOT NULL 칸을 None으로 넣지 않고 기본값으로 되살린다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 8, 3),
+    )
+    transaction_service.delete_transaction(db, tx.id, caller_id=user.id)
+    row = db.get(DeletedTransaction, tx.id)
+    row.snapshot = {k: v for k, v in row.snapshot.items() if k not in ("created_at", "source")}
+    db.commit()
+
+    restored, _ = transaction_trash_service.restore_deleted(db, tx.id, caller_id=user.id)
+    assert restored.created_at is not None and restored.source == "manual"
 
 
 def test_restore_savings_transaction_reapplies_balance_and_growlio_deposit(seeded_db):
