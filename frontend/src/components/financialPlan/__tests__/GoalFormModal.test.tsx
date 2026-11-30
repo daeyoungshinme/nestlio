@@ -119,7 +119,7 @@ describe("GoalFormModal", () => {
 
   it("requires at least one member for a combined goal", async () => {
     const users = [{ id: "u-1", display_name: "나" }] as UserOut[];
-    const goals = [{ id: 5, kind: "goal", name: "집", required_amount: "300000000" }] as FinancialGoalOut[];
+    const goals = [{ id: 5, kind: "goal", name: "집", required_amount: "300000000", archived_at: null }] as FinancialGoalOut[];
     const onSubmit = renderModal({ users, goals });
     fireEvent.click(tab("통합"));
 

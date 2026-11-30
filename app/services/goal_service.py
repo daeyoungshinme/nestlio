@@ -120,8 +120,13 @@ def fetch_growlio_goal_settings(bearer_token: str) -> dict:
     return _shape_or_502(_goal_settings_shape, growlio_client.fetch_investment_goal(bearer_token))
 
 
-def list_goals(db: Session) -> list[FinancialGoal]:
-    return db.query(FinancialGoal).order_by(FinancialGoal.priority, FinancialGoal.sort_order).all()
+def list_goals(db: Session, *, include_archived: bool = False) -> list[FinancialGoal]:
+    """목표 목록(우선순위순). 보관한 목표는 기본으로 뺀다 — 홈·코칭·저축 페이스·마일스톤 알림이 보관 목표를 다시
+    집어 오지 않게. 목표 화면 목록(보관함 포함)만 `include_archived=True`."""
+    query = db.query(FinancialGoal)
+    if not include_archived:
+        query = query.filter(FinancialGoal.archived_at.is_(None))
+    return query.order_by(FinancialGoal.priority, FinancialGoal.sort_order).all()
 
 
 def get_goal(db: Session, goal_id: int) -> FinancialGoal | None:
@@ -336,9 +341,11 @@ def record_achievement(goal: FinancialGoal, current_amount: Decimal, today: date
 
 def archive_goal(db: Session, goal_id: int, *, release_funding: bool, now: datetime) -> FinancialGoal | None:
     """목표 보관(장기 목표·챌린지만 — 순자산·통합 목표는 가구에 하나뿐인 기준 목표라 보관하지 않는다, 409).
-    `release_funding`이면 자금원 연결을 풀어 그 상품을 다음 목표에 연결할 수 있게 하고, 진행금액은 지금 값으로
-    얼린다(manual_current_amount — goal_progress_service.current_amount_from_breakdown이 보관+미연동이면 이 값을 쓴다).
-    이미 보관된 목표는 그대로 돌려준다(멱등). 없으면 None."""
+    진행금액은 **항상** 지금 값으로 얼린다(manual_current_amount — goal_progress_service.current_amount_from_breakdown이
+    보관+미연동이면 이 값을 쓴다; 자금원 없이 월별 달성액으로 세던 목표도 보관 뒤 0으로 보이지 않게).
+    `release_funding`이면 자금원 연결을 풀어 그 상품을 다음 목표에 연결할 수 있게 한다. 통합 목표 구성에서도 뺀다 —
+    남겨 두면 연결을 푼 상품 잔액이 growlio 합산과 겹침 차감 없이 이중으로 잡히고 목표금액에도 남는다(해제해도
+    되살리지 않는다). 이미 보관된 목표는 그대로 돌려준다(멱등). 없으면 None."""
     goal = db.get(FinancialGoal, goal_id)
     if goal is None:
         return None
@@ -346,10 +353,12 @@ def archive_goal(db: Session, goal_id: int, *, release_funding: bool, now: datet
         raise GoalNotArchivableError("순자산·통합 목표는 보관할 수 없어요. 목표 금액을 올려 이어가 보세요.")
     if goal.archived_at is not None:
         return goal
-    if release_funding and goal.funding_sources:
-        goal.manual_current_amount = goal_progress_service.compute_current_amount(db, goal)
+    goal.manual_current_amount = goal_progress_service.compute_current_amount(db, goal)
+    if release_funding:
         goal.funding_sources.clear()
     goal.archived_at = now
+    combined_goal_service.detach_member_goal(db, goal.id)
+    combined_goal_service.recompute_required(db)
     db.commit()
     db.refresh(goal)
     return goal
@@ -404,7 +413,9 @@ def sync_challenge_statuses(db: Session, now: datetime) -> list[FinancialGoal]:
     transitioned: list[FinancialGoal] = []
     challenges = (
         db.query(FinancialGoal)
-        .filter(FinancialGoal.kind == "challenge", FinancialGoal.status == "active")
+        .filter(
+            FinancialGoal.kind == "challenge", FinancialGoal.status == "active", FinancialGoal.archived_at.is_(None)
+        )
         .all()
     )
     # 챌린지마다 compute_current_amount를 돌리면 N+1 — 목표 목록과 같은 일괄 계산을 쓴다.

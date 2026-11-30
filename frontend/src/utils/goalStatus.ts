@@ -51,3 +51,10 @@ export function isGoalAchieved(goal: FinancialGoalOut): boolean {
   if (goal.kind === "challenge") return goal.effective_status === "succeeded";
   return computeGoalStatus(goal) === "achieved";
 }
+
+/** "이룬 목표" — 목표 화면의 "달성한 목표" 묶음과 상세 축하 배너가 같은 기준을 쓴다. 저장된 달성일(achieved_on)은
+ * 장기 목표·챌린지만 본다: 순자산·통합 목표는 금액이 다시 내려갈 수 있는 가구 기준 목표라 한 번 닿았던 기록보다
+ * 지금 진행률(isGoalAchieved)로 판정한다. 달성일이 아직 없어도(20:00 안전망 전) 진행률이 닿았으면 이룬 것이다. */
+export function isGoalDone(goal: FinancialGoalOut): boolean {
+  return (goal.achieved_on != null && (goal.kind === "goal" || goal.kind === "challenge")) || isGoalAchieved(goal);
+}

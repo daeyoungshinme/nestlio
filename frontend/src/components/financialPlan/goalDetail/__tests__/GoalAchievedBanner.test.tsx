@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import GoalAchievedBanner from "@/components/financialPlan/goalDetail/GoalAchievedBanner";
@@ -36,13 +36,31 @@ function renderBanner(g: FinancialGoalOut) {
 }
 
 describe("GoalAchievedBanner", () => {
-  it("달성한 목표는 축하하고 보관(연결 풀기)·다음 목표 만들기를 보여준다", async () => {
+  it("달성한 목표는 축하하고, 연결이 있으면 확인 모달에서 연결 풀기 여부를 고른 뒤 보관한다", async () => {
     renderBanner(goal({}));
     expect(screen.getByText(/목표를 이뤘어요/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "다음 목표 만들기" })).toHaveAttribute("href", "/goals?new=goal");
 
-    fireEvent.click(screen.getByRole("button", { name: "보관하고 연결 풀기" }));
-    await waitFor(() => expect(archiveGoal).toHaveBeenCalledWith(3, { release_funding: true }));
+    fireEvent.click(screen.getByRole("button", { name: "보관하기" }));
+    expect(archiveGoal).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("보관을 해제해도 연결은 되살아나지 않아요");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "보관하기" }));
+    await waitFor(() => expect(archiveGoal).toHaveBeenCalledWith(3, { release_funding: false }));
+  });
+
+  it("연결이 없으면 확인 없이 바로 보관한다", async () => {
+    vi.mocked(archiveGoal).mockClear();
+    renderBanner(goal({ funding_sources: [] }));
+    fireEvent.click(screen.getByRole("button", { name: "보관하기" }));
+    await waitFor(() => expect(archiveGoal).toHaveBeenCalledWith(3, { release_funding: false }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("순자산 목표는 한 번 닿았던 달성일이 있어도 지금 진행률이 모자라면 축하하지 않는다", () => {
+    const { container } = renderBanner(goal({ kind: "net_worth", progress_pct: "80", current_amount: "800000" }));
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("순자산 목표는 보관 대신 금액 올리기 안내, 보관한 목표는 해제 버튼, 진행 중이면 안 그린다", () => {
