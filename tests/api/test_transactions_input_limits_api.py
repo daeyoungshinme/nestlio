@@ -48,3 +48,18 @@ def test_recent_items_limit_out_of_range_is_422(client, limit):
     # 음수면 ranked[:-n]으로 조용히 뒤에서 잘렸다.
     resp = client.get("/api/v1/transactions/recent-items", params={"type": "expense", "limit": limit})
     assert resp.status_code == 422
+
+
+def test_bulk_delete_endpoint_leaves_no_restore_snapshots(client, seeded_db):
+    """일괄 삭제(CSV 가져오기 되돌리기 전용)는 지운 거래 목록에 남기지 않는다 — 같은 파일을 다시 올리면 돌아온다."""
+    from datetime import date
+    from decimal import Decimal
+
+    from app.services import transaction_service
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 7, 5)
+    )
+    assert client.post("/api/v1/transactions/bulk-delete", json={"ids": [tx.id]}).json() == {"deleted": 1, "failed": []}
+    assert client.get("/api/v1/transactions/deleted").json() == []

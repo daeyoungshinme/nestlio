@@ -29,6 +29,7 @@ from app.services import (
     transaction_import_service,
     transaction_report_service,
     transaction_service,
+    transaction_trash_service,
 )
 from app.utils.dates import now_kst, today_kst
 
@@ -171,8 +172,9 @@ def bulk_delete_transactions(
     current_user: User = Depends(get_current_user),
     bearer_token: str = Depends(get_bearer_token),
 ):
+    # 일괄 삭제는 CSV 가져오기 되돌리기 전용 — 되돌리기 스냅샷은 남기지 않는다(같은 파일을 다시 올리면 돌아온다).
     deleted, failed = transaction_service.bulk_delete_transactions(
-        db, payload.ids, bearer_token=bearer_token, caller_id=current_user.id
+        db, payload.ids, bearer_token=bearer_token, caller_id=current_user.id, keep_snapshots=False
     )
     return {"deleted": deleted, "failed": failed}
 
@@ -180,21 +182,26 @@ def bulk_delete_transactions(
 @router.get("/deleted", response_model=list[DeletedTransactionOut])
 def list_deleted_transactions(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """최근 30일 안에 지운 거래 — 되돌리기 목록."""
-    return [transaction_service.deleted_out(row) for row in transaction_service.list_deleted(db, now=now_kst())]
+    return [
+        transaction_trash_service.deleted_out(row) for row in transaction_trash_service.list_deleted(db, now=now_kst())
+    ]
 
 
 @router.post("/deleted/{tx_id}/restore", response_model=TransactionRestoreOut)
 def restore_deleted_transaction(
     tx_id: int,
     response: Response,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     bearer_token: str = Depends(get_bearer_token),
 ):
-    result = transaction_service.restore_deleted(db, tx_id, bearer_token=bearer_token, caller_id=current_user.id)
+    result = transaction_trash_service.restore_deleted(db, tx_id, bearer_token=bearer_token, caller_id=current_user.id)
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="되돌릴 수 있는 삭제 내역이 없습니다.")
     tx, warnings = result
+    # 되살린 지출도 새로 적은 지출처럼 그 달 예산·용돈 기준을 다시 본다(best-effort, 지출만).
+    notification_service.alert_budget_after_transaction_save(db, tx, background_tasks)
     if tx.growlio_sync_failed:
         response.headers["X-Growlio-Sync-Warning"] = "1"
     return {"transaction": tx, "warnings": warnings}

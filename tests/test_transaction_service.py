@@ -17,6 +17,7 @@ from app.services import (
     growlio_push_service,
     transaction_report_service,
     transaction_service,
+    transaction_trash_service,
     transaction_trend_service,
 )
 
@@ -954,19 +955,19 @@ def test_delete_keeps_snapshot_and_restore_recreates_same_id(seeded_db):
 
     assert transaction_service.delete_transaction(db, tx_id, caller_id=user.id)
     assert db.get(Transaction, tx_id) is None
-    rows = transaction_service.list_deleted(db, now=_NOW)
+    rows = transaction_trash_service.list_deleted(db, now=_NOW)
     assert [r.id for r in rows] == [tx_id]
-    out = transaction_service.deleted_out(rows[0])
+    out = transaction_trash_service.deleted_out(rows[0])
     assert out["category_name"] == "식비" and out["amount"] == "12345.50" and out["deleted_by_name"] == user.display_name
 
-    restored, warnings = transaction_service.restore_deleted(db, tx_id, caller_id=user.id)
+    restored, warnings = transaction_trash_service.restore_deleted(db, tx_id, caller_id=user.id)
     assert warnings == []
     assert restored.id == tx_id
     assert (restored.amount, restored.description, restored.owner_user_id) == (Decimal("12345.50"), "점심", user.id)
     assert restored.created_at == created_at
     assert db.get(DeletedTransaction, tx_id) is None
     # 이미 되돌렸으면 None(404)
-    assert transaction_service.restore_deleted(db, tx_id) is None
+    assert transaction_trash_service.restore_deleted(db, tx_id) is None
 
 
 def test_restore_savings_transaction_reapplies_balance_and_growlio_deposit(seeded_db):
@@ -980,7 +981,7 @@ def test_restore_savings_transaction_reapplies_balance_and_growlio_deposit(seede
     db.refresh(product)
     assert product.current_balance == Decimal("100000")
 
-    transaction_service.restore_deleted(db, tx.id)
+    transaction_trash_service.restore_deleted(db, tx.id)
 
     db.refresh(product)
     assert product.current_balance == Decimal("150000")
@@ -1001,7 +1002,7 @@ def test_restore_clears_inactive_account_with_warning_and_rejects_missing_catego
     account.is_active = False
     db.commit()
 
-    restored, warnings = transaction_service.restore_deleted(db, tx.id)
+    restored, warnings = transaction_trash_service.restore_deleted(db, tx.id)
     assert restored.account_id is None
     assert len(warnings) == 1 and "계좌" in warnings[0]
 
@@ -1010,8 +1011,8 @@ def test_restore_clears_inactive_account_with_warning_and_rejects_missing_catego
     snap = db.get(DeletedTransaction, tx.id)
     snap.snapshot = {**snap.snapshot, "category_id": 999999}
     db.commit()
-    with pytest.raises(transaction_service.TransactionNotRestorableError):
-        transaction_service.restore_deleted(db, tx.id)
+    with pytest.raises(transaction_trash_service.TransactionNotRestorableError):
+        transaction_trash_service.restore_deleted(db, tx.id)
 
 
 def test_bulk_delete_snapshots_every_row_and_redelete_overwrites(seeded_db):
@@ -1021,9 +1022,9 @@ def test_bulk_delete_snapshots_every_row_and_redelete_overwrites(seeded_db):
 
     deleted, failed = transaction_service.bulk_delete_transactions(db, [a.id, b.id], caller_id=user.id)
     assert (deleted, failed) == (2, [])
-    assert {r.id for r in transaction_service.list_deleted(db, now=_NOW)} == {a.id, b.id}
+    assert {r.id for r in transaction_trash_service.list_deleted(db, now=_NOW)} == {a.id, b.id}
 
-    restored, _ = transaction_service.restore_deleted(db, a.id)
+    restored, _ = transaction_trash_service.restore_deleted(db, a.id)
     restored.amount = Decimal("1500")
     db.commit()
     transaction_service.delete_transaction(db, a.id)
@@ -1040,9 +1041,9 @@ def test_purge_deleted_drops_snapshots_older_than_retention(seeded_db):
     db.get(DeletedTransaction, recent.id).deleted_at = _NOW - timedelta(days=29)
     db.commit()
 
-    assert [r.id for r in transaction_service.list_deleted(db, now=_NOW)] == [recent.id]
-    assert transaction_service.purge_deleted(db, now=_NOW) == 1
-    assert transaction_service.purge_deleted(db, now=_NOW) == 0
+    assert [r.id for r in transaction_trash_service.list_deleted(db, now=_NOW)] == [recent.id]
+    assert transaction_trash_service.purge_deleted(db, now=_NOW) == 1
+    assert transaction_trash_service.purge_deleted(db, now=_NOW) == 0
     assert db.get(DeletedTransaction, recent.id) is not None
 
 
@@ -1066,5 +1067,38 @@ def test_source_marks_manual_import_recurring_and_survives_restore(seeded_db):
 
     imported_id = imported.id
     transaction_service.delete_transaction(db, imported_id)
-    restored, _ = transaction_service.restore_deleted(db, imported_id)
+    restored, _ = transaction_trash_service.restore_deleted(db, imported_id)
     assert restored.source == "import"
+
+
+def test_restore_drops_savings_link_when_category_is_no_longer_savings(seeded_db):
+    """지운 뒤 카테고리의 저축 표시를 끄면, 되돌릴 때 저축상품 연결만 비운다 — 생성 때와 같은 규칙(저축 카테고리 지출에만
+    상품 연결)이고 상품 잔액에도 다시 더하지 않는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category = Category(name="저축/투자", type="fixed", color="#10b981", is_savings=True, sort_order=0)
+    product = SavingsProduct(name="적금", current_balance=Decimal("0"), monthly_saving_amount=Decimal("0"))
+    db.add_all([category, product])
+    db.commit()
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=category.id, type_="expense", amount=Decimal("50000"),
+        transaction_date=date(2026, 8, 1), savings_product_id=product.id,
+    )
+    transaction_service.delete_transaction(db, tx.id)
+    assert product.current_balance == Decimal("0")
+    category.is_savings = False
+    db.commit()
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, tx.id)
+
+    assert restored.savings_product_id is None
+    assert any("저축상품 연결" in w for w in warnings)
+    db.refresh(product)
+    assert product.current_balance == Decimal("0")
+
+
+def test_bulk_delete_can_skip_snapshots(seeded_db):
+    """CSV 가져오기 되돌리기는 스냅샷을 남기지 않는다 — 수백 건이 지운 거래 목록을 덮지 않게."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    a = transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 8, 1))
+    assert transaction_service.bulk_delete_transactions(db, [a.id], keep_snapshots=False) == (1, [])
+    assert transaction_trash_service.list_deleted(db, now=_NOW) == []
