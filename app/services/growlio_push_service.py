@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.errors import NotFoundError
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
+from app.models.transaction import Transaction
 from app.services import growlio_client
 from app.utils.dates import now_kst
 
@@ -202,6 +203,28 @@ def send_staged(
             row.amount,
         )
     return ok
+
+
+def send_staged_for(
+    db: Session,
+    tx: Transaction,
+    rows: list[GrowlioPushQueue | None],
+    bearer_token: str | None,
+    caller_id: uuid.UUID | None = None,
+) -> None:
+    """커밋 뒤에 호출 — 거래와 같은 커밋으로 남긴 growlio 큐 행(`growlio_push_service.stage`)을 바로 보내 본다.
+
+    growlio가 잠들어있거나 응답하지 않아도 가계부 저장 자체는 이미 끝난 뒤이므로 절대 raise하지 않는다 — 보내지
+    못한 동작은 큐에 남아 다음 화면 로드 때 재전송되고, 이번 응답에는 tx의 비영속 플래그
+    `Transaction.growlio_sync_failed`(모델에 선언된 클래스 속성, DB 컬럼 아님)를 True로 세팅해 라우터가 응답 헤더로
+    알린다(TransactionOut 스키마 변경 없이 소비). 토큰이 없으면(예약 작업 등) 큐에만 남긴다. 배우자 소유 상품의 행은
+    호출자 토큰으로 보내지 않는다(`caller_id`, growlio_push_service.send_staged).
+    """
+    for row in rows:
+        if row is None:
+            continue
+        if not send_staged(db, row, bearer_token, caller_id=caller_id) and bearer_token:
+            tx.growlio_sync_failed = True
 
 
 def _not_abandoned():

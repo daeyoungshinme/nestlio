@@ -263,3 +263,24 @@ def test_monthly_net_worth_snapshot_upserts_one_row_per_month(seeded_db, monkeyp
     [snapshot] = db.query(NetWorthSnapshot).all()
     assert (snapshot.year_month, snapshot.snapshot_date) == ("2026-08", date(2026, 8, 1))
     assert snapshot.savings_total == Decimal("1500000")
+
+
+def test_daily_due_date_check_still_posts_recurring_when_purge_fails(seeded_db, monkeypatch):
+    """스냅샷 정리가 실패해도 그날 반복거래(월세·월급)는 만들고, 잡은 실패로 끝낸다."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"),
+        frequency="monthly", start_date=date(2026, 7, 5), created_by=user.id,
+    )
+    monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 7, 5))
+
+    def boom(db, **_kwargs):
+        raise RuntimeError("purge failed")
+
+    monkeypatch.setattr(jobs.transaction_trash_service, "purge_deleted", boom)
+    with pytest.raises(RuntimeError):
+        jobs.daily_due_date_check()
+
+    db.expire_all()
+    posted = db.query(Transaction).filter(Transaction.recurring_expense_id.isnot(None)).all()
+    assert [t.description for t in posted] == ["월세"]

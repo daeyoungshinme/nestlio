@@ -435,6 +435,14 @@ def test_deleted_transactions_list_and_restore(client, seeded_db, frozen_today):
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("3000"), transaction_date=date(2026, 7, 5), description="커피"
     )
     assert client.delete(f"/api/v1/transactions/{tx.id}").status_code == 204
+    # 모델 default(now_kst)는 frozen_today로 고정되지 않는다 — 고정된 "지금" 기준 보관 기간 안으로 맞춘다
+    # (실제 시계가 고정 날짜보다 31일 넘게 뒤면 목록에서 빠져 테스트가 날짜에 따라 갈린다).
+    from datetime import datetime
+
+    from app.models.deleted_transaction import DeletedTransaction
+
+    db.get(DeletedTransaction, tx.id).deleted_at = datetime.combine(frozen_today, datetime.min.time())
+    db.commit()
 
     listed = client.get("/api/v1/transactions/deleted")
     assert listed.status_code == 200

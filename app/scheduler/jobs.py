@@ -11,7 +11,7 @@ from app.services import (
     notification_inbox_service,
     notification_service,
     recurring_service,
-    transaction_service,
+    transaction_trash_service,
 )
 from app.utils.dates import now_kst, today_kst, year_month_str
 
@@ -44,9 +44,18 @@ def _job(fail_message: str) -> Callable[[Callable[..., None]], Callable[[], None
 @_job("고정지출 거래 생성 실패")
 def daily_due_date_check(db) -> None:
     """Post transactions for any recurring expense whose due date has arrived. 먼저 보관 기간(30일)이 지난
-    지운 거래 스냅샷을 정리한다 — 반복거래 생성이 부분 실패(PartialFailureError)해도 정리는 끝나 있게."""
-    transaction_service.purge_deleted(db, now=now_kst())
+    지운 거래 스냅샷을 정리한다 — 반복거래 생성이 부분 실패(PartialFailureError)해도 정리는 끝나 있게. 정리가 실패해도
+    반복거래는 만들고(그날 월세·월급이 빠지는 쪽이 훨씬 아프다), 잡은 실패로 끝낸다."""
+    purge_error: Exception | None = None
+    try:
+        transaction_trash_service.purge_deleted(db, now=now_kst())
+    except Exception as exc:
+        db.rollback()
+        logger.exception("지운 거래 스냅샷 정리 실패 — 반복거래 생성은 계속한다")
+        purge_error = exc
     recurring_service.generate_due_transactions(db, today=today_kst())
+    if purge_error is not None:
+        raise purge_error
 
 
 @_job("주간 요약 알림 처리 실패")

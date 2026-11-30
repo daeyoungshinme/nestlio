@@ -1,22 +1,25 @@
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.constants.payment_methods import PAYMENT_METHOD_BY_CARD_TYPE
-from app.errors import ConflictError, InvalidInputError
+from app.errors import InvalidInputError
 from app.models.account import Account
-from app.models.card import Card
 from app.models.category import Category
-from app.models.deleted_transaction import DeletedTransaction
 from app.models.growlio_push_queue import GrowlioPushQueue
-from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services import card_service, growlio_push_service, savings_product_service, transaction_report_service
+from app.services import (
+    card_service,
+    growlio_push_service,
+    savings_product_service,
+    transaction_report_service,
+    transaction_trash_service,
+)
 from app.utils.dates import month_bounds
 
 # 검색(q)만 주고 기간을 안 주면 "전체 기간" 합계를 낸다 — 하한을 이 앱에 거래가 있을 리 없는
@@ -90,28 +93,6 @@ def _apply_card(db: Session, card_id: int) -> tuple[int | None, str]:
     return card.payment_account_id, PAYMENT_METHOD_BY_CARD_TYPE[card.card_type]
 
 
-def _send_staged_pushes(
-    db: Session,
-    tx: Transaction,
-    rows: list[GrowlioPushQueue | None],
-    bearer_token: str | None,
-    caller_id: uuid.UUID | None = None,
-) -> None:
-    """커밋 뒤에 호출 — 거래와 같은 커밋으로 남긴 growlio 큐 행(`growlio_push_service.stage`)을 바로 보내 본다.
-
-    growlio가 잠들어있거나 응답하지 않아도 가계부 저장 자체는 이미 끝난 뒤이므로 절대 raise하지 않는다 — 보내지
-    못한 동작은 큐에 남아 다음 화면 로드 때 재전송되고, 이번 응답에는 tx의 비영속 플래그
-    `Transaction.growlio_sync_failed`(모델에 선언된 클래스 속성, DB 컬럼 아님)를 True로 세팅해 라우터가 응답 헤더로
-    알린다(TransactionOut 스키마 변경 없이 소비). 토큰이 없으면(예약 작업 등) 큐에만 남긴다. 배우자 소유 상품의 행은
-    호출자 토큰으로 보내지 않는다(`caller_id`, growlio_push_service.send_staged).
-    """
-    for row in rows:
-        if row is None:
-            continue
-        if not growlio_push_service.send_staged(db, row, bearer_token, caller_id=caller_id) and bearer_token:
-            tx.growlio_sync_failed = True
-
-
 def create_transaction(
     db: Session,
     *,
@@ -162,7 +143,7 @@ def create_transaction(
         )
     db.commit()
     db.refresh(tx)
-    _send_staged_pushes(db, tx, pushes, bearer_token, caller_id=user_id)
+    growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id=user_id)
     return tx
 
 
@@ -236,58 +217,18 @@ def update_transaction(
             )
     db.commit()
     db.refresh(tx)
-    _send_staged_pushes(db, tx, pushes, bearer_token, caller_id)
+    growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id)
     return tx
 
 
-# 지운 거래는 이 기간 동안 되돌릴 수 있다(스냅샷은 daily-due-date-check가 지운다 — purge_deleted).
-DELETED_RETENTION_DAYS = 30
-
-
-class TransactionNotRestorableError(ConflictError):
-    pass
-
-
-def _snapshot_of(tx: Transaction) -> dict:
-    def iso(value: date | datetime | None) -> str | None:
-        return value.isoformat() if value is not None else None
-
-    def uid(value: uuid.UUID | None) -> str | None:
-        return str(value) if value is not None else None
-
-    return {
-        "user_id": str(tx.user_id),
-        "owner_user_id": uid(tx.owner_user_id),
-        "category_id": tx.category_id,
-        "category_name": tx.category.name if tx.category is not None else None,
-        "type": tx.type,
-        "amount": str(tx.amount),
-        "transaction_date": iso(tx.transaction_date),
-        "description": tx.description,
-        "payment_method": tx.payment_method,
-        "recurring_expense_id": tx.recurring_expense_id,
-        "account_id": tx.account_id,
-        "savings_product_id": tx.savings_product_id,
-        "card_id": tx.card_id,
-        "source": tx.source,
-        "created_at": iso(tx.created_at),
-    }
-
-
-def _keep_snapshot(db: Session, tx: Transaction, deleted_by_id: uuid.UUID | None) -> None:
-    """삭제와 같은 커밋으로 스냅샷을 남긴다. 같은 id의 옛 스냅샷이 남아 있으면(되돌린 뒤 다시 지움) 덮어쓴다."""
-    existing = db.get(DeletedTransaction, tx.id)
-    if existing is not None:
-        db.delete(existing)
-        db.flush()
-    db.add(DeletedTransaction(id=tx.id, snapshot=_snapshot_of(tx), deleted_by_id=deleted_by_id))
-
-
-def _stage_delete(db: Session, tx: Transaction, deleted_by_id: uuid.UUID | None = None) -> GrowlioPushQueue | None:
-    """커밋하지 않고 삭제·저축잔액 롤백·growlio 출금 큐 행·되돌리기 스냅샷만 세션에 올린다. 큐 행은 삭제와 같은
-    커밋으로 남고 전송은 커밋 뒤에 한다 — 먼저 보내고 삭제가 실패하면 growlio만 빠진다. 큐 행은 거래와 FK로 묶이지
-    않아 거래가 지워져도 남는다."""
-    _keep_snapshot(db, tx, deleted_by_id)
+def _stage_delete(
+    db: Session, tx: Transaction, deleted_by_id: uuid.UUID | None = None, *, keep_snapshot: bool = True
+) -> GrowlioPushQueue | None:
+    """커밋하지 않고 삭제·저축잔액 롤백·growlio 출금 큐 행·되돌리기 스냅샷(`keep_snapshot`)만 세션에 올린다. 큐 행은
+    삭제와 같은 커밋으로 남고 전송은 커밋 뒤에 한다 — 먼저 보내고 삭제가 실패하면 growlio만 빠진다. 큐 행은 거래와
+    FK로 묶이지 않아 거래가 지워져도 남는다."""
+    if keep_snapshot:
+        transaction_trash_service.stage_snapshot(db, tx, deleted_by_id)
     row = None
     if tx.savings_product_id is not None:
         savings_product_service.adjust_balance(db, tx.savings_product_id, -tx.amount)
@@ -307,14 +248,20 @@ def delete_transaction(
         return False
     pushes = [_stage_delete(db, tx, caller_id)]
     db.commit()
-    _send_staged_pushes(db, tx, pushes, bearer_token, caller_id)
+    growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id)
     return True
 
 
 def bulk_delete_transactions(
-    db: Session, tx_ids: list[int], bearer_token: str | None = None, caller_id: uuid.UUID | None = None
+    db: Session,
+    tx_ids: list[int],
+    bearer_token: str | None = None,
+    caller_id: uuid.UUID | None = None,
+    *,
+    keep_snapshots: bool = True,
 ) -> tuple[int, list[int]]:
-    """가져오기 되돌리기 등에서 여러 건을 한 번에 지울 때 쓴다. 단건 삭제와 같은 저축잔액 롤백·growlio 큐 행을
+    """가져오기 되돌리기 등에서 여러 건을 한 번에 지울 때 쓴다. `keep_snapshots=False`면 되돌리기 스냅샷을 남기지
+    않는다(가져오기 되돌리기 — 방금 올린 파일을 다시 올리면 돌아오고, 남기면 수백 건이 지운 거래 목록을 덮는다). 단건 삭제와 같은 저축잔액 롤백·growlio 큐 행을
     전부 세션에 올린 뒤 **한 번에 커밋**한다 — 중간에 DB 오류가 나면 아무것도 지워지지 않는다(행마다
     커밋하던 시절엔 앞쪽 일부만 지워진 채 남았다). 존재하지 않는 id만 실패 목록으로 돌려주고 나머지는
     지운다(그 경우의 부분 성공은 의도된 동작). growlio 출금은 커밋 후 best-effort로 보내고, 한 건이라도 실패하면
@@ -324,7 +271,7 @@ def bulk_delete_transactions(
     found = {tx.id: tx for tx in db.query(Transaction).filter(Transaction.id.in_(unique_ids))} if unique_ids else {}
     deleted = [found[tx_id] for tx_id in unique_ids if tx_id in found]
     try:
-        pushes = [(tx, _stage_delete(db, tx, caller_id)) for tx in deleted]
+        pushes = [(tx, _stage_delete(db, tx, caller_id, keep_snapshot=keep_snapshots)) for tx in deleted]
         db.commit()
     except Exception:
         db.rollback()
@@ -338,114 +285,9 @@ def bulk_delete_transactions(
         if gave_up:
             tx.growlio_sync_failed = bool(bearer_token)
             continue
-        _send_staged_pushes(db, tx, [row], bearer_token, caller_id)
+        growlio_push_service.send_staged_for(db, tx, [row], bearer_token, caller_id)
         gave_up = tx.growlio_sync_failed
     return len(deleted), [tx_id for tx_id in unique_ids if tx_id not in found]
-
-
-def list_deleted(db: Session, *, now: datetime, limit: int = 100) -> list[DeletedTransaction]:
-    """되돌릴 수 있는(보관 기간 안) 지운 거래 — 최근에 지운 순."""
-    cutoff = now - timedelta(days=DELETED_RETENTION_DAYS)
-    return list(
-        db.scalars(
-            select(DeletedTransaction)
-            .where(DeletedTransaction.deleted_at >= cutoff)
-            .order_by(DeletedTransaction.deleted_at.desc(), DeletedTransaction.id.desc())
-            .limit(limit)
-        )
-    )
-
-
-def deleted_out(row: DeletedTransaction) -> dict:
-    s = row.snapshot
-    return {
-        "id": row.id,
-        "deleted_at": row.deleted_at,
-        "deleted_by_name": row.deleted_by.display_name if row.deleted_by is not None else None,
-        "transaction_date": s["transaction_date"],
-        "type": s["type"],
-        "amount": s["amount"],
-        "description": s.get("description"),
-        "category_name": s.get("category_name"),
-    }
-
-
-def purge_deleted(db: Session, *, now: datetime) -> int:
-    """보관 기간이 지난 스냅샷을 지운다(멱등)."""
-    cutoff = now - timedelta(days=DELETED_RETENTION_DAYS)
-    count = db.query(DeletedTransaction).filter(DeletedTransaction.deleted_at < cutoff).delete(synchronize_session=False)
-    db.commit()
-    return count
-
-
-def _restorable_ref(db: Session, model, ref_id: int | None, label: str, warnings: list[str]) -> int | None:
-    """스냅샷의 참조가 그 사이 없어졌거나 비활성이면 비우고 경고를 남긴다 — 비활성 계좌·상품에 되살리면 그 돈이
-    잔액·순자산 집계에서 빠진다(새로 지정할 때 활성 검사와 같은 기준)."""
-    if ref_id is None:
-        return None
-    item = db.get(model, ref_id)
-    if item is None or not getattr(item, "is_active", True):
-        warnings.append(f"{label}이(가) 더 이상 없어서 비워 두고 되돌렸어요.")
-        return None
-    return ref_id
-
-
-def restore_deleted(
-    db: Session, tx_id: int, *, bearer_token: str | None = None, caller_id: uuid.UUID | None = None
-) -> tuple[Transaction, list[str]] | None:
-    """지운 거래를 같은 id로 다시 만든다 — 저축상품 잔액·growlio 입금 큐도 생성과 같은 커밋으로 다시 반영한다.
-    없어졌거나 비활성인 계좌·저축상품·카드는 비우고 경고로 알린다. 카테고리가 없어졌으면 409.
-    스냅샷이 없으면(보관 기간이 지났거나 이미 되돌림) None → 404."""
-    snap_row = db.execute(
-        select(DeletedTransaction).where(DeletedTransaction.id == tx_id).with_for_update()
-    ).scalar_one_or_none()
-    if snap_row is None:
-        return None
-    s = snap_row.snapshot
-    category = db.get(Category, s["category_id"])
-    if category is None or category.kind != s["type"]:
-        raise TransactionNotRestorableError("카테고리가 없어져서 되돌릴 수 없습니다.")
-    warnings: list[str] = []
-    account_id = _restorable_ref(db, Account, s.get("account_id"), "계좌", warnings)
-    savings_product_id = _restorable_ref(db, SavingsProduct, s.get("savings_product_id"), "저축상품", warnings)
-    card_id = _restorable_ref(db, Card, s.get("card_id"), "결제카드", warnings)
-    recurring_expense_id = s.get("recurring_expense_id")
-    if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
-        recurring_expense_id = None
-    owner = s.get("owner_user_id")
-    amount = Decimal(s["amount"])
-    transaction_date = date.fromisoformat(s["transaction_date"])
-    tx = Transaction(
-        id=tx_id,
-        user_id=uuid.UUID(s["user_id"]),
-        owner_user_id=uuid.UUID(owner) if owner else None,
-        category_id=category.id,
-        type=s["type"],
-        amount=amount,
-        transaction_date=transaction_date,
-        description=s.get("description"),
-        payment_method=s.get("payment_method"),
-        recurring_expense_id=recurring_expense_id,
-        account_id=account_id,
-        savings_product_id=savings_product_id,
-        card_id=card_id,
-        source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
-    )
-    if s.get("created_at"):
-        tx.created_at = datetime.fromisoformat(s["created_at"])
-    db.add(tx)
-    db.delete(snap_row)
-    pushes = []
-    if savings_product_id is not None:
-        db.flush()
-        savings_product_service.adjust_balance(db, savings_product_id, amount)
-        pushes.append(
-            growlio_push_service.stage(db, savings_product_id, "DEPOSIT", amount, transaction_date, transaction_id=tx.id)
-        )
-    db.commit()
-    db.refresh(tx)
-    _send_staged_pushes(db, tx, pushes, bearer_token, caller_id=caller_id)
-    return tx, warnings
 
 
 def period_or_this_month(date_from: date | None, date_to: date | None, today: date) -> tuple[date, date]:
