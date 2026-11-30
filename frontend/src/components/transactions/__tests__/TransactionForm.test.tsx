@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchCategorySuggestion } from "@/api/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
@@ -167,6 +167,8 @@ describe("TransactionForm last payment", () => {
     await screen.findByRole("option", { name: "신한카드 (체크카드)" });
     fireEvent.change(screen.getByLabelText("결제"), { target: { value: "card:7" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    // 저장(onSubmit이 돌려준 값)이 끝난 뒤에 기억한다
+    await waitFor(() => expect(window.localStorage.getItem("nestlio:last-payment:me")).not.toBeNull());
     first.unmount();
 
     const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "me" });
@@ -185,6 +187,39 @@ describe("TransactionForm last payment", () => {
     fireEvent.click(screen.getByRole("button", { name: "교통" }));
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ card_id: null, account_id: null }));
+  });
+});
+
+describe("TransactionForm last payment — 저장 실패·쓴 사람·비활성 계좌", () => {
+  it("does not remember a payment whose save failed", async () => {
+    const failing = vi.fn().mockRejectedValue(new Error("400"));
+    renderForm(failing, accounts, { currentUserId: "me" });
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(window.localStorage.getItem("nestlio:last-payment:me")).toBeNull();
+  });
+
+  it("remembers under the spender, not the recorder", async () => {
+    const { onSubmit } = renderForm(vi.fn(), accounts, { users, currentUserId: "me" });
+    fireEvent.click(screen.getByRole("button", { name: "지은" }));
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalled();
+    await waitFor(() => expect(window.localStorage.getItem("nestlio:last-payment:spouse")).not.toBeNull());
+    expect(window.localStorage.getItem("nestlio:last-payment:me")).toBeNull();
+  });
+
+  it("drops a remembered account that is no longer active", () => {
+    window.localStorage.setItem("nestlio:last-payment:me", JSON.stringify({ card_id: "", payment_method: "", account_id: "999" }));
+    const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "me" });
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "7000" } });
+    fireEvent.click(screen.getByRole("button", { name: "교통" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ account_id: null }));
   });
 });
 

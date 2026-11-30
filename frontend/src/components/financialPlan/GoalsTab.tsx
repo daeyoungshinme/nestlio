@@ -40,7 +40,9 @@ export default function GoalsTab() {
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [sortOption, setSortOption] = useState<GoalSortLabel>("우선순위순");
   // 목표 상세의 "다음 목표 만들기"(?new=goal)는 새 목표 폼을 바로 연다.
-  useConsumeSearchParam("new", () => setFormTarget("new-goal"));
+  useConsumeSearchParam("new", (value) => {
+    if (value === "goal") setFormTarget("new-goal");
+  });
 
   const goalsQuery = useGoals();
   const { data: savingsProducts } = useSavingsProducts();

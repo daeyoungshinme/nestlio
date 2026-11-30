@@ -14,3 +14,10 @@ export function sumAmounts<T>(
   }
   return total;
 }
+
+/** 금액 차이(a − b) — 표시 직전 계산만. 숫자가 아니면 0으로 본다(sumAmounts와 같은 규칙). */
+export function diffAmounts(a: string | number | null | undefined, b: string | number | null | undefined): number {
+  const x = Number(a ?? 0);
+  const y = Number(b ?? 0);
+  return (Number.isFinite(x) ? x : 0) - (Number.isFinite(y) ? y : 0);
+}

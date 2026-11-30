@@ -7,6 +7,7 @@ import { fetchMonthlyRetrospective } from "@/api/dashboard";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ROUTES, ledgerCategoryLink, planViewLink } from "@/constants/routes";
 import { cautionTextClass } from "@/utils/colors";
+import { diffAmounts } from "@/utils/amount";
 import { coupleContribution } from "@/utils/contribution";
 import { formatKrw, formatKrwCompact, formatYearMonth } from "@/utils/format";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -108,7 +109,7 @@ function MonthlyRetrospectiveCard() {
               </div>
               {overspent.map((c) => (
                 <p key={c.category_id} className={`mt-1 text-xs ${cautionTextClass()}`}>
-                  {c.name} 예산보다 {formatKrw(String(Number(c.actual) - Number(c.budget)))} 더 썼어요
+                  {c.name} 예산보다 {formatKrw(diffAmounts(c.actual, c.budget))} 더 썼어요
                 </p>
               ))}
             </div>

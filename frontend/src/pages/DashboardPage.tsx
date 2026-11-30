@@ -203,7 +203,7 @@ export default function DashboardPage() {
                   submitLabel="추가"
                   submitting={createMutation.isPending}
                   initialValues={quickAddPrefill ?? { transaction_date: today }}
-                  onSubmit={(payload) => createMutation.mutate(payload)}
+                  onSubmit={(payload) => createMutation.mutateAsync(payload)}
                 />
               )}
             </QueryBoundary>

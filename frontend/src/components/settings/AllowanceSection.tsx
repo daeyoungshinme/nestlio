@@ -19,7 +19,9 @@ export default function AllowanceSection() {
   return (
     <SettingsSectionCard title="각자 용돈">
       <QueryBoundary query={query} compact loadingFallback={<SkeletonCard bare rows={2} />}>
-        {(rows) => <AllowanceForm key={query.dataUpdatedAt} rows={rows} />}
+        {/* 저장된 값이 바뀔 때만 폼을 새로 그린다 — dataUpdatedAt을 key로 두면 포커스 복귀 refetch(값은 그대로)마다
+            입력 중인 금액이 날아간다. 배우자가 바꾼 값·저장 직후 값은 반영된다. */}
+        {(rows) => <AllowanceForm key={rows.map((r) => `${r.user_id}:${r.amount}`).join("|")} rows={rows} />}
       </QueryBoundary>
     </SettingsSectionCard>
   );
