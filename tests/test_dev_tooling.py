@@ -20,6 +20,13 @@ def test_pre_commit_ruff_rev_matches_requirements_dev_pin():
     )
 
 
+def _render_services() -> dict[str, str]:
+    """render.yaml 서비스 이름 → 그 서비스 블록 본문."""
+    text = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    blocks = re.split(r"^  - type: ", text, flags=re.M)[1:]
+    return {re.search(r"^\s+name: (\S+)", block, re.M).group(1): block for block in blocks}
+
+
 def _render_env(key: str) -> str:
     match = re.search(
         rf"- key: {key}\s+value: \"?([^\"\s]+)\"?", (ROOT / "render.yaml").read_text(encoding="utf-8")
@@ -32,7 +39,28 @@ def test_render_runtime_versions_match_ci_version_files():
     python_version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
     node_version = (ROOT / ".nvmrc").read_text(encoding="utf-8").strip().removeprefix("v")
     assert _render_env("PYTHON_VERSION") == python_version
-    assert _render_env("NODE_VERSION") == node_version
+    # 백엔드(SPA 롤백 빌드)와 정적 프론트 둘 다 — 한쪽만 올리면 같은 커밋이 서로 다른 Node로 빌드된다.
+    services = _render_services()
+    for name in ("nestlio", "nestlio-web"):
+        node = re.search(r"- key: NODE_VERSION\s+value: \"?([^\"\s]+)\"?", services[name])
+        assert node and node.group(1) == node_version, f"{name}의 NODE_VERSION이 .nvmrc({node_version})와 다르다"
+
+
+def test_render_services_share_vite_build_keys():
+    """두 서비스가 같은 프론트를 빌드한다 — VITE_* 키가 한쪽에만 있으면 그쪽 번들만 값이 빈다(빈 화면 또는 기능 숨김)."""
+    services = _render_services()
+    keys = {name: set(re.findall(r"- key: (VITE_\w+)", services[name])) for name in ("nestlio", "nestlio-web")}
+    assert keys["nestlio"] == keys["nestlio-web"]
+
+
+def test_job_status_labels_cover_exactly_the_registered_jobs():
+    """설정 › 자동 작업 기록의 화면 이름(JOB_LABELS)이 JOB_REGISTRY와 같아야 한다 — 빠지면 잡 id가 그대로 보인다."""
+    from app.routers.internal_jobs import JOB_REGISTRY
+
+    source = (ROOT / "frontend" / "src" / "components" / "settings" / "JobStatusList.tsx").read_text(encoding="utf-8")
+    block = re.search(r"const JOB_LABELS[^{]*\{(.*?)\};", source, re.S)
+    assert block
+    assert set(re.findall(r'"([a-z0-9-]+)":', block.group(1))) == set(JOB_REGISTRY)
 
 
 def test_scheduled_workflow_calls_exactly_the_registered_jobs():
@@ -104,8 +132,10 @@ def _static_site_block() -> str:
 
 
 def test_static_site_headers_match_backend_middleware():
-    """정적 프론트가 백엔드 SPA 서빙과 같은 보안 헤더·자산 캐시를 내보낸다 — 한쪽만 바꾸면 CSP가 어긋난다."""
-    from app.middleware import ASSET_CACHE_CONTROL, SECURITY_HEADERS
+    """정적 프론트가 백엔드 SPA 서빙과 같은 보안 헤더를 내보낸다 — 한쪽만 바꾸면 CSP가 어긋난다. 자산 캐시는 일부러
+    다르다: 백엔드는 200 응답에만 장기 캐시를 달 수 있지만 Render 헤더는 상태를 못 가려, 없는 청크에 돌려준 index.html
+    폴백까지 1년 캐시된다 — 정적 프론트는 재검증(no-cache)만."""
+    from app.middleware import SECURITY_HEADERS
 
     block = _static_site_block()
     headers = {
@@ -113,7 +143,7 @@ def test_static_site_headers_match_backend_middleware():
         for path, name, value in re.findall(r"- path: (\S+)\s+name: (\S+)\s+value: (.+)", block)
     }
     assert {name: value for (path, name), value in headers.items() if path == "/*"} == SECURITY_HEADERS
-    assert headers[("/assets/*", "Cache-Control")] == ASSET_CACHE_CONTROL
+    assert headers[("/assets/*", "Cache-Control")] == "no-cache"
 
 
 def test_static_site_proxies_api_and_media_before_spa_fallback():

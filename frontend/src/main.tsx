@@ -12,10 +12,12 @@ import {
   PERSIST_QUERY_KEYS,
   STALE_TIME,
 } from "./constants/queryConfig";
+import { installChunkReload } from "./utils/chunkReload";
 import { installNumberInputWheelGuard } from "./utils/numberInputWheel";
 import { createMutationCache } from "./utils/queryClient";
 
 installNumberInputWheelGuard();
+installChunkReload();
 
 const queryClient = new QueryClient({
   mutationCache: createMutationCache(),

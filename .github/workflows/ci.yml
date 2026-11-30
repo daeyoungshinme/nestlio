@@ -54,6 +54,7 @@ jobs:
               - ".github/workflows/scheduled-jobs.yml"
               - "frontend/.env.example"
               - "frontend/src/api/client.ts"
+              - "frontend/src/components/settings/JobStatusList.tsx"
             # 모델 ↔ 마이그레이션 드리프트(임베디드 Postgres라 느림) — 모델·마이그레이션·검사 스크립트가 바뀔 때만.
             migrations:
               - "app/models/**"

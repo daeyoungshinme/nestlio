@@ -44,7 +44,8 @@ class Settings(BaseSettings):
 
     # Supabase Auth (growlio와 같은 프로젝트를 공유 — JWKS로 로그인 토큰 검증에만 사용)
     supabase_project_url: str = ""
-    # 부부 사진 저장용 Supabase Storage — 서비스 롤 키는 백엔드가 버킷에 직접 업/다운로드할 때만 사용
+    # 부부 사진·주간 전체 백업(backups/)용 Supabase Storage — 서비스 롤 키는 백엔드가 버킷에 직접 업/다운로드할 때만
+    # 사용. 비면 사진은 "없음", 주간 백업 잡은 실패로 기록된다. 버킷은 반드시 비공개.
     supabase_service_role_key: str = ""
     supabase_storage_bucket: str = "nestlio-media"
 

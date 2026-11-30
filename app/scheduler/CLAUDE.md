@@ -18,7 +18,7 @@
 | `daily-threshold-safety-net` | 매일 20:00 | `notification_service.check_all_categories_threshold` + `goal_service.sync_challenge_statuses` + `check_all_goal_milestones` + `check_savings_pace_reminder`(월말 3일 전 저축 계획 미달 알림, 월 1회) + `notification_inbox_service.log_partner_daily_spending`(오늘 각자 기록한 손 입력 지출 요약을 알림함에, (날짜, 사람)당 1회) (실시간 체크 누락 대비 백스톱, 저장 이벤트 없이 연동 잔액만 자연 증가한 챌린지 상태 전환 포함) |
 | `monthly-net-worth-snapshot` | 매월 1일 08:05 | `net_worth_service.record_snapshot` (순자산 추이 차트용 월별 스냅샷 기록) |
 | `event-reminder-check` | 15분 간격 | `event_reminder_service.send_due_reminders` (일정 시작 전 리마인더 — 인앱 + 연결 시 메일) |
-| `weekly-backup` | 매주 월 03:00 | `backup_service.upload_weekly_backup` (가구 데이터 전체 → Supabase Storage `backups/YYYY-MM-DD.json.gz`, 최근 8개 유지, Storage 미설정이면 경고 로그만) |
+| `weekly-backup` | 매주 월 03:00 | `backup_service.upload_weekly_backup` (가구 데이터 전체 → Supabase Storage `backups/YYYY-MM-DD.json.gz`, 최근 8개 유지, Storage 미설정이면 `BackupNotConfiguredError`로 실패 기록, 오래된 백업 정리 실패는 경고만). 요일을 cron에 직접 쓴 유일한 잡(`0 18 * * 0` UTC = 월 03:00 KST) — 덮어쓰기라 밀려 실행돼도 안전해서 셸 요일 판정을 두지 않았다 |
 
 ## 세션 패턴
 
@@ -41,12 +41,12 @@
 
 1. `jobs.py`에 `@_job(...)` 함수 작성. 메일은 `notification_service.send_email_best_effort`를 거치면 미연결 가드가 그 안에 있다(위 "Google 연동 가드") — Gmail을 직접 부르는 새 경로를 만들 때만 `is_connected()`로 가드한다. 예외는 삼키지 말고 전파한다(실패가 Actions에 보여야 함) — 한 항목 실패가 나머지를 막으면 안 되는 루프만 항목 단위로 잡고 롤백한다.
 2. **멱등하게** 만든다 — curl이 `--retry 2 --retry-all-errors --max-time 170`이라 느리거나 부분 실패(500)한 잡은 첫 실행이 아직 도는 중에 다시 호출될 수 있다. 기존 잡은 `notification_log_service.already_sent`/스냅샷 upsert/`next_due_date` 전진으로 중복을 막는다. 다만 이 dedup들은 "확인 → 실행 → 기록" 사이에 창이 있어 두 실행이 겹치면 둘 다 통과하므로, `run_job`(`app/routers/internal_jobs.py`)이 잡 이름별 Postgres advisory lock(`app/scheduler/job_lock.py`)으로 같은 잡의 동시 실행을 막는다 — 겹친 호출은 잡을 돌리지 않고 `200 {"status": "skipped"}`. (NotificationLog 유니크 인덱스는 `goal_cheer` 같은 사건 알림·NULL `related_id` 때문에 쓰지 않는다.)
-3. `app/routers/internal_jobs.py`의 `JOB_REGISTRY`에 `"job-name": job_function` 추가
+3. `app/routers/internal_jobs.py`의 `JOB_REGISTRY`에 `"job-name": job_function` 추가하고, 설정 화면 이름 `frontend/src/components/settings/JobStatusList.tsx`의 `JOB_LABELS`에도 같은 키(`tests/test_dev_tooling.py`가 대조)
 4. `.github/workflows/scheduled-jobs.yml`에 필요한 cron 트리거(UTC 환산)와 curl 스텝 추가. 요일/날짜 조건은 `TZ=Asia/Seoul date`로 KST 기준 판정한다(cron이 밀려 UTC 자정을 넘겨도 흔들리지 않게). `concurrency.group`이 cron별로 나뉘어 있으니 새 cron도 자동으로 자기 그룹을 갖는다. 3·4가 어긋나면 `tests/test_dev_tooling.py`가 실패한다.
 
 ## 운영 주의
 
-- 워크플로가 쓰는 Actions 시크릿: `APP_URL`(배포 URL), `INTERNAL_JOB_SECRET`(Render 환경변수와 같은 값), 선택 `GROWLIO_APP_URL`(growlio 슬립 해제용 warm-up, 없으면 건너뜀). 앞의 둘 중 하나라도 비면 첫 스텝이 `::error::Missing repository secrets`로 실패한다. 잡 스텝은 `!cancelled()`라 앞 잡이 실패해도 같은 틱의 다음 잡은 돈다(시크릿 확인 실패만 전부 건너뜀) — 실패한 스텝이 있으면 실행은 실패로 남는다. 새 잡 스텝도 같은 `if:` 모양을 따른다.
+- 워크플로가 쓰는 Actions 시크릿: `APP_URL`(**백엔드** 서비스 `nestlio`의 URL — 정적 프론트 `nestlio-web`은 `/internal`을 넘기지 않아 SPA 폴백이 200을 돌려주므로 잡이 조용히 안 돈다), `INTERNAL_JOB_SECRET`(Render 환경변수와 같은 값), 선택 `GROWLIO_APP_URL`(growlio 슬립 해제용 warm-up, 없으면 건너뜀). 앞의 둘 중 하나라도 비면 첫 스텝이 `::error::Missing repository secrets`로 실패한다. 잡 스텝은 `!cancelled()`라 앞 잡이 실패해도 같은 틱의 다음 잡은 돈다(시크릿 확인 실패만 전부 건너뜀) — 실패한 스텝이 있으면 실행은 실패로 남는다. 새 잡 스텝도 같은 `if:` 모양을 따른다.
 - curl은 `--fail-with-body`라 500 응답 본문(`job '<name>' failed: <예외 클래스명>`)이 Actions 로그에 남는다 — 스택트레이스는 Render 로그에서 본다.
 - GitHub은 **60일간 저장소 활동이 없으면 예약(schedule) 워크플로를 자동 비활성화**한다 — 모든 잡이 조용히 멈춘다. 오래 커밋이 없었다면 Actions 탭에서 "nestlio scheduled jobs"가 활성 상태인지 확인한다.
 - 실행 기록: `run_job`이 잡 앞뒤로 `job_run_service.record_start`/`record_success`/`record_failure`(자체 세션, 절대 raise 안 함 — skipped는 기록 안 함)를 남긴다(`household.job_runs`, 잡 이름당 한 행). 설정 › 데이터 지키기가 `GET /settings/jobs`로 잡별 마지막 성공·실패를 보이고, `event-reminder-check`(`WATCHED_JOB`)의 마지막 성공이 24시간을 넘으면 bootstrap `jobs_stale` → 홈 "자동 작업이 멈췄어요" 배너. 새 잡을 추가하면 프론트 `components/settings/JobStatusList.tsx`의 `JOB_LABELS`에도 이름을 넣는다.

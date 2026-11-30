@@ -47,10 +47,12 @@ def test_export_includes_household_rows_and_drops_secrets(seeded_db):
     assert b"secret-access" not in raw and b"secret-invite-token" not in raw
 
 
-def test_upload_skips_when_storage_not_configured(seeded_db, monkeypatch):
+def test_upload_fails_loudly_when_storage_not_configured(seeded_db, monkeypatch):
+    """성공으로 끝내면 설정 › 자동 작업 기록에 "백업 성공"으로 보이는데 아무것도 안 올라간다."""
     monkeypatch.setattr(backup_service.storage_client.settings, "supabase_service_role_key", "")
     with patch("app.services.storage_client.httpx") as mock_httpx:
-        assert backup_service.upload_weekly_backup(seeded_db["db"], now=NOW) is None
+        with pytest.raises(backup_service.BackupNotConfiguredError):
+            backup_service.upload_weekly_backup(seeded_db["db"], now=NOW)
     assert mock_httpx.mock_calls == []
 
 
@@ -78,3 +80,13 @@ def test_upload_failure_raises_storage_error(seeded_db, monkeypatch):
     with patch("app.services.storage_client.httpx.put", side_effect=httpx.ConnectError("boom")):
         with pytest.raises(backup_service.BackupStorageError):
             backup_service.upload_weekly_backup(seeded_db["db"], now=NOW)
+
+
+def test_prune_failure_after_upload_keeps_the_backup(seeded_db, monkeypatch):
+    """업로드가 끝났으면 오래된 백업 정리 실패(목록 오류·이상한 응답)는 경고만 — 잡 전체를 실패로 만들지 않는다."""
+    _configure_storage(monkeypatch)
+    with (
+        patch("app.services.storage_client.httpx.put", return_value=_resp("PUT")),
+        patch("app.services.storage_client.httpx.post", return_value=_resp("POST", status=500)),
+    ):
+        assert backup_service.upload_weekly_backup(seeded_db["db"], now=NOW) == "backups/2026-08-10.json.gz"
