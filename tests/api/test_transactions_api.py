@@ -388,9 +388,13 @@ def test_creating_savings_transaction_leaves_partner_saving_notification(client,
     assert partner[0]["is_read"] is True
 
 
-def test_category_suggestion_history_then_keyword_then_null(client, seeded_db):
-    """폼의 메모 → 카테고리 제안: 과거 이력이 키워드보다 먼저, 둘 다 없으면 null."""
+def test_category_suggestion_history_then_keyword_then_null(client, seeded_db, frozen_today):
+    """폼의 메모 → 카테고리 제안: 과거 이력이 키워드보다 먼저, 둘 다 없으면 null. 이력은 최근 1년만."""
     db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=rent.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2025, 7, 1), description="쿠팡이츠 주문",  # 1년 넘은 이력 — 키워드 제안으로 내려간다
+    )
     transaction_service.create_transaction(
         db, user_id=user.id, category_id=rent.id, type_="expense", amount=Decimal("1000"),
         transaction_date=date(2026, 7, 1), description="스타벅스 역삼점",
@@ -407,6 +411,7 @@ def test_category_suggestion_history_then_keyword_then_null(client, seeded_db):
     assert suggest("처음보는가게") is None
     assert suggest("쿠팡이츠 주문", "income") is None  # 키워드 사전은 지출만
     assert suggest("  ") is None
+    assert suggest("스") is None  # 한 글자는 거의 모든 학습 메모에 걸린다
 
 
 def test_category_suggestion_skips_savings_category(client, seeded_db):

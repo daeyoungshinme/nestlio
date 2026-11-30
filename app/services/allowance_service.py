@@ -8,12 +8,9 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.errors import InvalidInputError
-from app.models.category import Category
-from app.models.transaction import Transaction
 from app.services import coaching_settings_service, transaction_report_service, user_service, user_setting_service
 from app.utils.dates import month_bounds, parse_year_month
 from app.utils.plan_status import pct_of, status_from_pct
@@ -54,21 +51,18 @@ def set_allowances(db: Session, values: dict[uuid.UUID, Decimal], updated_by: uu
     return get_allowances(db)
 
 
+def list_allowances(db: Session) -> list[dict]:
+    """설정 화면용 — 현재 구성원마다 {user_id, display_name, amount}, 이름순."""
+    names = {u.id: u.display_name for u in user_service.list_users(db)}
+    return [
+        {"user_id": user_id, "display_name": names[user_id], "amount": amount}
+        for user_id, amount in sorted(get_allowances(db).items(), key=lambda kv: names[kv[0]])
+    ]
+
+
 def spent_by_owner(db: Session, start: date, end: date) -> dict[uuid.UUID, Decimal]:
     """기간 중 사람별 용돈 실적 — 그 사람이 쓴(owner) 변동·비정기 지출, 저축 제외."""
-    rows = (
-        db.query(Transaction.owner_user_id, func.sum(Transaction.amount))
-        .join(Category, Transaction.category_id == Category.id)
-        .filter(
-            *transaction_report_service.period_expense_filters(start, end),
-            Transaction.type == "expense",
-            Transaction.owner_user_id.isnot(None),
-            Category.type.in_(ALLOWANCE_CATEGORY_TYPES),
-        )
-        .group_by(Transaction.owner_user_id)
-        .all()
-    )
-    return {owner: amount or Decimal("0") for owner, amount in rows}
+    return transaction_report_service.expense_by_owner(db, start, end, category_types=ALLOWANCE_CATEGORY_TYPES)
 
 
 def month_status(db: Session, year_month: str) -> list[dict]:
