@@ -47,7 +47,8 @@ export const testMonthlyEmail = () => apiPost<TestEmailResultOut>("/settings/tes
 /** 가구 데이터 전체(JSON) — 토큰·전송 큐는 서버가 뺀다. */
 export const fetchHouseholdExport = () =>
   api
-    .get<Blob>("/settings/export", { responseType: "blob" })
+    // 가구 전체 덤프라 평소 15초보다 오래 걸릴 수 있고, 무거운 요청이라 게이트웨이 재시도로 거듭 보내지 않는다.
+    .get<Blob>("/settings/export", { responseType: "blob", timeout: 60_000, "axios-retry": { retries: 0 } })
     .then((r) => r.data)
     .catch(async (err: unknown) => {
       throw await withJsonErrorBody(err);

@@ -1,4 +1,4 @@
-import { AxiosError } from "axios";
+import axios, { AxiosError } from "axios";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_EVENTS } from "@/constants/events";
@@ -16,7 +16,8 @@ vi.mock("@/lib/supabase", () => ({
 const toast = vi.fn();
 vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) }));
 
-const { api } = await import("@/api/client");
+const { api, WRITE_WAKE_POLL_MS } = await import("@/api/client");
+const { onRequestEnd, resetServerWakingForTest } = await import("@/utils/serverWaking");
 
 type Responder = (config: InternalAxiosRequestConfig) => { status: number; data?: unknown };
 
@@ -40,9 +41,14 @@ describe("api client interceptors", () => {
     sessionExpired = vi.fn<(event: Event) => void>();
     window.addEventListener(APP_EVENTS.sessionExpired, sessionExpired);
     window.history.pushState({}, "", "/dashboard");
+    // 방금 깨어 있는 서버로 시작 — 쓰기 전 깨움 확인은 아래 전용 테스트에서만 본다.
+    resetServerWakingForTest();
+    onRequestEnd(undefined, 200);
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
     window.removeEventListener(APP_EVENTS.sessionExpired, sessionExpired);
     refreshSession.mockReset();
     toast.mockReset();
@@ -89,5 +95,77 @@ describe("api client interceptors", () => {
     await expect(api.post("/boom")).rejects.toBeInstanceOf(AxiosError);
     expect(sessionExpired).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("retries a gateway 502 with a fresh timeout per attempt, but not an app 502 that carries detail", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const timeouts: (number | undefined)[] = [];
+    useAdapter((config) => {
+      calls += 1;
+      timeouts.push(config.timeout);
+      return calls < 3 ? { status: 502, data: "<html>Bad Gateway</html>" } : { status: 200, data: "ok" };
+    });
+    const gateway = api.get("/slow");
+    await vi.runAllTimersAsync();
+    expect((await gateway).data).toBe("ok");
+    expect(calls).toBe(3);
+    expect(timeouts).toEqual([15_000, 15_000, 15_000]); // shouldResetTimeout — 줄어든 남은 시간으로 바로 포기하지 않는다
+
+    calls = 0;
+    useAdapter(() => {
+      calls += 1;
+      return { status: 502, data: { detail: "growlio 서버에 연결할 수 없어요" } };
+    });
+    const appError = api.get("/growlio");
+    const rejected = expect(appError).rejects.toBeInstanceOf(AxiosError);
+    await vi.runAllTimersAsync();
+    await rejected;
+    expect(calls).toBe(1);
+  });
+
+  it("waits for /healthz before sending a write while the server may be asleep, and sends it once", async () => {
+    vi.useFakeTimers();
+    resetServerWakingForTest(); // 아직 응답을 받은 적 없음 = 잠들었을 법함
+    let health = 0;
+    vi.spyOn(axios, "get").mockImplementation(async () => {
+      health += 1;
+      if (health < 3) throw new AxiosError("timeout", "ECONNABORTED");
+      return { status: 200, data: { ok: true } };
+    });
+    const posted: string[] = [];
+    useAdapter((config) => {
+      posted.push(String(config.url));
+      return { status: 201, data: {} };
+    });
+
+    const write = api.post("/transactions", { amount: "1000" });
+    await vi.advanceTimersByTimeAsync(WRITE_WAKE_POLL_MS);
+    expect(posted).toEqual([]); // 아직 깨우는 중 — 보내지 않았다
+    await vi.advanceTimersByTimeAsync(WRITE_WAKE_POLL_MS);
+    await write;
+    expect(health).toBe(3);
+    expect(posted).toEqual(["/transactions"]);
+
+    // 방금 깨어났으면 다음 쓰기는 기다리지 않는다
+    await api.post("/transactions", { amount: "2000" });
+    expect(health).toBe(3);
+  });
+
+  it("logs out once even when the removed-spouse 403 arrives on a gateway retry", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    useAdapter(() => {
+      calls += 1;
+      return calls === 1
+        ? { status: 503, data: "" }
+        : { status: 403, data: { detail: "가구에서 제외된 계정입니다. 다시 로그인해 주세요." } };
+    });
+    const req = api.get("/a");
+    const rejected = expect(req).rejects.toBeInstanceOf(AxiosError);
+    await vi.runAllTimersAsync();
+    await rejected;
+    expect(sessionExpired).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledTimes(1);
   });
 });
