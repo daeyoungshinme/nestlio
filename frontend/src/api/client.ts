@@ -49,7 +49,7 @@ export const api = axios.create({
 
 // 쓰기 요청은 잠들었을 법하면 먼저 /healthz로 서버가 깨어났는지 확인하고 보낸다 — 잠든 서버에 바로 보내면 15초
 // 타임아웃으로 실패해도 서버는 깨어난 뒤 그 요청을 처리할 수 있어, 사용자가 다시 저장하면 거래가 두 번 들어간다.
-// 기다리는 동안 배너("서버를 깨우는 중")가 떠 있다. 여러 쓰기가 겹쳐도 확인은 한 번만 한다.
+// 기다림이 길어지면 배너("서버를 깨우는 중")를 띄운다. 여러 쓰기가 겹쳐도 확인은 한 번만 한다.
 export const WRITE_WAKE_POLL_MS = 2_000;
 export const WRITE_WAKE_MAX_MS = 90_000;
 const HEALTH_URL = "/healthz"; // baseURL(/api/v1) 밖 — 정적 프론트 rewrite·Vite 프록시가 백엔드로 넘긴다
@@ -58,18 +58,21 @@ let wakeWait: Promise<void> | null = null;
 
 function waitForServer(): Promise<void> {
   wakeWait ??= (async () => {
+    // 기다림이 `SLOW_MS`를 넘기면 배너를 띄운다 — 다른 GET이 없으면 저장 버튼만 90초까지 돌고 이유가 안 보인다.
+    const timer = onRequestStart();
     const deadline = Date.now() + WRITE_WAKE_MAX_MS;
     while (Date.now() < deadline) {
       try {
         // 인터셉터를 타지 않는 별도 요청 — 재시도·깨우는 중 판정이 이 확인을 다시 감싸지 않게.
         await axios.get(HEALTH_URL, { timeout: 10_000 });
-        onRequestEnd(undefined, 200);
+        onRequestEnd(timer, 200);
         return;
       } catch {
         await new Promise((resolve) => setTimeout(resolve, WRITE_WAKE_POLL_MS));
       }
     }
-    // 끝내 못 깨우면 원래 요청을 그대로 보내 평소처럼 실패하게 둔다.
+    // 끝내 못 깨우면 원래 요청을 그대로 보내 평소처럼 실패하게 둔다(배너는 그 요청의 결과가 정한다).
+    if (timer !== undefined) clearTimeout(timer);
   })().finally(() => {
     wakeWait = null;
   });

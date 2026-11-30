@@ -7,7 +7,7 @@ import { cautionCalloutClass, cautionCalloutTextClass } from "@/utils/colors";
  * 예약 워크플로를 조용히 끈다. 반복거래 자동 기록·알림·백업이 모두 멈추므로 홈 맨 위에 알린다. */
 export default function JobsStaleBanner() {
   return (
-    <div role="alert" className={`rounded-xl p-3 text-sm ${cautionCalloutClass()} ${cautionCalloutTextClass()}`}>
+    <div role="status" className={`rounded-xl p-3 text-sm ${cautionCalloutClass()} ${cautionCalloutTextClass()}`}>
       <p className="flex items-center gap-2 font-semibold">
         <AlertTriangle size={16} aria-hidden="true" />
         자동 작업이 멈췄어요

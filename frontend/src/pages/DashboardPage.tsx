@@ -172,7 +172,7 @@ export default function DashboardPage() {
         }
       />
 
-      <AllowanceCard meId={me?.id} />
+      <AllowanceCard meId={me?.id} yearMonth={yearMonth} />
 
       <CoachingInsights insights={data.insights} ownerOverspend={data.owner_overspend_highlights} />
 

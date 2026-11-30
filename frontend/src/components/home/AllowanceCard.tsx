@@ -6,19 +6,21 @@ import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ROUTES } from "@/constants/routes";
 import { planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import { formatKrwCompact, formatPercent } from "@/utils/format";
-import { currentYearMonth } from "@/utils/date";
+import { meFirst, personLabel } from "@/utils/ownerSpending";
 
 /** 홈 "각자 용돈" — 설정에서 용돈을 정한 사람만, 이번 달 그 사람이 쓴 변동·비정기 지출(공통·고정비·저축 제외) 대비.
- * 보조 위젯이라 로딩 중·실패·아무도 안 정했으면 그리지 않는다(용돈은 쓰지 않는 가구가 많다). */
-export default function AllowanceCard({ meId }: { meId?: string }) {
-  const yearMonth = currentYearMonth();
+ * 보조 위젯이라 로딩 중·실패·아무도 안 정했으면 그리지 않는다(용돈은 쓰지 않는 가구가 많다). 달은 홈이 고정한 달을
+ * 받는다 — 탭을 열어 둔 채 달이 바뀌어도 다른 카드와 같은 달을 보여 주게. */
+export default function AllowanceCard({ meId, yearMonth }: { meId?: string; yearMonth: string }) {
   const { data } = useQuery({
     queryKey: QUERY_KEYS.allowanceStatus(yearMonth),
     queryFn: () => fetchAllowanceStatus(yearMonth),
   });
   if (!data || data.length === 0) return null;
-  // 내 것을 먼저
-  const rows = [...data].sort((a, b) => Number(b.user_id === meId) - Number(a.user_id === meId));
+  const rows = meFirst(
+    data.map((row) => ({ ...row, id: row.user_id })),
+    meId,
+  );
 
   return (
     <div className="card space-y-3">
@@ -33,7 +35,7 @@ export default function AllowanceCard({ meId }: { meId?: string }) {
         return (
           <div key={row.user_id}>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-700 dark:text-gray-300">{row.user_id === meId ? "나" : row.display_name}</span>
+              <span className="text-gray-700 dark:text-gray-300">{personLabel(row, meId)}</span>
               <span className={`text-xs font-semibold ${planStatusTextClass(row.status)}`}>{formatPercent(row.pct)} 사용</span>
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">

@@ -187,7 +187,7 @@ export default function TransactionForm({
           users={users}
           currentUserId={currentUserId}
           value={values.owner_user_id}
-          onChange={(owner) => setField("owner_user_id", owner)}
+          onChange={form.changeOwner}
         />
       )}
 

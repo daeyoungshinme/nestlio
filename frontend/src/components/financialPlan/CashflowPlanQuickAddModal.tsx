@@ -62,6 +62,9 @@ export default function CashflowPlanQuickAddModal({ item, categories, onClose, o
                 category_id: item.category_id !== null ? String(item.category_id) : "",
                 transaction_date: currentDateIso(),
                 description: item.category_id === null ? item.name : "",
+                // 계획 항목의 사람을 그대로 — 없으면 지출은 나, 수입은 공통(가계부 새 입력과 같은 기본값)
+                owner_user_id:
+                  item.owner_user_id ?? (item.section === "income" ? "" : (currentUserId ?? "")),
               }}
               onSubmit={(payload) => quickAddMutation.mutate(payload)}
             />
