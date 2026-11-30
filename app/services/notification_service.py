@@ -28,6 +28,7 @@ from app.services import (
 from app.services.gmail_service import GmailSendError
 from app.services.google_auth import GoogleAuthError, is_connected
 from app.utils.dates import month_bounds, today_kst, week_bounds, year_month_str
+from app.utils.money import format_won
 
 logger = logging.getLogger(__name__)
 
@@ -370,7 +371,7 @@ def check_allowance_alert(db: Session, owner_user_id, year_month: str) -> bool:
         return False
     detail = (
         f"{row['display_name']}님 {int(year_month[5:])}월 용돈 {row['pct']:.0f}% 사용 "
-        f"({row['spent']:,.0f}원 / {row['allowance']:,.0f}원)"
+        f"({format_won(row['spent'])} / {format_won(row['allowance'])})"
     )
     notification_log_service.log_sent(db, ALLOWANCE_ALERT_NOTIF_TYPE, period_key, related_type="user", detail=detail)
     return True

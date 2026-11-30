@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -8,16 +9,10 @@ from app.models.notification_log import NotificationLog
 from app.models.notification_read import NotificationRead
 from app.models.todo import Todo
 from app.models.todo_completion import TodoCompletion
-from app.models.user import User
 from app.services import notification_settings_service, todo_notification_service, todo_service
+from tests.factories import make_user
 
-
-def _spouse2(db):
-    user = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return user
+_spouse2 = partial(make_user)
 
 
 def _create(seeded_db, **kwargs):

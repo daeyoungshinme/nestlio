@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -7,7 +8,6 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.errors import InvalidInputError
 from app.models.category import Category
-from app.models.user import User
 from app.services import (
     account_service,
     card_service,
@@ -18,6 +18,7 @@ from app.services import (
     transaction_trend_service,
 )
 from app.services.growlio_client import GrowlioNotConfiguredError
+from tests.factories import make_user
 
 
 def test_export_csv_round_trips_through_import(seeded_db):
@@ -369,11 +370,7 @@ def test_import_merges_rows_from_different_accounts_using_first_filled_values(se
     assert (tx.amount, tx.account_id, tx.payment_method) == (Decimal("15000"), hyundai.id, "debit_card")
 
 
-def _spouse(db):
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    return spouse
+_spouse = partial(make_user)
 
 
 def test_reupload_with_filled_columns_backfills_existing_transaction(seeded_db):

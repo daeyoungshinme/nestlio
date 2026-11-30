@@ -109,8 +109,13 @@ def infer_category(
         for length, stats in index.partial_matches(tx_type, key):
             if best is not None and length < best[0]:
                 break  # 긴 것부터 나오므로 더 짧은 메모는 볼 필요가 없다
-            if (found := eligible(stats)) and (best is None or sum(s[0] for s in stats.values()) > best[1]):
-                best = (length, sum(s[0] for s in stats.values()), found)
+            # 동점 비교는 쓸 수 있는 카테고리의 이력만 센다 — 비활성·다른 구분 카테고리 이력이 많은 메모가 더 나은
+            # 후보를 이기지 않게.
+            if not (found := eligible(stats)):
+                continue
+            count = sum(s[0] for s in found.values())
+            if best is None or count > best[1]:
+                best = (length, count, found)
         if best is None:
             return None
         candidates = best[2]

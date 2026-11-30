@@ -3,23 +3,18 @@
 import uuid
 from datetime import date
 from decimal import Decimal
+from functools import partial
 
 import pytest
 
 from app.models.category import Category
 from app.models.notification_log import NotificationLog
 from app.models.savings_product import SavingsProduct
-from app.models.user import User
 from app.models.user_setting import UserSetting
 from app.services import allowance_service, notification_service
-from tests.factories import make_transaction
+from tests.factories import make_transaction, make_user
 
-
-def _spouse(db) -> User:
-    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="지은")
-    db.add(spouse)
-    db.commit()
-    return spouse
+_spouse = partial(make_user, email="spouse@example.com", display_name="지은")
 
 
 def test_allowances_default_to_zero_and_round_trip(seeded_db):

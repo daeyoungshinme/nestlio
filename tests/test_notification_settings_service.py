@@ -1,13 +1,9 @@
-from app.models.user import User
+from functools import partial
+
 from app.services import notification_settings_service
+from tests.factories import make_user
 
-
-def _second_user(db) -> User:
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
-    return spouse
+_second_user = partial(make_user)
 
 
 def test_get_prefs_defaults_all_on(seeded_db):

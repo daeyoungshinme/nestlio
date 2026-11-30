@@ -22,6 +22,7 @@ from app.models.user import User
 from app.services import card_service, user_service
 from app.services import transaction_import_inference as inference
 from app.services import transaction_import_parsing as parsing
+from app.utils.money import format_won
 
 logger = logging.getLogger(__name__)
 
@@ -406,7 +407,7 @@ def import_rows(
             continue
         if group.amount >= parsing.AMOUNT_LIMIT:
             _skip_lines(
-                skipped, group.lines, f"같은 날 비슷한 메모의 행을 합친 금액이 너무 큽니다: {group.amount:,.0f}원"
+                skipped, group.lines, f"같은 날 비슷한 메모의 행을 합친 금액이 너무 큽니다: {format_won(group.amount)}"
             )
             continue
         if (tx := _create_group(db, group, user_id)) is None:

@@ -21,6 +21,7 @@ from app.services import (
     user_service,
 )
 from app.utils.dates import now_kst
+from app.utils.money import format_won
 
 logger = logging.getLogger(__name__)
 
@@ -237,7 +238,7 @@ def log_partner_saving(
         notif_type=PARTNER_SAVING_NOTIF_TYPE,
         related_type="savings_product",
         related_id=tx.savings_product_id,
-        detail=f"{actor_name}님이 \"{tx.savings_product.name}\"에 {tx.amount:,.0f}원 저축했어요",
+        detail=f"{actor_name}님이 \"{tx.savings_product.name}\"에 {format_won(tx.amount)} 저축했어요",
         actor_id=actor_id,
         now=now,
     )
@@ -308,10 +309,10 @@ def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> in
         total = sum((tx.amount for tx in spent), Decimal("0"))
         shared = sum(1 for tx in spent if tx.owner_user_id is None)
         biggest = max(spent, key=lambda tx: tx.amount)
-        detail = f"하루 동안 {spender.display_name}님이 지출 {len(spent)}건, {total:,.0f}원을 기록했어요"
+        detail = f"하루 동안 {spender.display_name}님이 지출 {len(spent)}건, {format_won(total)}을 기록했어요"
         if shared:
             detail += f" (공통 {shared}건)"
-        detail += f"\n가장 큰 지출: {biggest.description or biggest.category.name} {biggest.amount:,.0f}원"
+        detail += f"\n가장 큰 지출: {biggest.description or biggest.category.name} {format_won(biggest.amount)}"
         notification_log_service.log_sent(
             db, PARTNER_DAILY_SPENDING_NOTIF_TYPE, key, related_type="user", detail=detail, read_by=spender.id, now=now
         )

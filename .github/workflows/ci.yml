@@ -74,6 +74,7 @@ jobs:
               - "app/routers/**"
               - "app/main.py"
               - "app/dependencies.py"
+              - "app/config.py"  # app/schemas/settings.py가 설정 기본값을 읽는다
               - "app/constants/**"
               - "app/utils/**"
               - "requirements.txt"

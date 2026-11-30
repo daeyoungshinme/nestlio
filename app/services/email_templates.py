@@ -339,7 +339,7 @@ def contribution_summary_text(owner_totals: list[dict]) -> str | None:
     ranked = transaction_report_service.rank_owner_contributions(owner_totals)
     if ranked is None:
         return None
-    parts = [f"{o['display_name']} {o['savings']:,.0f}원" for o in ranked]
+    parts = [f"{o['display_name']} {format_won(o['savings'])}" for o in ranked]
     line = "부부 저축 기여도: " + " · ".join(parts)
     leader = next((o for o in ranked if o["is_leader"]), None)
     if leader:
@@ -362,16 +362,16 @@ def summary_text(
     lines = [
         f"{title} ({start} ~ {end})",
         "",
-        f"수입: {totals['income']:,.0f}원",
-        f"지출: {totals['expense']:,.0f}원",
-        f"  - 고정지출: {totals['fixed']:,.0f}원",
-        f"  - 변동지출: {totals['variable']:,.0f}원",
-        f"  - 비정기지출: {totals['irregular']:,.0f}원",
-        f"저축(수입-지출): {totals['savings']:,.0f}원",
+        f"수입: {format_won(totals['income'])}",
+        f"지출: {format_won(totals['expense'])}",
+        f"  - 고정지출: {format_won(totals['fixed'])}",
+        f"  - 변동지출: {format_won(totals['variable'])}",
+        f"  - 비정기지출: {format_won(totals['irregular'])}",
+        f"저축(수입-지출): {format_won(totals['savings'])}",
         "",
         "카테고리별 지출:",
     ]
-    lines.extend(f"  - {row['name']}: {row['amount']:,.0f}원" for row in breakdown)
+    lines.extend(f"  - {row['name']}: {format_won(row['amount'])}" for row in breakdown)
     body = "\n".join(lines)
 
     extra_lines = []
@@ -394,8 +394,8 @@ def threshold_alert_message(row: dict) -> tuple[str, str]:
     level = "위험" if row["status"] == "critical" else "주의"
     body = (
         f"{row['name']} 카테고리 예산 {level} 알림\n\n"
-        f"예산: {row['budget']:,.0f}원\n"
-        f"실제 지출: {row['actual']:,.0f}원 ({row['pct']:.0f}%)"
+        f"예산: {format_won(row['budget'])}\n"
+        f"실제 지출: {format_won(row['actual'])} ({row['pct']:.0f}%)"
     )
     return f"[Nestlio] 예산 {level} - {row['name']}", body
 
@@ -405,8 +405,8 @@ def goal_milestone_message(goal, milestone: int, current_amount: Decimal, today:
     if goal.kind == "challenge":
         body = (
             f'\U0001F389 "{goal.name}" 챌린지 성공! \U0001F389\n\n'
-            f"목표 {goal.required_amount:,.0f}원을 두 분이 함께 달성했어요!\n\n"
-            f"현재: {current_amount:,.0f}원 / 목표 {goal.required_amount:,.0f}원"
+            f"목표 {format_won(goal.required_amount)}을 두 분이 함께 달성했어요!\n\n"
+            f"현재: {format_won(current_amount)} / 목표 {format_won(goal.required_amount)}"
         )
         return f"[Nestlio] 챌린지 성공 - {goal.name}", body
 
@@ -416,18 +416,18 @@ def goal_milestone_message(goal, milestone: int, current_amount: Decimal, today:
     body = (
         f'\U0001F389 "{goal.name}" 목표 {milestone}% 달성! \U0001F389\n\n'
         f"{congrats}\n\n"
-        f"{current_label}: {current_amount:,.0f}원 / 목표 {goal.required_amount:,.0f}원"
+        f"{current_label}: {format_won(current_amount)} / 목표 {format_won(goal.required_amount)}"
     )
     if milestone < 100 and goal.target_date is not None:
         remaining_amount = max(goal.required_amount - current_amount, 0)
         remaining_days = (goal.target_date - today).days
         if remaining_days > 0:
-            body += f"\n목표일까지 D-{remaining_days}, 이제 {remaining_amount:,.0f}원만 더 모으면 돼요."
+            body += f"\n목표일까지 D-{remaining_days}, 이제 {format_won(remaining_amount)}만 더 모으면 돼요."
     return f"[Nestlio] 우리 부부 목표 달성 축하 - {goal.name} {milestone}%", body
 
 
 def savings_pace_reminder_message(planned: Decimal, remaining: Decimal, streak: int) -> tuple[str, str]:
-    body = f"이번 달 저축·투자 계획 {planned:,.0f}원 중 {remaining:,.0f}원이 남았어요. 월말 전에 함께 채워봐요!"
+    body = f"이번 달 저축·투자 계획 {format_won(planned)} 중 {format_won(remaining)}이 남았어요. 월말 전에 함께 채워봐요!"
     if streak > 0:
         body += f" 지금까지 {streak}개월 연속 달성 중이에요."
     return "[Nestlio] 이번 달 저축 계획까지 조금 남았어요", body

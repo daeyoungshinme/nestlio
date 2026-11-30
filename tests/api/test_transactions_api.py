@@ -414,7 +414,7 @@ def test_category_suggestion_history_then_keyword_then_null(client, seeded_db, f
     assert suggest("스") is None  # 한 글자는 거의 모든 학습 메모에 걸린다
 
 
-def test_category_suggestion_skips_savings_category(client, seeded_db):
+def test_category_suggestion_skips_savings_category(client, seeded_db, frozen_today):
     db, user = seeded_db["db"], seeded_db["user"]
     savings = Category(name="저축/투자", type="fixed", color="#10b981", sort_order=0, is_savings=True)
     db.add(savings)

@@ -58,3 +58,12 @@ def make_challenge(
         created_by_id=user.id,
         **kw,
     )
+
+
+def make_user(db, email: str = "spouse2@example.com", display_name: str = "Spouse 2", **kw) -> User:
+    """가구 구성원(배우자 등) 한 명 — `seeded_db`의 사용자 말고 사람이 더 필요할 때. 소유자 FK가 강제되므로 실제 행을 만든다."""
+    user = User(email=email, display_name=display_name, **kw)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
