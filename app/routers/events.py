@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.event import (
     EventCompleteIn,
     EventCreateIn,
@@ -59,7 +60,7 @@ def create_event(
 @router.put("/{event_id}", response_model=EventOut)
 def update_event(
     background_tasks: BackgroundTasks,
-    event_id: int,
+    event_id: DbIntPath,
     payload: EventUpdateIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -88,7 +89,7 @@ def update_event(
 
 @router.patch("/{event_id}/complete", response_model=EventOut)
 def complete_event(
-    event_id: int,
+    event_id: DbIntPath,
     payload: EventCompleteIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -104,7 +105,7 @@ def complete_event(
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_event(
     background_tasks: BackgroundTasks,
-    event_id: int,
+    event_id: DbIntPath,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

@@ -6,7 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.annual_plan import AnnualPlanItemUpsertIn, AnnualPlanListOut, AnnualPlanSeedIn
-from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN
+from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, DbIntPath
 from app.services import annual_plan_service
 from app.utils.dates import today_kst
 
@@ -48,7 +48,7 @@ def upsert_plan_item(
 
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_plan_item(item_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def delete_plan_item(item_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not annual_plan_service.delete_item(db, item_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="연간계획 항목을 찾을 수 없습니다.")
 

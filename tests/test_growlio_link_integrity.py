@@ -10,6 +10,7 @@ from app.models.account import Account
 from app.models.category import Category
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
+from app.models.user import User
 from app.services import (
     account_service,
     growlio_client,
@@ -139,3 +140,29 @@ def test_editing_old_transaction_keeps_inactive_account(seeded_db):
 
     updated = transaction_service.update_transaction(db, tx.id, description="메모", account_id=account.id)
     assert updated.description == "메모"
+
+
+def test_removed_spouse_cannot_be_newly_assigned_as_owner(seeded_db):
+    """제거된 배우자를 새 거래의 소유자로 지정하면 400 — 그 전에 그 사람 소유였던 거래는 그대로 고칠 수 있다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
+    db.add(spouse)
+    db.commit()
+    old = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 11, 1), owner_user_id=spouse.id,
+    )
+    spouse.removed_at = datetime(2026, 11, 2)
+    db.commit()
+
+    with pytest.raises(InvalidTransactionReferenceError):
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
+            transaction_date=date(2026, 11, 3), owner_user_id=spouse.id,
+        )
+    updated = transaction_service.update_transaction(db, old.id, amount=Decimal("2000"))
+    assert updated.owner_user_id == spouse.id
+    # 공통으로 바꾼 뒤 다시 제거된 배우자로 되돌리는 것은 "새로" 지정이라 막힌다
+    transaction_service.update_transaction(db, old.id, owner_user_id=None)
+    with pytest.raises(InvalidTransactionReferenceError):
+        transaction_service.update_transaction(db, old.id, owner_user_id=spouse.id)

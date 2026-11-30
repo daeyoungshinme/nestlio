@@ -9,7 +9,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
-from app.schemas.common import CategoryAmountOut
+from app.schemas.common import CategoryAmountOut, DbIntPath, OptionalDbIntQuery
 from app.schemas.transaction import (
     BulkDeleteIn,
     BulkDeleteResultOut,
@@ -42,7 +42,7 @@ SEARCH_QUERY_MAX_LENGTH = 100
 def list_transactions(
     date_from: date | None = None,
     date_to: date | None = None,
-    category_id: int | None = None,
+    category_id: OptionalDbIntQuery = None,
     type: Literal["income", "expense"] | None = None,
     user_id: uuid.UUID | None = None,
     q: str | None = Query(default=None, max_length=SEARCH_QUERY_MAX_LENGTH),
@@ -133,7 +133,7 @@ def recent_items(
 def export_csv(
     date_from: date | None = None,
     date_to: date | None = None,
-    category_id: int | None = None,
+    category_id: OptionalDbIntQuery = None,
     type: Literal["income", "expense"] | None = None,
     user_id: uuid.UUID | None = None,
     q: str | None = Query(default=None, max_length=SEARCH_QUERY_MAX_LENGTH),
@@ -189,7 +189,7 @@ def list_deleted_transactions(db: Session = Depends(get_db), _: User = Depends(g
 
 @router.post("/deleted/{tx_id}/restore", response_model=TransactionRestoreOut)
 def restore_deleted_transaction(
-    tx_id: int,
+    tx_id: DbIntPath,
     response: Response,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
@@ -210,7 +210,7 @@ def restore_deleted_transaction(
 @router.put("/{tx_id}", response_model=TransactionOut)
 def update_transaction(
     background_tasks: BackgroundTasks,
-    tx_id: int,
+    tx_id: DbIntPath,
     payload: TransactionUpdateIn,
     response: Response,
     db: Session = Depends(get_db),
@@ -244,7 +244,7 @@ def update_transaction(
 
 @router.delete("/{tx_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_transaction(
-    tx_id: int,
+    tx_id: DbIntPath,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     bearer_token: str = Depends(get_bearer_token),
