@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -12,6 +13,7 @@ from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
 from app.models.user import User
 from app.services import growlio_client, growlio_push_service
+from tests.factories import make_user
 
 NOW = datetime(2026, 10, 8, 9, 0)
 
@@ -294,11 +296,7 @@ def test_retry_rejects_spouse_owned_and_sent_rows(seeded_db):
         growlio_push_service.retry(db, mine.id, user.id, "token")
 
 
-def _spouse(db, email="spouse4@example.com"):
-    spouse = User(email=email, display_name="Spouse 4")
-    db.add(spouse)
-    db.commit()
-    return spouse
+_spouse = partial(make_user, email="spouse4@example.com", display_name="Spouse 4")
 
 
 def test_flush_skips_row_with_server_error_and_sends_following_rows(seeded_db):

@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.errors import InvalidInputError
+from app.models.user import User
 from app.services import coaching_settings_service, transaction_report_service, user_service, user_setting_service
 from app.utils.dates import month_bounds, parse_year_month
 from app.utils.plan_status import pct_of, status_from_pct
@@ -31,9 +32,10 @@ def _parse_amount(raw: str) -> Decimal:
     return amount
 
 
-def get_allowances(db: Session) -> dict[uuid.UUID, Decimal]:
-    """현재 구성원 → 월 용돈액(미설정이면 0). 손상된 값(음수·NaN 포함)도 0."""
-    users = user_service.list_users(db)
+def get_allowances(db: Session, users: list[User] | None = None) -> dict[uuid.UUID, Decimal]:
+    """현재 구성원 → 월 용돈액(미설정이면 0). 손상된 값(음수·NaN 포함)도 0. 구성원을 이미 읽었으면 `users`로 넘긴다."""
+    if users is None:
+        users = user_service.list_users(db)
     saved = user_setting_service.get_overrides(
         db, PREFIX, [str(u.id) for u in users], parse=_parse_amount, default=lambda _field: Decimal("0")
     )
@@ -53,10 +55,11 @@ def set_allowances(db: Session, values: dict[uuid.UUID, Decimal], updated_by: uu
 
 def list_allowances(db: Session) -> list[dict]:
     """설정 화면용 — 현재 구성원마다 {user_id, display_name, amount}, 이름순."""
-    names = {u.id: u.display_name for u in user_service.list_users(db)}
+    users = user_service.list_users(db)
+    names = {u.id: u.display_name for u in users}
     return [
         {"user_id": user_id, "display_name": names[user_id], "amount": amount}
-        for user_id, amount in sorted(get_allowances(db).items(), key=lambda kv: names[kv[0]])
+        for user_id, amount in sorted(get_allowances(db, users).items(), key=lambda kv: names[kv[0]])
     ]
 
 
@@ -68,13 +71,14 @@ def spent_by_owner(db: Session, start: date, end: date) -> dict[uuid.UUID, Decim
 def month_status(db: Session, year_month: str) -> list[dict]:
     """용돈을 정한 사람마다 그 달 {용돈, 쓴 돈, 남은 돈, %, 상태}. 상태는 가구 예산 임계값(경고·위험 %)을 그대로 쓴다 —
     계획 화면의 카테고리 예산과 같은 기준이라 "용돈 80%"와 "식비 80%"가 같은 색으로 보인다."""
-    allowances = {uid: amount for uid, amount in get_allowances(db).items() if amount > 0}
+    users = user_service.list_users(db)
+    allowances = {uid: amount for uid, amount in get_allowances(db, users).items() if amount > 0}
     if not allowances:
         return []
     start, end = month_bounds(parse_year_month(year_month))
     spent = spent_by_owner(db, start, end)
     warn_pct, critical_pct = coaching_settings_service.budget_thresholds(db)
-    names = {u.id: u.display_name for u in user_service.list_users(db)}
+    names = {u.id: u.display_name for u in users}
     rows = []
     for user_id, allowance in allowances.items():
         used = spent.get(user_id, Decimal("0"))

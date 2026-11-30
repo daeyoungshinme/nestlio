@@ -20,6 +20,7 @@ from app.services import (
     transaction_trend_service,
 )
 from app.utils.dates import month_bounds, parse_year_month, today_kst, year_month_str
+from app.utils.money import format_won
 
 # 코칭 임계값은 app/config.py의 settings에 있다 (app/services/CLAUDE.md 컨벤션). 뜻:
 #   emergency_fund_min/target_months — 비상금 런웨이(고정지출 기준 개월수)
@@ -87,7 +88,7 @@ def budget_overrun_insights(budget_rows: list[dict]) -> list[Insight]:
                 "budget_overrun",
                 severity,
                 f"{row['name']} 예산 {row['pct']:.0f}% 사용 "
-                f"({row['actual']:,.0f}원 / {row['budget']:,.0f}원)",
+                f"({format_won(row['actual'])} / {format_won(row['budget'])})",
                 category_id=row.get("category_id"),
             )
         )
@@ -246,14 +247,14 @@ def savings_execution_insight(surplus: Decimal, actual_saved: Decimal) -> Insigh
         return Insight(
             "savings_execution",
             "critical",
-            f"남은 돈 {surplus:,.0f}원 중 실제로 저축·투자한 금액은 "
-            f"{actual_saved:,.0f}원({pct:.0f}%)뿐이에요. 나머지는 계좌에 머물러 있어요.",
+            f"남은 돈 {format_won(surplus)} 중 실제로 저축·투자한 금액은 "
+            f"{format_won(actual_saved)}({pct:.0f}%)뿐이에요. 나머지는 계좌에 머물러 있어요.",
         )
     if pct < settings.savings_execution_warn_pct:
         return Insight(
             "savings_execution",
             "warning",
-            f"남은 돈 {surplus:,.0f}원 중 {actual_saved:,.0f}원({pct:.0f}%)만 저축·투자로 옮겨졌어요.",
+            f"남은 돈 {format_won(surplus)} 중 {format_won(actual_saved)}({pct:.0f}%)만 저축·투자로 옮겨졌어요.",
         )
     return Insight(
         "savings_execution",

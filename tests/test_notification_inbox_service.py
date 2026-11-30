@@ -1,6 +1,7 @@
 """notification_inbox_service — 목표 응원(send_goal_cheer)의 저장 형태."""
 
 from datetime import date, datetime
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from app.models.notification_log import NotificationLog
 from app.models.notification_reaction import NotificationReaction
 from app.services import notification_inbox_service
+from tests.factories import make_user
 
 
 def test_send_goal_cheer_key_fits_column_even_with_microseconds(seeded_db):
@@ -203,15 +205,7 @@ def _expense(db, recorder, category, amount, *, created_at, owner=None, **extra)
     return tx
 
 
-def _spouse(db):
-    import uuid
-
-    from app.models.user import User
-
-    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="지은")
-    db.add(spouse)
-    db.commit()
-    return spouse
+_spouse = partial(make_user, email="spouse@example.com", display_name="지은")
 
 
 _DAY = datetime(2026, 10, 8, 12, 0)

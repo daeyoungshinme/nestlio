@@ -6,7 +6,6 @@ from unittest.mock import patch
 import pytest
 
 from app.models.category import Category
-from app.models.user import User
 from app.services import (
     savings_product_growlio_service,
     savings_product_plan_service,
@@ -14,14 +13,14 @@ from app.services import (
     transaction_service,
 )
 from app.services.growlio_client import GrowlioNotConfiguredError, GrowlioSyncError
+from tests.factories import make_user
 
 _OWNER_ID = uuid.uuid4()
 
 
 @pytest.fixture(autouse=True)
 def _owner_user(db_session):
-    db_session.add(User(id=_OWNER_ID, email="owner@example.com", display_name="소유자"))
-    db_session.commit()
+    make_user(db_session, "owner@example.com", "소유자", id=_OWNER_ID)
 
 
 def _add_savings_category(db):

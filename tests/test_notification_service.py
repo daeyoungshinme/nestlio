@@ -1,11 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from unittest.mock import patch
 
 import pytest
 
 from app.models.notification_log import NotificationLog
-from app.models.user import User
 from app.services import (
     cashflow_plan_service,
     goal_service,
@@ -17,7 +17,7 @@ from app.services import (
 )
 from app.services.gmail_service import GmailSendError
 from app.services.google_auth import GoogleAuthError
-from tests.factories import make_challenge, make_transaction
+from tests.factories import make_challenge, make_transaction, make_user
 
 # 마일스톤 축하 문구에 날짜가 들어간다 — 실제 시계를 읽지 않게 고정한다.
 _TODAY = date(2026, 7, 15)
@@ -385,12 +385,7 @@ def test_savings_streak_skips_month_in_progress_until_it_meets_the_plan(seeded_d
     assert notification_service._savings_streak(db, date(2026, 7, 31), date(2026, 8, 3)) == 0  # 끝난 달이면 끊긴다
 
 
-def _second_user(db) -> User:
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
-    return spouse
+_second_user = partial(make_user)
 
 
 @patch("app.services.notification_service.gmail_service.send_email")
