@@ -7,7 +7,7 @@ import { cautionTextClass } from "@/utils/colors";
 import { formatSyncedAt } from "@/utils/format";
 import type { JobStatusOut } from "@/types";
 
-/** JOB_REGISTRY 이름 → 화면 이름. 모르는 잡(새로 추가했는데 여기 안 넣음)은 이름을 그대로 보인다. */
+/** JOB_REGISTRY 이름 → 화면 이름 — 키 집합은 tests/test_dev_tooling.py가 JOB_REGISTRY와 대조한다. */
 const JOB_LABELS: Record<string, string> = {
   "daily-due-date-check": "반복거래 자동 기록 (매일 7시)",
   "weekly-summary-email": "주간 요약 (월 8시)",
@@ -39,8 +39,10 @@ export default function JobStatusList() {
 
 function JobRow({ row }: { row: JobStatusOut }) {
   // 마지막 실패가 마지막 성공보다 나중이면 지금 실패 중
+  // (ISO 문자열 사전순 비교는 소수 초 자릿수가 다르면 틀린다 — 시각으로 비교)
   const failing =
-    row.last_failed_at != null && (row.last_succeeded_at == null || row.last_failed_at > row.last_succeeded_at);
+    row.last_failed_at !== null &&
+    (row.last_succeeded_at === null || Date.parse(row.last_failed_at) > Date.parse(row.last_succeeded_at));
   return (
     <li className="flex items-start justify-between gap-2 text-xs">
       <span className="text-gray-700 dark:text-gray-300">{JOB_LABELS[row.job_name] ?? row.job_name}</span>

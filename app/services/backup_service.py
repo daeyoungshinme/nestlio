@@ -31,6 +31,10 @@ BACKUP_PREFIX = "backups"
 KEEP_BACKUPS = 8
 
 
+class BackupNotConfiguredError(UpstreamError):
+    pass
+
+
 class BackupStorageError(UpstreamError):
     pass
 
@@ -76,17 +80,21 @@ def _check(resp: httpx.Response, action: str) -> None:
 
 def upload_weekly_backup(db: Session, *, now: datetime) -> str | None:
     """전체 내보내기를 gzip으로 `backups/YYYY-MM-DD.json.gz`에 올리고 최근 `KEEP_BACKUPS`개만 남긴다.
-    같은 날 다시 돌면 같은 키를 덮어쓴다(멱등). Storage가 설정되지 않았으면 경고 로그만 남기고 None."""
+    같은 날 다시 돌면 같은 키를 덮어쓴다(멱등). Storage가 설정되지 않았으면 `BackupNotConfiguredError` — 성공으로
+    끝내면 설정 › 자동 작업 기록에 "자동 백업 성공"으로 보이는데 실제로는 아무것도 올라가지 않는다. 오래된 백업 정리가
+    실패해도 업로드는 끝났으므로 경고만 남긴다(다음 주에 다시 정리한다)."""
     if not storage_client.is_configured():
-        logger.warning("weekly_backup_skipped reason=storage_not_configured")
-        return None
+        raise BackupNotConfiguredError("Supabase Storage가 설정되지 않아 백업을 올리지 못했습니다.")
     key = backup_key(now.date())
     body = gzip.compress(export_json_bytes(db, now=now), mtime=0)
     try:
         _check(storage_client.put(key, body, "application/gzip", timeout=60), "업로드")
-        _prune_old_backups()
     except httpx.HTTPError as exc:
         raise BackupStorageError("백업 중 네트워크 오류가 발생했습니다.") from exc
+    try:
+        _prune_old_backups()
+    except (BackupStorageError, httpx.HTTPError, ValueError, TypeError):
+        logger.warning("weekly_backup_prune_failed", exc_info=True)
     return key
 
 

@@ -114,5 +114,5 @@ def event_reminder_check(db) -> None:
 @_job("주간 백업 실패")
 def weekly_backup(db) -> None:
     """가구 데이터 전체를 Supabase Storage `backups/YYYY-MM-DD.json.gz`에 올리고 최근 8개만 남긴다(같은 날 재실행은
-    덮어쓰기라 멱등). Storage가 설정되지 않았으면 경고 로그만 남기고 성공으로 끝난다."""
+    덮어쓰기라 멱등). Storage가 설정되지 않았으면 실패로 끝난다(설정 › 자동 작업 기록에 실패로 보이게)."""
     backup_service.upload_weekly_backup(db, now=now_kst())
