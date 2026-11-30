@@ -1,6 +1,7 @@
 # nestlio
 
 > **사용자와의 대화는 전부 한국어** — 답변·결과 요약뿐 아니라 질문(AskUserQuestion의 질문·선택지 라벨·설명 포함), 계획 문서, 커밋 메시지·PR 본문까지. 코드 식별자·파일 경로·커맨드는 원문 그대로.
+> **보내기 전 확인**: AskUserQuestion을 호출하기 직전 question·header·label·description을 한 번 훑어 영어 문장이 없는지 본다 — 계획 모드나 도구 스키마 예시가 영어여도 예외 없음(두 번 지적받음).
 
 부부 전용 가계부 웹앱. UI 문구는 한국어. FastAPI JSON API(`/api/v1`) + React/TypeScript SPA(`frontend/`). growlio(자산관리 앱, `d:\project\growlio`)와 디자인 시스템·인증·Supabase 프로젝트·Postgres를 공유한다.
 
