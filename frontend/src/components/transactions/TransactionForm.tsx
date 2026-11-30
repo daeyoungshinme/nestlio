@@ -43,7 +43,8 @@ interface Props {
   initialValues?: Partial<TransactionFormValues>;
   submitLabel: string;
   submitting?: boolean;
-  onSubmit: (payload: TransactionCreateIn) => void;
+  /** Promise를 돌려주면(mutateAsync) 저장 성공 뒤에만 새 지출의 마지막 결제를 기억한다. */
+  onSubmit: (payload: TransactionCreateIn) => unknown;
   /** 새 거래 등록 컨텍스트에서만 "자주 쓰는 항목" 불러오기를 노출한다 (수정 폼에서는 숨김). */
   isNew: boolean;
   /** 수정 폼에서만 — 목록 행에 삭제 버튼을 두지 않고 여기로 모았다(확인 모달은 부모가 띄운다). */
@@ -68,7 +69,7 @@ export default function TransactionForm({
   editingCard,
 }: Props) {
   const fieldId = useId();
-  const form = useTransactionForm({ categories, initialValues, isNew, currentUserId, editingCard, onSubmit });
+  const form = useTransactionForm({ categories, initialValues, isNew, currentUserId, editingCard, onSubmit, accounts });
   const { values, setField, uiType, payment } = form;
 
   /** 결제·계좌 접기/펼치기. 프리필로 값이 들어온 상태(수정 모드 포함)로 시작하면 숨겨져 놀라지 않도록 펼친 채로 시작한다.

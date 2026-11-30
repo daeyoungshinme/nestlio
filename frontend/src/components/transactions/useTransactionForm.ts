@@ -7,6 +7,7 @@ import { currentDateIso } from "@/utils/date";
 import { loadLastPayment, saveLastPayment } from "@/utils/lastPayment";
 import { toAmountInputValue } from "@/utils/format";
 import type {
+  AccountWithBalanceOut,
   CardOut,
   CashflowPlanItemOut,
   CategoryOut,
@@ -57,13 +58,17 @@ export function useTransactionForm({
   currentUserId,
   editingCard,
   onSubmit,
+  accounts,
 }: {
   categories: CategoryOut[];
   initialValues?: Partial<TransactionFormValues>;
   isNew: boolean;
   currentUserId?: string;
   editingCard?: CardOut | null;
-  onSubmit: (payload: TransactionCreateIn) => void;
+  /** 저장 요청 — Promise를 돌려주면(mutateAsync) 성공한 뒤에만 마지막 결제를 기억한다. */
+  onSubmit: (payload: TransactionCreateIn) => unknown;
+  /** 활성 계좌 — 기억해 둔 계좌가 그 사이 비활성화됐으면 새 거래에서 뺀다. */
+  accounts?: readonly AccountWithBalanceOut[];
 }) {
   const { data: cardRows, isError: cardsError } = useCards();
   const activeCards = (cardRows ?? []).map((row) => row.card);
@@ -129,15 +134,23 @@ export function useTransactionForm({
     // 기억해 둔 카드가 그 사이 비활성화·삭제됐으면 빼고 저장한다(새 거래엔 활성 카드만 지정할 수 있다 — 400).
     // 카드 목록을 아직 못 받았으면 판단하지 않는다(서버가 마지막으로 검증한다).
     const staleCard = Boolean(values.card_id) && cardRows !== undefined && !cardOptions.some((c) => String(c.id) === values.card_id);
-    const submitted = staleCard ? { ...values, card_id: "" } : values;
+    // 계좌도 같다 — 새 거래엔 활성 계좌만(400). 기억한 계좌는 접힌 '상세 입력' 안이라 오류가 나도 원인이 안 보인다.
+    const staleAccount =
+      isNew && Boolean(values.account_id) && accounts !== undefined && !accounts.some((a) => String(a.account.id) === values.account_id);
+    const submitted = { ...values, card_id: staleCard ? "" : values.card_id, account_id: staleAccount ? "" : values.account_id };
+    const saved = onSubmit(buildPayload(submitted, uiType === "savings"));
     if (isNew && uiType === "expense") {
-      saveLastPayment(currentUserId, {
-        card_id: submitted.card_id,
-        payment_method: submitted.payment_method,
-        account_id: submitted.account_id,
-      });
+      // 쓴 사람 기준으로 기억한다 — 배우자 카드로 배우자 지출을 대신 적었다고 내 다음 지출 기본값이 배우자 카드가 되지 않게
+      // (공통 지출은 기록한 사람 몫). 저장이 실패하면 기억하지 않는다.
+      const spender = submitted.owner_user_id || currentUserId;
+      const remember = () =>
+        saveLastPayment(spender, {
+          card_id: submitted.card_id,
+          payment_method: submitted.payment_method,
+          account_id: submitted.account_id,
+        });
+      Promise.resolve(saved).then(remember, () => {});
     }
-    onSubmit(buildPayload(submitted, uiType === "savings"));
   };
 
   /** "자주 쓰는 항목" 칩 탭 = 현재 선택된 날짜로 즉시 등록 (탭 1회 = 등록 완료). */

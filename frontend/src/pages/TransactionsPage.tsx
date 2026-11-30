@@ -28,8 +28,9 @@ import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { currentDateIso, currentYearMonth, shiftYearMonth } from "@/utils/date";
 import { formatKrwCompact } from "@/utils/format";
-import { ownerSpending } from "@/utils/ownerSpending";
-import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+import { personLabel } from "@/utils/ownerSpending";
+import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
+import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -121,7 +122,7 @@ export default function TransactionsPage() {
     if (!me || !users) return [];
     return [
       { value: "all", label: "전체" },
-      ...users.map((u) => ({ value: u.id, label: u.id === me.id ? "나" : u.display_name })),
+      ...users.map((u) => ({ value: u.id, label: personLabel(u, me.id) })),
       { value: SHARED_OWNER_FILTER, label: "공통" },
     ];
   }, [me, users]);
@@ -161,27 +162,13 @@ export default function TransactionsPage() {
           />
         )}
         {month.totals && showUser && users && (
-          // 이번 달 지출을 쓴 사람별로 — 누르면 가계부 사람 필터가 그 사람(또는 공통)으로 걸린다.
-          <div role="group" aria-label="누가 썼나 합계" className="flex flex-wrap gap-1.5">
-            {ownerSpending(month.items, users, me?.id).map((o) => {
-              const active = filters.userFilter === o.value;
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => filters.onChangeUserFilter(active ? "all" : o.value)}
-                  className={`px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border text-xs transition-colors ${
-                    active
-                      ? "border-primary-500 bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300 font-semibold"
-                      : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  }`}
-                >
-                  {o.label} {formatKrwCompact(o.amount)}
-                </button>
-              );
-            })}
-          </div>
+          <LedgerOwnerChips
+            items={month.items}
+            users={users}
+            meId={me?.id}
+            userFilter={filters.userFilter}
+            onChangeUserFilter={filters.onChangeUserFilter}
+          />
         )}
 
         <Tabs tabs={LEDGER_VIEWS} activeTab={view} onChange={changeView} variant="pill" fullWidth />

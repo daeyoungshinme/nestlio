@@ -97,7 +97,7 @@ export function useTransactionActions({
       initialValues={target === "new" ? { transaction_date: dateHint } : formValuesOf(target)}
       editingCard={target === "new" ? null : target.card}
       onSubmit={(payload) =>
-        target === "new" ? createMutation.mutate(payload) : updateMutation.mutate({ id: target.id, payload })
+        target === "new" ? createMutation.mutateAsync(payload) : updateMutation.mutate({ id: target.id, payload })
       }
     />
   );
