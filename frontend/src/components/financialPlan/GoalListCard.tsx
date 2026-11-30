@@ -89,7 +89,9 @@ export default function GoalListCard({
   // 자체가 없어(toPayload에서 항상 monthly_targets: null로 저장) 이 블록이 자연히 no-op된다.
   const activeMonth = goal.monthly_targets.find((mt) => !mt.is_achieved) ?? null;
   const isAutoComputed = activeMonth?.is_auto_computed ?? false;
-  const monthlyEntryMonth = activeMonth && !isAutoComputed ? activeMonth.year_month : null;
+  // 보관한 목표는 고칠 수 없다(백엔드 409 — 얼린 진행금액을 덮지 않게). 수정·빠른 입력을 모두 숨긴다.
+  const isArchived = goal.archived_at !== null;
+  const monthlyEntryMonth = !isArchived && activeMonth && !isAutoComputed ? activeMonth.year_month : null;
   const monthlyDraftValue =
     monthlyEntryMonth !== null
       ? (monthlyTargetDraft[monthlyEntryMonth] ?? toAmountInputValue(activeMonth!.achieved_amount))
@@ -102,6 +104,7 @@ export default function GoalListCard({
   const progressDraftValue = progressDraft ?? toAmountInputValue(goal.current_amount);
   // 순자산·통합 목표는 자산·구성 목표를 그대로 따라가므로 직접 입력할 것이 없다.
   const showProgressUpdateWidget =
+    !isArchived &&
     !isNetWorth &&
     !isCombined &&
     goal.funding_sources.length === 0 &&
@@ -240,7 +243,7 @@ export default function GoalListCard({
         </Link>
       }
       extraDetails={extraDetails}
-      onEdit={onEdit}
+      onEdit={isArchived ? undefined : onEdit}
       onDelete={onDelete}
       footer={
         (showProgressUpdateWidget || monthlyEntryMonth !== null) && !entryOpen ? (

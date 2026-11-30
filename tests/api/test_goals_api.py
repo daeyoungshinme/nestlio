@@ -629,3 +629,29 @@ def test_archive_and_unarchive_goal_http(client, seeded_db):
 
     net_worth = goal_service.create_goal(db, priority=1, name="순자산", target_age=None, required_amount=Decimal("1"), monthly_saving_amount=Decimal("0"), kind="net_worth")
     assert client.post(f"/api/v1/financial-goals/{net_worth.id}/archive", json={}).status_code == 409
+
+
+def test_archived_goal_edit_returns_409(client, seeded_db):
+    created = client.post(
+        "/api/v1/financial-goals",
+        json={
+            "kind": "goal",
+            "name": "명절비용",
+            "required_amount": "100000",
+            "monthly_saving_amount": "0",
+            "target_date": "2026-09-30",
+            "monthly_targets": [{"year_month": "2026-09", "target_amount": "100000"}],
+        },
+    ).json()
+    assert client.post(f"/api/v1/financial-goals/{created['id']}/archive", json={}).status_code == 200
+
+    resp = client.patch(
+        f"/api/v1/financial-goals/{created['id']}/monthly-targets/2026-09", json={"achieved_amount": "1"}
+    )
+    assert resp.status_code == 409
+    assert "보관" in resp.json()["detail"]
+    put = client.put(
+        f"/api/v1/financial-goals/{created['id']}",
+        json={"name": "바꿈", "required_amount": "1", "monthly_saving_amount": "0", "priority": 1, "target_age": None},
+    )
+    assert put.status_code == 409

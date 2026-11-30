@@ -295,6 +295,7 @@ def update_goal(
     goal = db.get(FinancialGoal, goal_id)
     if goal is None:
         return None
+    _ensure_not_archived(goal)
     if goal.kind in _DERIVED_KINDS:
         funding_sources, monthly_targets, current_amount = None, None, Decimal("0")
     goal.priority = priority
@@ -326,6 +327,17 @@ ARCHIVABLE_KINDS = ("goal", "challenge")
 
 class GoalNotArchivableError(ConflictError):
     pass
+
+
+class GoalArchivedError(ConflictError):
+    pass
+
+
+def _ensure_not_archived(goal: FinancialGoal) -> None:
+    """보관한 목표는 고치지 않는다 — 얼린 진행금액이 덮이고, 풀어 둔 상품을 다시 연결하면 그 상품을 진행 중인
+    목표에 쓸 수 없게 된다(상품 하나는 목표 하나에만). 고치려면 먼저 해제한다."""
+    if goal.archived_at is not None:
+        raise GoalArchivedError("보관한 목표는 수정할 수 없어요. 보관을 해제한 뒤 고쳐 주세요.")
 
 
 def record_achievement(goal: FinancialGoal, current_amount: Decimal, today: date) -> bool:
@@ -365,10 +377,18 @@ def archive_goal(db: Session, goal_id: int, *, release_funding: bool, now: datet
 
 
 def unarchive_goal(db: Session, goal_id: int) -> FinancialGoal | None:
-    """보관 해제 — 풀어 둔 자금원 연결은 되살리지 않는다(그 사이 다른 목표에 연결했을 수 있다). 없으면 None."""
+    """보관 해제 — 풀어 둔 자금원 연결은 되살리지 않는다(그 사이 다른 목표에 연결했을 수 있다). 진행금액은 보관 때
+    얼린 값을 이어간다: 자금원 없이 월별 목표가 있는 장기 목표는 해제 뒤 진행금액이 월별 달성액 합이므로
+    (`goal_progress_service.current_amount_from_breakdown`), 연결을 풀고 보관했던 목표는 그 합이 0 근처라 진행금액이
+    사라진다 — 얼린 값과의 차이를 마지막 달 달성액에 더해 맞춘다(음수가 되면 0). 없으면 None."""
     goal = db.get(FinancialGoal, goal_id)
     if goal is None:
         return None
+    if goal.archived_at is not None and goal.kind == "goal" and not goal.funding_sources and goal.monthly_targets:
+        diff = goal.manual_current_amount - sum((mt.achieved_amount for mt in goal.monthly_targets), Decimal("0"))
+        if diff:
+            last = max(goal.monthly_targets, key=lambda mt: mt.year_month)
+            last.achieved_amount = max(last.achieved_amount + diff, Decimal("0"))
     goal.archived_at = None
     db.commit()
     db.refresh(goal)
@@ -396,6 +416,7 @@ def update_monthly_target_achieved(
     goal = db.get(FinancialGoal, goal_id)
     if goal is None:
         return None
+    _ensure_not_archived(goal)
     target = next((mt for mt in goal.monthly_targets if mt.year_month == year_month), None)
     if target is None:
         raise MonthlyTargetNotFoundError(f"{year_month}에 해당하는 월별 목표를 찾을 수 없습니다.")
