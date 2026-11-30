@@ -128,6 +128,7 @@ def create_transaction(
     card_id: int | None = None,
     owner_user_id: uuid.UUID | None = None,
     bearer_token: str | None = None,
+    source: str = "manual",
 ) -> Transaction:
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
@@ -147,6 +148,7 @@ def create_transaction(
         savings_product_id=savings_product_id,
         card_id=card_id,
         owner_user_id=owner_user_id,
+        source=source,
     )
     db.add(tx)
     # 거래 저장·저축상품 잔액 조정·growlio 큐 행은 한 커밋으로 묶는다 — 따로 커밋하면 뒤쪽이 실패했을 때
@@ -267,6 +269,7 @@ def _snapshot_of(tx: Transaction) -> dict:
         "account_id": tx.account_id,
         "savings_product_id": tx.savings_product_id,
         "card_id": tx.card_id,
+        "source": tx.source,
         "created_at": iso(tx.created_at),
     }
 
@@ -426,6 +429,7 @@ def restore_deleted(
         account_id=account_id,
         savings_product_id=savings_product_id,
         card_id=card_id,
+        source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
     if s.get("created_at"):
         tx.created_at = datetime.fromisoformat(s["created_at"])
