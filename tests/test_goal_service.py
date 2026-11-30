@@ -1223,3 +1223,36 @@ def test_archived_or_achieved_goal_is_out_of_pace_fallback(seeded_db):
     goal_service.archive_goal(db, b.id, release_funding=True, now=datetime(2026, 8, 5))
 
     assert goals_monthly_total(db, [a, b]) == Decimal("200000")
+
+
+def test_archive_freezes_monthly_target_goal_amount(seeded_db):
+    """자금원 없이 월별 달성액으로 세던 목표도 보관 뒤 진행금액이 0(manual_current_amount 기본값)으로 바뀌지 않는다."""
+    db = seeded_db["db"]
+    goal = goal_service.create_goal(
+        db, priority=1, name="여행자금", target_age=None, required_amount=Decimal("300000"),
+        monthly_saving_amount=Decimal("0"), target_date=date(2026, 10, 31),
+        monthly_targets=[{"year_month": "2026-09", "target_amount": Decimal("300000")}],
+    )
+    goal_service.update_monthly_target_achieved(db, goal.id, "2026-09", Decimal("300000"))
+
+    archived = goal_service.archive_goal(db, goal.id, release_funding=False, now=datetime(2026, 10, 1))
+
+    assert goal_progress_service.compute_current_amount(db, archived) == Decimal("300000")
+    restored = goal_service.unarchive_goal(db, goal.id)
+    assert goal_progress_service.compute_current_amount(db, restored) == Decimal("300000")
+
+
+def test_list_goals_hides_archived_unless_asked_and_challenge_sync_skips_them(seeded_db):
+    db = seeded_db["db"]
+    keep = goal_service.create_goal(db, priority=1, name="A", target_age=None, required_amount=Decimal("1000"), monthly_saving_amount=Decimal("0"))
+    old = goal_service.create_goal(db, priority=2, name="B", target_age=None, required_amount=Decimal("1000"), monthly_saving_amount=Decimal("0"))
+    goal_service.archive_goal(db, old.id, release_funding=True, now=datetime(2026, 8, 5))
+
+    assert [g.id for g in goal_service.list_goals(db)] == [keep.id]
+    assert [g.id for g in goal_service.list_goals(db, include_archived=True)] == [keep.id, old.id]
+
+    challenge = make_challenge(db, seeded_db["user"], target=Decimal("1000"))
+    goal_service.archive_goal(db, challenge.id, release_funding=False, now=datetime(2026, 8, 5))
+    challenge.manual_current_amount = Decimal("5000")
+    db.commit()
+    assert goal_service.sync_challenge_statuses(db, datetime(2026, 8, 6)) == []

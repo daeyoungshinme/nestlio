@@ -60,6 +60,8 @@ def apply_members(
             member = found.get(goal_id)
             if member is None or member.kind != MEMBER_GOAL_KIND:
                 raise InvalidCombinedMemberError("통합 목표에는 장기 목표만 묶을 수 있어요.")
+            if member.archived_at is not None:
+                raise InvalidCombinedMemberError("보관한 목표는 통합 목표에 묶을 수 없어요.")
     if growlio_user_ids:
         active = {
             u.id for u in db.query(User).filter(User.id.in_(growlio_user_ids), User.removed_at.is_(None)).all()

@@ -250,3 +250,24 @@ def test_api_create_and_list_combined(client, seeded_db):
 def test_api_rejects_combined_without_members(client):
     resp = client.post("/api/v1/financial-goals", json={"kind": "combined", "name": "빈"})
     assert resp.status_code == 400
+
+
+def test_archiving_member_goal_detaches_it_without_double_counting(household):
+    """구성 목표를 보관(연결 풀기)하면 통합 목표 구성에서 빠진다 — 남아 있으면 풀린 ETF 잔액이 얼린 진행금액으로
+    한 번, growlio 투자자산으로 또 한 번(겹침 차감 없이) 잡히고 목표금액에도 남는다."""
+    db, me, _ = household
+    _snapshot(db, me)
+    etf = _product(db, "ETF", "20000000", owner=me, growlio_id="g-etf")
+    house = _goal(db, required="1000000000", products=[etf])
+    combined = _combined(db, [house], [me])
+    assert combined.required_amount == Decimal("1300000000")
+
+    goal_service.archive_goal(db, house.id, release_funding=True, now=NOW)
+    db.refresh(combined)
+
+    assert [m.growlio_user_id for m in combined.combined_members] == [me.id]
+    assert combined.required_amount == Decimal("300000000")
+    out = goal_progress_service.to_out(db, combined, TODAY)
+    assert out["current_amount"] == Decimal("120000000")
+    with pytest.raises(combined_goal_service.InvalidCombinedMemberError):
+        combined_goal_service.apply_members(db, combined, [house.id], [me.id])

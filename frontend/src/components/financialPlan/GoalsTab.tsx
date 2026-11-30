@@ -19,7 +19,7 @@ import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { useAccounts, useGoals, useLoans, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { celebrateIfCrossed } from "@/utils/goalMilestone";
-import { isGoalAchieved } from "@/utils/goalStatus";
+import { isGoalDone } from "@/utils/goalStatus";
 import { GOAL_SORT_LABELS, pinHouseholdGoalsFirst, sortGoals, type GoalSortLabel } from "@/utils/goalSort";
 import type { FinancialGoalOut } from "@/types";
 
@@ -82,14 +82,11 @@ export default function GoalsTab() {
         const isSaving = createMutation.isPending || updateMutation.isPending;
         const priorityOrderedGoals = data.slice().sort((a, b) => a.priority - b.priority);
         // 보관한 목표(archived_at)는 맨 아래 "보관함"으로, 달성했지만 아직 보관하지 않은 목표는 "달성한 목표"로
-        // 분리한다 — 완료된 항목이 계속 쌓여 목록을 채우는 것을 막기 위함. 달성 판정은 저장된 달성일(achieved_on)
-        // 또는 지금 진행률(isGoalAchieved — 아직 20:00 안전망이 달성일을 안 남긴 경우).
-        const archivedGoals = priorityOrderedGoals.filter((g) => g.archived_at != null);
-        const unarchived = priorityOrderedGoals.filter((g) => g.archived_at == null);
-        const isAchieved = (g: FinancialGoalOut) =>
-          (g.achieved_on != null && (g.kind === "goal" || g.kind === "challenge")) || isGoalAchieved(g);
-        const activeGoalsByPriority = unarchived.filter((g) => !isAchieved(g));
-        const achievedGoals = unarchived.filter(isAchieved);
+        // 분리한다 — 완료된 항목이 계속 쌓여 목록을 채우는 것을 막기 위함. 달성 판정은 상세 배너와 같은 isGoalDone.
+        const archivedGoals = priorityOrderedGoals.filter((g) => g.archived_at !== null);
+        const unarchived = priorityOrderedGoals.filter((g) => g.archived_at === null);
+        const activeGoalsByPriority = unarchived.filter((g) => !isGoalDone(g));
+        const achievedGoals = unarchived.filter(isGoalDone);
         const activeGoals = pinHouseholdGoalsFirst(sortGoals(activeGoalsByPriority, sortOption));
 
         const handleSubmit = (draft: Draft) => {

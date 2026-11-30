@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
-import { computeCardStatus, computeGoalStatus, daysUntil, formatDday, isGoalAchieved } from "@/utils/goalStatus";
+import { computeCardStatus, computeGoalStatus, daysUntil, formatDday, isGoalAchieved, isGoalDone } from "@/utils/goalStatus";
 import type { FinancialGoalOut } from "@/types";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 
@@ -152,5 +152,14 @@ describe("isGoalAchieved", () => {
     expect(isGoalAchieved(makeGoal({ kind: "challenge", effective_status: "succeeded" }))).toBe(true);
     expect(isGoalAchieved(makeGoal({ kind: "challenge", effective_status: "expired" }))).toBe(false);
     expect(isGoalAchieved(makeGoal({ kind: "challenge", effective_status: "active" }))).toBe(false);
+  });
+});
+
+describe("isGoalDone", () => {
+  it("저장된 달성일은 장기 목표·챌린지만 인정하고, 순자산·통합은 지금 진행률로 본다", () => {
+    expect(isGoalDone(makeGoal({ kind: "goal", progress_pct: "40", achieved_on: "2026-08-02" }))).toBe(true);
+    expect(isGoalDone(makeGoal({ kind: "net_worth", progress_pct: "40", achieved_on: "2026-08-02" }))).toBe(false);
+    expect(isGoalDone(makeGoal({ kind: "net_worth", progress_pct: "100", achieved_on: null }))).toBe(true);
+    expect(isGoalDone(makeGoal({ kind: "goal", progress_pct: "40", achieved_on: null }))).toBe(false);
   });
 });

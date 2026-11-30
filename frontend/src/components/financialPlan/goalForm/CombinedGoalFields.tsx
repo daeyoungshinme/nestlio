@@ -23,7 +23,8 @@ export default function CombinedGoalFields({
   goals: FinancialGoalOut[];
   users: UserOut[];
 }) {
-  const memberCandidates = goals.filter((g) => g.kind === "goal");
+  // 보관한 목표는 백엔드가 구성으로 받지 않는다(combined_goal_service.apply_members).
+  const memberCandidates = goals.filter((g) => g.kind === "goal" && g.archived_at === null);
   const selectedGoalsTotal = sumAmounts(
     memberCandidates.filter((g) => draft.member_goal_ids.includes(String(g.id))),
     (g) => g.required_amount,

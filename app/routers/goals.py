@@ -50,7 +50,7 @@ def refresh_growlio_snapshot(
 @router.get("", response_model=list[FinancialGoalOut])
 def list_goals(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     today = today_kst()
-    return goal_progress_service.list_out(db, goal_service.list_goals(db), today)
+    return goal_progress_service.list_out(db, goal_service.list_goals(db, include_archived=True), today)
 
 
 @router.post("", response_model=FinancialGoalOut, status_code=status.HTTP_201_CREATED)

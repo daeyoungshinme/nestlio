@@ -833,7 +833,7 @@ export interface FinancialGoalOut {
   completed_at: string | null;
   /** 진행금액이 목표금액에 처음 닿은 날(YYYY-MM-DD) — 한 번 채우면 유지된다. */
   achieved_on: string | null;
-  /** 보관 시각(goal/challenge만) — 보관된 목표는 목록 기본 보기·홈에서 빠진다. */
+  /** 보관 시각(goal/challenge만) — 보관된 목표는 목록 기본 보기에서 빠지고, 홈(bootstrap)·코칭·알림엔 백엔드가 아예 싣지 않는다(goal_service.list_goals). */
   archived_at: string | null;
   // kind==="goal"이면서 미연동(funding_sources 없음)일 때 월별 계획을 쓰면 채워진다.
   monthly_targets: GoalMonthlyTargetOut[];
