@@ -1243,6 +1243,52 @@ def test_archive_freezes_monthly_target_goal_amount(seeded_db):
     assert goal_progress_service.compute_current_amount(db, restored) == Decimal("300000")
 
 
+def test_unarchive_released_goal_keeps_frozen_amount(seeded_db):
+    """연결을 풀고 보관한 월별 목표 장기 목표 — 해제하면 진행금액이 월별 달성액 합(≈0)으로 떨어지지 않고 얼린 값을
+    이어간다(차이를 마지막 달 달성액에 더함)."""
+    db = seeded_db["db"]
+    product = savings_product_service.create_product(db, "적금", Decimal("10000000"), Decimal("100000"))
+    goal = goal_service.create_goal(
+        db, priority=1, name="집", target_age=None, required_amount=Decimal("50000000"),
+        monthly_saving_amount=Decimal("0"), target_date=date(2026, 12, 31),
+        funding_sources=[{"type": "savings_product", "id": product.id}],
+        monthly_targets=[
+            {"year_month": "2026-10", "target_amount": Decimal("100000")},
+            {"year_month": "2026-11", "target_amount": Decimal("100000")},
+        ],
+    )
+    archived = goal_service.archive_goal(db, goal.id, release_funding=True, now=datetime(2026, 11, 5))
+    assert goal_progress_service.compute_current_amount(db, archived) == Decimal("10000000")
+
+    restored = goal_service.unarchive_goal(db, goal.id)
+
+    assert restored.archived_at is None and restored.funding_sources == []
+    assert goal_progress_service.compute_current_amount(db, restored) == Decimal("10000000")
+    by_month = {mt.year_month: mt.achieved_amount for mt in restored.monthly_targets}
+    assert by_month["2026-11"] == Decimal("10000000") - by_month["2026-10"]
+
+
+def test_archived_goal_cannot_be_edited(seeded_db):
+    db = seeded_db["db"]
+    goal = goal_service.create_goal(
+        db, priority=1, name="여행", target_age=None, required_amount=Decimal("300000"),
+        monthly_saving_amount=Decimal("0"), target_date=date(2026, 10, 31),
+        monthly_targets=[{"year_month": "2026-09", "target_amount": Decimal("300000")}],
+    )
+    goal_service.archive_goal(db, goal.id, release_funding=False, now=datetime(2026, 10, 1))
+
+    with pytest.raises(goal_service.GoalArchivedError):
+        goal_service.update_goal(
+            db, goal.id, priority=1, name="바꿈", target_age=None, required_amount=Decimal("1"),
+            monthly_saving_amount=Decimal("0"),
+        )
+    with pytest.raises(goal_service.GoalArchivedError):
+        goal_service.update_monthly_target_achieved(db, goal.id, "2026-09", Decimal("1"))
+
+    goal_service.unarchive_goal(db, goal.id)
+    assert goal_service.update_monthly_target_achieved(db, goal.id, "2026-09", Decimal("1")) is not None
+
+
 def test_list_goals_hides_archived_unless_asked_and_challenge_sync_skips_them(seeded_db):
     db = seeded_db["db"]
     keep = goal_service.create_goal(db, priority=1, name="A", target_age=None, required_amount=Decimal("1000"), monthly_saving_amount=Decimal("0"))
