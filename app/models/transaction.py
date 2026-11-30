@@ -14,6 +14,10 @@ from app.models.savings_product import SavingsProduct
 from app.models.user import User
 from app.utils.dates import now_kst
 
+# 거래가 어떻게 생겼나 — 화면 손 입력·CSV 가져오기·반복거래 자동 생성. "사람이 방금 입력한 것"만 보는 알림
+# (배우자 지출 하루 요약)이 가져오기·자동 생성분을 가른다.
+TRANSACTION_SOURCES = ("manual", "import", "recurring")
+
 
 class Transaction(Base):
     __tablename__ = "transactions"
@@ -45,6 +49,7 @@ class Transaction(Base):
     )
     # 결제카드. 있으면 account_id·payment_method는 저장 시 카드에서 채운다(transaction_service._apply_card)
     card_id: Mapped[int | None] = mapped_column(ForeignKey("cards.id"), nullable=True, index=True)
+    source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")  # TRANSACTION_SOURCES
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)
 

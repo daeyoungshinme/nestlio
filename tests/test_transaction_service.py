@@ -1044,3 +1044,27 @@ def test_purge_deleted_drops_snapshots_older_than_retention(seeded_db):
     assert transaction_service.purge_deleted(db, now=_NOW) == 1
     assert transaction_service.purge_deleted(db, now=_NOW) == 0
     assert db.get(DeletedTransaction, recent.id) is not None
+
+
+def test_source_marks_manual_import_recurring_and_survives_restore(seeded_db):
+    """거래 출처(source) — 손 입력은 manual, CSV 가져오기는 import, 반복거래 자동 생성은 recurring. 지웠다 되돌려도 유지."""
+    from app.services import recurring_service, transaction_import_service
+
+    db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
+    manual = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("12000"), transaction_date=date(2026, 7, 5)
+    )
+    transaction_import_service.import_csv(db, "날짜,구분,카테고리,금액,메모\n2026-07-06,지출,식비,5000,커피\n", user.id)
+    imported = db.query(Transaction).filter(Transaction.description == "커피").one()
+    recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"), frequency="monthly",
+        start_date=date(2026, 7, 1), created_by=user.id,
+    )
+    (auto,) = recurring_service.generate_due_transactions(db, today=date(2026, 7, 1))
+
+    assert (manual.source, imported.source, auto.source) == ("manual", "import", "recurring")
+
+    imported_id = imported.id
+    transaction_service.delete_transaction(db, imported_id)
+    restored, _ = transaction_service.restore_deleted(db, imported_id)
+    assert restored.source == "import"

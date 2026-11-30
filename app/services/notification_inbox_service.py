@@ -260,24 +260,35 @@ def partner_daily_spending_key(day: date, spender_id: uuid.UUID) -> str:
     return f"{day.isoformat()}:{spender_id.hex[:8]}"
 
 
+# 하루 요약의 경계 시각 — 예약 잡(20:00 안전망)과 같은 시각. 집계 창은 (어제 이 시각, 오늘 이 시각]로 고정해 잡이
+# 늦게 돌아도 경계가 움직이지 않는다(자정 경계로 자르면 20시 이후 기록이 이미 보낸 날에 들어가 영영 빠진다).
+PARTNER_DAILY_SPENDING_CUTOFF = time(20, 0)
+
+
+def partner_daily_spending_window(today: date) -> tuple[datetime, datetime]:
+    end = datetime.combine(today, PARTNER_DAILY_SPENDING_CUTOFF)
+    return end - timedelta(days=1), end
+
+
 def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> int:
-    """오늘 한 사람이 기록한 지출을 하루 한 번 요약해 알림함에 남긴다 — 배우자가 가계부를 열어 보지 않아도 서로의 지출을
-    알 수 있게(배우자 저축 알림 partner_saving의 지출판). 기준은 **오늘 기록한**(created_at) 사람의 손 입력 지출이다:
-    반복거래 자동 생성분은 정해진 지출이라 빼고, 저축·투자도 뺀다(저축은 partner_saving이 건마다 알린다).
-    기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
+    """한 사람이 하루 동안 기록한 지출을 하루 한 번 요약해 알림함에 남긴다 — 배우자가 가계부를 열어 보지 않아도 서로의
+    지출을 알 수 있게(배우자 저축 알림 partner_saving의 지출판). 기준은 집계 창(`partner_daily_spending_window` —
+    어제 20:00 초과 ~ 오늘 20:00 이하)에 **기록한**(created_at) 사람의 손 입력(`source="manual"`) 지출이다: 반복거래 자동
+    생성분은 정해진 지출이고 CSV 가져오기는 지난 기록의 이관이라 빼고, 저축·투자도 뺀다(저축은 partner_saving이 건마다
+    알린다). 기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
     if not notification_settings_service.is_enabled(db, PARTNER_DAILY_SPENDING_NOTIF_TYPE):
         return 0
     users = user_service.list_users(db)
     if len(users) < 2:
         return 0  # 혼자 쓰는 가구는 알릴 상대가 없다
-    start = datetime.combine(today, time.min)
+    start, end = partner_daily_spending_window(today)
     rows = (
         db.query(Transaction)
         .filter(
             Transaction.type == "expense",
-            Transaction.created_at >= start,
-            Transaction.created_at < start + timedelta(days=1),
-            Transaction.recurring_expense_id.is_(None),
+            Transaction.created_at > start,
+            Transaction.created_at <= end,
+            Transaction.source == "manual",
             Transaction.user_id.in_([u.id for u in users]),
             not_(transaction_report_service.is_savings_transaction()),
         )
@@ -297,7 +308,7 @@ def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> in
         total = sum((tx.amount for tx in spent), Decimal("0"))
         shared = sum(1 for tx in spent if tx.owner_user_id is None)
         biggest = max(spent, key=lambda tx: tx.amount)
-        detail = f"오늘 {spender.display_name}님이 지출 {len(spent)}건, {total:,.0f}원을 기록했어요"
+        detail = f"하루 동안 {spender.display_name}님이 지출 {len(spent)}건, {total:,.0f}원을 기록했어요"
         if shared:
             detail += f" (공통 {shared}건)"
         detail += f"\n가장 큰 지출: {biggest.description or biggest.category.name} {biggest.amount:,.0f}원"

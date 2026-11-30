@@ -35,7 +35,7 @@
 ## 알림 dedup
 
 - 같은 알림의 중복 발송은 `NotificationLog`(`notif_type` + 기간 키) 기록으로 막는다. 헬퍼(`already_sent`/`log_sent`, 목표 마일스톤용 `highest_crossed_milestone`/`milestone_already_logged`/`log_milestone`)는 다른 서비스를 import하지 않는 말단 모듈 `notification_log_service.py`에 있다(`notification_service`를 import하면 순환이 되는 모듈도 쓸 수 있게). 새 알림 종류도 이 패턴을 따른다.
-- 배우자 지출 하루 요약(`partner_daily_spending`)은 dedup 키가 `YYYY-MM-DD:<사용자 id 앞 8자>`(`partner_daily_spending_key`)이고 `log_sent(read_by=기록한 사람, now=)`로 본인에게는 읽음으로 남긴다 — 기준은 그날 기록한(`created_at`) 손 입력 지출(반복거래 자동 생성·저축 제외). 메일은 보내지 않는다.
+- 배우자 지출 하루 요약(`partner_daily_spending`)은 dedup 키가 `YYYY-MM-DD:<사용자 id 앞 8자>`(`partner_daily_spending_key`)이고 `log_sent(read_by=기록한 사람, now=)`로 본인에게는 읽음으로 남긴다 — 기준은 집계 창 (어제 20:00, 오늘 20:00](`partner_daily_spending_window` — 잡이 늦어도 경계 고정, 자정으로 자르면 20시 이후 기록이 빠진다)에 기록한(`created_at`) 손 입력(`Transaction.source == "manual"`) 지출(반복거래 자동 생성·CSV 가져오기·저축 제외). 메일은 보내지 않는다.
 - dedup이 없는 "사건" 알림(`goal_cheer`, `partner_saving`, `todo`, `event_change`)은 `notification_log_service.log_event`로 남긴다 — `year_month`에 초 단위 ISO 시각(String(20)), 행동한 본인은 `NotificationRead`로 바로 읽음, 실패하면 롤백 후 raise(호출자가 best-effort로 흡수). `partner_saving`은 사용자가 직접 입력한 저축 거래(`POST /transactions`)에서만 남긴다 — 반복거래 자동 생성·CSV 가져오기는 알림함을 덮으므로 제외.
 
 ## 모듈 분할 지도
@@ -59,6 +59,7 @@
 - **결제카드(`Card`)**: 거래에 카드가 있으면 `account_id`·`payment_method`는 저장 시 카드의 결제계좌·종류로 **복사**한다(조회 때 카드에서 꺼내지 않음 — 잔액·순자산·목표 집계는 `account_id`만 본다). 신용카드도 결제일이 아니라 사용일에 결제계좌에서 빠진다. 수정 때 카드가 그대로면 저장된 계좌를 유지한다(결제계좌를 바꿔도 지난 거래는 실제로 나간 계좌에 남고, 비활성 카드의 거래도 고칠 수 있게). 새로 지정하는 카드만 활성이어야 한다(`CardNotFoundError` 400). 계좌·저축상품도 같다 — 새로 지정할 때만 활성 검사(`_validate_references(new_account=, new_product=)`, 비활성 항목은 잔액·순자산에서 빠진다). 반복거래의 상품이 그 사이 비활성이 되면 상품 없이 만든다. 목표 자금원도 같다 — 새로 연결할 때만 활성 검사(`goal_service._apply_funding_sources`)하고, 비활성 자금원은 연동 행을 남긴 채 목표 금액·계획액에서 빠진다(`goal_progress_service.active_funding_sources`). 계좌 종류 `card`는 2026-10 `cards` 테이블로 옮겨 없어졌다(마이그레이션 `b7e3c9a1d4f6`).
 - **저축 분류는 카테고리 기준**: 저축상품이 연결됐거나 **저축 카테고리**(`Category.is_savings`)인 거래는 지출이 아니라 저축이다(`transaction_report_service.is_savings_transaction` — `period_expense_filters`는 이걸 빼고, 부부별 `savings_investment`는 이걸 더한다). 상품 없이 저축 카테고리로 들어온 거래(CSV 가져오기·예전 반복거래)도 같다 — 가계부 화면(`category.is_savings`)과 같은 기준. 상품별 납입 실적(`savings_product_plan_service._actuals_between`)만 상품 연결 거래를 센다. 반복거래도 저축상품을 연결할 수 있고(`RecurringExpense.savings_product_id`, `validate_savings_link` 공유) 자동 생성 거래에 그대로 넘겨 잔액·growlio 반영이 오른다.
 - **지운 거래 되돌리기**: 단건·일괄 삭제(`_stage_delete`)는 삭제와 같은 커밋으로 `DeletedTransaction`(id = 거래 id, 컬럼 값 JSON 스냅샷)을 남긴다. `restore_deleted`는 같은 id로 다시 만들고 저축상품 잔액·growlio 입금 큐를 생성과 같은 커밋으로 다시 반영한다 — 없어졌거나 비활성인 계좌·저축상품·카드는 비우고 경고(`warnings`), 카테고리가 없거나 구분이 어긋나면 `TransactionNotRestorableError` 409. 보관은 `DELETED_RETENTION_DAYS`(30일), 정리는 `daily-due-date-check`의 `purge_deleted`.
+- **거래 출처(`Transaction.source`)**: `manual`(화면 입력 — `create_transaction` 기본값) · `import`(`transaction_import_service._create_group`) · `recurring`(`recurring_service.generate_due_transactions`). 되돌리기는 스냅샷 값을 유지한다. 새 생성 경로를 만들면 값을 정한다. 2026-11 이전 가져오기분은 구분할 수 없어 `manual`이다(마이그레이션 `b9d3f6a2c8e5`).
 - **누가 기록했나 vs 누가 썼나**: `Transaction.user_id`는 입력한 사람, `Transaction.owner_user_id`는 실제 소비 주체(공통 지출은 `NULL`)다. 배우자가 대신 입력하는 경우가 있어 "부부별 지출" 표시는 `*_by_owner` 계열 집계를 쓴다. 새 집계 함수는 어느 축이 필요한지 먼저 정한다.
 
 ## coaching_engine / savings_coaching_service

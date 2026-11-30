@@ -339,6 +339,7 @@ def _create_group(db: Session, group: _ImportGroup, user_id: uuid.UUID) -> Trans
                 payment_method=_first_filled(group.lines, "payment_method"),
                 owner_user_id=owner.id if owner else None,
                 card_id=card.id if card else None,
+                source="import",
             )
             db.add(tx)
             db.flush()  # PK 확보 (되돌리기용 created_ids, 최종 commit은 가져오기 끝에 한 번)

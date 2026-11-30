@@ -1,6 +1,6 @@
 """notification_inbox_service — 목표 응원(send_goal_cheer)의 저장 형태."""
 
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import patch
 
 import pytest
@@ -229,7 +229,7 @@ def test_partner_daily_spending_summarizes_each_recorder_and_marks_own_read(seed
     assert notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW) == 1
 
     log = db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending").one()
-    assert log.detail == "오늘 지은님이 지출 2건, 52,000원을 기록했어요 (공통 1건)\n가장 큰 지출: 장보기 40,000원"
+    assert log.detail == "하루 동안 지은님이 지출 2건, 52,000원을 기록했어요 (공통 1건)\n가장 큰 지출: 장보기 40,000원"
     assert log.year_month == f"2026-10-08:{spouse.id.hex[:8]}"
     readers = {r.user_id for r in db.query(NotificationRead).filter(NotificationRead.notification_log_id == log.id)}
     assert readers == {spouse.id}  # 기록한 본인은 읽음, 배우자(user)에겐 안 읽음
@@ -259,14 +259,35 @@ def test_partner_daily_spending_skips_recurring_savings_other_days_and_solo_hous
     )
     db.add(recurring)
     db.commit()
-    _expense(db, spouse, food, "9900", created_at=_DAY, recurring_expense_id=recurring.id)  # 반복 자동 생성
+    _expense(db, spouse, food, "9900", created_at=_DAY, recurring_expense_id=recurring.id, source="recurring")  # 반복 자동 생성
+    _expense(db, spouse, food, "70000", created_at=_DAY, source="import")  # CSV 가져오기
     _expense(db, spouse, food, "300000", created_at=_DAY, savings_product_id=product.id)  # 저축
     _expense(db, spouse, food, "5000", created_at=_DAY - timedelta(days=1))  # 어제 기록
 
     notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW)
 
     details = [log.detail for log in db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending")]
-    assert details == ["오늘 Spouse 1님이 지출 1건, 1,000원을 기록했어요 (공통 1건)\n가장 큰 지출: 식비 1,000원"]
+    assert details == ["하루 동안 Spouse 1님이 지출 1건, 1,000원을 기록했어요 (공통 1건)\n가장 큰 지출: 식비 1,000원"]
+
+
+def test_partner_daily_spending_window_runs_from_last_evening_to_this_evening(seeded_db):
+    """20:00 경계로 자른다 — 어제 20시 이후 기록은 오늘 요약에, 오늘 20시 이후 기록은 내일 요약에 들어간다."""
+    db, food = seeded_db["db"], seeded_db["food"]
+    spouse = _spouse(db)
+    _expense(db, spouse, food, "1000", created_at=datetime(2026, 10, 7, 20, 0))  # 어제 요약 경계 — 어제 몫
+    _expense(db, spouse, food, "2000", created_at=datetime(2026, 10, 7, 21, 30))  # 어제 밤
+    _expense(db, spouse, food, "3000", created_at=datetime(2026, 10, 8, 20, 0))  # 오늘 경계 — 오늘 몫
+    _expense(db, spouse, food, "4000", created_at=datetime(2026, 10, 8, 20, 10))  # 잡 지연 중 기록 — 내일 몫
+
+    notification_inbox_service.log_partner_daily_spending(db, today=date(2026, 10, 8), now=datetime(2026, 10, 8, 20, 15))
+    notification_inbox_service.log_partner_daily_spending(db, today=date(2026, 10, 9), now=datetime(2026, 10, 9, 20, 0))
+
+    logs = db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending").order_by(NotificationLog.id)
+    details = [log.detail.splitlines()[0] for log in logs]
+    assert details == [
+        "하루 동안 지은님이 지출 2건, 5,000원을 기록했어요 (공통 2건)",
+        "하루 동안 지은님이 지출 1건, 4,000원을 기록했어요 (공통 1건)",
+    ]
 
 
 def test_partner_daily_spending_respects_toggle(seeded_db):
