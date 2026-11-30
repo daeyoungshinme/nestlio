@@ -1,7 +1,6 @@
-import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
+import SegmentedControl from "@/components/common/SegmentedControl";
 import type { CategoryOut } from "@/types";
 import type { ExpenseTypeFilter, TopFilter, UserFilter } from "@/types/ledgerFilters";
-import { useScrollFadeMask } from "@/hooks/useScrollFadeMask";
 
 export type { ExpenseTypeFilter, TopFilter, UserFilter };
 
@@ -34,45 +33,6 @@ interface Props {
   onChangeUserFilter: (value: UserFilter) => void;
 }
 
-function PillGroup<T extends string | number>({
-  options,
-  value,
-  onChange,
-  ariaLabel,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  ariaLabel: string;
-}) {
-  const { ref, style } = useScrollFadeMask<HTMLDivElement>();
-  return (
-    <div
-      ref={ref}
-      style={style}
-      role="group"
-      aria-label={ariaLabel}
-      className="flex flex-nowrap gap-1 overflow-x-auto scrollbar-none bg-gray-100 dark:bg-gray-800 rounded-lg p-1"
-    >
-      {options.map((opt) => (
-        <button
-          key={String(opt.value)}
-          type="button"
-          aria-pressed={value === opt.value}
-          onClick={() => onChange(opt.value)}
-          className={`shrink-0 whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} ${
-            value === opt.value
-              ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-gray-50"
-              : "text-gray-500 dark:text-gray-400"
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** 가계부 목록 위에 상시 노출되는 인라인 필터 바(구 `TransactionFilterSheet` 바텀시트를 대체).
  * 1행: 구분(전체/수입/지출/저축) + 필요 시 사용자(나/배우자/공동). 지출을 고르면 2행에 지출 유형,
  * 수입·지출을 고르면 3행에 그 달 실제 사용 카테고리 칩이 추가로 뜬다. */
@@ -94,14 +54,14 @@ export default function TransactionFilterBar({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <PillGroup ariaLabel="구분" options={TOP_FILTER_OPTIONS} value={topFilter} onChange={onChangeTopFilter} />
+        <SegmentedControl size="sm" layout="scroll" ariaLabel="구분" options={TOP_FILTER_OPTIONS} value={topFilter} onChange={onChangeTopFilter} />
         {userOptions.length > 3 && (
-          <PillGroup ariaLabel="누가" options={userOptions} value={userFilter} onChange={onChangeUserFilter} />
+          <SegmentedControl size="sm" layout="scroll" ariaLabel="누가" options={userOptions} value={userFilter} onChange={onChangeUserFilter} />
         )}
       </div>
 
       {topFilter === "expense" && (
-        <PillGroup
+        <SegmentedControl size="sm" layout="scroll"
           ariaLabel="지출 유형"
           options={EXPENSE_TYPE_FILTER_OPTIONS}
           value={expenseTypeFilter}
@@ -110,7 +70,7 @@ export default function TransactionFilterBar({
       )}
 
       {showCategoryRow && (
-        <PillGroup
+        <SegmentedControl size="sm" layout="scroll"
           ariaLabel="카테고리"
           options={[
             { value: "all" as number | "all", label: "전체" },

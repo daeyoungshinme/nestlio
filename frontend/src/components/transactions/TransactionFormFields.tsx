@@ -1,10 +1,11 @@
 import { useId } from "react";
+import SegmentedControl from "@/components/common/SegmentedControl";
 import type { UiType } from "@/components/transactions/TransactionQuickPicks";
 import { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/useTransactionForm";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { CARD_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/constants/transactions";
-import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
-import { errorMessageTextClass } from "@/utils/colors";
+import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
+import { accentOutlineClass, errorMessageTextClass } from "@/utils/colors";
 import type { AccountWithBalanceOut, CardOut, CategoryOut, CategorySuggestionOut, PaymentMethod, SavingsProductOut, UserOut } from "@/types";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 
@@ -23,24 +24,11 @@ export function TransactionTypeToggle({
   showSavings: boolean;
   className: string;
 }) {
-  const options: UiType[] = showSavings ? ["expense", "income", "savings"] : ["expense", "income"];
+  const options = (showSavings ? (["expense", "income", "savings"] as const) : (["expense", "income"] as const)).map(
+    (t) => ({ value: t, label: TYPE_TOGGLE_LABEL[t] }),
+  );
   return (
-    <div className={`flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1 ${className}`}>
-      {options.map((t) => (
-        <button
-          key={t}
-          type="button"
-          onClick={() => onChange(t)}
-          className={`flex-1 px-3 ${TOUCH_TARGET_MIN_HEIGHT} text-sm font-medium rounded-md transition-colors ${
-            value === t
-              ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-gray-50"
-              : "text-gray-500 dark:text-gray-400"
-          }`}
-        >
-          {TYPE_TOGGLE_LABEL[t]}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl ariaLabel="구분" options={options} value={value} onChange={onChange} size="lg" layout="fill" className={className} />
   );
 }
 
@@ -184,23 +172,7 @@ export function OwnerSegment({
   return (
     <div>
       <p id={labelId} className={`block mb-1 font-medium ${LABEL_SM}`}>누가 썼나요</p>
-      <div role="group" aria-labelledby={labelId} className="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-        {options.map((o) => (
-          <button
-            key={o.value || "shared"}
-            type="button"
-            onClick={() => onChange(o.value)}
-            aria-pressed={value === o.value}
-            className={`flex-1 px-3 py-1.5 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} text-sm font-medium rounded-md transition-colors truncate ${
-              value === o.value
-                ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-gray-50"
-                : "text-gray-500 dark:text-gray-400"
-            }`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl ariaLabelledBy={labelId} options={options} value={value} onChange={onChange} layout="fill" />
     </div>
   );
 }
@@ -221,7 +193,7 @@ export function CategorySuggestionChip({
     <button
       type="button"
       onClick={() => onPick(String(category.id))}
-      className={`self-start inline-flex items-center gap-1 px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border border-primary-300 dark:border-primary-700 text-sm text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950`}
+      className={`self-start inline-flex items-center gap-1 px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full text-sm ${accentOutlineClass()}`}
     >
       카테고리 추천: <span className="font-semibold">{category.name}</span>
       <span className="text-xs text-gray-500 dark:text-gray-400">
