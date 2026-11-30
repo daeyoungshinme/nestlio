@@ -205,7 +205,8 @@ def update_transaction(
             savings_product_service.adjust_balance(db, old_savings_product_id, -old_amount)
             pushes.append(
                 growlio_push_service.stage(
-                    db, old_savings_product_id, "WITHDRAWAL", old_amount, old_transaction_date, transaction_id=tx.id
+                    db, old_savings_product_id, "WITHDRAWAL", old_amount, old_transaction_date,
+                    transaction_id=tx.id, transaction_created_at=tx.created_at,
                 )
             )
         if new_savings_product_id is not None:
@@ -233,7 +234,8 @@ def _stage_delete(
     if tx.savings_product_id is not None:
         savings_product_service.adjust_balance(db, tx.savings_product_id, -tx.amount)
         row = growlio_push_service.stage(
-            db, tx.savings_product_id, "WITHDRAWAL", tx.amount, tx.transaction_date, transaction_id=tx.id
+            db, tx.savings_product_id, "WITHDRAWAL", tx.amount, tx.transaction_date,
+            transaction_id=tx.id, transaction_created_at=tx.created_at,
         )
     db.delete(tx)
     return row
