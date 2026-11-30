@@ -13,7 +13,7 @@ from app.schemas.cashflow_plan import (
     CashflowPlanListOut,
     CashflowPlanSplitResultOut,
 )
-from app.schemas.common import YearMonth
+from app.schemas.common import DbIntPath, YearMonth
 from app.services import cashflow_plan_service
 from app.utils.dates import today_kst
 
@@ -74,7 +74,7 @@ def split_plan_item(
 
 @router.post("/items/{item_id}/link-recurring", response_model=CashflowPlanListOut)
 def link_recurring(
-    item_id: int,
+    item_id: DbIntPath,
     payload: CashflowPlanLinkRecurringIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -87,7 +87,7 @@ def link_recurring(
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_plan_item(
-    item_id: int,
+    item_id: DbIntPath,
     year_month: YearMonth = Query(..., description="이 달의 금액만 지운다(다른 달 금액이 없으면 항목째 삭제)"),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),

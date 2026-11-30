@@ -3,6 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
+from fastapi import Path, Query
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
 from app.constants.benchmark_groups import BENCHMARK_GROUPS
@@ -89,12 +90,18 @@ def check_plan_year(year: int, start_month: str, end_month: str, monthly_targets
 
 # Postgres INTEGER(id·FK·정렬·연도 등) 범위 — 넘으면 Postgres는 DataError(500)를 내지만 테스트 SQLite는 받아 주므로
 # 스키마에서 422로 막는다. 입력 스키마의 int 필드는 이것(또는 더 좁은 Field 범위)을 쓴다(test_schemas_krw_amount 가드).
-DbInt = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+_DB_INT_MIN, _DB_INT_MAX = -(2**31), 2**31 - 1
+DbInt = Annotated[int, Field(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
+# 경로·쿼리의 id도 같다 — `/transactions/99999999999`가 `::INTEGER` 캐스팅에서 500이 되지 않고 422가 되게
+# (tests/test_route_int_params.py가 범위 없는 int 파라미터를 잡는다).
+DbIntPath = Annotated[int, Path(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
+OptionalDbIntQuery = Annotated[int | None, Query(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
 
 # 계획·보고서 연도 — date(year, 1, 1)이 되는 값이라 0이나 10000이면 year_bounds에서 ValueError(500)가 난다.
 # 쿼리 파라미터는 FastAPI Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)로 같은 범위를 쓴다.
 PLAN_YEAR_MIN, PLAN_YEAR_MAX = 2000, 2100
 PlanYear = Annotated[int, Field(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)]
+PlanYearPath = Annotated[int, Path(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)]
 
 
 def _to_kst_wall_clock(value: datetime) -> datetime:

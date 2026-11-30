@@ -5,6 +5,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.card import CardCreateIn, CardOut, CardUpdateIn, CardWithUsageOut
+from app.schemas.common import DbIntPath
 from app.services import card_service
 
 router = APIRouter(prefix="/cards", tags=["cards"])
@@ -24,7 +25,7 @@ def create_card(payload: CardCreateIn, db: Session = Depends(get_db), _: User = 
 
 @router.put("/{card_id}", response_model=CardOut)
 def update_card(
-    card_id: int,
+    card_id: DbIntPath,
     payload: CardUpdateIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -44,6 +45,6 @@ def update_card(
 
 
 @router.post("/{card_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate(card_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def deactivate(card_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not card_service.deactivate_card(db, card_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="카드를 찾을 수 없습니다.")

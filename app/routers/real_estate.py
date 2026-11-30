@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.real_estate import (
     GrowlioRealEstateOut,
     RealEstateGrowlioImportIn,
@@ -48,7 +49,7 @@ def sync_all_real_estate(
 
 @router.post("/{savings_product_id}/sync", response_model=RealEstateImportResultOut)
 def sync_real_estate(
-    savings_product_id: int,
+    savings_product_id: DbIntPath,
     db: Session = Depends(get_db),
     bearer_token: str = Depends(get_bearer_token),
     _: User = Depends(get_current_user),

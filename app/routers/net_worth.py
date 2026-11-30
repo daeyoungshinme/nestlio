@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.net_worth import (
     GrowlioPushFailedOut,
     GrowlioPushRetryOut,
@@ -47,7 +48,7 @@ def list_failed_growlio_pushes(db: Session = Depends(get_db), user: User = Depen
 
 @router.post("/growlio-pushes/{push_id}/retry", response_model=GrowlioPushRetryOut)
 def retry_growlio_push(
-    push_id: int,
+    push_id: DbIntPath,
     db: Session = Depends(get_db),
     bearer_token: str = Depends(get_bearer_token),
     user: User = Depends(get_current_user),

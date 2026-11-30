@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
-from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
+from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, DbIntPath, PlanYearPath, YearMonth
 from app.schemas.savings_product import (
     GrowlioAccountOut,
     SavingsProductAnnualPlanDetailOut,
@@ -51,7 +51,7 @@ def get_annual_plan_summary(
 
 @router.get("/{product_id}/annual-plan/{year}", response_model=SavingsProductAnnualPlanDetailOut)
 def get_product_annual_plan(
-    product_id: int, year: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+    product_id: DbIntPath, year: PlanYearPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)
 ):
     plan = savings_product_plan_service.get_annual_plan(db, product_id, year)
     if plan is None:
@@ -61,7 +61,7 @@ def get_product_annual_plan(
 
 @router.put("/{product_id}/annual-plan", response_model=SavingsProductAnnualPlanDetailOut)
 def upsert_product_annual_plan(
-    product_id: int,
+    product_id: DbIntPath,
     payload: SavingsProductAnnualPlanUpsertIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -102,7 +102,7 @@ def create_product(
 
 @router.put("/{product_id}", response_model=SavingsProductOut)
 def update_product(
-    product_id: int,
+    product_id: DbIntPath,
     payload: SavingsProductUpdateIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -124,7 +124,7 @@ def update_product(
 
 @router.put("/{product_id}/growlio-link", response_model=SavingsProductOut)
 def set_growlio_link(
-    product_id: int,
+    product_id: DbIntPath,
     payload: SavingsProductGrowlioLinkIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -139,7 +139,7 @@ def set_growlio_link(
 
 @router.post("/{product_id}/sync", response_model=SavingsProductOut)
 def sync_product(
-    product_id: int,
+    product_id: DbIntPath,
     db: Session = Depends(get_db),
     bearer_token: str = Depends(get_bearer_token),
     _: User = Depends(get_current_user),
@@ -174,6 +174,6 @@ def import_growlio_accounts(
 
 
 @router.post("/{product_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate_product(product_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def deactivate_product(product_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not savings_product_service.deactivate_product(db, product_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="저축/투자 상품을 찾을 수 없습니다.")

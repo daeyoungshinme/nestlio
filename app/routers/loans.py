@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.loan import LoanCreateIn, LoanOut, LoanUpdateIn
 from app.services import loan_service
 
@@ -32,7 +33,7 @@ def create_loan(payload: LoanCreateIn, db: Session = Depends(get_db), _: User = 
 
 @router.put("/{loan_id}", response_model=LoanOut)
 def update_loan(
-    loan_id: int, payload: LoanUpdateIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+    loan_id: DbIntPath, payload: LoanUpdateIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)
 ):
     loan = loan_service.update_loan(
         db,
@@ -52,6 +53,6 @@ def update_loan(
 
 
 @router.post("/{loan_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate_loan(loan_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def deactivate_loan(loan_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not loan_service.deactivate_loan(db, loan_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="대출을 찾을 수 없습니다.")

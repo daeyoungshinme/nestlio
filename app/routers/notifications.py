@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.notification import MarkAllReadOut, NotificationListOut, NotificationReactionIn
 from app.services import notification_inbox_service
 
@@ -23,7 +24,7 @@ def list_notifications(
 
 @router.post("/{notification_log_id}/read", status_code=status.HTTP_204_NO_CONTENT)
 def mark_read(
-    notification_log_id: int,
+    notification_log_id: DbIntPath,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -38,7 +39,7 @@ def mark_all_read(db: Session = Depends(get_db), current_user: User = Depends(ge
 
 @router.put("/{notification_log_id}/reaction", status_code=status.HTTP_204_NO_CONTENT)
 def react(
-    notification_log_id: int,
+    notification_log_id: DbIntPath,
     payload: NotificationReactionIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),

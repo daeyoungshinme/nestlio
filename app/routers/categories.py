@@ -7,6 +7,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.category import CategoryCreateIn, CategoryOut, CategoryUpdateIn
+from app.schemas.common import DbIntPath
 from app.services import category_service
 
 router = APIRouter(prefix="/categories", tags=["categories"])
@@ -34,7 +35,7 @@ def create_category(
 
 @router.put("/{category_id}", response_model=CategoryOut)
 def update_category(
-    category_id: int,
+    category_id: DbIntPath,
     payload: CategoryUpdateIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -48,6 +49,6 @@ def update_category(
 
 
 @router.post("/{category_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate_category(category_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def deactivate_category(category_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not category_service.deactivate_category(db, category_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="카테고리를 찾을 수 없습니다.")

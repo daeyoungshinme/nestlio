@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.recurring import RecurringCreateIn, RecurringListOut, RecurringOut, RecurringUpdateIn
 from app.services import recurring_service
 
@@ -49,7 +50,7 @@ def create_recurring(
 
 @router.put("/{recurring_id}", response_model=RecurringOut)
 def update_recurring(
-    recurring_id: int,
+    recurring_id: DbIntPath,
     payload: RecurringUpdateIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -62,13 +63,13 @@ def update_recurring(
 
 
 @router.post("/{recurring_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate(recurring_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def deactivate(recurring_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not recurring_service.deactivate_recurring(db, recurring_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
 
 
 @router.post("/{recurring_id}/reactivate", response_model=RecurringOut)
-def reactivate(recurring_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def reactivate(recurring_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     recurring = recurring_service.reactivate_recurring(db, recurring_id)
     if recurring is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")

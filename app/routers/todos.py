@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.common import DbIntPath
 from app.schemas.todo import TodoCompleteIn, TodoCreateIn, TodoOut, TodoStatus, TodoUpdateIn
 from app.services import todo_notification_service, todo_service
 
@@ -46,7 +47,7 @@ def create_todo(
 @router.put("/{todo_id}", response_model=TodoOut)
 def update_todo(
     background_tasks: BackgroundTasks,
-    todo_id: int,
+    todo_id: DbIntPath,
     payload: TodoUpdateIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -73,7 +74,7 @@ def update_todo(
 
 @router.patch("/{todo_id}/complete", response_model=TodoOut)
 def complete_todo(
-    todo_id: int,
+    todo_id: DbIntPath,
     payload: TodoCompleteIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -91,7 +92,7 @@ def complete_todo(
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_todo(
-    todo_id: int,
+    todo_id: DbIntPath,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

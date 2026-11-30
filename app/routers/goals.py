@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
-from app.schemas.common import YearMonth
+from app.schemas.common import DbIntPath, YearMonth
 from app.schemas.financial_goal import (
     FinancialGoalCreateIn,
     FinancialGoalOut,
@@ -88,7 +88,7 @@ def create_goal(
 
 @router.put("/{goal_id}", response_model=FinancialGoalOut)
 def update_goal(
-    goal_id: int,
+    goal_id: DbIntPath,
     payload: FinancialGoalUpdateIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -123,7 +123,7 @@ def update_goal(
 
 @router.patch("/{goal_id}/monthly-targets/{year_month}", response_model=FinancialGoalOut)
 def update_monthly_target(
-    goal_id: int,
+    goal_id: DbIntPath,
     year_month: YearMonth,
     payload: GoalMonthlyTargetAchievedIn,
     db: Session = Depends(get_db),
@@ -139,7 +139,7 @@ def update_monthly_target(
 
 @router.post("/{goal_id}/archive", response_model=FinancialGoalOut)
 def archive_goal(
-    goal_id: int,
+    goal_id: DbIntPath,
     payload: GoalArchiveIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -153,7 +153,7 @@ def archive_goal(
 
 
 @router.post("/{goal_id}/unarchive", response_model=FinancialGoalOut)
-def unarchive_goal(goal_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def unarchive_goal(goal_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     goal = goal_service.unarchive_goal(db, goal_id)
     if goal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="목표를 찾을 수 없습니다.")
@@ -161,14 +161,14 @@ def unarchive_goal(goal_id: int, db: Session = Depends(get_db), _: User = Depend
 
 
 @router.delete("/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_goal(goal_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def delete_goal(goal_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not goal_service.delete_goal(db, goal_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="목표를 찾을 수 없습니다.")
 
 
 @router.post("/{goal_id}/cheer", response_model=GoalCheerOut, status_code=status.HTTP_201_CREATED)
 def cheer_goal(
-    goal_id: int,
+    goal_id: DbIntPath,
     payload: GoalCheerIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -185,7 +185,7 @@ def cheer_goal(
 
 @router.get("/{goal_id}/growlio-insight", response_model=GrowlioGoalInsightOut)
 def get_growlio_insight(
-    goal_id: int,
+    goal_id: DbIntPath,
     db: Session = Depends(get_db),
     bearer_token: str = Depends(get_bearer_token),
     _: User = Depends(get_current_user),

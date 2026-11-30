@@ -12,13 +12,13 @@ from app.models.category import Category
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.models.user import User
 from app.services import (
     card_service,
     growlio_push_service,
     savings_product_service,
     transaction_report_service,
     transaction_trash_service,
+    user_service,
 )
 from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import month_bounds
@@ -42,10 +42,12 @@ def _validate_references(
     *,
     new_account: bool = True,
     new_product: bool = True,
+    current_owner: uuid.UUID | None = None,
 ) -> None:
     """없는 id를 거른다(Postgres는 FK 위반으로 500을 낸다). **새로 지정하는** 계좌·저축상품은 활성이어야 한다 —
-    비활성 항목은 잔액·순자산 집계에서 빠져 그 돈이 사라진다. 지난 거래를 고칠 때 그대로 돌아오는 값(`new_*=False`)과
-    제거된 소유자는 통과시킨다."""
+    비활성 항목은 잔액·순자산 집계에서 빠져 그 돈이 사라진다. 지난 거래를 고칠 때 그대로 돌아오는 값(`new_*=False`,
+    `current_owner`와 같은 소유자)은 통과시킨다. 제거된 배우자를 **새로** 소유자로 지정하는 것은 막는다(계획 항목·계좌와 같은
+    `user_service.validate_owner` — 남기면 부부별 합계에 제거된 사람 줄이 생긴다)."""
     if account_id is not None:
         account = db.get(Account, account_id)
         if account is None or (new_account and not account.is_active):
@@ -54,7 +56,7 @@ def _validate_references(
         product = db.get(SavingsProduct, savings_product_id)
         if product is None or (new_product and not product.is_active):
             raise InvalidTransactionReferenceError("저축상품을 찾을 수 없습니다.")
-    if owner_user_id is not None and db.get(User, owner_user_id) is None:
+    if owner_user_id is not None and owner_user_id != current_owner and user_service.get_active_user(db, owner_user_id) is None:
         raise InvalidTransactionReferenceError("소유자를 찾을 수 없습니다.")
 
 
@@ -147,6 +149,7 @@ def update_transaction(
         fields.get("owner_user_id", tx.owner_user_id),
         new_account=new_account_id != tx.account_id,
         new_product=new_savings_product_id != tx.savings_product_id,
+        current_owner=tx.owner_user_id,
     )
     new_card_id = fields.get("card_id", tx.card_id)
     if new_card_id is not None and new_card_id != tx.card_id:

@@ -12,6 +12,7 @@ from app.schemas.account import (
     AccountUpdateIn,
     AccountWithBalanceOut,
 )
+from app.schemas.common import DbIntPath
 from app.schemas.savings_product import GrowlioAccountOut
 from app.services import account_service
 from app.utils.dates import now_kst
@@ -58,7 +59,7 @@ def import_growlio_accounts(
 
 @router.put("/{account_id}", response_model=AccountOut)
 def update_account(
-    account_id: int,
+    account_id: DbIntPath,
     payload: AccountUpdateIn,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
@@ -73,7 +74,7 @@ def update_account(
 
 @router.post("/{account_id}/sync", response_model=AccountOut)
 def sync_account(
-    account_id: int,
+    account_id: DbIntPath,
     db: Session = Depends(get_db),
     bearer_token: str = Depends(get_bearer_token),
     _: User = Depends(get_current_user),
@@ -95,6 +96,6 @@ def sync_all_accounts(
 
 
 @router.post("/{account_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate(account_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def deactivate(account_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     if not account_service.deactivate_account(db, account_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="계좌를 찾을 수 없습니다.")
