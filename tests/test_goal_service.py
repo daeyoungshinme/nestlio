@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from app.models.category import Category
+from app.models.financial_goal import FinancialGoal
 from app.services import (
     account_service,
     goal_progress_service,
@@ -1256,3 +1257,31 @@ def test_list_goals_hides_archived_unless_asked_and_challenge_sync_skips_them(se
     challenge.manual_current_amount = Decimal("5000")
     db.commit()
     assert goal_service.sync_challenge_statuses(db, datetime(2026, 8, 6)) == []
+
+
+@pytest.mark.parametrize(
+    ("achieved_on", "archived_at", "required", "current", "expected"),
+    [
+        (None, None, Decimal("1000"), Decimal("1000"), True),  # 목표금액에 딱 닿음
+        (None, None, Decimal("1000"), Decimal("1500"), True),
+        (None, None, Decimal("1000"), Decimal("999"), False),  # 아직 못 닿음
+        (date(2026, 6, 1), None, Decimal("1000"), Decimal("2000"), False),  # 이미 기록 — 날짜 유지
+        (None, datetime(2026, 7, 1), Decimal("1000"), Decimal("2000"), False),  # 보관한 목표
+        (None, None, None, Decimal("2000"), False),  # 목표금액 없음
+        (None, None, Decimal("0"), Decimal("2000"), False),
+    ],
+)
+def test_record_achievement_branches(achieved_on, archived_at, required, current, expected):
+    """처음 닿은 날만 기록하고, 이미 기록·보관·목표금액 없음이면 건드리지 않는다(커밋 없음 — 순수 판정)."""
+    goal = FinancialGoal(name="목표", required_amount=required, achieved_on=achieved_on, archived_at=archived_at)
+    today = date(2026, 7, 15)
+
+    assert goal_service.record_achievement(goal, current, today) is expected
+    assert goal.achieved_on == (today if expected else achieved_on)
+
+
+def test_record_achievement_keeps_date_when_amount_drops_again():
+    goal = FinancialGoal(name="목표", required_amount=Decimal("1000"))
+    assert goal_service.record_achievement(goal, Decimal("1000"), date(2026, 7, 1))
+    assert not goal_service.record_achievement(goal, Decimal("500"), date(2026, 7, 2))
+    assert goal.achieved_on == date(2026, 7, 1)
