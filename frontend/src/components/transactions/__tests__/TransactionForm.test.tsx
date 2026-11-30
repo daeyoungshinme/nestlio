@@ -213,6 +213,27 @@ describe("TransactionForm last payment — 저장 실패·쓴 사람·비활성 
     expect(window.localStorage.getItem("nestlio:last-payment:me")).toBeNull();
   });
 
+  it("switches the remembered payment to whoever spent it, unless the payment was picked by hand", async () => {
+    window.localStorage.setItem("nestlio:last-payment:me", JSON.stringify({ card_id: "7", payment_method: "", account_id: "3" }));
+    window.localStorage.setItem("nestlio:last-payment:spouse", JSON.stringify({ card_id: "", payment_method: "cash", account_id: "4" }));
+    const { onSubmit } = renderForm(vi.fn(), accounts, { users, currentUserId: "me" });
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "지은" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ owner_user_id: "spouse", card_id: null, payment_method: "cash", account_id: 4 }),
+    );
+
+    // 직접 고른 결제는 사람을 바꿔도 남는다
+    fireEvent.click(screen.getByRole("button", { name: /상세 입력/ }));
+    fireEvent.change(screen.getByLabelText("결제"), { target: { value: "method:transfer" } });
+    fireEvent.click(screen.getByRole("button", { name: "나" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ owner_user_id: "me", payment_method: "transfer" }));
+  });
+
   it("drops a remembered account that is no longer active", () => {
     window.localStorage.setItem("nestlio:last-payment:me", JSON.stringify({ card_id: "", payment_method: "", account_id: "999" }));
     const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "me" });

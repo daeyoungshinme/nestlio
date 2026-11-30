@@ -6,6 +6,7 @@ import { CARD_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/constants/transactions"
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { errorMessageTextClass } from "@/utils/colors";
 import type { AccountWithBalanceOut, CardOut, CategoryOut, CategorySuggestionOut, PaymentMethod, SavingsProductOut, UserOut } from "@/types";
+import { meFirst, personLabel } from "@/utils/ownerSpending";
 
 const TYPE_TOGGLE_LABEL: Record<UiType, string> = { expense: "지출", income: "수입", savings: "저축/투자" };
 
@@ -176,9 +177,8 @@ export function OwnerSegment({
 }) {
   const labelId = useId();
   // 나를 맨 앞에, 그다음 배우자, 마지막에 공통("")
-  const people = [...users].sort((a, b) => Number(b.id === currentUserId) - Number(a.id === currentUserId));
   const options = [
-    ...people.map((u) => ({ value: u.id, label: u.id === currentUserId ? "나" : u.display_name })),
+    ...meFirst(users, currentUserId).map((u) => ({ value: u.id, label: personLabel(u, currentUserId) })),
     { value: "", label: "공통" },
   ];
   return (

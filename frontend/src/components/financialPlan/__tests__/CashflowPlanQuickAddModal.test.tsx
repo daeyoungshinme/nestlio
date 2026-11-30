@@ -17,15 +17,26 @@ vi.mock("@/hooks/useInvalidateTransactionRelated", () => ({
 vi.mock("@/stores/authStore", () => ({
   useAuthStore: (select: (state: { userId: string }) => unknown) => select({ userId: "me" }),
 }));
-vi.mock("@/components/transactions/TransactionForm", () => ({ default: () => <p>입력 양식</p> }));
+const { formProps } = vi.hoisted(() => ({ formProps: vi.fn() }));
+vi.mock("@/components/transactions/TransactionForm", () => ({
+  default: (props: unknown) => {
+    formProps(props);
+    return <p>입력 양식</p>;
+  },
+}));
 
 const { default: CashflowPlanQuickAddModal } = await import("@/components/financialPlan/CashflowPlanQuickAddModal");
 
 const item = { id: 1, name: "월세", amount: "500000", section: "fixed", category_id: 2 } as CashflowPlanItemOut;
 
-function renderModal() {
-  render(<CashflowPlanQuickAddModal item={item} categories={[]} onClose={vi.fn()} onAdded={vi.fn()} />);
+function renderModal(target: CashflowPlanItemOut = item) {
+  render(<CashflowPlanQuickAddModal item={target} categories={[]} onClose={vi.fn()} onAdded={vi.fn()} />);
 }
+
+const prefilledOwner = () => {
+  const props = formProps.mock.lastCall?.[0] as { initialValues: { owner_user_id: string } } | undefined;
+  return props?.initialValues.owner_user_id;
+};
 
 // 참조 데이터 조회가 실패하면 스켈레톤에 영원히 갇히지 않고 에러·다시 시도를 보여야 한다.
 describe("CashflowPlanQuickAddModal", () => {
@@ -40,5 +51,16 @@ describe("CashflowPlanQuickAddModal", () => {
     useAccounts.mockReturnValue(loaded);
     renderModal();
     expect(screen.getByText("입력 양식")).toBeInTheDocument();
+  });
+
+  // '누가 썼나'가 공통으로 미리 골라지면 계획에서 넘긴 개인 지출이 공통으로 저장된다.
+  it("prefills the owner from the plan item, else me for expenses and shared for income", () => {
+    useAccounts.mockReturnValue(loaded);
+    renderModal({ ...item, owner_user_id: "spouse" } as CashflowPlanItemOut);
+    expect(prefilledOwner()).toBe("spouse");
+    renderModal({ ...item, owner_user_id: null } as CashflowPlanItemOut);
+    expect(prefilledOwner()).toBe("me");
+    renderModal({ ...item, section: "income", owner_user_id: null } as CashflowPlanItemOut);
+    expect(prefilledOwner()).toBe("");
   });
 });

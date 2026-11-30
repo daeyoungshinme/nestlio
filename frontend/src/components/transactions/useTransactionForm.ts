@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRecentQuickItems } from "@/components/transactions/TransactionQuickPicks";
 import type { UiType } from "@/components/transactions/TransactionQuickPicks";
 import { NON_CARD_PAYMENT_METHODS } from "@/constants/transactions";
@@ -32,6 +32,7 @@ export interface TransactionFormValues {
 }
 
 export const CARD_PREFIX = "card:";
+const FAILED = Symbol("failed");
 export const METHOD_PREFIX = "method:";
 
 function buildPayload(v: TransactionFormValues, forSavings: boolean): TransactionCreateIn {
@@ -85,10 +86,12 @@ export function useTransactionForm({
   const [uiType, setUiType] = useState<UiType>(initialIsSavings ? "savings" : (initialValues?.type ?? "expense"));
   // 새 지출은 이 사람이 마지막에 쓴 결제·계좌로 시작한다 — 매번 '상세 입력'을 펼쳐 같은 카드를 고르지 않게.
   // 프리필로 결제·계좌가 들어온 경우(계획 항목·딥링크 등)는 그 값을 쓴다.
+  const prefilledPayment = Boolean(initialValues?.card_id || initialValues?.payment_method || initialValues?.account_id);
   const [lastPayment] = useState(() => {
-    const prefilled = initialValues?.card_id || initialValues?.payment_method || initialValues?.account_id;
     const startsAsExpense = !initialIsSavings && (initialValues?.type ?? "expense") === "expense";
-    return isNew && startsAsExpense && !prefilled ? loadLastPayment(currentUserId) : null;
+    // '누가 썼나'가 프리필됐으면(계획 항목 등) 그 사람 기준
+    const spender = initialValues?.owner_user_id || currentUserId;
+    return isNew && startsAsExpense && !prefilledPayment ? loadLastPayment(spender) : null;
   });
 
   const [values, setValues] = useState<TransactionFormValues>({
@@ -105,8 +108,30 @@ export function useTransactionForm({
     owner_user_id: initialValues?.owner_user_id ?? (isNew ? (currentUserId ?? "") : ""),
     card_id: initialValues?.card_id ?? lastPayment?.card_id ?? "",
   });
-  const setField = <K extends keyof TransactionFormValues>(key: K, value: TransactionFormValues[K]) =>
+  // 결제·계좌를 사람이 직접 골랐는지 — 고른 뒤엔 '누가 썼나'를 바꿔도 덮어쓰지 않는다.
+  const paymentTouched = useRef(false);
+  const setField = <K extends keyof TransactionFormValues>(key: K, value: TransactionFormValues[K]) => {
+    if (key === "account_id") paymentTouched.current = true;
     setValues((v) => ({ ...v, [key]: value }));
+  };
+
+  /** '누가 썼나' 변경 — 새 지출이면 결제·계좌 기본값도 그 사람이 마지막에 쓴 것으로 바꾼다(배우자 지출을 대신 적을 때
+   * 내 카드가 남지 않게). 프리필이 있었거나 결제·계좌를 직접 골랐으면 그대로 둔다. 공통이면 기록한 사람(나) 기준. */
+  const changeOwner = (owner: string) => {
+    const followsLastPayment = isNew && uiType === "expense" && !prefilledPayment && !paymentTouched.current;
+    if (!followsLastPayment) {
+      setField("owner_user_id", owner);
+      return;
+    }
+    const remembered = loadLastPayment(owner || currentUserId);
+    setValues((v) => ({
+      ...v,
+      owner_user_id: owner,
+      card_id: remembered?.card_id ?? "",
+      payment_method: remembered?.payment_method ?? "",
+      account_id: remembered?.account_id ?? "",
+    }));
+  };
 
   const [showCategoryError, setShowCategoryError] = useState(false);
   const { data: recentItems } = useRecentQuickItems(uiType, isNew && uiType !== "savings");
@@ -139,6 +164,8 @@ export function useTransactionForm({
       isNew && Boolean(values.account_id) && accounts !== undefined && !accounts.some((a) => String(a.account.id) === values.account_id);
     const submitted = { ...values, card_id: staleCard ? "" : values.card_id, account_id: staleAccount ? "" : values.account_id };
     const saved = onSubmit(buildPayload(submitted, uiType === "savings"));
+    // 실패는 전역 뮤테이션 토스트가 알린다 — 여기서 받지 않으면 mutateAsync의 거부가 "Uncaught (in promise)"로 샌다.
+    const settled = Promise.resolve(saved).catch(() => FAILED);
     if (isNew && uiType === "expense") {
       // 쓴 사람 기준으로 기억한다 — 배우자 카드로 배우자 지출을 대신 적었다고 내 다음 지출 기본값이 배우자 카드가 되지 않게
       // (공통 지출은 기록한 사람 몫). 저장이 실패하면 기억하지 않는다.
@@ -149,13 +176,15 @@ export function useTransactionForm({
           payment_method: submitted.payment_method,
           account_id: submitted.account_id,
         });
-      Promise.resolve(saved).then(remember, () => {});
+      void settled.then((result) => {
+        if (result !== FAILED) remember();
+      });
     }
   };
 
   /** "자주 쓰는 항목" 칩 탭 = 현재 선택된 날짜로 즉시 등록 (탭 1회 = 등록 완료). */
   const quickAdd = (tx: TransactionOut) => {
-    onSubmit(
+    const saved = onSubmit(
       buildPayload(
         {
           ...values,
@@ -172,6 +201,7 @@ export function useTransactionForm({
         Boolean(tx.savings_product_id),
       ),
     );
+    void Promise.resolve(saved).catch(() => {}); // 실패 토스트는 전역 — 거부만 삼킨다
   };
 
   /** "이번 달 계획" 칩 탭 = 폼만 프리필(금액/카테고리/메모/소유자), 즉시 등록하지 않는다.
@@ -200,6 +230,7 @@ export function useTransactionForm({
   const selectedCard = values.card_id ? cardOptions.find((c) => String(c.id) === values.card_id) : undefined;
 
   const changePayment = (raw: string) => {
+    paymentTouched.current = true;
     if (raw.startsWith(CARD_PREFIX)) {
       const cardId = raw.slice(CARD_PREFIX.length);
       const card = cardOptions.find((c) => String(c.id) === cardId);
@@ -220,6 +251,7 @@ export function useTransactionForm({
   return {
     values,
     setField,
+    changeOwner,
     uiType,
     switchType,
     savingsCategory,

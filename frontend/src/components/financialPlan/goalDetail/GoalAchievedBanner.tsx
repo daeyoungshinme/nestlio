@@ -16,7 +16,7 @@ import { toast } from "@/utils/toast";
 import type { FinancialGoalOut } from "@/types";
 
 /** 다음 목표 만들기 — GoalsTab이 `?new=goal`을 소비해 새 목표 폼을 연다. */
-export const NEW_GOAL_LINK = `${ROUTES.goals}?new=goal`;
+const NEW_GOAL_LINK = `${ROUTES.goals}?new=goal`;
 
 const ARCHIVABLE_KINDS = new Set<FinancialGoalOut["kind"]>(["goal", "challenge"]);
 

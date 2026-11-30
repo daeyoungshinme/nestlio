@@ -28,7 +28,8 @@ import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { currentDateIso, currentYearMonth, shiftYearMonth } from "@/utils/date";
 import { formatKrwCompact } from "@/utils/format";
-import { personLabel } from "@/utils/ownerSpending";
+import { meFirst, personLabel } from "@/utils/ownerSpending";
+import { useAuthStore } from "@/stores/authStore";
 import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
@@ -82,6 +83,7 @@ export default function TransactionsPage() {
   const accountsQuery = useAccounts();
   const savingsProductsQuery = useSavingsProducts();
   const { data: me } = useMe();
+  const authUserId = useAuthStore((s) => s.userId);
   const { data: users } = useUsers();
 
   const month = useLedgerMonth(yearMonth, debouncedQuery);
@@ -91,7 +93,8 @@ export default function TransactionsPage() {
     accounts: accountsQuery.data,
     savingsProducts: savingsProductsQuery.data,
     users,
-    currentUserId: me?.id,
+    // '나'는 로그인 정보로 바로 안다 — /me를 기다리면 서버가 깨어나는 동안 연 폼의 '누가 썼나'가 공통으로 저장된다.
+    currentUserId: authUserId ?? undefined,
   });
 
   // ?date=YYYY-MM-DD로 들어오면(옛 일정 경로 리다이렉트·알림 딥링크 등) 그 달로 이동해 그 날을 선택하고(아래 날짜
@@ -122,7 +125,7 @@ export default function TransactionsPage() {
     if (!me || !users) return [];
     return [
       { value: "all", label: "전체" },
-      ...users.map((u) => ({ value: u.id, label: personLabel(u, me.id) })),
+      ...meFirst(users, me.id).map((u) => ({ value: u.id, label: personLabel(u, me.id) })),
       { value: SHARED_OWNER_FILTER, label: "공통" },
     ];
   }, [me, users]);

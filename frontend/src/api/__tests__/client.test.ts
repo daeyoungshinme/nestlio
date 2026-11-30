@@ -17,7 +17,7 @@ const toast = vi.fn();
 vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) }));
 
 const { api, WRITE_WAKE_POLL_MS } = await import("@/api/client");
-const { onRequestEnd, resetServerWakingForTest } = await import("@/utils/serverWaking");
+const { SLOW_MS, isServerWaking, onRequestEnd, resetServerWakingForTest } = await import("@/utils/serverWaking");
 
 type Responder = (config: InternalAxiosRequestConfig) => { status: number; data?: unknown };
 
@@ -150,6 +150,25 @@ describe("api client interceptors", () => {
     // 방금 깨어났으면 다음 쓰기는 기다리지 않는다
     await api.post("/transactions", { amount: "2000" });
     expect(health).toBe(3);
+  });
+
+  it("shows the waking banner while a write waits for /healthz, and clears it once the server answers", async () => {
+    vi.useFakeTimers();
+    resetServerWakingForTest();
+    let awake = false;
+    vi.spyOn(axios, "get").mockImplementation(async () => {
+      if (!awake) throw new AxiosError("timeout", "ECONNABORTED");
+      return { status: 200, data: { ok: true } };
+    });
+    useAdapter(() => ({ status: 201, data: {} }));
+
+    const write = api.post("/transactions", { amount: "1000" });
+    await vi.advanceTimersByTimeAsync(SLOW_MS + 1);
+    expect(isServerWaking()).toBe(true); // 다른 GET이 없어도 저장 대기 중에 배너가 뜬다
+    awake = true;
+    await vi.advanceTimersByTimeAsync(WRITE_WAKE_POLL_MS);
+    await write;
+    expect(isServerWaking()).toBe(false);
   });
 
   it("logs out once even when the removed-spouse 403 arrives on a gateway retry", async () => {

@@ -13,7 +13,7 @@ function renderCard(rows: AllowanceStatusOut[]) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <AllowanceCard meId="me" />
+        <AllowanceCard meId="me" yearMonth="2026-11" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -28,6 +28,7 @@ describe("AllowanceCard", () => {
     expect(await screen.findByText("각자 용돈")).toBeInTheDocument();
     const names = screen.getAllByText(/^(나|지은)$/).map((el) => el.textContent);
     expect(names).toEqual(["나", "지은"]);
+    expect(fetchAllowanceStatus).toHaveBeenCalledWith("2026-11"); // 홈이 고정한 달
     expect(screen.getByText(/18만원 남았어요/)).toBeInTheDocument();
     expect(screen.getByText(/3만원 넘었어요/)).toBeInTheDocument();
   });
