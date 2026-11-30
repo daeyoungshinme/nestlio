@@ -3,7 +3,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -51,20 +51,22 @@ class MemoIndex:
                     yield length, stats
 
 
-def build_memo_index(db: Session) -> MemoIndex:
-    """저장된 거래의 메모별 카테고리 사용 이력. 정규화는 파이썬에서 하므로 원문 메모 단위로 한 번에 집계한다."""
-    rows = (
-        db.query(
-            Transaction.description,
-            Transaction.type,
-            Transaction.category_id,
-            func.count(Transaction.id),
-            func.max(Transaction.transaction_date),
-        )
-        .filter(Transaction.description.isnot(None))
-        .group_by(Transaction.description, Transaction.type, Transaction.category_id)
-        .all()
-    )
+def build_memo_index(db: Session, *, since: date | None = None, tx_type: str | None = None) -> MemoIndex:
+    """저장된 거래의 메모별 카테고리 사용 이력. 정규화는 파이썬에서 하므로 원문 메모 단위로 한 번에 집계한다.
+    CSV 가져오기는 전체 이력을 한 번 읽고, 입력 폼 제안(`suggest_category`)은 매 타이핑마다 부르므로 `since`·`tx_type`으로
+    좁힌다."""
+    query = db.query(
+        Transaction.description,
+        Transaction.type,
+        Transaction.category_id,
+        func.count(Transaction.id),
+        func.max(Transaction.transaction_date),
+    ).filter(Transaction.description.isnot(None))
+    if since is not None:
+        query = query.filter(Transaction.transaction_date >= since)
+    if tx_type is not None:
+        query = query.filter(Transaction.type == tx_type)
+    rows = query.group_by(Transaction.description, Transaction.type, Transaction.category_id).all()
     index = MemoIndex()
     for description, tx_type, category_id, count, last_date in rows:
         index.learn(tx_type, description, category_id, count, last_date)
@@ -116,15 +118,22 @@ def infer_category(
     return categories_by_id[best_id]
 
 
-def suggest_category(db: Session, tx_type: str, memo: str | None) -> tuple[Category, str] | None:
+# 입력 폼 제안이 보는 이력 기간 — 타이핑마다 불리므로 전체 이력 대신 최근 1년(습관이 바뀐 옛 기록도 덜 끌려온다).
+SUGGESTION_LOOKBACK_DAYS = 365
+# 이보다 짧은 메모(정규화 후)는 제안하지 않는다 — 한 글자는 거의 모든 학습 메모에 부분 일치한다.
+SUGGESTION_MIN_MEMO_LENGTH = 2
+
+
+def suggest_category(db: Session, tx_type: str, memo: str | None, *, today: date) -> tuple[Category, str] | None:
     """거래 입력 폼에서 메모를 먼저 쓴 경우의 카테고리 제안 — CSV 가져오기와 같은 순서(메모 이력 → 가맹점 키워드,
     지출만)이고 (카테고리, 출처 "history"|"keyword")를 돌려준다. 저축 카테고리는 폼의 지출 칩에 없으므로 제안하지
-    않는다(저축은 유형 토글로 고른다)."""
-    if not parsing.normalize_memo(memo):
+    않는다(저축은 유형 토글로 고른다). 이력은 최근 `SUGGESTION_LOOKBACK_DAYS`일·같은 구분만 본다."""
+    if len(parsing.normalize_memo(memo)) < SUGGESTION_MIN_MEMO_LENGTH:
         return None
     categories = [c for c in db.query(Category).all() if c.is_active and not c.is_savings]
     by_id = {c.id: c for c in categories}
-    if (category := infer_category(build_memo_index(db), tx_type, memo, by_id)) is not None:
+    index = build_memo_index(db, since=today - timedelta(days=SUGGESTION_LOOKBACK_DAYS), tx_type=tx_type)
+    if (category := infer_category(index, tx_type, memo, by_id)) is not None:
         return category, "history"
     if tx_type == "expense":
         by_name = {c.name: c for c in categories if c.kind == "expense"}

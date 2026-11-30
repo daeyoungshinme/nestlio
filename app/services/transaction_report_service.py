@@ -103,6 +103,24 @@ def totals_from_rows(rows) -> dict:
     return totals
 
 
+def expense_by_owner(db: Session, date_from: date, date_to: date, *, category_types: tuple[str, ...]) -> dict:
+    """기간 중 쓴 사람(owner)별 지출 합 — `category_types`(Category.type) 카테고리만, 공통(owner 없음)·저축 제외.
+    용돈 실적(`allowance_service`)이 쓴다. 사람 → 합계, 쓴 게 없는 사람은 키가 없다."""
+    rows = (
+        db.query(Transaction.owner_user_id, func.sum(Transaction.amount))
+        .join(Category, Transaction.category_id == Category.id)
+        .filter(
+            *period_expense_filters(date_from, date_to),
+            Transaction.type == "expense",
+            Transaction.owner_user_id.isnot(None),
+            Category.type.in_(category_types),
+        )
+        .group_by(Transaction.owner_user_id)
+        .all()
+    )
+    return {owner: amount or Decimal("0") for owner, amount in rows}
+
+
 def totals_by_owner(db: Session, date_from: date, date_to: date) -> list[dict]:
     """Income/expense/savings/savings_investment totals per owner (Transaction.owner_user_id
     — who a transaction actually belongs to, tagged explicitly on entry; NULL = "공통" shared

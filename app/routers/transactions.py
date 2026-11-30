@@ -110,7 +110,7 @@ def category_suggestion(
     _: User = Depends(get_current_user),
 ):
     """메모로 고를 만한 카테고리 하나(없으면 null) — 폼은 제안 칩으로만 보여주고 자동 선택하지 않는다."""
-    found = transaction_import_inference.suggest_category(db, type, memo)
+    found = transaction_import_inference.suggest_category(db, type, memo, today=today_kst())
     if found is None:
         return None
     category, source = found
