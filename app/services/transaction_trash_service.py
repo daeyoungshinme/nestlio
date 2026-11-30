@@ -20,6 +20,7 @@ from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
 from app.services import growlio_push_service, savings_product_service
+from app.services.transaction_validation import savings_link_allowed
 
 # 지운 거래는 이 기간 동안 되돌릴 수 있다(스냅샷은 daily-due-date-check가 지운다 — purge_deleted).
 DELETED_RETENTION_DAYS = 30
@@ -30,30 +31,53 @@ class TransactionNotRestorableError(ConflictError):
     pass
 
 
+# 스냅샷에 담지 않는 칸 — id는 스냅샷 행의 id 자체이고, updated_at은 되돌린 시각으로 새로 찍힌다.
+_SNAPSHOT_SKIP = frozenset({"id", "updated_at"})
+
+
+def _snapshot_columns():
+    """스냅샷 대상 칸 — `Transaction` 테이블의 모든 칸(손으로 적은 목록이면 새 칸이 스냅샷에서 빠져 되돌릴 때
+    기본값으로 바뀐다)."""
+    return [c for c in Transaction.__table__.columns if c.key not in _SNAPSHOT_SKIP]
+
+
+def _to_json(value):
+    if value is None:
+        return None
+    if isinstance(value, date | datetime):
+        return value.isoformat()
+    if isinstance(value, uuid.UUID | Decimal):
+        return str(value)
+    return value
+
+
+def _from_json(column, raw):
+    if raw is None:
+        return None
+    python_type = column.type.python_type
+    if python_type is datetime:
+        return datetime.fromisoformat(raw)
+    if python_type is date:
+        return date.fromisoformat(raw)
+    if python_type is uuid.UUID:
+        return uuid.UUID(raw)
+    if python_type is Decimal:
+        return Decimal(raw)
+    return raw
+
+
 def snapshot_of(tx: Transaction) -> dict:
-    def iso(value: date | datetime | None) -> str | None:
-        return value.isoformat() if value is not None else None
+    """거래 칸 값(JSON으로 바꾼 값) + 목록 표시용 `category_name`."""
+    snap = {c.key: _to_json(getattr(tx, c.key)) for c in _snapshot_columns()}
+    snap["category_name"] = tx.category.name if tx.category is not None else None
+    return snap
 
-    def uid(value: uuid.UUID | None) -> str | None:
-        return str(value) if value is not None else None
 
-    return {
-        "user_id": str(tx.user_id),
-        "owner_user_id": uid(tx.owner_user_id),
-        "category_id": tx.category_id,
-        "category_name": tx.category.name if tx.category is not None else None,
-        "type": tx.type,
-        "amount": str(tx.amount),
-        "transaction_date": iso(tx.transaction_date),
-        "description": tx.description,
-        "payment_method": tx.payment_method,
-        "recurring_expense_id": tx.recurring_expense_id,
-        "account_id": tx.account_id,
-        "savings_product_id": tx.savings_product_id,
-        "card_id": tx.card_id,
-        "source": tx.source,
-        "created_at": iso(tx.created_at),
-    }
+def _lock_snapshot_stmt(tx_id: int):
+    """복원할 스냅샷 행 잠금 — **id만** 고른다. `DeletedTransaction.deleted_by`가 `lazy="joined"`(nullable FK)라
+    엔티티째 FOR UPDATE를 걸면 OUTER JOIN에 잠금이 붙어 Postgres가 거부한다(`transaction_service._lock_transactions`와
+    같은 이유). SQLite 테스트는 FOR UPDATE를 무시하므로 conftest의 가드(`_guard_for_update_outer_join`)가 잡는다."""
+    return select(DeletedTransaction.id).where(DeletedTransaction.id == tx_id).with_for_update()
 
 
 def stage_snapshot(db: Session, tx: Transaction, deleted_by_id: uuid.UUID | None) -> None:
@@ -118,14 +142,12 @@ def restore_deleted(
 ) -> tuple[Transaction, list[str]] | None:
     """지운 거래를 같은 id로 다시 만든다 — 저축상품 잔액·growlio 입금 큐도 생성과 같은 커밋으로 다시 반영한다.
     없어졌거나 비활성인 계좌·저축상품·카드는 비우고 경고로 알린다. 저축상품 연결은 생성 때와 같은 규칙(저축 카테고리
-    지출에만 — `transaction_service.validate_savings_link`)을 다시 보고, 그 사이 카테고리가 저축이 아니게 바뀌었으면
+    지출에만 — `transaction_validation.savings_link_allowed`)을 다시 보고, 그 사이 카테고리가 저축이 아니게 바뀌었으면
     연결만 비운다(상품 잔액에 다시 더하지 않는다). 카테고리가 없어졌거나 구분이 어긋나면 409.
     스냅샷이 없으면(보관 기간이 지났거나 이미 되돌림) None → 404. 예산·용돈 알림은 라우터가 생성과 같이 부른다."""
-    snap_row = db.execute(
-        select(DeletedTransaction).where(DeletedTransaction.id == tx_id).with_for_update()
-    ).scalar_one_or_none()
-    if snap_row is None:
+    if db.execute(_lock_snapshot_stmt(tx_id)).scalar_one_or_none() is None:
         return None
+    snap_row = db.get(DeletedTransaction, tx_id, populate_existing=True)
     s = snap_row.snapshot
     category = db.get(Category, s["category_id"])
     if category is None or category.kind != s["type"]:
@@ -133,34 +155,30 @@ def restore_deleted(
     warnings: list[str] = []
     account_id = _restorable_ref(db, Account, s.get("account_id"), "계좌", warnings)
     savings_product_id = _restorable_ref(db, SavingsProduct, s.get("savings_product_id"), "저축상품", warnings)
-    if savings_product_id is not None and (s["type"] != "expense" or not category.is_savings):
+    if savings_product_id is not None and not savings_link_allowed(category, s["type"]):
         warnings.append("카테고리가 더 이상 저축 카테고리가 아니라 저축상품 연결을 비워 두고 되돌렸어요.")
         savings_product_id = None
     card_id = _restorable_ref(db, Card, s.get("card_id"), "결제카드", warnings)
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
-    owner = s.get("owner_user_id")
-    amount = Decimal(s["amount"])
-    transaction_date = date.fromisoformat(s["transaction_date"])
-    tx = Transaction(
-        id=tx_id,
-        user_id=uuid.UUID(s["user_id"]),
-        owner_user_id=uuid.UUID(owner) if owner else None,
+    columns = {c.key: c for c in _snapshot_columns()}
+    # 빈 값이 NOT NULL 칸이면 넣지 않는다 — 모델 기본값(예: created_at=now_kst)이 채운다.
+    values = {
+        key: _from_json(columns[key], raw)
+        for key, raw in s.items()
+        if key in columns and (raw is not None or columns[key].nullable)
+    }
+    values.update(
         category_id=category.id,
-        type=s["type"],
-        amount=amount,
-        transaction_date=transaction_date,
-        description=s.get("description"),
-        payment_method=s.get("payment_method"),
         recurring_expense_id=recurring_expense_id,
         account_id=account_id,
         savings_product_id=savings_product_id,
         card_id=card_id,
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
-    if s.get("created_at"):
-        tx.created_at = datetime.fromisoformat(s["created_at"])
+    tx = Transaction(id=tx_id, **values)
+    amount, transaction_date = tx.amount, tx.transaction_date
     db.add(tx)
     db.delete(snap_row)
     pushes = []

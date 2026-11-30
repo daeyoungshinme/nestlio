@@ -20,6 +20,7 @@ from app.services import (
     transaction_report_service,
     transaction_trash_service,
 )
+from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import month_bounds
 
 # 검색(q)만 주고 기간을 안 주면 "전체 기간" 합계를 낸다 — 하한을 이 앱에 거래가 있을 리 없는
@@ -29,37 +30,8 @@ _ALL_TIME_START = date(2000, 1, 1)
 _ALL_TIME_END = date(9999, 12, 31)
 
 
-class InvalidSavingsLinkError(InvalidInputError):
-    pass
-
-
-class InvalidCategoryKindError(InvalidInputError):
-    pass
-
-
-def validate_category_kind(db: Session, category_id: int, type_: str) -> None:
-    """거래·반복거래의 유형은 카테고리 구분과 같아야 한다. 어긋나면 수입이 지출 집계의 카테고리로 잡힌다."""
-    category = db.get(Category, category_id)
-    if category is None:
-        raise InvalidCategoryKindError("카테고리를 찾을 수 없습니다.")
-    if category.kind != type_:
-        label = "수입" if type_ == "income" else "지출"
-        raise InvalidCategoryKindError(f"{label} 내역에는 {label} 카테고리만 쓸 수 있습니다.")
-
-
 class InvalidTransactionReferenceError(InvalidInputError):
     pass
-
-
-def validate_savings_link(db: Session, category_id: int, type_: str, savings_product_id: int | None) -> None:
-    """저축상품은 저축 카테고리 지출에만 연결한다 — 거래와 반복거래(recurring_service)가 공유한다."""
-    if savings_product_id is None:
-        return
-    if type_ != "expense":
-        raise InvalidSavingsLinkError("저축상품은 지출 내역에만 연결할 수 있습니다.")
-    category = db.get(Category, category_id)
-    if category is None or not category.is_savings:
-        raise InvalidSavingsLinkError("저축상품은 저축 전용 카테고리에서만 연결할 수 있습니다.")
 
 
 def _validate_references(

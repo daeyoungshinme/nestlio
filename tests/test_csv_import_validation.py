@@ -9,7 +9,7 @@ from sqlalchemy.exc import DataError
 from app.errors import PayloadTooLargeError
 from app.models.category import Category
 from app.models.transaction import Transaction
-from app.services import transaction_import_service, transaction_service
+from app.services import transaction_import_service, transaction_service, transaction_validation
 
 
 def _import(seeded_db, csv_text, **kw):
@@ -118,11 +118,11 @@ def test_import_row_limit_excludes_header_and_blank_rows(seeded_db):
 def test_create_transaction_rejects_category_of_other_kind(seeded_db):
     db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
 
-    with pytest.raises(transaction_service.InvalidCategoryKindError):
+    with pytest.raises(transaction_validation.InvalidCategoryKindError):
         transaction_service.create_transaction(
             db, user_id=user.id, category_id=food.id, type_="income", amount=Decimal("1000"), transaction_date=date(2026, 7, 1)
         )
-    with pytest.raises(transaction_service.InvalidCategoryKindError):
+    with pytest.raises(transaction_validation.InvalidCategoryKindError):
         transaction_service.create_transaction(
             db, user_id=user.id, category_id=salary.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 7, 1)
         )
@@ -131,7 +131,7 @@ def test_create_transaction_rejects_category_of_other_kind(seeded_db):
 def test_create_transaction_rejects_missing_category(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
 
-    with pytest.raises(transaction_service.InvalidCategoryKindError):
+    with pytest.raises(transaction_validation.InvalidCategoryKindError):
         transaction_service.create_transaction(
             db, user_id=user.id, category_id=99999, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 7, 1)
         )
@@ -143,7 +143,7 @@ def test_update_transaction_rejects_type_change_that_mismatches_category(seeded_
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 7, 1)
     )
 
-    with pytest.raises(transaction_service.InvalidCategoryKindError):
+    with pytest.raises(transaction_validation.InvalidCategoryKindError):
         transaction_service.update_transaction(db, tx.id, type="income")
 
 
@@ -153,7 +153,7 @@ def test_recurring_rejects_category_of_other_kind(seeded_db):
 
     db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
 
-    with pytest.raises(transaction_service.InvalidCategoryKindError):
+    with pytest.raises(transaction_validation.InvalidCategoryKindError):
         recurring_service.create_recurring(
             db, "월급", food.id, Decimal("1000"), "monthly", date(2026, 7, 1), user.id, type_="income"
         )
@@ -161,5 +161,5 @@ def test_recurring_rejects_category_of_other_kind(seeded_db):
     recurring = recurring_service.create_recurring(
         db, "월세", food.id, Decimal("1000"), "monthly", date(2026, 7, 1), user.id
     )
-    with pytest.raises(transaction_service.InvalidCategoryKindError):
+    with pytest.raises(transaction_validation.InvalidCategoryKindError):
         recurring_service.update_recurring(db, recurring.id, category_id=salary.id)

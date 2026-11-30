@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import String, create_engine, event
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -38,6 +39,18 @@ event.listen(Base, "before_insert", _enforce_string_lengths, propagate=True)
 event.listen(Base, "before_update", _enforce_string_lengths, propagate=True)
 
 
+def _guard_for_update_outer_join(conn, clauseelement, multiparams, params, execution_options):
+    """SQLite는 FOR UPDATE를 무시하지만 Postgres는 OUTER JOIN의 nullable 쪽에 잠금을 걸면 거부한다 — `lazy="joined"`
+    관계가 있는 모델을 엔티티째 `with_for_update()`로 고르면 운영에서만 500이 난다(지운 거래 되돌리기가 그랬다).
+    실행되는 모든 FOR UPDATE 문장을 Postgres 방언으로 컴파일해 OUTER JOIN이 섞였으면 실패시킨다 — 잠글 땐
+    `select(Model.id)`로 id만 고른다."""
+    if getattr(clauseelement, "_for_update_arg", None) is None:
+        return
+    sql = str(clauseelement.compile(dialect=postgresql.dialect()))
+    if "OUTER JOIN" in sql:
+        raise AssertionError(f"FOR UPDATE + OUTER JOIN은 Postgres에서 실패한다 — id만 잠그세요: {sql}")
+
+
 @pytest.fixture()
 def db_session():
     # SQLite has no real schema support - translate the "household" schema (used
@@ -50,6 +63,7 @@ def db_session():
     ).execution_options(schema_translate_map={"household": None})
     # SQLite는 기본으로 FK를 강제하지 않아 없는 id가 그대로 저장된다 — Postgres에서만 500이 나던 버그가 숨는다.
     event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
+    event.listen(engine, "before_execute", _guard_for_update_outer_join)
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)()
     try:
