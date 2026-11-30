@@ -8,7 +8,7 @@ import { archiveGoal, unarchiveGoal } from "@/api/goals";
 import { ASSET_RELATED_KEYS, PLAN_RELATED_KEYS } from "@/constants/queryKeys";
 import { ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
-import { successCalloutClass, successCalloutTextClass } from "@/utils/colors";
+import { accentOutlineClass, successCalloutClass, successCalloutTextClass } from "@/utils/colors";
 import { formatDate } from "@/utils/format";
 import { isGoalDone } from "@/utils/goalStatus";
 import { invalidateKeys } from "@/utils/queryClient";
@@ -20,7 +20,7 @@ const NEW_GOAL_LINK = `${ROUTES.goals}?new=goal`;
 
 const ARCHIVABLE_KINDS = new Set<FinancialGoalOut["kind"]>(["goal", "challenge"]);
 
-const linkClass = `inline-flex items-center px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-lg border border-primary-300 dark:border-primary-700 text-sm font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950`;
+const linkClass = `inline-flex items-center px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-lg text-sm font-medium ${accentOutlineClass()}`;
 
 /** 목표를 이룬 뒤의 흐름 — 축하하고, 보관(연결한 상품을 풀어 다음 목표에 쓸 수 있게)하거나 다음 목표를 만든다.
  * 순자산·통합 목표는 가구 기준 목표라 보관하지 않고 목표 금액을 올리라고 안내한다. 보관한 목표면 해제 버튼만. */

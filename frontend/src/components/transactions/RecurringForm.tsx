@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
+import SegmentedControl from "@/components/common/SegmentedControl";
+import type { SegmentedOption } from "@/components/common/SegmentedControl";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
@@ -11,6 +13,11 @@ import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { recurringSelectedChipClass } from "@/utils/colors";
 import { toAmountInputValue } from "@/utils/format";
 import type { CategoryOut, RecurringFrequency, RecurringOut, TransactionType } from "@/types";
+
+const RECURRING_TYPE_OPTIONS: SegmentedOption<TransactionType>[] = [
+  { value: "expense", label: "지출" },
+  { value: "income", label: "수입" },
+];
 
 export interface RecurringFormValues {
   name: string;
@@ -109,22 +116,12 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <div className="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1 w-fit">
-        {(["expense", "income"] as TransactionType[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setValues((v) => ({ ...v, type: t, category_id: "" }))}
-            className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-              values.type === t
-                ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-gray-50"
-                : "text-gray-500 dark:text-gray-400"
-            }`}
-          >
-            {t === "expense" ? "지출" : "수입"}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        ariaLabel="구분"
+        options={RECURRING_TYPE_OPTIONS}
+        value={values.type}
+        onChange={(t) => setValues((v) => ({ ...v, type: t, category_id: "" }))}
+      />
       <FormInput
         label="항목명"
         value={values.name}

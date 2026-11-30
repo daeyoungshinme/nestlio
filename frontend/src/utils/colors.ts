@@ -469,3 +469,8 @@ export function selectableChipClass(selected: boolean): string {
 export function recurringSelectedChipClass(): string {
   return "bg-indigo-600 text-white";
 }
+
+/** accent 테두리 버튼·칩(배경 없이 테두리와 글자만) — "다음 목표 만들기" 링크, 카테고리 제안 칩. 모양·크기는 호출부가 붙인다. */
+export function accentOutlineClass(): string {
+  return "border border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950";
+}
