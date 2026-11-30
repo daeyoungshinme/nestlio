@@ -5,10 +5,12 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "@/utils/toast";
 import { APP_EVENTS } from "@/constants/events";
 import { ROUTES } from "@/constants/routes";
-import { isGatewayStatus, onRequestEnd, onRequestStart } from "@/utils/serverWaking";
+import { isGatewayFailure, isServerWaking, mightBeAsleep, onRequestEnd, onRequestStart } from "@/utils/serverWaking";
 
 interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
+  /** 쓰기 전 서버 깨움 확인을 이미 거쳤다(axios-retry·401 재요청이 다시 기다리지 않게). */
+  _wakeChecked?: boolean;
   /** 깨우는 중 배너 타이머(utils/serverWaking) — 시도마다 새로 건다. */
   _wakeTimer?: ReturnType<typeof setTimeout>;
 }
@@ -45,9 +47,47 @@ export const api = axios.create({
   timeout: 15_000,
 });
 
+// 쓰기 요청은 잠들었을 법하면 먼저 /healthz로 서버가 깨어났는지 확인하고 보낸다 — 잠든 서버에 바로 보내면 15초
+// 타임아웃으로 실패해도 서버는 깨어난 뒤 그 요청을 처리할 수 있어, 사용자가 다시 저장하면 거래가 두 번 들어간다.
+// 기다리는 동안 배너("서버를 깨우는 중")가 떠 있다. 여러 쓰기가 겹쳐도 확인은 한 번만 한다.
+export const WRITE_WAKE_POLL_MS = 2_000;
+export const WRITE_WAKE_MAX_MS = 90_000;
+const HEALTH_URL = "/healthz"; // baseURL(/api/v1) 밖 — 정적 프론트 rewrite·Vite 프록시가 백엔드로 넘긴다
+const WRITE_METHODS = new Set(["post", "put", "patch", "delete"]);
+let wakeWait: Promise<void> | null = null;
+
+function waitForServer(): Promise<void> {
+  wakeWait ??= (async () => {
+    const deadline = Date.now() + WRITE_WAKE_MAX_MS;
+    while (Date.now() < deadline) {
+      try {
+        // 인터셉터를 타지 않는 별도 요청 — 재시도·깨우는 중 판정이 이 확인을 다시 감싸지 않게.
+        await axios.get(HEALTH_URL, { timeout: 10_000 });
+        onRequestEnd(undefined, 200);
+        return;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, WRITE_WAKE_POLL_MS));
+      }
+    }
+    // 끝내 못 깨우면 원래 요청을 그대로 보내 평소처럼 실패하게 둔다.
+  })().finally(() => {
+    wakeWait = null;
+  });
+  return wakeWait;
+}
+
 api.interceptors.request.use((config: RetryableConfig) => {
   if (config._wakeTimer !== undefined) clearTimeout(config._wakeTimer);
   config._wakeTimer = onRequestStart();
+  return config;
+});
+
+// 요청 인터셉터는 등록 역순으로 돈다 — 이 확인이 위 타이머보다 먼저 돈다(기다린 뒤 실제 전송에 타이머를 건다).
+api.interceptors.request.use(async (config: RetryableConfig) => {
+  if (!config._wakeChecked && WRITE_METHODS.has(config.method ?? "") && (isServerWaking() || mightBeAsleep())) {
+    config._wakeChecked = true;
+    await waitForServer();
+  }
   return config;
 });
 
@@ -55,26 +95,29 @@ api.interceptors.request.use((config: RetryableConfig) => {
 // (재시도 사이에도 배너가 유지·해제되게).
 api.interceptors.response.use(
   (res) => {
-    onRequestEnd((res.config as RetryableConfig)._wakeTimer, res.status);
+    onRequestEnd((res.config as RetryableConfig)._wakeTimer, res.status, res.data);
     return res;
   },
   (error) => {
-    onRequestEnd((error.config as RetryableConfig | undefined)?._wakeTimer, error.response?.status);
+    onRequestEnd((error.config as RetryableConfig | undefined)?._wakeTimer, error.response?.status, error.response?.data);
     return Promise.reject(error);
   },
 );
 
 // 응답 자체를 못 받은(네트워크 끊김/타임아웃) GET류 요청과, 정적 프론트의 rewrite 게이트웨이가 잠든 백엔드를
-// 못 기다려 준 502/503/504만 재시도한다 — 앱이 직접 낸 4xx/5xx는 재시도해도 무의미하거나(인증 만료 등) 위험하므로
-// 대상에서 제외하고, POST/PUT/DELETE는 "요청이 서버에 도달했지만 응답만 유실"된 경우 재시도가 중복 실행을
+// 못 기다려 준 502/503/504만 재시도한다 — 앱이 직접 낸 4xx/5xx(JSON `detail`이 있는 502/503 포함 — growlio·인증 서버
+// 장애)는 재시도해도 무의미하거나(인증 만료 등) 위험하므로 대상에서 제외하고, POST/PUT/DELETE는 "요청이 서버에 도달했지만 응답만 유실"된 경우 재시도가 중복 실행을
 // 유발할 수 있어 idempotent 메서드로만 제한한다. 콜드스타트(30~60초)를 넘길 수 있게 3회·간격을 넉넉히.
 axiosRetry(api, {
   retries: 3,
+  // 기본값(false)이면 재시도마다 "원래 타임아웃 − 지난 시도 시간 − 대기"만 남겨, 15초 타임아웃으로 끝난 시도 뒤엔
+  // 남은 시간이 0 이하라 재시도 없이 바로 실패한다 — 콜드스타트를 못 넘긴다. 시도마다 타임아웃을 새로 준다.
+  shouldResetTimeout: true,
   retryDelay: (retryCount, error) => Math.max(axiosRetry.exponentialDelay(retryCount, error), 2_000),
   retryCondition: (error) =>
     ["get", "head", "options"].includes(error.config?.method ?? "") &&
     (error.response
-      ? isGatewayStatus(error.response.status)
+      ? isGatewayFailure(error.response.status, error.response.data)
       : error.code === "ECONNABORTED" || axiosRetry.isNetworkError(error)),
 });
 
@@ -98,6 +141,9 @@ api.interceptors.response.use(
   async (error) => {
     const config = error.config as RetryableConfig | undefined;
     const status = error.response?.status as number | undefined;
+    // axios-retry가 다시 보낸 요청의 실패는 안쪽 체인에서 한 번, 바깥 체인에서 또 한 번 이 핸들러를 지난다 —
+    // 로그아웃 토스트·이벤트가 두 번 나가지 않게 처리한 오류에 표시를 남긴다.
+    if ((error as { _authHandled?: boolean })._authHandled) return Promise.reject(error);
 
     if (status === 401 && config && !config._retry) {
       if (isRefreshing) {
@@ -133,6 +179,7 @@ api.interceptors.response.use(
         toast("세션이 만료되었습니다. 다시 로그인해 주세요.", "error");
         window.dispatchEvent(new CustomEvent(APP_EVENTS.sessionExpired));
       }
+      (error as { _authHandled?: boolean })._authHandled = true;
     } else if (status === 403 && error.response?.data?.detail === REMOVED_USER_DETAIL) {
       // refreshSession()이 성공해버리는 401 경로와 달리, 제거된 계정은 항상 이 403을 받으므로
       // 재시도 없이 바로 같은 로그아웃 처리를 탄다.
@@ -140,6 +187,7 @@ api.interceptors.response.use(
         toast("배우자에 의해 가구에서 제외되었습니다. 다시 로그인해 주세요.", "error");
         window.dispatchEvent(new CustomEvent(APP_EVENTS.sessionExpired));
       }
+      (error as { _authHandled?: boolean })._authHandled = true;
     }
     // 5xx는 여기서 전역 토스트하지 않는다 — 쿼리는 QueryBoundary가 화면 안에서, 뮤테이션은 각자의
     // onError(없으면 utils/queryClient.ts의 createMutationCache 폴백)가 한 번씩 알린다. 여기서도 띄우면 저장 실패마다

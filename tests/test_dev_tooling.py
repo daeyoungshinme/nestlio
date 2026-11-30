@@ -122,8 +122,10 @@ def test_static_site_proxies_api_and_media_before_spa_fallback():
     assert [(kind, source) for kind, source, _ in routes] == [
         ("rewrite", "/api/*"),
         ("rewrite", "/media/*"),
+        ("rewrite", "/healthz"),
         ("rewrite", "/*"),
     ]
     api_host = routes[0][2].removesuffix("/api/*")
     assert api_host.startswith("https://") and routes[1][2] == f"{api_host}/media/*"
-    assert routes[2][2] == "/index.html"
+    assert routes[2][2] == f"{api_host}/healthz"
+    assert routes[3][2] == "/index.html"

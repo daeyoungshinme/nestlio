@@ -105,6 +105,10 @@ services:
       - type: rewrite
         source: /media/*
         destination: https://nestlio.onrender.com/media/*
+      # 쓰기 전 서버 깨움 확인(frontend/src/api/client.ts waitForServer) — /internal은 넘기지 않는다
+      - type: rewrite
+        source: /healthz
+        destination: https://nestlio.onrender.com/healthz
       - type: rewrite
         source: /*
         destination: /index.html
