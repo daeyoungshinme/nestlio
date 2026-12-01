@@ -78,7 +78,7 @@ services:
         sync: false
       - key: VITE_GROWLIO_APP_URL
         sync: false
-    # app/middleware.py add_security_headers와 같은 값 — 바꾸면 둘 다 바꾼다(tests/test_dev_tooling.py가 CSP를 대조).
+    # app/middleware.py SECURITY_HEADERS와 같은 값 — 바꾸면 둘 다 바꾼다(tests/test_dev_tooling.py가 /* 헤더 전부를 대조).
     headers:
       - path: /*
         name: X-Content-Type-Options

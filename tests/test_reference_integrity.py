@@ -2,7 +2,6 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
@@ -78,9 +77,10 @@ def test_card_can_be_renamed_after_its_account_was_deactivated(seeded_db):
 
 
 def _removed_spouse(seeded_db):
+    """초대·수락한 뒤 제거한 배우자의 id. 부르는 테스트는 `gmail_disconnected` 픽스처를 받는다(초대 메일을 건너뛰게 —
+    모듈마다 is_connected를 patch하지 않는다, tests/CLAUDE.md Mocking)."""
     db, user = seeded_db["db"], seeded_db["user"]
-    with patch("app.services.invite_service.is_connected", return_value=False):
-        invite = invite_service.create_invite(db, user.id, "spouse@example.com", now=NOW)
+    invite = invite_service.create_invite(db, user.id, "spouse@example.com", now=NOW)
     spouse_id = uuid.uuid4()
     spouse = invite_service.accept_invite(db, invite.token, spouse_id, "spouse@example.com", "배우자", now=NOW)
     user_service.remove_user(db, spouse, user, now=NOW)
@@ -166,6 +166,7 @@ def test_update_transaction_keeps_working_on_deactivated_account(seeded_db):
     assert updated.description == "수정"
 
 
+@pytest.mark.usefixtures("gmail_disconnected")
 def test_create_event_rejects_missing_or_removed_assignee(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     spouse_id = _removed_spouse(seeded_db)
@@ -175,6 +176,7 @@ def test_create_event_rejects_missing_or_removed_assignee(seeded_db):
             event_service.create_event(db, user.id, "병원", datetime(2026, 7, 2, 9), assignee_id=assignee_id)
 
 
+@pytest.mark.usefixtures("gmail_disconnected")
 def test_update_event_keeps_already_removed_assignee_but_rejects_new_one(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     spouse_id = _removed_spouse(seeded_db)
@@ -187,6 +189,7 @@ def test_update_event_keeps_already_removed_assignee_but_rejects_new_one(seeded_
         event_service.update_event(db, event.id, assignee_id=uuid.UUID(int=1))
 
 
+@pytest.mark.usefixtures("gmail_disconnected")
 def test_card_rejects_missing_owner_but_keeps_already_removed_one(seeded_db):
     db = seeded_db["db"]
     spouse_id = _removed_spouse(seeded_db)
