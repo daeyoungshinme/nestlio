@@ -9,7 +9,12 @@ from app.models.event import Event
 from app.models.event_occurrence_completion import EventOccurrenceCompletion
 from app.models.notification_log import NotificationLog
 from app.models.notification_read import NotificationRead
-from app.services import event_reminder_service, event_service, notification_settings_service
+from app.services import (
+    event_reminder_service,
+    event_service,
+    notification_log_service,
+    notification_settings_service,
+)
 from app.services.gmail_service import GmailSendError
 from tests.factories import make_user
 
@@ -226,6 +231,17 @@ def test_send_due_reminders_is_deduped(mock_send, seeded_db, gmail_connected):
     [log] = _reminder_logs(db)
     assert (log.related_type, log.related_id, log.year_month) == ("event", event.id, "2026-07-15T10:00:00")
     assert "병원" in log.detail  # 인앱 알림함에 리마인더 내용이 보인다
+
+
+def test_already_notified_pairs_reads_only_keys_since_earliest_due(seeded_db):
+    """반복 일정은 회차마다 기록이 쌓인다 — 이번 대상 회차 이전 기록은 읽지 않는다(dedup엔 영향 없음)."""
+    db = seeded_db["db"]
+    for key in ("2026-06-01T10:00:00", "2026-07-15T10:00:00", "2026-07-22T10:00:00"):
+        notification_log_service.log_sent(db, event_reminder_service.NOTIF_TYPE, key, related_id=7, related_type="event")
+
+    pairs = event_reminder_service._already_notified_pairs(db, {7}, since=datetime(2026, 7, 15, 10, 0))
+
+    assert pairs == {(7, "2026-07-15T10:00:00"), (7, "2026-07-22T10:00:00")}
 
 
 @patch(_SEND)

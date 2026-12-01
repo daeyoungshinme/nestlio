@@ -13,6 +13,7 @@ from app.models.savings_product import SavingsProduct
 from app.models.user import User
 from app.services import (
     account_service,
+    card_service,
     growlio_client,
     growlio_push_service,
     savings_product_growlio_service,
@@ -231,6 +232,29 @@ def test_new_transaction_rejects_inactive_product_and_account(seeded_db):
             db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
             transaction_date=date(2026, 11, 1), account_id=account.id,
         )
+
+
+def test_card_overrides_stale_account_before_it_is_checked(seeded_db):
+    """카드가 있으면 계좌는 카드의 결제계좌로 덮인다 — 폼에 남은 낡은 비활성 계좌 id 때문에 400을 내지 않는다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    closed = Account(name="닫은 통장", account_type="bank", initial_balance=Decimal("0"), is_active=False)
+    paying = Account(name="결제 통장", account_type="bank", initial_balance=Decimal("0"))
+    db.add_all([closed, paying])
+    db.commit()
+    card = card_service.create_card(db, "신한", "credit", paying.id)
+
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 11, 1), account_id=closed.id, card_id=card.id,
+    )
+    assert tx.account_id == paying.id
+
+    plain = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 11, 1),
+    )
+    updated = transaction_service.update_transaction(db, plain.id, account_id=closed.id, card_id=card.id)
+    assert updated.account_id == paying.id
 
 
 def test_editing_old_transaction_keeps_inactive_account(seeded_db):

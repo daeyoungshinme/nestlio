@@ -112,5 +112,9 @@ def remove_user(db: Session, target: User, requested_by: User, now: datetime | N
     target.removed_at = now
     target.removed_by_id = requested_by.id
     db.commit()
+    # 남은 사람이 이미 체크해 둔 "각자 완료" 할일은 이제 완료 조건을 채웠다 — 아무도 다시 체크하지 않으면 영영 열려 있다.
+    from app.services import todo_service  # todo_service → user_service라 지연 import
+
+    todo_service.complete_satisfied_each_todos(db, requested_by.id, now)
     db.refresh(target)
     return target

@@ -85,9 +85,16 @@ def period_totals(
     if user_id is not None:
         query = query.filter(Transaction.user_id == user_id)
     if q and q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(or_(Transaction.description.ilike(like), Category.name.ilike(like)))
+        query = query.filter(search_condition(q))
     return totals_from_rows(query.group_by(Transaction.type, Category.type).all())
+
+
+def search_condition(q: str):
+    """가계부 검색어 조건(메모 또는 카테고리 이름에 포함) — 목록과 합계가 같은 집합을 보게 한 곳에서 만든다. 호출자가
+    Category를 조인해 둔다. `%`·`_`는 글자 그대로 찾는다(이스케이프 안 하면 "50%"가 "50"으로 시작하는 모든 메모와 맞는다)."""
+    escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    like = f"%{escaped}%"
+    return or_(Transaction.description.ilike(like, escape="\\"), Category.name.ilike(like, escape="\\"))
 
 
 def totals_from_rows(rows) -> dict:

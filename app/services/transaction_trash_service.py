@@ -21,6 +21,7 @@ from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
 from app.services import growlio_push_service, savings_product_service
 from app.services.transaction_validation import savings_link_allowed
+from app.utils.dates import now_kst
 
 # 지운 거래는 이 기간 동안 되돌릴 수 있다(스냅샷은 daily-due-date-check가 지운다 — purge_deleted).
 DELETED_RETENTION_DAYS = 30
@@ -73,11 +74,17 @@ def snapshot_of(tx: Transaction) -> dict:
     return snap
 
 
-def _lock_snapshot_stmt(tx_id: int):
+def _lock_snapshot_stmt(tx_id: int, cutoff: datetime):
     """복원할 스냅샷 행 잠금 — **id만** 고른다. `DeletedTransaction.deleted_by`가 `lazy="joined"`(nullable FK)라
     엔티티째 FOR UPDATE를 걸면 OUTER JOIN에 잠금이 붙어 Postgres가 거부한다(`transaction_service._lock_transactions`와
-    같은 이유). SQLite 테스트는 FOR UPDATE를 무시하므로 conftest의 가드(`_guard_for_update_outer_join`)가 잡는다."""
-    return select(DeletedTransaction.id).where(DeletedTransaction.id == tx_id).with_for_update()
+    같은 이유). SQLite 테스트는 FOR UPDATE를 무시하므로 conftest의 가드(`_guard_for_update_outer_join`)가 잡는다.
+    보관 기간(`cutoff`)이 지난 스냅샷은 고르지 않는다 — 목록(`list_deleted`)엔 없는데 정리 잡이 실패해 남은 행을
+    API로 되살리지 못하게."""
+    return (
+        select(DeletedTransaction.id)
+        .where(DeletedTransaction.id == tx_id, DeletedTransaction.deleted_at >= cutoff)
+        .with_for_update()
+    )
 
 
 def stage_snapshot(db: Session, tx: Transaction, deleted_by_id: uuid.UUID | None) -> None:
@@ -138,14 +145,20 @@ def _restorable_ref(db: Session, model, ref_id: int | None, label: str, warnings
 
 
 def restore_deleted(
-    db: Session, tx_id: int, *, bearer_token: str | None = None, caller_id: uuid.UUID | None = None
+    db: Session,
+    tx_id: int,
+    *,
+    bearer_token: str | None = None,
+    caller_id: uuid.UUID | None = None,
+    now: datetime | None = None,
 ) -> tuple[Transaction, list[str]] | None:
     """지운 거래를 같은 id로 다시 만든다 — 저축상품 잔액·growlio 입금 큐도 생성과 같은 커밋으로 다시 반영한다.
     없어졌거나 비활성인 계좌·저축상품·카드는 비우고 경고로 알린다. 저축상품 연결은 생성 때와 같은 규칙(저축 카테고리
     지출에만 — `transaction_validation.savings_link_allowed`)을 다시 보고, 그 사이 카테고리가 저축이 아니게 바뀌었으면
     연결만 비운다(상품 잔액에 다시 더하지 않는다). 카테고리가 없어졌거나 구분이 어긋나면 409.
     스냅샷이 없으면(보관 기간이 지났거나 이미 되돌림) None → 404. 예산·용돈 알림은 라우터가 생성과 같이 부른다."""
-    if db.execute(_lock_snapshot_stmt(tx_id)).scalar_one_or_none() is None:
+    cutoff = (now or now_kst()) - timedelta(days=DELETED_RETENTION_DAYS)
+    if db.execute(_lock_snapshot_stmt(tx_id, cutoff)).scalar_one_or_none() is None:
         return None
     snap_row = db.get(DeletedTransaction, tx_id, populate_existing=True)
     s = snap_row.snapshot

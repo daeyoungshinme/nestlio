@@ -2,14 +2,14 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
-from app.schemas.common import CategoryAmountOut, DbIntPath, OptionalDbIntQuery
+from app.schemas.common import CategoryAmountOut, DbIntPath, OptionalDbIntForm, OptionalDbIntQuery
 from app.schemas.transaction import (
     BulkDeleteIn,
     BulkDeleteResultOut,
@@ -133,15 +133,12 @@ def recent_items(
 def export_csv(
     date_from: date | None = None,
     date_to: date | None = None,
-    category_id: OptionalDbIntQuery = None,
-    type: Literal["income", "expense"] | None = None,
-    user_id: uuid.UUID | None = None,
-    q: str | None = Query(default=None, max_length=SEARCH_QUERY_MAX_LENGTH),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
+    """기간(비우면 이번 달)의 거래 전체를 CSV로 — 화면(설정 › 거래 데이터)은 기간만 고른다."""
     df, dt = transaction_service.period_or_this_month(date_from, date_to, today_kst())
-    items = transaction_service.list_transactions(db, df, dt, category_id, type, user_id, q=q)
+    items = transaction_service.list_transactions(db, df, dt)
     csv_text = transaction_import_service.export_csv(items)
     return Response(
         content=csv_text.encode("utf-8-sig"),
@@ -154,7 +151,7 @@ def export_csv(
 def import_csv(
     file: UploadFile = File(...),
     # 메모로도 카테고리를 못 정한 행을 넣을 카테고리(비우면 그 행은 건너뜀)
-    fallback_category_id: int | None = Form(default=None),
+    fallback_category_id: OptionalDbIntForm = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -196,7 +193,9 @@ def restore_deleted_transaction(
     current_user: User = Depends(get_current_user),
     bearer_token: str = Depends(get_bearer_token),
 ):
-    result = transaction_trash_service.restore_deleted(db, tx_id, bearer_token=bearer_token, caller_id=current_user.id)
+    result = transaction_trash_service.restore_deleted(
+        db, tx_id, bearer_token=bearer_token, caller_id=current_user.id, now=now_kst()
+    )
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="되돌릴 수 있는 삭제 내역이 없습니다.")
     tx, warnings = result

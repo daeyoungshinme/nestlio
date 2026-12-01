@@ -165,9 +165,7 @@ def _apply_funding_sources(db: Session, goal: FinancialGoal, funding_sources: li
             if existing_key not in existing_by_key:
                 # 다른 목표가 이미 이 상품을 연동하고 있으면 잔액이 두 목표에 중복 집계되므로 막는다
                 # (goal_funding_sources.savings_product_id unique 제약과 짝). 한 목표에 상품을
-                # 여러 개 연동하는 것(부부가 각자 다른 상품으로 모으는 경우)은 계속 허용한다 —
-                # 다만 그런 경우 월 계획액 자동 동기화는 적용되지 않는다(_sync_funding_product_
-                # monthly_amount 참고, 어느 상품에 나눠줄지 모호하기 때문).
+                # 여러 개 연동하는 것(부부가 각자 다른 상품으로 모으는 경우)은 계속 허용한다.
                 conflict_query = db.query(GoalFundingSource).filter(
                     GoalFundingSource.savings_product_id == source_id
                 )

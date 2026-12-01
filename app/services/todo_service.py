@@ -204,6 +204,23 @@ def _set_own_part(db: Session, todo: Todo, completed: bool, actor_id: uuid.UUID,
     return "partial" if added else "none"
 
 
+def complete_satisfied_each_todos(db: Session, actor_id: uuid.UUID, now: datetime) -> int:
+    """열린 "각자 완료" 할일 중 지금 활성 사용자 전원이 이미 체크한 것을 완료한다(커밋 포함, 완료한 개수 반환).
+    배우자 제거 직후에 부른다 — 완료 판정은 체크할 때만 하므로, 남은 사람이 먼저 체크해 둔 할일은 아무도 다시
+    체크하지 않으면 영영 열린 채 남는다. 반복 할일은 체크 때와 같이 다음 회차를 만든다(`_transition`)."""
+    everyone = {user.id for user in user_service.list_users(db)}
+    if not everyone:
+        return 0
+    open_todos = db.scalars(select(Todo).where(Todo.each_completes.is_(True), Todo.completed_at.is_(None))).all()
+    completed = 0
+    for todo in open_todos:
+        checked = set(db.scalars(select(TodoCompletion.user_id).where(TodoCompletion.todo_id == todo.id)))
+        if everyone <= checked and _transition(db, todo, True, actor_id, now):
+            completed += 1
+    db.commit()
+    return completed
+
+
 def _next_occurrence(db: Session, todo_id: int) -> Todo | None:
     return db.query(Todo).filter(Todo.previous_todo_id == todo_id).first()
 

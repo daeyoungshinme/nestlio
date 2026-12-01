@@ -19,15 +19,6 @@ class CardNotFoundError(InvalidInputError):
     pass
 
 
-class InvalidCardOwnerError(InvalidInputError):
-    pass
-
-
-def _validate_owner(db: Session, owner_user_id: uuid.UUID | None) -> None:
-    if owner_user_id is not None and user_service.get_active_user(db, owner_user_id) is None:
-        raise InvalidCardOwnerError("소유자를 찾을 수 없습니다.")
-
-
 def list_cards(db: Session, active_only: bool = True) -> list[Card]:
     query = db.query(Card)
     if active_only:
@@ -62,7 +53,7 @@ def create_card(
     owner_user_id: uuid.UUID | None = None,
 ) -> Card:
     _validate_payment_account(db, payment_account_id)
-    _validate_owner(db, owner_user_id)
+    user_service.validate_owner(db, owner_user_id)
     card = Card(
         name=name,
         card_type=card_type,
@@ -93,8 +84,7 @@ def update_card(
         return None
     _validate_payment_account(db, payment_account_id)
     # 이미 지정돼 있던 소유자는 제거됐어도 카드의 다른 칸을 고칠 수 있게 둔다.
-    if owner_user_id != card.owner_user_id:
-        _validate_owner(db, owner_user_id)
+    user_service.validate_owner(db, owner_user_id, current=card.owner_user_id)
     card.name = name
     card.card_type = card_type
     card.payment_account_id = payment_account_id

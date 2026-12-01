@@ -40,7 +40,8 @@ def test_every_path_and_query_int_param_is_bounded():
     routes = list(_api_routes(app.routes))
     assert len(routes) > 100  # 펼치기가 깨져 빈 목록으로 통과하지 않게
     for route in routes:
-        for field in get_flat_params(route.dependant):
+        # 폼 칸(멀티파트 업로드의 fallback_category_id 등)은 body_params에 있다 — JSON 바디 모델은 스키마 가드 몫이라 int만 본다
+        for field in [*get_flat_params(route.dependant), *route.dependant.body_params]:
             if _is_int(field.field_info.annotation) and not _bounded(field):
                 unbounded.append(f"{sorted(route.methods)} {route.path} :: {field.name}")
     assert unbounded == [], "범위 없는 int 파라미터 — DbIntPath/DbIntQuery를 쓰세요:\n" + "\n".join(unbounded)
@@ -49,3 +50,9 @@ def test_every_path_and_query_int_param_is_bounded():
 def test_out_of_range_id_is_422_not_500(client):
     assert client.delete("/api/v1/transactions/99999999999").status_code == 422
     assert client.get("/api/v1/transactions", params={"category_id": 2**31}).status_code == 422
+    upload = client.post(
+        "/api/v1/transactions/import",
+        files={"file": ("t.csv", "날짜,구분,카테고리,금액\n".encode())},
+        data={"fallback_category_id": str(2**31)},
+    )
+    assert upload.status_code == 422

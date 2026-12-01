@@ -971,6 +971,41 @@ def test_delete_keeps_snapshot_and_restore_recreates_same_id(seeded_db):
     assert transaction_trash_service.restore_deleted(db, tx_id) is None
 
 
+def test_restore_refuses_snapshot_past_retention(seeded_db):
+    """정리 잡이 실패해 남은 30일 지난 스냅샷은 목록에 없다 — API로 id를 찍어도 되살리지 않는다(404)."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
+        transaction_date=date(2026, 8, 3),
+    )
+    transaction_service.delete_transaction(db, tx.id, caller_id=user.id)
+    db.get(DeletedTransaction, tx.id).deleted_at = _NOW - timedelta(days=31)
+    db.commit()
+
+    assert transaction_trash_service.restore_deleted(db, tx.id, now=_NOW) is None
+    assert db.get(Transaction, tx.id) is None
+
+    db.get(DeletedTransaction, tx.id).deleted_at = _NOW - timedelta(days=29)
+    db.commit()
+    restored, _ = transaction_trash_service.restore_deleted(db, tx.id, now=_NOW)
+    assert restored.id == tx.id
+
+
+def test_search_treats_like_wildcards_literally(seeded_db):
+    """검색어의 `%`·`_`는 글자 그대로 — "50%"가 "50"으로 시작하는 모든 메모와 맞으면 안 된다. 합계도 같은 집합."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    for memo in ("50% 할인", "500원 커피", "a_b", "axb"):
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("100"),
+            transaction_date=date(2026, 8, 3), description=memo,
+        )
+    period = (date(2026, 8, 1), date(2026, 8, 31))
+
+    assert [t.description for t in transaction_service.list_transactions(db, *period, q="50%")] == ["50% 할인"]
+    assert [t.description for t in transaction_service.list_transactions(db, *period, q="a_b")] == ["a_b"]
+    assert transaction_report_service.period_totals(db, *period, q="50%")["expense"] == Decimal("100")
+
+
 def test_snapshot_covers_every_transaction_column(seeded_db):
     """스냅샷은 손 목록이 아니라 테이블 칸 전체 — 새 칸을 더해도 되돌릴 때 기본값으로 바뀌지 않는다."""
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
