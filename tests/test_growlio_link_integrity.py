@@ -140,7 +140,7 @@ def test_no_withdrawal_for_abandoned_deposit_and_it_leaves_failed_list(seeded_db
 
 
 def test_pending_deposit_still_gets_withdrawal(seeded_db):
-    """아직 재전송 중인(포기 안 한) 입금은 곧 growlio에 갈 수 있어 지금처럼 출금을 뒤에 쌓는다."""
+    """아직 재전송 중인(포기 안 한) 입금은 곧 growlio에 갈 수 있어(응답만 잃었을 수도) 지우지 않고 출금을 뒤에 쌓는다."""
     db, user = seeded_db["db"], seeded_db["user"]
     category, product = _savings(db)
     tx = _deposit(db, user, category, product)
@@ -150,6 +150,71 @@ def test_pending_deposit_still_gets_withdrawal(seeded_db):
     transaction_service.delete_transaction(db, tx.id)
 
     assert [r.transaction_type for r in db.query(GrowlioPushQueue).order_by(GrowlioPushQueue.id)] == ["DEPOSIT", "WITHDRAWAL"]
+
+
+def _server_error():
+    return growlio_client.GrowlioRequestError("growlio API 오류 (status=500)", upstream_status=500)
+
+
+def _flush(db, user_id):
+    with patch("app.database.SessionLocal", return_value=db), patch.object(db, "close"):
+        return growlio_push_service.flush_pending("token", user_id, now=datetime(2026, 11, 2))
+
+
+def test_withdrawal_is_not_sent_before_its_pending_deposit(seeded_db):
+    """입금이 5xx로 대기 중일 때 거래를 지우면 출금이 먼저 growlio에 가면 안 된다 — 입금을 끝내 포기하면 고아 출금이
+    남는다. 재전송도 입금 → 출금 순으로만 보낸다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, product = _savings(db)
+    with patch.object(growlio_client, "push_transaction", side_effect=_server_error()):
+        tx = transaction_service.create_transaction(
+            db, user_id=user.id, category_id=category.id, type_="expense", amount=Decimal("300000"),
+            transaction_date=date(2026, 11, 1), savings_product_id=product.id, bearer_token="token",
+        )
+    with patch.object(growlio_client, "push_transaction") as push:
+        transaction_service.delete_transaction(db, tx.id, bearer_token="token", caller_id=user.id)
+    push.assert_not_called()
+
+    with patch.object(growlio_client, "push_transaction", side_effect=_server_error()) as push:
+        assert _flush(db, user.id) == 0
+    assert push.call_count == 1  # 입금만 시도, 출금은 기다린다
+
+    with patch.object(growlio_client, "push_transaction") as push:
+        assert _flush(db, user.id) == 2
+    assert [c.args[2] for c in push.call_args_list] == ["DEPOSIT", "WITHDRAWAL"]
+
+
+def test_abandoning_deposit_drops_its_waiting_withdrawal(seeded_db):
+    """기다리던 출금 앞의 입금을 포기하면 growlio엔 둘 다 간 적이 없다 — 쌍으로 지워 실패 배너에도 남기지 않는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, product = _savings(db)
+    tx = _deposit(db, user, category, product)
+    deposit = db.query(GrowlioPushQueue).one()
+    deposit.server_errors = growlio_push_service.MAX_SERVER_ERRORS - 1
+    db.commit()
+    transaction_service.delete_transaction(db, tx.id)
+    assert db.query(GrowlioPushQueue).count() == 2
+
+    with patch.object(growlio_client, "push_transaction", side_effect=_server_error()):
+        _flush(db, user.id)
+
+    assert db.query(GrowlioPushQueue).count() == 0
+    assert growlio_push_service.list_failed(db, user.id) == []
+
+
+def test_removed_owners_product_stages_no_push(seeded_db):
+    """제거된 배우자의 growlio 계좌를 아는 토큰은 다시 오지 않는다 — 큐에 쌓아도 아무도 보내지 못한다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    spouse = User(email="gone@example.com", display_name="떠난 배우자", removed_at=datetime(2026, 10, 1))
+    db.add(spouse)
+    db.commit()
+    category, product = _savings(db)
+    product.owner_user_id = spouse.id
+    db.commit()
+
+    _deposit(db, user, category, product)
+
+    assert db.query(GrowlioPushQueue).count() == 0
 
 
 def test_new_transaction_rejects_inactive_product_and_account(seeded_db):

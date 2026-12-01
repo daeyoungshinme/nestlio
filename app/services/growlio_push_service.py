@@ -11,13 +11,14 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import or_
+from sqlalchemy import inspect, or_
 from sqlalchemy.orm import Session
 
 from app.errors import NotFoundError
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
+from app.models.user import User
 from app.services import growlio_client
 from app.utils.dates import now_kst
 
@@ -71,10 +72,11 @@ def stage(
     만들 때 미연동이었던 것이라 None."""
     deposit = None
     if transaction_type == "WITHDRAWAL":
-        if _cancel_abandoned_deposit(db, transaction_id):
+        last = _last_row(db, transaction_id)
+        if _cancel_abandoned_deposit(db, last):
             return None
-        deposit = _last_deposit_row(db, transaction_id)
-        if deposit is None and _never_staged_since_outbox(db, transaction_id, transaction_created_at):
+        deposit = last if last is not None and last.transaction_type == "DEPOSIT" else None
+        if last is None and _never_staged_since_outbox(transaction_id, transaction_created_at):
             return None
     if deposit is not None:
         # 입금을 보낸 그 계좌에서 뺀다 — 그 사이 상품을 다른 growlio 계좌로 다시 연결했거나 연동을 끊었어도.
@@ -85,6 +87,9 @@ def stage(
         if product is None or not product.growlio_account_id:
             return None
         growlio_account_id, owner_user_id = product.growlio_account_id, product.owner_user_id
+    if owner_user_id is not None and _is_removed_user(db, owner_user_id):
+        # 그 growlio 계좌를 아는 토큰(제거된 배우자)이 다시 오지 않는다 — 쌓아 두면 아무도 못 보내고 배너에도 안 뜬다.
+        return None
     row = GrowlioPushQueue(
         growlio_account_id=growlio_account_id,
         owner_user_id=owner_user_id,
@@ -97,21 +102,33 @@ def stage(
     return row
 
 
-def _cancel_abandoned_deposit(db: Session, transaction_id: int | None) -> bool:
-    """그 거래의 마지막 큐 행이 포기한(보내지 못한) 입금이면 지우고 True — growlio에 없는 입금이라 되돌릴 출금도
-    필요 없고, 남기면 실패 배너에 이미 지운 거래의 입금이 계속 뜬다. 지금 다른 요청이 그 행을 다시 보내는 중이면
-    (수동 `retry` — 잠김) 건드리지 않고 False(평소처럼 출금을 만든다)."""
+def _is_removed_user(db: Session, user_id: uuid.UUID) -> bool:
+    return db.query(User.id).filter(User.id == user_id, User.removed_at.is_not(None)).first() is not None
+
+
+def _last_row(db: Session, transaction_id: int | None) -> GrowlioPushQueue | None:
+    """그 거래의 가장 최근 큐 행(입금이면 아직 되돌리지 않은 입금, 출금이면 이미 되돌린 입금)."""
     if transaction_id is None:
-        return False
-    last = (
+        return None
+    return (
         db.query(GrowlioPushQueue)
         .filter(GrowlioPushQueue.transaction_id == transaction_id)
         .order_by(GrowlioPushQueue.id.desc())
         .first()
     )
-    if last is None or last.transaction_type != "DEPOSIT" or last.sent_at is not None:
-        return False
-    if last.attempts < MAX_ATTEMPTS and last.server_errors < MAX_SERVER_ERRORS:
+
+
+def _is_abandoned(row: GrowlioPushQueue) -> bool:
+    return row.attempts >= MAX_ATTEMPTS or row.server_errors >= MAX_SERVER_ERRORS
+
+
+def _cancel_abandoned_deposit(db: Session, last: GrowlioPushQueue | None) -> bool:
+    """그 거래의 마지막 큐 행(`last`)이 포기한(보내지 못한) 입금이면 지우고 True — growlio에 없는 입금이라 되돌릴
+    출금도 필요 없고, 남기면 실패 배너에 이미 지운 거래의 입금이 계속 뜬다. 지금 다른 요청이 그 행을 다시 보내는
+    중이면(수동 `retry` — 잠김) 건드리지 않고 False(평소처럼 출금을 만든다). 아직 재전송 중인 입금은 지우지 않는다 —
+    growlio가 받았는데 응답만 잃었을 수 있다(같은 external_ref 재전송이 그걸 확정한다). 그 뒤의 출금은 입금이 나갈
+    때까지 보내지 않고(`_waits_for_deposit`), 입금을 포기하면 쌍으로 지운다(`_drop_withdrawals_of_abandoned`)."""
+    if last is None or last.transaction_type != "DEPOSIT" or last.sent_at is not None or not _is_abandoned(last):
         return False
     if _claim(db, last.id) is None:
         return False
@@ -119,23 +136,53 @@ def _cancel_abandoned_deposit(db: Session, transaction_id: int | None) -> bool:
     return True
 
 
-def _never_staged_since_outbox(db: Session, transaction_id: int | None, created_at: datetime | None) -> bool:
-    if transaction_id is None or created_at is None or created_at < OUTBOX_STARTED_AT:
+def _never_staged_since_outbox(transaction_id: int | None, created_at: datetime | None) -> bool:
+    """큐 행이 하나도 없는 거래(호출자가 확인)가 아웃박스 이후에 만든 것인지 — 그렇다면 만들 때 미연동이었다."""
+    return transaction_id is not None and created_at is not None and created_at >= OUTBOX_STARTED_AT
+
+
+def _waits_for_deposit(db: Session, row: GrowlioPushQueue) -> bool:
+    """출금 행인데 같은 거래의 앞선 입금이 아직 안 나갔으면 True — 출금이 입금보다 먼저 growlio에 가면 안 된다
+    (입금을 끝내 포기하면 growlio에 고아 출금이 남는다)."""
+    if row.transaction_type != "WITHDRAWAL" or row.transaction_id is None:
         return False
-    return db.query(GrowlioPushQueue.id).filter(GrowlioPushQueue.transaction_id == transaction_id).first() is None
+    return (
+        db.query(GrowlioPushQueue.id)
+        .filter(
+            GrowlioPushQueue.transaction_id == row.transaction_id,
+            GrowlioPushQueue.transaction_type == "DEPOSIT",
+            GrowlioPushQueue.sent_at.is_(None),
+            GrowlioPushQueue.id < row.id,
+        )
+        .first()
+        is not None
+    )
 
 
-def _last_deposit_row(db: Session, transaction_id: int | None) -> GrowlioPushQueue | None:
-    """그 거래의 가장 최근 입금 큐 행 — 그 뒤에 출금 행이 이미 있으면(이미 되돌린 입금) None."""
-    if transaction_id is None:
-        return None
-    last = (
-        db.query(GrowlioPushQueue)
-        .filter(GrowlioPushQueue.transaction_id == transaction_id)
-        .order_by(GrowlioPushQueue.id.desc())
+def _drop_withdrawals_of_abandoned(db: Session, row: GrowlioPushQueue) -> bool:
+    """방금 포기한 입금 뒤에 기다리던 출금이 있으면 둘 다 지우고 True — growlio에 간 적 없는 입금을 되돌리는 출금이라
+    둘 다 필요 없다(실패 배너에도 띄울 게 없다). 보내는 중이라 잠긴 출금이 있으면 건드리지 않는다."""
+    if row.transaction_type != "DEPOSIT" or row.transaction_id is None or not _is_abandoned(row):
+        return False
+    waiting = (
+        db.query(GrowlioPushQueue.id)
+        .filter(
+            GrowlioPushQueue.transaction_id == row.transaction_id,
+            GrowlioPushQueue.transaction_type == "WITHDRAWAL",
+            GrowlioPushQueue.sent_at.is_(None),
+            GrowlioPushQueue.id > row.id,
+        )
+        .order_by(GrowlioPushQueue.id)
         .first()
     )
-    return last if last is not None and last.transaction_type == "DEPOSIT" else None
+    if waiting is None:
+        return False
+    withdrawal = _claim(db, waiting.id)
+    if withdrawal is None:
+        return False
+    db.delete(withdrawal)
+    db.delete(row)
+    return True
 
 
 def _classify(exc: Exception) -> str:
@@ -198,6 +245,7 @@ def _send(
             else:
                 row.attempts += 1
         row.last_error = str(exc)[:200]
+        _drop_withdrawals_of_abandoned(db, row)
         _commit_or_rollback(db, row_id)
         return result
     row.sent_at = now
@@ -220,10 +268,16 @@ def send(
 def _claim(db: Session, row_id: int, query=None) -> GrowlioPushQueue | None:
     """아직 안 보낸 그 행을 행 잠금으로 가져온다 — 다른 요청·백그라운드 재전송이 잡고 있으면 None. 잠금은 `_send`의
     커밋까지라 같은 행을 두 곳에서 동시에 보내지 않는다(external_ref를 모르는 구버전 growlio는 두 번 기록한다).
-    SQLite(테스트)는 FOR UPDATE를 무시한다."""
+    잠근 뒤의 값으로 세션 객체를 덮는다(`populate_existing`) — 잠금 전에 읽어 둔 객체(`retry`의 존재 확인, 커밋 뒤
+    `send_staged`의 행)의 낡은 카운터에 +1 하지 않게. SQLite(테스트)는 FOR UPDATE를 무시한다."""
     if query is None:
         query = db.query(GrowlioPushQueue).filter(GrowlioPushQueue.sent_at.is_(None))
-    return query.filter(GrowlioPushQueue.id == row_id).with_for_update(skip_locked=True).one_or_none()
+    return (
+        query.filter(GrowlioPushQueue.id == row_id)
+        .with_for_update(skip_locked=True)
+        .populate_existing()
+        .one_or_none()
+    )
 
 
 def send_staged(
@@ -239,6 +293,9 @@ def send_staged(
         return True
     if _claim(db, row.id) is None:
         return True  # 이미 보냈거나 다른 재전송이 지금 보내는 중
+    if _waits_for_deposit(db, row):
+        db.rollback()  # 잠금 해제 — 입금이 나간 뒤 flush_pending이 순서대로 보낸다
+        return False
     ok = send(db, row, bearer_token, user_id=caller_id)
     if not ok:
         logger.warning(
@@ -317,6 +374,9 @@ def flush_pending(bearer_token: str, user_id: uuid.UUID, *, now: datetime | None
             if row is None:
                 break
             last_id = row.id
+            if _waits_for_deposit(db, row):
+                db.rollback()  # 앞선 입금이 이번에 못 나갔다 — 출금은 다음 재전송에서
+                continue
             result = _send(db, row, bearer_token, user_id=user_id, now=now)
             if result == OFFLINE:
                 break
@@ -328,6 +388,12 @@ def flush_pending(bearer_token: str, user_id: uuid.UUID, *, now: datetime | None
     finally:
         db.close()
     return sent
+
+
+def unsent_account_ids(db: Session) -> set[str]:
+    """아직 보내지 못한(대기·포기) 큐 행이 있는 growlio 계좌 — 그 계좌의 growlio 잔액에는 nestlio 입출금이 빠져 있다."""
+    rows = db.query(GrowlioPushQueue.growlio_account_id).filter(GrowlioPushQueue.sent_at.is_(None)).distinct()
+    return {account_id for (account_id,) in rows}
 
 
 def _owned_by(user_id: uuid.UUID):
@@ -381,6 +447,8 @@ def retry(db: Session, row_id: int, user_id: uuid.UUID, bearer_token: str) -> bo
     if row is None:
         return False  # 다른 요청이 지금 보내는 중 — 목록 새로고침에 맡긴다
     result = _send(db, row, bearer_token, user_id=user_id)
+    if inspect(row).was_deleted:
+        return False  # 기다리던 출금과 함께 지운 입금(`_drop_withdrawals_of_abandoned`) — 목록에서 사라진다
     if result in (OFFLINE, SERVER_ERROR):
         row.attempts = 0
         row.server_errors = 0

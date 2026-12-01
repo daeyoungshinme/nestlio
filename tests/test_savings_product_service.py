@@ -7,6 +7,7 @@ import pytest
 
 from app.models.category import Category
 from app.services import (
+    growlio_push_service,
     savings_product_growlio_service,
     savings_product_plan_service,
     savings_product_service,
@@ -258,6 +259,34 @@ def test_sync_all_from_growlio_syncs_every_linked_product_in_one_growlio_call(db
     assert failed == []
     assert p1.current_balance == Decimal("1000000.0")
     assert p2.current_balance == Decimal("2000000.0")
+
+
+def test_auto_sync_skips_products_with_unsent_growlio_pushes(db_session):
+    """growlio에 아직 못 보낸 입금이 있는 계좌의 growlio 잔액엔 그 입금이 없다 — 자동 갱신이 덮으면 nestlio에서 사라진다.
+    사용자가 누른 전체 동기화는 그대로 덮는다."""
+    pending = savings_product_service.create_product(db_session, "적금", Decimal("300000"), Decimal("0"))
+    savings_product_service.set_growlio_link(db_session, pending.id, "growlio-acc-1", True)
+    clean = savings_product_service.create_product(db_session, "펀드", Decimal("0"), Decimal("0"))
+    savings_product_service.set_growlio_link(db_session, clean.id, "growlio-acc-2", True)
+    growlio_push_service.stage(db_session, pending.id, "DEPOSIT", Decimal("300000"), date(2026, 8, 5))
+    db_session.commit()
+    accounts = [
+        {"id": "growlio-acc-1", "name": "적금", "asset_type": "DEPOSIT", "current_value_krw": 0.0},
+        {"id": "growlio-acc-2", "name": "펀드", "asset_type": "DEPOSIT", "current_value_krw": 5000.0},
+    ]
+
+    with patch(
+        "app.services.savings_product_growlio_service.growlio_client.fetch_account_balances", return_value=accounts
+    ):
+        synced_count, _ = savings_product_growlio_service.sync_all_from_growlio(
+            db_session, "token", now=datetime(2026, 8, 6), auto_sync_only=True
+        )
+        assert synced_count == 1
+        assert pending.current_balance == Decimal("300000")
+        assert clean.current_balance == Decimal("5000.0")
+
+        savings_product_growlio_service.sync_all_from_growlio(db_session, "token", now=datetime(2026, 8, 6))
+    assert pending.current_balance == Decimal("0.0")
 
 
 def test_sync_all_from_growlio_excludes_real_estate_products(db_session):
