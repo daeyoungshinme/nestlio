@@ -23,6 +23,7 @@ from app.services import (
     transaction_trend_service,
 )
 from app.utils.dates import month_bounds, months_remaining_in_year, parse_year_month, shift_month, year_month_str
+from app.utils.money import whole_won
 from app.utils.plan_status import pct_of
 
 
@@ -146,7 +147,9 @@ def split_item_into_months(
     나눗셈 나머지는 앞쪽 달부터 1원 단위로 얹어 합계가 총액과 정확히 일치하도록 한다 — KRW는
     소수점 단위가 없으므로 원 단위로 quantize한다. frontend/src/utils/monthRange.ts의
     distributeAmountEvenly()와 같은 나머지 보정 규칙이다. 화면의 할부 등록은 split_item_for_rest_of_year로
-    그 해 남은 달 수만 넘기므로 항목은 항상 한 해 안에 들어간다. 이후 각 달 금액은 이번 달/연간 화면에서 따로 조정할 수 있다."""
+    그 해 남은 달 수만 넘기므로 항목은 항상 한 해 안에 들어간다. 이후 각 달 금액은 이번 달/연간 화면에서 따로 조정할 수 있다.
+    총액도 먼저 원 단위로 반올림한다 — 1000.50원이면 회차 합(1000)과 저장 총액이 달라진다."""
+    total_amount = whole_won(total_amount)
     unit = Decimal("1")
     base = (total_amount / months).quantize(unit, rounding=ROUND_DOWN)
     remainder_units = int((total_amount - base * months) / unit)

@@ -5,6 +5,7 @@ from sqlalchemy import func, update
 from sqlalchemy.orm import Session
 
 from app.constants.sort_order import DEFAULT_SORT_ORDER
+from app.models.goal_funding_source import GoalFundingSource
 from app.models.loan import Loan
 from app.models.savings_product import SavingsProduct
 from app.services import growlio_client, user_service
@@ -72,6 +73,12 @@ def update_product(
     if product is None:
         return None
     user_service.validate_owner(db, owner_user_id, current=product.owner_user_id)
+    if product_type == "real_estate" and product.product_type != "real_estate" and _is_funding_source(db, product_id):
+        # 부동산은 자금원이 될 수 없다(goal_service._apply_funding_sources) — 유형만 바꿔 그 차단을 우회하면 시세가
+        # 목표 진행금액에 들어가고 그 목표의 다음 저장이 400으로 막힌다.
+        from app.services.goal_service import REAL_ESTATE_FUNDING_DETAIL, RealEstateFundingSourceError
+
+        raise RealEstateFundingSourceError(REAL_ESTATE_FUNDING_DETAIL)
     product.name = name
     if current_balance is not None:
         product.current_balance = current_balance
@@ -82,6 +89,12 @@ def update_product(
     db.commit()
     db.refresh(product)
     return product
+
+
+def _is_funding_source(db: Session, product_id: int) -> bool:
+    return (
+        db.query(GoalFundingSource.id).filter(GoalFundingSource.savings_product_id == product_id).first() is not None
+    )
 
 
 def deactivate_product(db: Session, product_id: int) -> bool:

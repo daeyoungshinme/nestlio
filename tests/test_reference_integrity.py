@@ -191,7 +191,7 @@ def test_card_rejects_missing_owner_but_keeps_already_removed_one(seeded_db):
     db = seeded_db["db"]
     spouse_id = _removed_spouse(seeded_db)
 
-    with pytest.raises(card_service.InvalidCardOwnerError):
+    with pytest.raises(user_service.InvalidOwnerError):
         card_service.create_card(db, "신한", "credit", None, owner_user_id=uuid.UUID(int=1))
 
     card = card_service.create_card(db, "신한", "credit", None)

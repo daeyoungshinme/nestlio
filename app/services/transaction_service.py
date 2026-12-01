@@ -2,7 +2,7 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants.payment_methods import PAYMENT_METHOD_BY_CARD_TYPE
@@ -87,9 +87,11 @@ def create_transaction(
 ) -> Transaction:
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
-    _validate_references(db, account_id, savings_product_id, owner_user_id)
+    # 카드가 있으면 계좌는 카드의 결제계좌로 덮인다 — 버려질 클라이언트 계좌(낡은 비활성 id 등)로 400을 내지 않게
+    # 카드를 먼저 적용하고 계좌 검사는 카드가 없을 때만 한다.
     if card_id is not None:
         account_id, payment_method = _apply_card(db, card_id)
+    _validate_references(db, None if card_id is not None else account_id, savings_product_id, owner_user_id)
     tx = Transaction(
         user_id=user_id,
         category_id=category_id,
@@ -142,16 +144,17 @@ def update_transaction(
     validate_category_kind(db, new_category_id, new_type)
     validate_savings_link(db, new_category_id, new_type, new_savings_product_id)
     new_account_id = fields.get("account_id", tx.account_id)
+    new_card_id = fields.get("card_id", tx.card_id)
     _validate_references(
         db,
-        new_account_id,
+        # 카드가 있으면 아래에서 계좌를 카드 기준으로 덮으므로 보낸 계좌는 검사하지 않는다(create_transaction과 같음)
+        None if new_card_id is not None else new_account_id,
         new_savings_product_id,
         fields.get("owner_user_id", tx.owner_user_id),
         new_account=new_account_id != tx.account_id,
         new_product=new_savings_product_id != tx.savings_product_id,
         current_owner=tx.owner_user_id,
     )
-    new_card_id = fields.get("card_id", tx.card_id)
     if new_card_id is not None and new_card_id != tx.card_id:
         fields["account_id"], fields["payment_method"] = _apply_card(db, new_card_id)
     elif new_card_id is not None:
@@ -317,9 +320,8 @@ def list_transactions(
     if user_id is not None:
         query = query.filter(Transaction.user_id == user_id)
     if q and q.strip():
-        like = f"%{q.strip()}%"
         query = query.join(Category, Transaction.category_id == Category.id).filter(
-            or_(Transaction.description.ilike(like), Category.name.ilike(like))
+            transaction_report_service.search_condition(q)
         )
     return query.order_by(Transaction.transaction_date.desc(), Transaction.id.desc()).all()
 

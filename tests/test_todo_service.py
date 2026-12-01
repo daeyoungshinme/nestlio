@@ -9,7 +9,7 @@ from app.models.notification_log import NotificationLog
 from app.models.notification_read import NotificationRead
 from app.models.todo import Todo
 from app.models.todo_completion import TodoCompletion
-from app.services import notification_settings_service, todo_notification_service, todo_service
+from app.services import notification_settings_service, todo_notification_service, todo_service, user_service
 from tests.factories import make_user
 
 _spouse2 = partial(make_user)
@@ -334,6 +334,24 @@ def test_each_completes_ignores_removed_spouse(seeded_db):
 
     assert outcome == "completed"
     assert done.completed_at is not None
+
+
+def test_removing_spouse_completes_todos_the_remaining_user_already_checked(seeded_db):
+    """완료 판정은 체크할 때만 한다 — 내가 먼저 체크해 둔 뒤 배우자를 제거하면 제거 시점에 완료해야 영영 열려 있지 않다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    spouse2 = _spouse2(db)
+    checked = _create(seeded_db, title="건강검진", due_date=date(2026, 7, 1), frequency="weekly", each_completes=True)
+    unchecked = _create(seeded_db, title="대청소", each_completes=True)
+    _complete_as(db, user, checked.id)
+
+    user_service.remove_user(db, spouse2, user, now=datetime(2026, 7, 3, 9, 0))
+
+    db.refresh(checked)
+    db.refresh(unchecked)
+    assert checked.completed_at == datetime(2026, 7, 3, 9, 0)
+    assert checked.completed_by == user.id
+    assert _next(db, checked.id) is not None  # 반복 할일은 다음 회차도
+    assert unchecked.completed_at is None
 
 
 def test_priority_saved_updated_and_copied_to_next(seeded_db):

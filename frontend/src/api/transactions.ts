@@ -56,9 +56,9 @@ export const importTransactionsCsv = (file: File, fallbackCategoryId?: number) =
   });
 };
 
-export const fetchTransactionsCsv = (filters: TransactionFilters) =>
+export const fetchTransactionsCsv = (period: { date_from: string; date_to: string }) =>
   api
-    .get<Blob>("/transactions/export.csv", { params: filters, responseType: "blob" })
+    .get<Blob>("/transactions/export.csv", { params: period, responseType: "blob" })
     .then((r) => r.data)
     .catch(async (err: unknown) => {
       throw await withJsonErrorBody(err);

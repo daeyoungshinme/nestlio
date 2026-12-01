@@ -1058,6 +1058,25 @@ def test_real_estate_and_its_mortgage_cannot_fund_a_goal(seeded_db, source):
         )
 
 
+def test_funding_product_cannot_be_switched_to_real_estate(seeded_db):
+    """자금원 차단을 유형만 바꿔 우회하지 못하게 — 바꾸면 시세가 진행금액에 들어가고 그 목표의 다음 저장이 400이 된다."""
+    db = seeded_db["db"]
+    product = savings_product_service.create_product(db, "적금", Decimal("1000"), Decimal("0"))
+    goal_service.create_goal(
+        db, priority=1, name="여행", target_age=None, required_amount=Decimal("5000"),
+        monthly_saving_amount=Decimal("0"), funding_sources=[{"type": "savings_product", "id": product.id}],
+    )
+
+    with pytest.raises(goal_service.RealEstateFundingSourceError):
+        savings_product_service.update_product(db, product.id, "적금", None, Decimal("0"), "real_estate")
+    db.rollback()
+    assert db.get(type(product), product.id).product_type == "savings"
+    # 다른 칸 수정·자금원이 아닌 상품의 전환은 그대로 된다
+    assert savings_product_service.update_product(db, product.id, "적금2", None, Decimal("0"), "investment").name == "적금2"
+    free = savings_product_service.create_product(db, "집", Decimal("0"), Decimal("0"))
+    assert savings_product_service.update_product(db, free.id, "집", None, Decimal("0"), "real_estate").product_type == "real_estate"
+
+
 def test_ordinary_loan_can_still_fund_a_goal(seeded_db):
     db = seeded_db["db"]
     _real_estate_with_mortgage(db)

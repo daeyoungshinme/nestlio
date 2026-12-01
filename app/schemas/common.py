@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import Path, Query
+from fastapi import Form, Path, Query
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
 from app.constants.benchmark_groups import BENCHMARK_GROUPS
@@ -96,6 +96,7 @@ DbInt = Annotated[int, Field(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
 # (tests/test_route_int_params.py가 범위 없는 int 파라미터를 잡는다).
 DbIntPath = Annotated[int, Path(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
 OptionalDbIntQuery = Annotated[int | None, Query(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
+OptionalDbIntForm = Annotated[int | None, Form(ge=_DB_INT_MIN, le=_DB_INT_MAX)]
 
 # 계획·보고서 연도 — date(year, 1, 1)이 되는 값이라 0이나 10000이면 year_bounds에서 ValueError(500)가 난다.
 # 쿼리 파라미터는 FastAPI Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)로 같은 범위를 쓴다.

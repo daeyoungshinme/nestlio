@@ -39,7 +39,9 @@ def send_due_reminders(db: Session, now: datetime, window_minutes: int = 30) -> 
     due_pairs = [
         (event, occurrence) for event in candidates for occurrence in _due_occurrences(event, now, window_minutes)
     ]
-    already_notified = _already_notified_pairs(db, {event.id for event, _ in due_pairs})
+    already_notified = _already_notified_pairs(
+        db, {event.id for event, _ in due_pairs}, since=min((occ for _, occ in due_pairs), default=now)
+    )
     reminded = failed = 0
     for event, occurrence in due_pairs:
         if (event.id, occurrence.isoformat()) in already_notified:
@@ -117,9 +119,11 @@ def _due_occurrences(event: Event, now: datetime, window_minutes: int) -> list[d
     return due
 
 
-def _already_notified_pairs(db: Session, event_ids: set[int]) -> set[tuple[int, str]]:
+def _already_notified_pairs(db: Session, event_ids: set[int], *, since: datetime) -> set[tuple[int, str]]:
     """(event_id, occurrence.isoformat()) 쌍을 한 번의 쿼리로 모아온다 — occurrence마다
-    notification_log_service.already_sent를 부르면 N+1이 된다. 키 규칙은 _remind의 log_sent와 같다."""
+    notification_log_service.already_sent를 부르면 N+1이 된다. 키 규칙은 _remind의 log_sent와 같다.
+    `since`(이번 대상 회차 중 가장 이른 것) 이후 키만 읽는다 — 반복 일정은 회차마다 기록이 쌓여, 거르지 않으면 매
+    틱 그 일정의 리마인더 기록 전체를 읽는다. ISO 문자열은 시간순으로 정렬된다."""
     if not event_ids:
         return set()
     rows = (
@@ -127,6 +131,7 @@ def _already_notified_pairs(db: Session, event_ids: set[int]) -> set[tuple[int, 
         .filter(
             NotificationLog.notif_type == NOTIF_TYPE,
             NotificationLog.related_id.in_(event_ids),
+            NotificationLog.year_month >= since.isoformat(),
         )
         .all()
     )

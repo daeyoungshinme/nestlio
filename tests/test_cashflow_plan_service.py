@@ -208,6 +208,19 @@ def test_section_summary_status_fixed_over_budget_is_critical(seeded_db):
     assert summary["fixed"]["status"] == "critical"
 
 
+def test_split_item_rounds_fractional_total_so_installments_sum_to_it(seeded_db):
+    """총액에 원 미만이 있으면(KrwAmount는 소수 둘째 자리까지 받는다) 저장 총액과 회차 합이 어긋나지 않게 먼저 반올림한다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+
+    item = cashflow_plan_service.split_item_into_months(
+        db, "irregular", None, "가전", Decimal("1000.60"), "2026-07", 3, 0, user.id
+    )
+
+    targets = [mt.target_amount for mt in item.monthly_targets]
+    assert item.installment_total_amount == sum(targets, Decimal("0")) == Decimal("1001")
+    assert targets == [Decimal("334"), Decimal("334"), Decimal("333")]
+
+
 def test_split_item_into_months_distributes_remainder_and_dates(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
 

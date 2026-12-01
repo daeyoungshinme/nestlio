@@ -275,7 +275,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export Csv */
+        /**
+         * Export Csv
+         * @description 기간(비우면 이번 달)의 거래 전체를 CSV로 — 화면(설정 › 거래 데이터)은 기간만 고른다.
+         */
         get: operations["export_csv_api_v1_transactions_export_csv_get"];
         put?: never;
         post?: never;
@@ -5611,10 +5614,6 @@ export interface operations {
             query?: {
                 date_from?: string | null;
                 date_to?: string | null;
-                category_id?: number | null;
-                type?: ("income" | "expense") | null;
-                user_id?: string | null;
-                q?: string | null;
             };
             header?: {
                 authorization?: string | null;
