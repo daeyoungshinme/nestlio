@@ -13,7 +13,7 @@ import { fetchSavingsProductAnnualPlanDetail, upsertSavingsProductAnnualPlan } f
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_MOBILE_ONLY } from "@/constants/uiSizes";
 import { invalidateKeys } from "@/utils/queryClient";
-import { formatKrw, formatPercent } from "@/utils/format";
+import { formatKrw, formatPercent, resolveOwnerLabel } from "@/utils/format";
 import {
   linkedGoalBadgeStyle,
   planStatusTextClass,
@@ -21,7 +21,7 @@ import {
   savingsProductTypeLabel,
 } from "@/utils/colors";
 import { toast } from "@/utils/toast";
-import type { SavingsProductOut, UserOut } from "@/types";
+import type { SavingsProductAnnualPlanUpsertIn, SavingsProductOut, UserOut } from "@/types";
 
 /** 저축·투자 상품 한 줄 — 계획 대비 실적, 월별 계획 편집 모달, 최근 3개월 평균 제안 반영. */
 export default function SavingsPlanProductRow({
@@ -37,9 +37,7 @@ export default function SavingsPlanProductRow({
   yearMonth: string;
   year: number;
 }) {
-  const ownerLabel = product?.owner_user_id
-    ? (users?.find((u) => u.id === product.owner_user_id)?.display_name ?? "공통")
-    : "공통";
+  const ownerLabel = resolveOwnerLabel(product?.owner_user_id ?? null, users);
 
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -62,7 +60,7 @@ export default function SavingsPlanProductRow({
   });
 
   const upsertPlanMutation = useMutation({
-    mutationFn: (values: { start_month: string; end_month: string; monthly_targets: { year_month: string; target_amount: string }[] }) =>
+    mutationFn: (values: Omit<SavingsProductAnnualPlanUpsertIn, "year">) =>
       upsertSavingsProductAnnualPlan(item.id, { year, ...values }),
     onSuccess: () => {
       invalidate();

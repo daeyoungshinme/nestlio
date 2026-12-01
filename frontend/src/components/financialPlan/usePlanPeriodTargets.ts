@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { sumAmounts } from "@/utils/amount";
 import { syncTargetsToPeriod } from "@/utils/monthRange";
+import type { AnnualPlanItemMonthlyTargetIn, SavingsProductAnnualPlanMonthlyTargetIn } from "@/types";
 
-interface MonthlyTargetIn {
-  year_month: string;
-  target_amount: string;
-}
+/** 연간계획 항목·저축상품 계획의 월별 입력 — 두 타입은 같은 모양이다(apiDrift.check.ts가 각각 백엔드와 대조). */
+type MonthlyTargetIn = AnnualPlanItemMonthlyTargetIn | SavingsProductAnnualPlanMonthlyTargetIn;
 
 /** 연간계획 폼(수입·지출 항목, 저축상품)의 적용 기간과 월별 목표금액 상태. 기간을 바꾸면 월별 행을 그 기간에 맞춰
  * 다시 맞추고(겹치는 달의 금액은 보존), "균등분배할 총액" 초안은 기존 목표금액 합으로 시작한다. */

@@ -3,7 +3,7 @@ import type { PaymentMethod } from "@/types";
 
 /** 마지막으로 새 지출에 쓴 결제(카드 또는 결제수단)와 계좌 — 다음 새 지출의 기본값. 사람마다 따로(같은 기기를
  * 부부가 번갈아 쓸 수 있다). 서버에 두지 않는 건 기기·사람별 입력 습관일 뿐이라서다. */
-export interface LastPayment {
+interface LastPayment {
   card_id: string;
   payment_method: PaymentMethod | "";
   account_id: string;

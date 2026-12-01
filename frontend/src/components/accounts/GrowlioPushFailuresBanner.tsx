@@ -27,7 +27,7 @@ export default function GrowlioPushFailuresBanner() {
     mutationFn: retryGrowlioPush,
     onSuccess: ({ sent }) => {
       toast(sent ? "growlio에 반영했어요." : "아직 반영하지 못했어요. 사유를 확인해 주세요.", sent ? "success" : "error");
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.netWorthAll });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.netWorthAll });
     },
   });
 

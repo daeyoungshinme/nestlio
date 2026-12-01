@@ -1,6 +1,6 @@
 import type { CoachingThresholdsOut } from "@/types";
 
-export interface CoachingThresholdPreset {
+interface CoachingThresholdPreset {
   key: string;
   label: string;
   values: CoachingThresholdsOut;
