@@ -24,7 +24,7 @@
 ## 시간 결정론
 
 - 테스트에서 `datetime.now()`/`date.today()`를 쓰지 않는다. `today=`가 선택 인자인 서비스(`coaching_engine.compute_insights`, 목표 마일스톤, `send_email_best_effort` 등)도 생략하지 않고 넘긴다 — 생략하면 내부 폴백이 실제 시계를 읽어 진행 중인 달에만 결과가 바뀐다. 서비스의 `today=`/`now=` 파라미터에 고정 날짜를 넘긴다([app/services/CLAUDE.md](../app/services/CLAUDE.md)). freezegun 등은 쓰지 않는다.
-- 날짜 인자가 없는 엔드포인트(라우터가 `today_kst()`를 읽음 — 대시보드·보고서·목표 상세 등)는 `frozen_today` 픽스처(`conftest.py`, 2026-07-15 정오로 고정)를 받고 기대값도 그 날짜로 만든다. 테스트에서 `today_kst()`/`now_kst()`를 직접 부르면 월말·자정에 결과가 바뀐다. 예외는 시계 함수 자체를 검증하는 `test_dates.py`와 모델 `default=now_kst`가 KST로 찍히는지 보는 테스트뿐이다(컬럼 default는 함수 객체를 잡고 있어 픽스처로 고정되지 않는다).
+- 날짜 인자가 없는 엔드포인트(라우터가 `today_kst()`를 읽음 — 대시보드·보고서·목표 상세 등)는 `frozen_today` 픽스처(`conftest.py`, 2026-07-15 정오로 고정)를 받고 기대값도 그 날짜로 만든다. 테스트에서 `today_kst()`/`now_kst()`를 직접 부르면 월말·자정에 결과가 바뀐다. 예외는 시계 함수 자체를 검증하는 `test_dates.py`, 모델 `default=now_kst`가 KST로 찍히는지 보는 테스트(컬럼 default는 함수 객체를 잡고 있어 픽스처로 고정되지 않는다), google `Credentials.expired`가 실제 UTC 시계와 비교하는 `test_google_auth.py`(지금 기준 ±몇 시간이라 실행 시각과 무관)뿐이다.
 
 ## Mocking
 

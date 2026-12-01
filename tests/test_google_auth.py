@@ -8,6 +8,8 @@ from google.oauth2.credentials import Credentials
 from app.models.google_oauth_token import GoogleOAuthToken
 from app.services import google_auth
 
+# 실제 시계 예외(tests/CLAUDE.md "시간 결정론"): google `Credentials.expired`가 토큰 만료 시각을 실제 UTC 시계와 비교하므로
+# 고정 날짜를 넣을 수 없다. 지금 기준 몇 시간 전·후라 실행 시각에 따라 결과가 바뀌지 않는다.
 _PAST = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=2)
 _FUTURE = datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=1)
 
