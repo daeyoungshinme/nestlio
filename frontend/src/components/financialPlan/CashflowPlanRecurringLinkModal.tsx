@@ -23,6 +23,15 @@ export default function CashflowPlanRecurringLinkModal({ item, categories, onClo
   const linkRecurringMutation = useMutation({
     mutationFn: (vars: { itemId: number; payload: CashflowPlanLinkRecurringIn }) =>
       linkCashflowPlanRecurring(vars.itemId, vars.payload),
+    // useMutation 옵션에 둬야 전역 실패 토스트(createMutationCache — mutation.options.onError만 본다)가 겹치지 않는다.
+    // .mutate()의 두 번째 인자에 두면 일반 토스트와 이 토스트가 함께 뜬다.
+    onError: (err) => {
+      onClose();
+      toast(
+        `반복내역은 등록됐지만 계획 항목 연결에 실패했습니다: ${extractErrorMessage(err)} (반복 내역 관리에서 확인해 주세요)`,
+        "error",
+      );
+    },
   });
 
   const handleSubmit = (values: RecurringFormValues) => {
@@ -35,13 +44,6 @@ export default function CashflowPlanRecurringLinkModal({ item, categories, onClo
               onLinked();
               onClose();
               toast("반복내역을 등록하고 계획 항목에 연결했습니다.", "success");
-            },
-            onError: (err) => {
-              onClose();
-              toast(
-                `반복내역은 등록됐지만 계획 항목 연결에 실패했습니다: ${extractErrorMessage(err)} (반복 내역 관리에서 확인해 주세요)`,
-                "error",
-              );
             },
           },
         );

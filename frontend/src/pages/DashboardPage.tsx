@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import CoachingInsights from "@/components/home/CoachingInsights";
 import JobsStaleBanner from "@/components/home/JobsStaleBanner";
@@ -23,7 +23,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useAccounts, useCategories, useDashboardBootstrap, useMe } from "@/hooks/useReferenceData";
 import { useCashflowPlan, useSavingsProductsPlan } from "@/hooks/usePlanQueries";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import { currentDateIso, toDateIso, yearMonthOfDate } from "@/utils/date";
+import { toDateIso, yearMonthOfDate } from "@/utils/date";
 import { estimateGoalAcceleration } from "@/utils/goalAcceleration";
 import { extractErrorMessage } from "@/utils/error";
 import { toast } from "@/utils/toast";
@@ -47,8 +47,22 @@ const RETROSPECTIVE_DAYS = 7;
 export default function DashboardPage() {
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickAddPrefill, setQuickAddPrefill] = useState<Record<string, string> | null>(null);
-  // 렌더 중 new Date()는 비순수 호출이라(oxlint) 마운트 시점 날짜를 한 번만 잡는다.
-  const [mountedAt] = useState(() => new Date());
+  // 렌더 중 new Date()는 비순수 호출이라(oxlint) 기준 시각을 상태로 잡는다. 홈 화면 앱은 다음 날 아침에 다시 열어도
+  // 언마운트되지 않으므로, 화면이 다시 보일 때 날짜가 바뀌었으면 기준 시각을 새로 잡는다(오늘 일정·할일·월초 회고·이번 달).
+  const [mountedAt, setMountedAt] = useState(() => new Date());
+  useEffect(() => {
+    const refreshIfNewDay = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = new Date();
+      setMountedAt((prev) => (toDateIso(prev) === toDateIso(now) ? prev : now));
+    };
+    document.addEventListener("visibilitychange", refreshIfNewDay);
+    window.addEventListener("focus", refreshIfNewDay);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshIfNewDay);
+      window.removeEventListener("focus", refreshIfNewDay);
+    };
+  }, []);
   // 같은 기준 시각에서 뽑는다 — 렌더마다 currentYearMonth()를 다시 부르면 자정·월말을 넘긴 채 열어 둔 화면에서
   // 쿼리 키(달)와 mountedAt 기반 계산이 서로 다른 달을 가리킨다.
   const yearMonth = yearMonthOfDate(mountedAt);
@@ -89,7 +103,7 @@ export default function DashboardPage() {
   // 저장 시 growlio 입금에도 반영된다.
   const recordInvestment = (product: SavingsProductOut, amount: string) => {
     setQuickAddPrefill({
-      transaction_date: currentDateIso(),
+      transaction_date: today,
       type: "expense",
       amount,
       savings_product_id: String(product.id),

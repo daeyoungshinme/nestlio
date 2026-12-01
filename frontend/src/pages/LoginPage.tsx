@@ -13,6 +13,7 @@ import { fetchDashboard } from "@/api/dashboard";
 import { fetchAccounts } from "@/api/accounts";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { errorMessageTextClass } from "@/utils/colors";
+import { clearClientCaches } from "@/utils/session";
 
 export default function LoginPage() {
   const fieldId = useId();
@@ -30,6 +31,9 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
+      // 로그인 화면에 남은 캐시는 지난 세션 것이다 — 앱을 닫아 둔 사이 세션이 끝나면(checkAuth 로그아웃) 정리 없이
+      // 여기로 오므로, 다른 계정으로 로그인해도 영속 캐시(최대 24시간)가 첫 화면에 그려진다. 같은 사람이면 다시 받을 뿐이다.
+      clearClientCaches(queryClient);
       // 로그인 직후 대시보드 데이터를 백그라운드에서 미리 가져온다.
       const yearMonth = currentYearMonth();
       void queryClient.prefetchQuery({

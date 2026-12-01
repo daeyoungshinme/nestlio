@@ -7,6 +7,7 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import StatusBadge from "@/components/common/StatusBadge";
 import SavingsProductAnnualPlanForm from "@/components/financialPlan/SavingsProductAnnualPlanForm";
 import SuggestionHint from "@/components/financialPlan/SuggestionHint";
+import { applySuggestionToPlan } from "@/components/financialPlan/applySuggestionToPlan";
 import type { NormalizedItem } from "@/components/financialPlan/savingsPlanItems";
 import { fetchSavingsProductAnnualPlanDetail, upsertSavingsProductAnnualPlan } from "@/api/savingsProducts";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -73,15 +74,10 @@ export default function SavingsPlanProductRow({
   const applySuggestionMutation = useMutation({
     mutationFn: async () => {
       const plan = await fetchSavingsProductAnnualPlanDetail(item.id, year);
-      const monthlyTargets = plan.monthly_targets.map((t) =>
-        t.year_month === yearMonth ? { ...t, target_amount: item.suggestedMonthlySavingAmount! } : t,
+      return upsertSavingsProductAnnualPlan(
+        item.id,
+        applySuggestionToPlan(plan, yearMonth, item.suggestedMonthlySavingAmount!),
       );
-      return upsertSavingsProductAnnualPlan(item.id, {
-        year,
-        start_month: plan.start_month,
-        end_month: plan.end_month,
-        monthly_targets: monthlyTargets,
-      });
     },
     onSuccess: () => {
       invalidate();
