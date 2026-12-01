@@ -20,7 +20,7 @@ const TOAST_BOTTOM_STYLE = {
   "--toast-bottom-mobile": `calc(${BOTTOM_NAV_HEIGHT_PX}px + 0.75rem + env(safe-area-inset-bottom))`,
 } as CSSProperties;
 
-export const TOAST_MS = 3500;
+const TOAST_MS = 3500;
 export const ACTION_TOAST_MS = 6000;
 
 /** 토스트 하나 — 마우스를 올리거나 버튼에 포커스가 있는 동안은 닫히지 않는다("되돌리기"·"취소"가 유일한 되돌릴

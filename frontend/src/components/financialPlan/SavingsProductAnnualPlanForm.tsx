@@ -4,7 +4,7 @@ import PlanPeriodFields from "@/components/financialPlan/PlanPeriodFields";
 import { usePlanPeriodTargets } from "@/components/financialPlan/usePlanPeriodTargets";
 import type { SavingsProductAnnualPlanMonthlyTargetIn } from "@/types";
 
-export interface SavingsProductAnnualPlanFormValues {
+interface SavingsProductAnnualPlanFormValues {
   start_month: string;
   end_month: string;
   monthly_targets: SavingsProductAnnualPlanMonthlyTargetIn[];

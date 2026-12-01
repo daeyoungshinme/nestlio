@@ -145,6 +145,8 @@ export const USER_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.monthlyRetrospective,
   // 통합 목표 구성 이름("{표시 이름}의 growlio 투자목표")
   QUERY_KEYS.financialGoals,
+  // 설정 › 각자 용돈 목록 — 사람별 행·이름이라 제거된 배우자 줄이 남지 않게
+  QUERY_KEYS.allowances,
 ];
 
 /** 거래 추가/수정/삭제/가져오기가 바꾸는 캐시 묶음 — 거래 목록, 대시보드, 카테고리 분해, 저축·투자 상품,

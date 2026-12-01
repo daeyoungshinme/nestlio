@@ -4,7 +4,7 @@ import type { CategoryOut, TransactionOut } from "@/types";
 
 /** 사람 필터는 기록한 사람이 아니라 실제로 쓴 사람(owner_user_id) 기준 — 목록 행·부부별 집계와 같은 축이다.
  * 배우자 몫을 내가 대신 입력해도 배우자 쪽에 잡히고, "shared"는 쓴 사람이 지정되지 않은 공통 거래다. */
-export function matchesOwner(tx: TransactionOut, userFilter: UserFilter): boolean {
+function matchesOwner(tx: TransactionOut, userFilter: UserFilter): boolean {
   if (userFilter === "all") return true;
   if (userFilter === SHARED_OWNER_FILTER) return tx.owner_user_id === null;
   return tx.owner_user_id === userFilter;

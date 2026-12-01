@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import AnnualPlanItemForm from "@/components/financialPlan/AnnualPlanItemForm";
 import AnnualPlanSectionPanel from "@/components/financialPlan/AnnualPlanSectionPanel";
@@ -14,7 +13,7 @@ import ErrorState from "@/components/common/ErrorState";
 import Modal from "@/components/common/Modal";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import { PLAN_ANALYSIS_SECTION, ROUTES } from "@/constants/routes";
-import { TOUCH_TARGET_MIN } from "@/constants/uiSizes";
+import RangeStepper from "@/components/common/RangeStepper";
 import { deleteAnnualPlanItem, upsertAnnualPlanItem } from "@/api/annualPlan";
 import { useAnnualPlan, useSavingsProductsAnnualPlan } from "@/hooks/usePlanQueries";
 import { useCategories, useUsers } from "@/hooks/useReferenceData";
@@ -91,25 +90,14 @@ export default function AnnualPlanPanel() {
 
   // 연도 이동은 로딩·실패 중에도 남긴다 — 없는 해로 넘어가 실패하면 되돌아갈 방법이 없었다.
   const yearNav = (
-    <div className="flex items-center justify-center gap-4">
-      <button
-        type="button"
-        onClick={() => setYear((y) => y - 1)}
-        className={`${TOUCH_TARGET_MIN} flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800`}
-        aria-label="이전 해"
-      >
-        <ChevronLeft size={18} />
-      </button>
-      <span className="text-base font-bold text-gray-900 dark:text-gray-50">{year}년 연간계획</span>
-      <button
-        type="button"
-        onClick={() => setYear((y) => y + 1)}
-        className={`${TOUCH_TARGET_MIN} flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800`}
-        aria-label="다음 해"
-      >
-        <ChevronRight size={18} />
-      </button>
-    </div>
+    <RangeStepper
+      size="lg"
+      label={`${year}년 연간계획`}
+      onPrev={() => setYear((y) => y - 1)}
+      onNext={() => setYear((y) => y + 1)}
+      prevAriaLabel="이전 해"
+      nextAriaLabel="다음 해"
+    />
   );
 
   // 데이터가 있으면 백그라운드 재요청 실패여도 그대로 그린다(QueryBoundary와 같은 규칙 — 열린 항목 모달 유지).

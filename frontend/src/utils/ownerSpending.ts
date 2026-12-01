@@ -2,7 +2,7 @@ import { sumAmounts } from "@/utils/amount";
 import { SHARED_OWNER_FILTER } from "@/types/ledgerFilters";
 import type { TransactionOut, UserOut } from "@/types";
 
-export interface OwnerSpending {
+interface OwnerSpending {
   /** 가계부 사람 필터 값 — 사용자 id 또는 "shared"(공통). */
   value: string;
   label: string;

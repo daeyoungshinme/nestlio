@@ -89,8 +89,8 @@ export function formatMonthOnly(yearMonth: string): string {
   return `${Number(yearMonth.slice(5, 7))}월`;
 }
 
-/** owner_user_id가 없거나 users 목록에서 매칭되지 않으면 "공통"(부부 공동) — AnnualPlanItemRow/
- * CashflowPlanItemRow가 공유한다. */
+/** owner_user_id가 없거나 users 목록에서 매칭되지 않으면 "공통"(부부 공동) — 계획 항목 행·거래 행·저축 상품 행이
+ * 공유한다. */
 export function resolveOwnerLabel(ownerUserId: string | null, users: UserOut[] | undefined): string {
   if (!ownerUserId) return "공통";
   return users?.find((u) => u.id === ownerUserId)?.display_name ?? "공통";

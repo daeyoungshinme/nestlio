@@ -51,7 +51,7 @@ export const api = axios.create({
 // 타임아웃으로 실패해도 서버는 깨어난 뒤 그 요청을 처리할 수 있어, 사용자가 다시 저장하면 거래가 두 번 들어간다.
 // 기다림이 길어지면 배너("서버를 깨우는 중")를 띄운다. 여러 쓰기가 겹쳐도 확인은 한 번만 한다.
 export const WRITE_WAKE_POLL_MS = 2_000;
-export const WRITE_WAKE_MAX_MS = 90_000;
+const WRITE_WAKE_MAX_MS = 90_000;
 const HEALTH_URL = "/healthz"; // baseURL(/api/v1) 밖 — 정적 프론트 rewrite·Vite 프록시가 백엔드로 넘긴다
 const WRITE_METHODS = new Set(["post", "put", "patch", "delete"]);
 let wakeWait: Promise<void> | null = null;
