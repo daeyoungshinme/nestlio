@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { create } from "zustand";
 import { supabase } from "@/lib/supabase";
 import { fetchMe } from "@/api/users";
@@ -55,6 +56,23 @@ function getOptimisticAuthState(): OptimisticAuth {
   } catch {
     return fallback;
   }
+}
+
+/** 그 사용자의 `/users/me` 캐시(만료 여부와 무관) — 다른 사람 것이거나 깨졌으면 null. */
+function readAuthMeCache(userId: string): AuthMeCache | null {
+  try {
+    const raw = localStorage.getItem(AUTH_ME_CACHE_KEY);
+    if (!raw) return null;
+    const cached: AuthMeCache = JSON.parse(raw);
+    return cached.userId === userId ? cached : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAuthRejection(err: unknown): boolean {
+  const status = isAxiosError(err) ? err.response?.status : undefined;
+  return status === 401 || status === 403;
 }
 
 export const useAuthStore = create<AuthState>((set) => {
@@ -116,17 +134,10 @@ export const useAuthStore = create<AuthState>((set) => {
         return;
       }
 
-      try {
-        const raw = localStorage.getItem(AUTH_ME_CACHE_KEY);
-        if (raw) {
-          const cached: AuthMeCache = JSON.parse(raw);
-          if (cached.userId === session.user.id && Date.now() - cached.cachedAt < AUTH_ME_TTL) {
-            setLoggedIn(session.user.id, session.user.email ?? null, cached.displayName);
-            return;
-          }
-        }
-      } catch {
-        // 파싱 실패 시 무시하고 네트워크 요청으로 fallback
+      const cached = readAuthMeCache(session.user.id);
+      if (cached && Date.now() - cached.cachedAt < AUTH_ME_TTL) {
+        setLoggedIn(session.user.id, session.user.email ?? null, cached.displayName);
+        return;
       }
 
       try {
@@ -140,8 +151,15 @@ export const useAuthStore = create<AuthState>((set) => {
             cachedAt: Date.now(),
           } satisfies AuthMeCache),
         );
-      } catch {
-        setLoggedOut();
+      } catch (err) {
+        // 서버가 이 계정을 거부(401·403 — 세션 만료 후 재시도 실패·가구에서 제외)했을 때만 로그아웃한다. 잠든 백엔드의
+        // 타임아웃·5xx·오프라인은 Supabase 세션이 유효하니 로그인 상태를 유지한다 — 30분 지난 캐시만으로 로그인 화면에
+        // 튕기지 않게. 표시 이름은 오래된 캐시라도 같은 사람 것이면 쓰고, 없으면 이메일.
+        if (isAuthRejection(err)) {
+          setLoggedOut();
+          return;
+        }
+        setLoggedIn(session.user.id, session.user.email ?? null, cached?.displayName ?? session.user.email ?? "");
       }
     },
   };

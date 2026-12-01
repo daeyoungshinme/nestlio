@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchCategorySuggestion } from "@/api/transactions";
+import { fetchCategorySuggestion, fetchRecentTransactions } from "@/api/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
-import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, UserOut } from "@/types";
+import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
 vi.mock("@/api/transactions", () => ({
   fetchRecentTransactions: vi.fn().mockResolvedValue([]),
@@ -232,6 +232,31 @@ describe("TransactionForm last payment — 저장 실패·쓴 사람·비활성 
     fireEvent.click(screen.getByRole("button", { name: "나" }));
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ owner_user_id: "me", payment_method: "transfer" }));
+  });
+
+  it("quick-add chip drops an account that was deactivated since", async () => {
+    // 칩이 뜨면 빠른 입력 탭(Tabs)이 그려지는데 jsdom엔 ResizeObserver가 없다
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.mocked(fetchRecentTransactions).mockResolvedValueOnce([
+      {
+        id: 1, type: "expense", amount: "4500", description: "커피", payment_method: "cash", card_id: null,
+        savings_product_id: null, account: { id: 999, name: "닫은 통장" },
+        category: { id: 1, name: "식비", type: "variable" },
+      },
+    ] as unknown as TransactionOut[]);
+    const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "me" });
+
+    fireEvent.click(await screen.findByRole("button", { name: /식비 · 4,500원 · 커피/ }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amount: "4500", account_id: null }));
+    vi.unstubAllGlobals();
   });
 
   it("drops a remembered account that is no longer active", () => {

@@ -1,3 +1,5 @@
+import { AxiosError } from "axios";
+import type { AxiosResponse } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = {
@@ -17,6 +19,13 @@ async function loadStore() {
   vi.resetModules();
   const mod = await import("@/stores/authStore");
   return { useAuthStore: mod.useAuthStore, CACHE_KEY: mod.AUTH_ME_CACHE_KEY };
+}
+
+function httpError(status: number) {
+  return new AxiosError(`status ${status}`, "ERR_BAD_RESPONSE", undefined, undefined, {
+    status,
+    data: {},
+  } as AxiosResponse);
 }
 
 function cacheMe(cacheKey: string, userId: string, cachedAt = Date.now()) {
@@ -126,15 +135,15 @@ describe("authStore.checkAuth", () => {
     expect(JSON.parse(localStorage.getItem(CACHE_KEY)!).userId).toBe(USER.id);
   });
 
-  it.each([
-    ["getSession이 던지면", () => auth.getSession.mockRejectedValue(new Error("x"))],
-    [
-      "/me가 실패하면",
+  it.each<[string, () => void]>([
+    ["getSession이 던지면", () => void auth.getSession.mockRejectedValue(new Error("x"))],
+    ...[401, 403].map((status): [string, () => void] => [
+      `/me가 ${status}면`,
       () => {
         auth.getSession.mockResolvedValue({ data: { session: { user: USER } } });
-        fetchMe.mockRejectedValue(new Error("403"));
+        fetchMe.mockRejectedValue(httpError(status));
       },
-    ],
+    ]),
   ])("%s 로그아웃 상태로 확정한다", async (_label, arrange) => {
     const { useAuthStore } = await loadStore();
     arrange();
@@ -142,6 +151,25 @@ describe("authStore.checkAuth", () => {
     await useAuthStore.getState().checkAuth();
 
     expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, isAuthChecking: false });
+  });
+
+  it.each([
+    ["타임아웃(응답 없음)", () => new AxiosError("timeout", "ECONNABORTED")],
+    ["503", () => httpError(503)],
+  ])("/me가 %s면 세션이 유효하니 로그인 상태를 유지한다(오래된 캐시 이름 사용)", async (_label, makeError) => {
+    const { useAuthStore, CACHE_KEY } = await loadStore();
+    cacheMe(CACHE_KEY, USER.id, Date.now() - 2 * 60 * 60 * 1000);
+    auth.getSession.mockResolvedValue({ data: { session: { user: USER } } });
+    fetchMe.mockRejectedValue(makeError());
+
+    await useAuthStore.getState().checkAuth();
+
+    expect(useAuthStore.getState()).toMatchObject({
+      isAuthenticated: true,
+      isAuthChecking: false,
+      userId: USER.id,
+      displayName: "캐시 이름",
+    });
   });
 });
 

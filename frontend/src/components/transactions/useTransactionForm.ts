@@ -151,6 +151,11 @@ export function useTransactionForm({
     }));
   };
 
+  /** 계좌 목록에 없는(그 사이 비활성화·삭제된) 계좌 id — 새 거래엔 활성 계좌만 지정할 수 있다(400). 목록을 아직 못
+   * 받았으면 판단하지 않는다(서버가 마지막으로 검증한다). */
+  const isStaleAccount = (accountId: string) =>
+    Boolean(accountId) && accounts !== undefined && !accounts.some((a) => String(a.account.id) === accountId);
+
   const handleSubmit = () => {
     if (uiType !== "savings" && !values.category_id) {
       setShowCategoryError(true);
@@ -160,8 +165,7 @@ export function useTransactionForm({
     // 카드 목록을 아직 못 받았으면 판단하지 않는다(서버가 마지막으로 검증한다).
     const staleCard = Boolean(values.card_id) && cardRows !== undefined && !cardOptions.some((c) => String(c.id) === values.card_id);
     // 계좌도 같다 — 새 거래엔 활성 계좌만(400). 기억한 계좌는 접힌 '상세 입력' 안이라 오류가 나도 원인이 안 보인다.
-    const staleAccount =
-      isNew && Boolean(values.account_id) && accounts !== undefined && !accounts.some((a) => String(a.account.id) === values.account_id);
+    const staleAccount = isNew && isStaleAccount(values.account_id);
     const submitted = { ...values, card_id: staleCard ? "" : values.card_id, account_id: staleAccount ? "" : values.account_id };
     const saved = onSubmit(buildPayload(submitted, uiType === "savings"));
     // 실패는 전역 뮤테이션 토스트가 알린다 — 여기서 받지 않으면 mutateAsync의 거부가 "Uncaught (in promise)"로 샌다.
@@ -184,6 +188,7 @@ export function useTransactionForm({
 
   /** "자주 쓰는 항목" 칩 탭 = 현재 선택된 날짜로 즉시 등록 (탭 1회 = 등록 완료). */
   const quickAdd = (tx: TransactionOut) => {
+    const accountId = tx.account ? String(tx.account.id) : "";
     const saved = onSubmit(
       buildPayload(
         {
@@ -193,7 +198,8 @@ export function useTransactionForm({
           category_id: String(tx.category.id),
           description: tx.description ?? "",
           payment_method: tx.payment_method ?? "",
-          account_id: tx.account ? String(tx.account.id) : "",
+          // 그 사이 비활성화된 계좌도 빼고 넣는다 — 안 그러면 칩을 누를 때마다 400
+          account_id: isStaleAccount(accountId) ? "" : accountId,
           savings_product_id: tx.savings_product_id ? String(tx.savings_product_id) : "",
           // 그 사이 비활성화된 카드면 빼고 넣는다(새 거래엔 활성 카드만 지정할 수 있다)
           card_id: tx.card_id && activeCards.some((c) => c.id === tx.card_id) ? String(tx.card_id) : "",
