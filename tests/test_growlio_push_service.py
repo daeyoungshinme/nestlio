@@ -7,6 +7,7 @@ from functools import partial
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import update
 
 from app.errors import NotFoundError
 from app.models.growlio_push_queue import GrowlioPushQueue
@@ -249,6 +250,21 @@ def _abandoned(db, product):
     row.last_error = "old"
     db.commit()
     return row
+
+
+def test_claim_refreshes_row_read_before_the_lock(seeded_db):
+    """잠그기 전에 세션에 올라온 객체(retry의 존재 확인 등)를 잠근 뒤 값으로 덮는다 — 낡은 카운터에 +1 하지 않게."""
+    db = seeded_db["db"]
+    _push(db, _product(db), token=None)
+    row = db.query(GrowlioPushQueue).one()
+    db.execute(
+        update(GrowlioPushQueue).where(GrowlioPushQueue.id == row.id).values(server_errors=7),
+        execution_options={"synchronize_session": False},
+    )
+    assert row.server_errors == 0  # 세션 객체는 아직 낡은 값
+
+    assert growlio_push_service._claim(db, row.id) is row
+    assert row.server_errors == 7
 
 
 def test_retry_sends_abandoned_row(seeded_db):

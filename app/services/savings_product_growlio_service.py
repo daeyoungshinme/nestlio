@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.constants.sort_order import DEFAULT_SORT_ORDER
 from app.models.savings_product import SavingsProduct
-from app.services import growlio_client, savings_product_service
+from app.services import growlio_client, growlio_push_service, savings_product_service
 from app.services.growlio_client import GrowlioSyncError
 
 
@@ -71,12 +71,16 @@ def sync_all_from_growlio(
     `auto_sync_only`/`owner_user_id`는 백그라운드 기회주의적 갱신
     (net_worth_service.refresh_stale_growlio_links) 전용 필터다 — 사용자가 자동 동기화를 끄고 직접
     입력한 잔액을 덮어쓰지 않고, 호출자 JWT로는 어차피 매칭될 수 없는 배우자 소유 항목을 건너뛴다.
+    자동 갱신은 growlio에 아직 못 보낸 입출금 큐 행이 있는 계좌도 건너뛴다 — growlio 잔액을 그대로 덮으면 그 입금이
+    nestlio 잔액에서 사라진다(사용자가 누른 전체 동기화는 의도한 것이라 그대로 덮는다).
     """
+    unsent = growlio_push_service.unsent_account_ids(db) if auto_sync_only else set()
     linked_products = [
         p
         for p in savings_product_service.list_products(db)
         if p.growlio_account_id
         and p.product_type != "real_estate"
+        and p.growlio_account_id not in unsent
         and growlio_client.is_background_sync_target(p, auto_sync_only=auto_sync_only, owner_user_id=owner_user_id)
     ]
     if not linked_products:
