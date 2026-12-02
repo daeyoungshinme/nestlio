@@ -1,15 +1,13 @@
 import { useNavigate } from "react-router-dom";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { PieChart as PieChartIcon, Scale, TrendingUp } from "lucide-react";
+import { PieChart as PieChartIcon, Scale } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
   Legend,
-  Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -23,44 +21,29 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import EmptyState from "@/components/common/EmptyState";
 import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
+import CategoryTrendCard from "@/components/plan/CategoryTrendCard";
 import { groupTopCategories } from "@/components/plan/pieGrouping";
-import { fetchCategoryTrend, fetchYearlyReport } from "@/api/reports";
+import { fetchYearlyReport } from "@/api/reports";
 import { useOwnerTabs } from "@/hooks/useOwnerTabs";
 import { useUsers } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ROUTES } from "@/constants/routes";
 import { STALE_TIME } from "@/constants/queryConfig";
-import { formatKrw, formatKrwAxis, formatKrwCompact, formatPercent, formatYearMonth, formatMonthOnly } from "@/utils/format";
+import { formatKrw, formatKrwAxis, formatKrwCompact, formatPercent, formatMonthOnly } from "@/utils/format";
 import { chartTooltipStyle, incomeExpenseChartColor, planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import { useThemeStore } from "@/stores/themeStore";
 import type { CategoryBenchmarkRowOut } from "@/types";
-import { trendChartRows, trendSeriesKey } from "@/components/plan/trendSeries";
-
 const PIE_TOP_COUNT = 5;
 
-const CATEGORY_TREND_MONTHS = 6;
-
 const MONTH_TICK_FORMATTER = (value: string) => value.replace("월", "");
-const TREND_TICK_FORMATTER = (value: string) => value.replace(/^\d+년\s*/, "");
 
 /** 계획 › 연간 하단의 "실적 분석"(구 연간리포트 페이지 `/reports/yearly`를 흡수). 섹션별 계획 대비 실적은
  * 바로 위 연간계획 아코디언이 이미 보여주므로 총계 카드는 빼고, 계획 화면에 없는 분석만
- * 남겼다: 월별 수입/지출 추이, 부부별 카테고리 지출, 가구 평균(가이드라인) 대비, 최근 카테고리 추이. */
+ * 남겼다: 월별 수입/지출 추이, 부부별 카테고리 지출, 가구 평균(가이드라인) 대비. 해와 무관한 최근 카테고리 추이는
+ * `CategoryTrendCard`가 따로 불러온다 — 연간 보고서가 실패하거나 해를 바꾸는 동안에도 그대로 보인다. */
 export default function YearlyReportSection({ year }: { year: number }) {
   const navigate = useNavigate();
-  const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
   const isDark = useThemeStore((s) => s.isDark);
-  const toggleSeries = (key: string) => {
-    setHiddenSeries((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  };
   const { data: users } = useUsers();
   // 배우자별/공통 지출을 비교하는 탭 — 카테고리별 지출·가구 평균 대비 비교 두 카드에만 적용된다
   // (월별 수입/지출, 소득 등 총계는 항상 가구 전체 기준으로 유지).
@@ -73,15 +56,6 @@ export default function YearlyReportSection({ year }: { year: number }) {
     // 해·담당 탭을 바꾸면 이전 결과를 흐리게 두고 받는다 — 경계가 스켈레톤으로 바뀌면 누른 탭까지 사라졌다.
     placeholderData: keepPreviousData,
   });
-  const trendQuery = useQuery({
-    queryKey: QUERY_KEYS.categoryTrend(CATEGORY_TREND_MONTHS),
-    queryFn: () => fetchCategoryTrend(CATEGORY_TREND_MONTHS),
-    staleTime: STALE_TIME.MEDIUM,
-  });
-  const trend = trendQuery.data;
-
-  const trendData = useMemo(() => (trend ? trendChartRows(trend, formatYearMonth) : undefined), [trend]);
-
   const yearlyData = yearlyReportQuery.data;
   const monthlyData = useMemo(
     () =>
@@ -97,11 +71,12 @@ export default function YearlyReportSection({ year }: { year: number }) {
   const pieTotal = pieData.reduce((sum, row) => sum + row.value, 0);
 
   return (
-    <QueryBoundary
-      query={yearlyReportQuery}
-      errorMessage="실적 분석을 불러오지 못했습니다."
-      loadingFallback={<SkeletonCard rows={4} />}
-    >
+    <div className="space-y-6">
+      <QueryBoundary
+        query={yearlyReportQuery}
+        errorMessage="실적 분석을 불러오지 못했습니다."
+        loadingFallback={<SkeletonCard rows={4} />}
+      >
       {(data) => (
           <div
             className={`space-y-6 transition-opacity ${yearlyReportQuery.isPlaceholderData ? "opacity-60" : ""}`}
@@ -190,56 +165,12 @@ export default function YearlyReportSection({ year }: { year: number }) {
               )}
             </div>
 
-            <div className="card">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">카테고리별 소비 추이 (최근 {CATEGORY_TREND_MONTHS}개월)</h3>
-              {/* 실패하면 끝없는 스켈레톤 대신 다시 시도 — 위 연간 보고서와 따로 불러온다. */}
-              <QueryBoundary query={trendQuery} compact loadingFallback={<SkeletonCard rows={2} />} errorMessage="소비 추이를 불러오지 못했어요">
-                {(trend) =>
-              trend.series.length === 0 ? (
-                <EmptyState icon={TrendingUp} title="최근 지출 내역이 없어요" compact />
-              ) : (
-                <div className="h-[240px] sm:h-[280px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={trendData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-700" />
-                      <XAxis dataKey="name" tick={{ fontSize: 11 }} tickFormatter={TREND_TICK_FORMATTER} interval="preserveStartEnd" minTickGap={8} />
-                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => formatKrwAxis(Number(v))} width={44} />
-                      <Tooltip {...chartTooltipStyle(isDark)} formatter={(v) => formatKrw(Number(v))} />
-                      <Legend
-                        onClick={(e) => toggleSeries(String(e.dataKey))}
-                        wrapperStyle={{ cursor: "pointer" }}
-                        formatter={(value, entry) => (
-                          <span
-                            className={`inline-block py-1 px-0.5 ${hiddenSeries.has(String(entry.dataKey)) ? "line-through opacity-40" : ""}`}
-                          >
-                            {value}
-                          </span>
-                        )}
-                      />
-                      {trend.series.map((series) => (
-                        <Line
-                          key={trendSeriesKey(series)}
-                          type="monotone"
-                          dataKey={trendSeriesKey(series)}
-                          name={series.name}
-                          stroke={series.color}
-                          strokeWidth={2}
-                          dot={{ r: 3 }}
-                          hide={hiddenSeries.has(trendSeriesKey(series))}
-                        />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              )
-                }
-              </QueryBoundary>
-            </div>
-
-            <SavingsReviewLinkCard />
           </div>
-      )}
-    </QueryBoundary>
+        )}
+      </QueryBoundary>
+      <CategoryTrendCard />
+      <SavingsReviewLinkCard />
+    </div>
   );
 }
 

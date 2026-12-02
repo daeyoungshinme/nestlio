@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import AnnualPlanItemForm from "@/components/financialPlan/AnnualPlanItemForm";
 import AnnualPlanSectionPanel from "@/components/financialPlan/AnnualPlanSectionPanel";
 import PlanBalanceSummary from "@/components/plan/PlanBalanceSummary";
@@ -18,13 +17,11 @@ import { deleteAnnualPlanItem, upsertAnnualPlanItem } from "@/api/annualPlan";
 import { useAnnualPlan, useSavingsProductsAnnualPlan } from "@/hooks/usePlanQueries";
 import { useCategories, useUsers } from "@/hooks/useReferenceData";
 import { SECTIONS, SAVINGS_INVESTMENT_LABEL } from "@/constants/planSections";
-import { PLAN_RELATED_KEYS } from "@/constants/queryKeys";
-import { invalidateKeys } from "@/utils/queryClient";
+import { usePlanItemMutations } from "@/components/financialPlan/usePlanItemMutations";
 import { pctOf } from "@/utils/format";
 import { savingsInvestmentActual } from "@/utils/planTotals";
 import { worseStatus } from "@/utils/colors";
 import { currentYear } from "@/utils/date";
-import { toast } from "@/utils/toast";
 import type { AnnualPlanItemOut, CashflowSection } from "@/types";
 import type { AnnualPlanItemFormValues } from "@/components/financialPlan/AnnualPlanItemForm";
 import CollapsibleHint from "@/components/common/CollapsibleHint";
@@ -44,7 +41,6 @@ export default function AnnualPlanPanel() {
   const [year, setYear] = useState(currentYear());
   const [itemModal, setItemModal] = useState<ItemModalState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
-  const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const analysisRef = useRef<HTMLElement>(null);
   const scrollToAnalysis = searchParams.get("section") === PLAN_ANALYSIS_SECTION;
@@ -62,24 +58,9 @@ export default function AnnualPlanPanel() {
   const { data: users } = useUsers();
   const { data: categories } = useCategories();
 
-  const invalidate = () => invalidateKeys(queryClient, PLAN_RELATED_KEYS);
-
-  const upsertMutation = useMutation({
-    mutationFn: upsertAnnualPlanItem,
-    onSuccess: () => {
-      invalidate();
-      setItemModal(null);
-      toast("저장했습니다.", "success");
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteAnnualPlanItem,
-    onSuccess: () => {
-      invalidate();
-      setDeleteTarget(null);
-      toast("삭제했습니다.", "success");
-    },
+  const { upsertMutation, deleteMutation } = usePlanItemMutations(upsertAnnualPlanItem, deleteAnnualPlanItem, {
+    onSaved: () => setItemModal(null),
+    onDeleted: () => setDeleteTarget(null),
   });
 
   // 구 연간리포트 딥링크(/reports/yearly → ?section=분석)로 들어오면 데이터가 그려진 뒤 실적 분석으로 스크롤한다.

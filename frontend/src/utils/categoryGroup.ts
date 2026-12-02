@@ -1,6 +1,6 @@
 import type { CategoryOut } from "@/types";
 
-interface CategorizedItem {
+export interface CategorizedItem {
   category_id: number | null;
   category_name: string | null;
   category_color: string | null;

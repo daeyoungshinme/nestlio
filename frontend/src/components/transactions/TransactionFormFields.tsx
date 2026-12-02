@@ -1,7 +1,7 @@
 import { useId } from "react";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import type { UiType } from "@/components/transactions/TransactionQuickPicks";
-import { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/useTransactionForm";
+import { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/transactionPayment";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { CARD_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";

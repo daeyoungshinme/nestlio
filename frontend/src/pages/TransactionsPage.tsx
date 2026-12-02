@@ -22,8 +22,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLedgerFilters } from "@/hooks/useLedgerFilters";
 import { SHARED_OWNER_FILTER } from "@/types/ledgerFilters";
 import { useLedgerMonth } from "@/hooks/useLedgerMonth";
-import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
-import { useRecurringDeepLink } from "@/hooks/useRecurringDeepLink";
+import { initialLedgerMonth, useLedgerDeepLinks } from "@/hooks/useLedgerDeepLinks";
 import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { currentDateIso, currentYearMonth, shiftYearMonth } from "@/utils/date";
@@ -32,10 +31,6 @@ import { meFirst, personLabel } from "@/utils/ownerSpending";
 import { useAuthStore } from "@/stores/authStore";
 import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-const CATEGORY_LINK_COMPANIONS = ["month"] as const;
 
 function defaultDateHint(yearMonth: string): string {
   return yearMonth === currentYearMonth() ? currentDateIso() : `${yearMonth}-01`;
@@ -48,16 +43,11 @@ function defaultDateHint(yearMonth: string): string {
 export default function TransactionsPage() {
   const [searchParams] = useSearchParams();
   const [view, changeView] = useTabParam("view", LEDGER_VIEWS, "내역");
-  const [yearMonth, setYearMonth] = useState(() => {
-    const d = searchParams.get("date");
-    if (d && ISO_DATE_RE.test(d)) return d.slice(0, 7);
-    // 코칭 링크(?category=&month=)는 처음부터 그 달을 받는다 — 이번 달을 먼저 받았다가 바꾸지 않게.
-    const ym = searchParams.get("month");
-    return searchParams.has("category") && ym && YEAR_MONTH_RE.test(ym) ? ym : currentYearMonth();
-  });
+  // 딥링크(?date=·?category=&month=)가 가리키는 달을 처음부터 받는다 — 이번 달을 먼저 받았다가 바꾸지 않게.
+  const [yearMonth, setYearMonth] = useState(() => initialLedgerMonth(searchParams));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
-  const [showRecurringSheet, setShowRecurringSheet] = useRecurringDeepLink();
+  const [showRecurringSheet, setShowRecurringSheet] = useState(false);
   const debouncedQuery = useDebouncedValue(searchInput.trim(), 300);
   const calendarRef = useRef<HTMLDivElement>(null);
   const dayDetailRef = useRef<HTMLDivElement>(null);
@@ -97,29 +87,24 @@ export default function TransactionsPage() {
     currentUserId: authUserId ?? undefined,
   });
 
-  // ?date=YYYY-MM-DD로 들어오면(옛 일정 경로 리다이렉트·알림 딥링크 등) 그 달로 이동해 그 날을 선택하고(아래 날짜
-  // 상세) 파라미터를 지운다. 이미 마운트된 상태에서 파라미터만 바뀌어도 맞는 달의 거래를 보이도록 달도 함께 맞춘다.
-  useConsumeSearchParam("date", (d) => {
-    if (!ISO_DATE_RE.test(d)) return;
-    setYearMonth(d.slice(0, 7));
-    setSelectedDate(d);
-  });
-
   const filters = useLedgerFilters(month.items);
 
-  // ?category=<id>[&month=YYYY-MM] — 코칭 조언의 "보기"가 그 카테고리 지출을 그 달로 연다.
-  useConsumeSearchParam(
-    "category",
-    (raw, { month: ym }) => {
-      const categoryId = Number(raw);
-      if (!Number.isInteger(categoryId) || categoryId <= 0) return;
-      if (ym && YEAR_MONTH_RE.test(ym)) setYearMonth(ym);
+  // 딥링크는 한 훅이 한 번의 replace로 지운다(파라미터마다 소비 훅을 두면 같은 틱의 삭제가 서로 덮어쓴다).
+  // 이미 마운트된 상태에서 ?date=만 바뀌어도 맞는 달의 거래를 보이도록 달도 함께 맞춘다.
+  useLedgerDeepLinks({
+    onDate: (d) => {
+      setYearMonth(d.slice(0, 7));
+      setSelectedDate(d);
+    },
+    // 코칭 조언의 "보기"가 그 카테고리 지출을 그 달로 연다.
+    onCategory: (categoryId, ym) => {
+      if (ym) setYearMonth(ym);
       setSelectedDate(null);
       filters.onChangeTopFilter("expense");
       filters.onChangeCategoryFilter(categoryId);
     },
-    CATEGORY_LINK_COMPANIONS,
-  );
+    onRecurringManage: () => setShowRecurringSheet(true),
+  });
 
   const userOptions = useMemo(() => {
     if (!me || !users) return [];

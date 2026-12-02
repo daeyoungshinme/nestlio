@@ -1,15 +1,13 @@
 import { Link } from "react-router-dom";
 import { Layers, Plus, Tag } from "lucide-react";
 import Button from "@/components/common/Button";
-import EmptyState from "@/components/common/EmptyState";
-import CollapsibleGroup from "@/components/common/CollapsibleGroup";
+import PlanItemGroups from "@/components/financialPlan/PlanItemGroups";
 import CashflowPlanItemRow from "@/components/financialPlan/CashflowPlanItemRow";
 import CategoryBudgetProgress from "@/components/financialPlan/CategoryBudgetProgress";
 import SuggestionHint from "@/components/financialPlan/SuggestionHint";
 import { ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
-import { groupItemsByCategory } from "@/utils/categoryGroup";
-import { CATEGORY_SWATCH_FALLBACK_COLOR, cautionTextClass } from "@/utils/colors";
+import { cautionTextClass } from "@/utils/colors";
 import { formatKrw, formatKrwCompact } from "@/utils/format";
 import type {
   BudgetRowOut,
@@ -19,7 +17,6 @@ import type {
   CategoryOut,
   UserOut,
 } from "@/types";
-import { sumAmounts } from "@/utils/amount";
 
 interface Props {
   sectionKey: CashflowSection;
@@ -92,8 +89,6 @@ export default function CashflowPlanSectionPanel({
   }
 
   const hasUncategorized = sectionKey !== "income" && items.some((item) => !item.category_name);
-  const categoryGroups = groupItemsByCategory(items, categories);
-  const showCategoryGroups = categoryGroups.length > 1;
 
   const renderItem = (item: CashflowPlanItemOut, showCategory: boolean) => (
     <CashflowPlanItemRow
@@ -158,36 +153,12 @@ export default function CashflowPlanSectionPanel({
           {nextYearMonthLabel ? ` ${nextYearMonthLabel} 계획에 반영해볼까요?` : ""}
         </SuggestionHint>
       )}
-      <div>
-        {showCategoryGroups
-          ? categoryGroups.map((group) => {
-              const groupTotal = sumAmounts(group.items, (item) => item.amount);
-              return (
-                <CollapsibleGroup
-                  key={group.category_id ?? "uncategorized"}
-                  header={
-                    <>
-                      <span
-                        className="inline-block w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: group.category_color ?? CATEGORY_SWATCH_FALLBACK_COLOR }}
-                      />
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate">
-                        {group.category_name ?? "미분류"}
-                      </span>
-                    </>
-                  }
-                  amount={formatKrw(groupTotal)}
-                  defaultOpen
-                >
-                  {group.items.map((item) => renderItem(item, false))}
-                </CollapsibleGroup>
-              );
-            })
-          : items.map((item) => renderItem(item, true))}
-        {items.length === 0 && (
-          <EmptyState title="등록된 항목이 없어요" compact />
-        )}
-      </div>
+      <PlanItemGroups
+        items={items}
+        categories={categories}
+        amountOf={(item) => item.amount}
+        renderItem={renderItem}
+      />
       {categoryBudgetRows.length > 0 && (
         <div className="mt-4 pt-4 border-t-2 border-gray-100 dark:border-gray-800">
           <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">카테고리별 예산 사용</h4>
