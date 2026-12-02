@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   copyPreviousMonthCashflowPlan,
   deleteCashflowPlanItem,
@@ -7,8 +7,7 @@ import {
   splitCashflowPlanItem,
   upsertCashflowPlanItem,
 } from "@/api/cashflowPlan";
-import { PLAN_RELATED_KEYS } from "@/constants/queryKeys";
-import { invalidateKeys } from "@/utils/queryClient";
+import { usePlanItemMutations } from "@/components/financialPlan/usePlanItemMutations";
 import { shiftYearMonth } from "@/utils/date";
 import { formatYearMonth } from "@/utils/format";
 import { toast } from "@/utils/toast";
@@ -25,7 +24,6 @@ export interface ItemModalState {
  * 전월 복사, 다음 달 제안 반영. 저장 뒤엔 연간계획·대시보드까지 묶인 PLAN_RELATED_KEYS를 무효화한다
  * (이번 달 뷰는 연간계획의 한 달 단면이다). */
 export function useCashflowMonthActions(yearMonth: string, data: CashflowPlanListOut) {
-  const queryClient = useQueryClient();
   const [itemModal, setItemModal] = useState<ItemModalState | null>(null);
   const [splitModalOpen, setSplitModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
@@ -35,24 +33,9 @@ export function useCashflowMonthActions(yearMonth: string, data: CashflowPlanLis
   const nextYearMonth = shiftYearMonth(yearMonth, 1);
   const nextYearMonthLabel = formatYearMonth(nextYearMonth);
 
-  const invalidate = () => invalidateKeys(queryClient, PLAN_RELATED_KEYS);
-
-  const upsertMutation = useMutation({
-    mutationFn: upsertCashflowPlanItem,
-    onSuccess: () => {
-      invalidate();
-      setItemModal(null);
-      toast("저장했습니다.", "success");
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteCashflowPlanItem,
-    onSuccess: () => {
-      invalidate();
-      setDeleteTarget(null);
-      toast("삭제했습니다.", "success");
-    },
+  const { upsertMutation, deleteMutation, invalidate } = usePlanItemMutations(upsertCashflowPlanItem, deleteCashflowPlanItem, {
+    onSaved: () => setItemModal(null),
+    onDeleted: () => setDeleteTarget(null),
   });
 
   const splitMutation = useMutation({

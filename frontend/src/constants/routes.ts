@@ -40,7 +40,7 @@ export function planAnalysisLink(): string {
   return `${planViewLink("연간")}&section=${PLAN_ANALYSIS_SECTION}`;
 }
 
-/** 가계부의 반복 내역 관리 시트를 바로 여는 딥링크 — useRecurringDeepLink가 `recurring=manage`를 소비한다. */
+/** 가계부의 반복 내역 관리 시트를 바로 여는 딥링크 — useLedgerDeepLinks가 `recurring=manage`를 소비한다. */
 export function recurringManageLink(): string {
   return `${ROUTES.transactions}?recurring=manage`;
 }

@@ -1,10 +1,16 @@
 import { useRef, useState } from "react";
 import { useRecentQuickItems } from "@/components/transactions/TransactionQuickPicks";
 import type { UiType } from "@/components/transactions/TransactionQuickPicks";
-import { NON_CARD_PAYMENT_METHODS } from "@/constants/transactions";
 import { useCards } from "@/hooks/useReferenceData";
 import { currentDateIso } from "@/utils/date";
-import { loadLastPayment, saveLastPayment } from "@/utils/lastPayment";
+import { loadLastPayment } from "@/utils/lastPayment";
+import {
+  isStaleCard,
+  paymentChangeFields,
+  paymentMethodOptions,
+  paymentSelectValue,
+  rememberPaymentWhenSaved,
+} from "@/components/transactions/transactionPayment";
 import { toAmountInputValue } from "@/utils/format";
 import type {
   AccountWithBalanceOut,
@@ -31,9 +37,7 @@ export interface TransactionFormValues {
   card_id: string;
 }
 
-export const CARD_PREFIX = "card:";
-const FAILED = Symbol("failed");
-export const METHOD_PREFIX = "method:";
+export { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/transactionPayment";
 
 function buildPayload(v: TransactionFormValues, forSavings: boolean): TransactionCreateIn {
   return {
@@ -161,28 +165,18 @@ export function useTransactionForm({
       setShowCategoryError(true);
       return;
     }
-    // 기억해 둔 카드가 그 사이 비활성화·삭제됐으면 빼고 저장한다(새 거래엔 활성 카드만 지정할 수 있다 — 400).
-    // 카드 목록을 아직 못 받았으면 판단하지 않는다(서버가 마지막으로 검증한다).
-    const staleCard = Boolean(values.card_id) && cardRows !== undefined && !cardOptions.some((c) => String(c.id) === values.card_id);
+    // 기억해 둔 카드가 그 사이 비활성화·삭제됐으면 빼고 저장한다(카드 목록을 아직 못 받았으면 판단하지 않는다).
+    const staleCard = isStaleCard(values.card_id, cardRows && cardOptions);
     // 계좌도 같다 — 새 거래엔 활성 계좌만(400). 기억한 계좌는 접힌 '상세 입력' 안이라 오류가 나도 원인이 안 보인다.
     const staleAccount = isNew && isStaleAccount(values.account_id);
     const submitted = { ...values, card_id: staleCard ? "" : values.card_id, account_id: staleAccount ? "" : values.account_id };
     const saved = onSubmit(buildPayload(submitted, uiType === "savings"));
-    // 실패는 전역 뮤테이션 토스트가 알린다 — 여기서 받지 않으면 mutateAsync의 거부가 "Uncaught (in promise)"로 샌다.
-    const settled = Promise.resolve(saved).catch(() => FAILED);
     if (isNew && uiType === "expense") {
       // 쓴 사람 기준으로 기억한다 — 배우자 카드로 배우자 지출을 대신 적었다고 내 다음 지출 기본값이 배우자 카드가 되지 않게
       // (공통 지출은 기록한 사람 몫). 저장이 실패하면 기억하지 않는다.
-      const spender = submitted.owner_user_id || currentUserId;
-      const remember = () =>
-        saveLastPayment(spender, {
-          card_id: submitted.card_id,
-          payment_method: submitted.payment_method,
-          account_id: submitted.account_id,
-        });
-      void settled.then((result) => {
-        if (result !== FAILED) remember();
-      });
+      rememberPaymentWhenSaved(saved, submitted.owner_user_id || currentUserId, submitted);
+    } else {
+      void Promise.resolve(saved).catch(() => {}); // 실패 토스트는 전역 — 거부만 삼킨다
     }
   };
 
@@ -201,9 +195,8 @@ export function useTransactionForm({
           // 그 사이 비활성화된 계좌도 빼고 넣는다 — 안 그러면 칩을 누를 때마다 400
           account_id: isStaleAccount(accountId) ? "" : accountId,
           savings_product_id: tx.savings_product_id ? String(tx.savings_product_id) : "",
-          // 그 사이 비활성화된 카드면 빼고 넣는다(새 거래엔 활성 카드만 지정할 수 있다). 카드 목록을 아직 못 받았으면
-          // 판단하지 않는다 — 빈 목록으로 보면 카드 없이 저장된다(handleSubmit과 같은 기준, 서버가 마지막으로 검증).
-          card_id: tx.card_id && (cardRows === undefined || activeCards.some((c) => c.id === tx.card_id)) ? String(tx.card_id) : "",
+          // 그 사이 비활성화된 카드면 빼고 넣는다(handleSubmit과 같은 기준 — 목록을 아직 못 받았으면 그대로)
+          card_id: tx.card_id && !isStaleCard(tx.card_id, cardRows && activeCards) ? String(tx.card_id) : "",
         },
         Boolean(tx.savings_product_id),
       ),
@@ -223,36 +216,12 @@ export function useTransactionForm({
     }));
   };
 
-  /** "결제" 선택 = 카드(card:id) 또는 카드가 아닌 결제수단(method:값). 카드를 고르면 계좌를 결제계좌로 맞춘다. */
-  const paymentValue = values.card_id
-    ? `${CARD_PREFIX}${values.card_id}`
-    : values.payment_method
-      ? `${METHOD_PREFIX}${values.payment_method}`
-      : "";
-  // 카드 없이 신용/체크로 기록된 예전 거래는 그 값을 선택지에 남긴다
-  const methodOptions =
-    values.payment_method && !values.card_id && !NON_CARD_PAYMENT_METHODS.includes(values.payment_method)
-      ? [...NON_CARD_PAYMENT_METHODS, values.payment_method]
-      : NON_CARD_PAYMENT_METHODS;
+  /** "결제" 선택 = 카드(card:id) 또는 카드가 아닌 결제수단(method:값) — 규칙은 transactionPayment.ts. */
   const selectedCard = values.card_id ? cardOptions.find((c) => String(c.id) === values.card_id) : undefined;
-
   const changePayment = (raw: string) => {
     paymentTouched.current = true;
-    if (raw.startsWith(CARD_PREFIX)) {
-      const cardId = raw.slice(CARD_PREFIX.length);
-      const card = cardOptions.find((c) => String(c.id) === cardId);
-      // 원래 카드로 되돌리면 저장된 계좌로(서버도 카드가 그대로면 저장된 계좌를 유지한다)
-      const accountId =
-        cardId === (initialValues?.card_id ?? "")
-          ? (initialValues?.account_id ?? "")
-          : card?.payment_account_id
-            ? String(card.payment_account_id)
-            : "";
-      setValues((v) => ({ ...v, card_id: cardId, account_id: accountId }));
-      return;
-    }
-    const method = raw.startsWith(METHOD_PREFIX) ? (raw.slice(METHOD_PREFIX.length) as PaymentMethod) : "";
-    setValues((v) => ({ ...v, card_id: "", payment_method: method }));
+    const changed = paymentChangeFields(raw, cardOptions, initialValues);
+    setValues((v) => ({ ...v, ...changed }));
   };
 
   return {
@@ -268,6 +237,13 @@ export function useTransactionForm({
     handleSubmit,
     quickAdd,
     applyPlanItem,
-    payment: { value: paymentValue, cardOptions, methodOptions, selectedCard, cardsError, change: changePayment },
+    payment: {
+      value: paymentSelectValue(values),
+      cardOptions,
+      methodOptions: paymentMethodOptions(values),
+      selectedCard,
+      cardsError,
+      change: changePayment,
+    },
   };
 }
