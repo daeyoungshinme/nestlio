@@ -111,6 +111,10 @@ def remove_user(db: Session, target: User, requested_by: User, now: datetime | N
         raise CannotRemoveSelfError("본인 계정은 이 방법으로 제거할 수 없습니다.")
     target.removed_at = now
     target.removed_by_id = requested_by.id
+    # 남은 사람이 거부한 공동 growlio 행은 제거된 배우자만 보낼 수 있었다 — 실패 목록에 띄운다.
+    from app.services import growlio_push_service  # 말단이 아닌 서비스라 지연 import(todo_service와 같은 방식)
+
+    growlio_push_service.abandon_rows_left_for_removed_user(db, target.id)
     db.commit()
     # 남은 사람이 이미 체크해 둔 "각자 완료" 할일은 이제 완료 조건을 채웠다 — 아무도 다시 체크하지 않으면 영영 열려 있다.
     from app.services import todo_service  # todo_service → user_service라 지연 import

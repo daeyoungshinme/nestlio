@@ -297,3 +297,48 @@ def test_removed_spouse_cannot_be_newly_assigned_as_owner(seeded_db):
     transaction_service.update_transaction(db, old.id, owner_user_id=None)
     with pytest.raises(InvalidTransactionReferenceError):
         transaction_service.update_transaction(db, old.id, owner_user_id=spouse.id)
+
+
+def test_no_withdrawal_after_withdrawal_from_a_later_linked_account(seeded_db):
+    """연동 상품 → 미연동 상품으로 옮긴 거래(입금 되돌림, 새 입금 없음)는 그 뒤 상품을 연동해도 growlio에 남은 입금이
+    없다 — 지우거나 고쳐도 새로 연동한 계좌에서 빼지 않는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, linked = _savings(db)
+    unlinked = SavingsProduct(name="적금", current_balance=Decimal("0"), monthly_saving_amount=Decimal("0"))
+    db.add(unlinked)
+    db.commit()
+    tx = _deposit(db, user, category, linked)
+    transaction_service.update_transaction(db, tx.id, savings_product_id=unlinked.id)
+    savings_product_service.set_growlio_link(db, unlinked.id, "g-later", auto_sync_enabled=True)
+
+    transaction_service.update_transaction(db, tx.id, amount=Decimal("100000"))
+    transaction_service.delete_transaction(db, tx.id)
+
+    rows = db.query(GrowlioPushQueue).order_by(GrowlioPushQueue.id).all()
+    assert [(r.transaction_type, r.growlio_account_id) for r in rows] == [
+        ("DEPOSIT", "g-5"),
+        ("WITHDRAWAL", "g-5"),
+        ("DEPOSIT", "g-later"),  # 수정 때의 새 입금은 연동된 지금 계좌로
+        ("WITHDRAWAL", "g-later"),  # 그 입금을 되돌리는 출금만
+    ]
+
+
+def test_bulk_delete_keeps_sending_after_a_withdrawal_waiting_for_its_deposit(seeded_db):
+    """앞 거래의 출금이 대기 중인 입금을 기다려도 growlio가 내려간 게 아니다 — 다음 거래의 출금은 바로 보낸다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    category, product = _savings(db)
+    waiting = _deposit(db, user, category, product)  # 입금 미전송(토큰 없이 만듦)
+    sent = _deposit(db, user, category, product)
+    db.query(GrowlioPushQueue).filter(GrowlioPushQueue.transaction_id == sent.id).one().sent_at = NOW
+    db.commit()
+
+    with patch.object(growlio_client, "push_transaction") as push:
+        transaction_service.bulk_delete_transactions(db, [waiting.id, sent.id], bearer_token="token", caller_id=user.id)
+
+    assert [(c.args[2], c.kwargs["external_ref"]) for c in push.call_args_list] == [
+        ("WITHDRAWAL", growlio_push_service.external_ref(
+            db.query(GrowlioPushQueue).filter(
+                GrowlioPushQueue.transaction_id == sent.id, GrowlioPushQueue.transaction_type == "WITHDRAWAL"
+            ).one()
+        )),
+    ]
