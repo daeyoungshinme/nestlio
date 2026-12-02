@@ -121,14 +121,18 @@ class _IndemnityUnit:
     policy_id: int
 
 
-def indemnity_units(policy: InsurancePolicy) -> list[_IndemnityUnit]:
+def indemnity_units(policy: InsurancePolicy, paid_up: bool = False) -> list[_IndemnityUnit]:
     """실손 계약은 계약 전체가 실손 1단위. 그 밖의 계약은 비례보상 특약마다 1단위 — 특약을 입력 안 했으면 보장 태그로
-    단위를 만들되 보험료는 모른다(0). 그래서 중복은 잡히지만 절감 추정에는 아는 보험료만 들어간다."""
+    단위를 만들되 보험료는 모른다(0). 그래서 중복은 잡히지만 절감 추정에는 아는 보험료만 들어간다. 납입이 끝난
+    계약(`paid_up`)도 보험료 0 — 해지해도 아낄 돈이 없다."""
     if policy.policy_type == "indemnity":
-        return [_IndemnityUnit("medical_indemnity", policy.name, policy.monthly_premium, policy.id)]
+        premium = Decimal("0") if paid_up else policy.monthly_premium
+        return [_IndemnityUnit("medical_indemnity", policy.name, premium, policy.id)]
     if policy.riders:
         return [
-            _IndemnityUnit(r.coverage, f"{policy.name} · {r.name}", r.monthly_premium, policy.id)
+            _IndemnityUnit(
+                r.coverage, f"{policy.name} · {r.name}", Decimal("0") if paid_up else r.monthly_premium, policy.id
+            )
             for r in policy.riders
             if r.coverage in INDEMNITY_COVERAGES
         ]
@@ -150,15 +154,18 @@ _INDEMNITY_ADVICE = {
 
 
 def indemnity_duplicate_findings(
-    policies: list[InsurancePolicy], user_names: dict[uuid.UUID, str]
+    policies: list[InsurancePolicy],
+    user_names: dict[uuid.UUID, str],
+    paid_up_ids: frozenset[int] = frozenset(),
 ) -> list[InsuranceFinding]:
     """같은 피보험자의 같은 비례보상 보장(실손·일상배상·운전자 비용)이 2단위 이상 — 여러 개여도 더 받지 않는다.
-    어느 쪽을 남길지는 가입 시기·보장 범위에 달려 있어, 절감 추정은 보수적으로 "가장 비싼 1단위만 남김" 기준."""
+    어느 쪽을 남길지는 가입 시기·보장 범위에 달려 있어, 절감 추정은 보수적으로 "가장 비싼 1단위만 남김" 기준.
+    납입이 끝난 계약(`paid_up_ids`)도 중복으로 잡지만 보험료는 0으로 센다."""
     result = []
     for group in _by_insured(policies).values():
         by_coverage: dict[str, list[_IndemnityUnit]] = defaultdict(list)
         for policy in group:
-            for unit in indemnity_units(policy):
+            for unit in indemnity_units(policy, paid_up=policy.id in paid_up_ids):
                 by_coverage[unit.coverage].append(unit)
         who = insured_label(group[0], user_names)
         for coverage, units in by_coverage.items():
@@ -197,13 +204,20 @@ def _amount_label(coverage: str, amount: Decimal) -> str:
 
 
 def plan_reduction(
-    riders: list[tuple[InsurancePolicy, InsuranceRider]], excess: Decimal
+    riders: list[tuple[InsurancePolicy, InsuranceRider]],
+    excess: Decimal,
+    paid_up_ids: frozenset[int] = frozenset(),
 ) -> list[tuple[InsurancePolicy, InsuranceRider, Decimal, Decimal]]:
     """초과분(excess)을 어느 특약에서 얼마씩 줄일지 — 갱신형을 먼저, 그다음 가입금액 대비 월 보험료가 비싼(효율 낮은)
-    특약부터 깎는다. 반환: (계약, 특약, 감액 금액, 그만큼의 월 절감). 특약 일부만 감액하면 보험료도 비례해 준다고 본다."""
+    특약부터 깎는다. 반환: (계약, 특약, 감액 금액, 그만큼의 월 절감). 특약 일부만 감액하면 보험료도 비례해 준다고 본다.
+    납입이 끝난 계약(`paid_up_ids`)의 특약은 보험료 0으로 본다 — 깎아도 아낄 돈이 없어 맨 뒤로 간다."""
+
+    def premium(policy: InsurancePolicy, rider: InsuranceRider) -> Decimal:
+        return Decimal("0") if policy.id in paid_up_ids else rider.monthly_premium
+
     ordered = sorted(
         riders,
-        key=lambda pr: (not pr[1].is_renewable, -(pr[1].monthly_premium / pr[1].coverage_amount)),
+        key=lambda pr: (pr[0].id in paid_up_ids, not pr[1].is_renewable, -(premium(*pr) / pr[1].coverage_amount)),
     )
     plan = []
     remaining = excess
@@ -211,7 +225,7 @@ def plan_reduction(
         if remaining <= 0:
             break
         cut = min(remaining, rider.coverage_amount)
-        plan.append((policy, rider, cut, whole_won(rider.monthly_premium * cut / rider.coverage_amount)))
+        plan.append((policy, rider, cut, whole_won(premium(policy, rider) * cut / rider.coverage_amount)))
         remaining -= cut
     return plan
 
@@ -221,6 +235,7 @@ def coverage_amount_findings(
     user_names: dict[uuid.UUID, str],
     targets: dict[str, Decimal],
     tolerance_pct: float,
+    paid_up_ids: frozenset[int] = frozenset(),
 ) -> tuple[list[InsuranceFinding], list[dict]]:
     """정액 보장 합계를 적정 기준과 비교 — (점검 결과, 보장 현황표 행).
     합계 > 기준 × (1 + tolerance%)면 over_coverage(감액 시 월 절감 추정), 합계 < 기준이면 coverage_gap(줄이지 말 곳).
@@ -263,7 +278,7 @@ def coverage_amount_findings(
             )
             label = COVERAGE_LABELS.get(coverage, coverage)
             if status == "over":
-                plan = plan_reduction(riders, total - target)
+                plan = plan_reduction(riders, total - target, paid_up_ids)
                 saving = sum((s for *_, s in plan), Decimal("0"))
                 steps = ", ".join(f"{p.name} {r.name} {_amount_label(coverage, cut)} 감액" for p, r, cut, _ in plan)
                 findings.append(
@@ -507,19 +522,26 @@ def build_insurance_review(
 
     findings: list[InsuranceFinding] = []
     ratio = insurance_ratio_finding(protection_monthly, avg_income, thresholds["benchmark_insurance_warn_pct"])
-    duplicates = indemnity_duplicate_findings(policies, user_names)
+    # 보장(무엇을 받나)을 보는 규칙은 납입이 끝난 계약도 포함하고, 보험료(얼마 내나)를 보는 규칙·합계는 `paying`만 —
+    # 섞이면 실손 중복·감액 절감에 이미 안 내는 보험료가 들어가고 피보험자별 소계 합이 총액과 어긋난다.
+    paid_up_ids = frozenset(p.id for p in policies) - {p.id for p in paying}
+    duplicates = indemnity_duplicate_findings(policies, user_names, paid_up_ids)
     over_and_gap, coverage_table = coverage_amount_findings(
-        policies, user_names, insurance_target_service.get_targets(db), settings.insurance_over_coverage_tolerance_pct
+        policies,
+        user_names,
+        insurance_target_service.get_targets(db),
+        settings.insurance_over_coverage_tolerance_pct,
+        paid_up_ids,
     )
     over = [f for f in over_and_gap if f.rule_code == "over_coverage"]
     findings += [f for f in (ratio,) if f] + duplicates + over_and_gap
-    findings += renewable_rider_share_findings(policies, settings.insurance_renewable_rider_share_pct)
+    findings += renewable_rider_share_findings(paying, settings.insurance_renewable_rider_share_pct)
     findings += rider_premium_mismatch_findings(policies)
     findings += coverage_overlap_findings(policies, user_names)
     findings += renewal_findings(
         policies, today, settings.insurance_renewal_notice_days, settings.auto_insurance_renewal_notice_days
     )
-    findings += [f for f in (savings_type_finding(policies),) if f]
+    findings += [f for f in (savings_type_finding(paying),) if f]
     findings += payment_ending_findings(policies, today, settings.insurance_payment_ending_months)
     unregistered = unregistered_premium_finding(
         _insurance_category_monthly_avg(db, today, categories, settings.insurance_premium_lookback_months),
@@ -537,12 +559,15 @@ def build_insurance_review(
         sum((f.estimated_monthly_saving for f in duplicates + over), Decimal("0")),
     )
 
+    # 계약 수는 전부, 보험료는 납입 중인 것만(소계 합 = total_monthly_premium). 제거된 배우자가 피보험자인 계약도
+    # 계약은 남아 있으므로 그 이름으로 보인다(user_names를 활성 사용자로 거르지 않는 이유).
     by_insured: dict[str, dict] = {}
     for policy in policies:
         entry = by_insured.setdefault(
             insured_key(policy), {"label": insured_label(policy, user_names), "monthly_premium": Decimal("0"), "count": 0}
         )
-        entry["monthly_premium"] += policy.monthly_premium
+        if policy.id not in paid_up_ids:
+            entry["monthly_premium"] += policy.monthly_premium
         entry["count"] += 1
 
     return {
@@ -556,7 +581,7 @@ def build_insurance_review(
             "guideline_pct": thresholds["benchmark_insurance_warn_pct"],
             "by_insured": sorted(by_insured.values(), key=lambda e: e["monthly_premium"], reverse=True),
             "coverage_table": coverage_table,
-            "top_riders": top_riders(policies, settings.insurance_top_riders),
+            "top_riders": top_riders(paying, settings.insurance_top_riders),
         },
         "findings": [
             {

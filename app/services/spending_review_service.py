@@ -503,7 +503,7 @@ def build_spending_review(
         settings.small_spend_cut_pct,
     )
 
-    detect_months = [year_month_str(shift_month(anchor, -o)) for o in range(settings.recurring_detect_window_months - 1, -1, -1)]
+    detect_months = [year_month_str(m) for m in recent_month_starts(anchor, settings.recurring_detect_window_months)]
     recurrings = db.query(RecurringExpense).filter(RecurringExpense.is_active.is_(True)).all()
     candidates += unregistered_recurring_opportunities(
         [r for m in detect_months for r in by_month.get(m, [])],
@@ -515,7 +515,7 @@ def build_spending_review(
     )
 
     if owner is None:
-        overrun_months = [year_month_str(shift_month(anchor, -o)) for o in range(settings.chronic_overrun_months - 1, -1, -1)]
+        overrun_months = [year_month_str(m) for m in recent_month_starts(anchor, settings.chronic_overrun_months)]
         budgets = budget_service.get_budgets_for_months(db, overrun_months)
         monthly = [(budgets[m], _sum_by_category(by_month.get(m, []))) for m in overrun_months]
         candidates += chronic_overrun_opportunities(monthly, non_insurance_meta)

@@ -660,3 +660,31 @@ def test_seed_year_from_recurring_respects_start_and_end_dates(seeded_db):
     assert [mt.year_month for mt in items["학원비"].monthly_targets][0] == "2027-06"
     assert len(items["학원비"].monthly_targets) == 7
     assert "자동차세" not in items  # 2027년에 해당하는 달이 없다
+
+
+def test_seed_year_from_previous_year_drops_ended_or_inactive_recurring_months(seeded_db):
+    """연동 금액은 반복거래에서 read-through — 끝난 달·꺼진 반복거래까지 옮기면 올해 계획이 부풀어진다."""
+    from app.services import cashflow_plan_service, recurring_service
+
+    db, user, rent, food = seeded_db["db"], seeded_db["user"], seeded_db["rent"], seeded_db["food"]
+    ending = recurring_service.create_recurring(
+        db, name="할부금", category_id=rent.id, amount=Decimal("100000"),
+        frequency="monthly", start_date=date(2026, 1, 5), end_date=date(2027, 3, 5), created_by=user.id,
+    )
+    stopped = recurring_service.create_recurring(
+        db, name="구독", category_id=food.id, amount=Decimal("10000"),
+        frequency="monthly", start_date=date(2026, 1, 5), created_by=user.id,
+    )
+    for name, rec, section, category in (("할부금", ending, "fixed", rent), ("구독", stopped, "variable", food)):
+        item = annual_plan_service.upsert_item(
+            db, None, 2026, section, None, name, category.id, 0, user.id, "2026-01", "2026-12",
+            monthly_targets=[{"year_month": f"2026-{m:02d}", "target_amount": rec.amount} for m in range(1, 13)],
+        )
+        cashflow_plan_service.link_recurring(db, item.id, rec.id)
+    stopped.is_active = False
+    db.commit()
+
+    assert annual_plan_service.seed_year(db, 2027, "previous_year", user.id, date(2026, 12, 20)) == 1
+    [item] = annual_plan_service.list_items(db, 2027)
+    assert item.name == "할부금"
+    assert [mt.year_month for mt in item.monthly_targets] == ["2027-01", "2027-02", "2027-03"]

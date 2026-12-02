@@ -313,17 +313,18 @@ def _section_for(category) -> str:
     return "income" if category.kind == "income" else category.type
 
 
+def _in_recurring_period(recurring, ym: str) -> bool:
+    """그 달이 반복거래의 시작일~종료일 안인지(월 단위)."""
+    first = year_month_str(recurring.start_date) if recurring.start_date else None
+    last = year_month_str(recurring.end_date) if recurring.end_date else None
+    return (first is None or ym >= first) and (last is None or ym <= last)
+
+
 def _recurring_monthly_amounts(recurring, year: int) -> tuple[dict[str, Decimal], bool]:
     """반복거래 하나를 그 해 월별 계획 금액으로 바꾼다. (월별 금액, 연동 가능 여부) — 매달 한 번 나가는
     항목만 반복거래 연동(read-through)이 월 금액과 같아 연동하고, 한 달에 여러 번/매주/매년은 금액만 채운다.
     시작일 전·종료일 뒤 달은 채우지 않는다(2027-03에 끝나는 할부금이 2027년 내내 잡히지 않게)."""
-    first = year_month_str(recurring.start_date) if recurring.start_date else None
-    last = year_month_str(recurring.end_date) if recurring.end_date else None
-    months = [
-        ym
-        for ym in (year_month_of(year, m) for m in range(1, 13))
-        if (first is None or ym >= first) and (last is None or ym <= last)
-    ]
+    months = [ym for ym in (year_month_of(year, m) for m in range(1, 13)) if _in_recurring_period(recurring, ym)]
     if recurring.frequency == "yearly":
         due = recurring.next_due_date or recurring.start_date
         ym = year_month_of(year, due.month)
@@ -339,7 +340,9 @@ def seed_year(db: Session, year: int, source: str, updated_by: uuid.UUID, today:
     """빈 해의 연간계획을 한 번에 채운다(계획 탭의 "새해 계획 시작" 마법사). 이미 항목이 있으면
     PlanAlreadyExistsError — 덮어쓰기/중복 생성을 막는다. 만든 항목 수를 반환한다.
       - previous_year: 작년 항목을 월만 올해로 옮겨 그대로 복사(반복거래 연동 포함). 할부 항목은 뺀다 — 할부는
-        한 해 안에서 끝나므로(split_item_into_months) 올해로 옮기면 끝난 할부가 "1/4"부터 다시 생긴다
+        한 해 안에서 끝나므로(split_item_into_months) 올해로 옮기면 끝난 할부가 "1/4"부터 다시 생긴다. 연동된
+        반복거래가 꺼졌으면 빼고, 그 기간(시작일~종료일) 밖 달은 채우지 않는다 — 금액이 반복거래에서 read-through라
+        작년에 끝난 할부금이 올해 12개월 계획에 그대로 잡힌다(recurring 경로와 같은 기준)
       - recurring: 활성 반복거래(수입·지출)로 항목 생성 — 저축 카테고리는 저축·투자 계획이 따로 있어 제외
       - recent_average: today 기준 직전 3개월 카테고리별 평균 실적으로 매달 같은 금액의 항목 생성
     """
@@ -353,10 +356,15 @@ def seed_year(db: Session, year: int, source: str, updated_by: uuid.UUID, today:
         for prev in list_items(db, year - 1):
             if prev.installment_total:
                 continue
+            recurring = prev.recurring_expense
+            if recurring is not None and not recurring.is_active:
+                continue
             monthly = {
                 year_month_of(year, parse_year_month(mt.year_month).month): mt.target_amount
                 for mt in prev.monthly_targets
             }
+            if recurring is not None:
+                monthly = {ym: amount for ym, amount in monthly.items() if _in_recurring_period(recurring, ym)}
             if not monthly:
                 continue
             item = _seed_item(
