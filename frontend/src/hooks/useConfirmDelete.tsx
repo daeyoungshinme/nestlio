@@ -17,22 +17,25 @@ export function useConfirmDelete<T extends { id: number }>({
   onDeleted: (id: number) => void;
 }): { openDelete: (target: T) => void; deleteNow: (id: number) => void; modal: ReactNode } {
   const [target, setTarget] = useState<T | null>(null);
-  const mutation = useMutation({
+  const confirmMutation = useMutation({
     mutationFn: remove,
     onSuccess: (_, id) => {
       setTarget(null);
       onDeleted(id);
     },
   });
+  // "취소" 토스트의 즉시 삭제는 따로 둔다 — 하나를 같이 쓰면 그 성공이 다른 거래에 열어 둔 확인 모달을 닫고,
+  // 확인 버튼도 그 삭제가 끝날 때까지 잠긴다.
+  const nowMutation = useMutation({ mutationFn: remove, onSuccess: (_, id) => onDeleted(id) });
 
   const modal = target && (
     <ConfirmModal
       message={message(target)}
-      loading={mutation.isPending}
-      onConfirm={() => mutation.mutate(target.id)}
+      loading={confirmMutation.isPending}
+      onConfirm={() => confirmMutation.mutate(target.id)}
       onCancel={() => setTarget(null)}
     />
   );
 
-  return { openDelete: setTarget, deleteNow: (id) => mutation.mutate(id), modal };
+  return { openDelete: setTarget, deleteNow: (id) => nowMutation.mutate(id), modal };
 }

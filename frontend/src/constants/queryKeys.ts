@@ -7,7 +7,9 @@ export const QUERY_KEYS = {
   dashboardAll: ["dashboard"] as const,
   /** dashboardAll 하위 — 지난달 회고의 코칭 인사이트는 계획·목표·자산·코칭 임계값을 모두 읽으므로,
    * 그 변경들이 이미 무효화하는 dashboardAll에 자동으로 걸리게 둔다(따로 나열하면 빠뜨린다). */
-  monthlyRetrospective: ["dashboard", "retrospective"] as const,
+  /** 화면을 연 달(`yearMonth`)의 지난달 회고 — 달이 키에 있어야 1일에 영속 캐시의 지지난달 회고가 먼저 그려지지 않는다. */
+  monthlyRetrospective: (yearMonth: string) => ["dashboard", "retrospective", yearMonth] as const,
+  monthlyRetrospectiveAll: ["dashboard", "retrospective"] as const,
   categories: (kind?: "income" | "expense") => ["categories", kind ?? "all"] as const,
   /** Prefix for invalidating every categories kind variant at once. */
   categoriesAll: ["categories"] as const,
@@ -127,7 +129,7 @@ export const CATEGORY_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.annualPlanAll,
   QUERY_KEYS.yearlyReportAll,
   QUERY_KEYS.dashboardAll,
-  QUERY_KEYS.monthlyRetrospective,
+  QUERY_KEYS.monthlyRetrospectiveAll,
 ];
 
 /** 가구 구성원의 표시 이름을 응답에 박아 두는 캐시 묶음 — 본인/배우자 이름 변경, 배우자 제거 시
@@ -142,7 +144,7 @@ export const USER_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.notifications,
   QUERY_KEYS.dashboardAll,
   QUERY_KEYS.dashboardBootstrap,
-  QUERY_KEYS.monthlyRetrospective,
+  QUERY_KEYS.monthlyRetrospectiveAll,
   // 통합 목표 구성 이름("{표시 이름}의 growlio 투자목표")
   QUERY_KEYS.financialGoals,
   // 설정 › 각자 용돈 목록 — 사람별 행·이름이라 제거된 배우자 줄이 남지 않게
@@ -167,7 +169,7 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.recentTransactionsAll,
   QUERY_KEYS.yearlyReportAll,
   QUERY_KEYS.categoryTrendAll,
-  QUERY_KEYS.monthlyRetrospective,
+  QUERY_KEYS.monthlyRetrospectiveAll,
 ];
 
 /** 현금흐름(이번 달)·연간 계획을 저장하면 함께 무효화하는 묶음. 이번 달 계획은 연간계획의 한 달 단면이고

@@ -77,7 +77,9 @@ export default function SavingsInvestmentPlanPanel({
   const isMonthMode = viewMode === "이번 달";
   const isLoading = isMonthMode ? isMonthLoading || !monthData : isAnnualLoading || !annualData;
 
-  if (isMonthMode ? isMonthError : isAnnualError) {
+  // 데이터가 있으면 백그라운드 재조회가 실패해도 에러 화면으로 바꾸지 않는다 — 바꾸면 열린 상품 행 "월별 계획"·
+  // "상품 추가" 모달이 언마운트돼 입력이 날아간다(frontend/CLAUDE.md "로딩·실패 vs 없음").
+  if (isMonthMode ? isMonthError && !monthData : isAnnualError && !annualData) {
     return <ErrorState onRetry={() => void (isMonthMode ? refetchMonth() : refetchAnnual())} />;
   }
   if (isLoading) {

@@ -53,7 +53,10 @@ export default function CashflowPlanQuickAddModal({ item, categories, onClose, o
               savingsProducts={savingsProductsQuery.data!}
               users={usersQuery.data!}
               currentUserId={currentUserId ?? undefined}
-              isNew={false}
+              // 새 거래다 — 카테고리 없는 항목은 메모(항목 이름)로 카테고리를 제안하고, 마지막 결제를 기억한다.
+              // 금액·카테고리는 계획 항목으로 이미 채웠으니 "자주 쓰는 항목" 칩은 숨긴다.
+              isNew
+              showQuickPicks={false}
               submitLabel="추가"
               submitting={quickAddMutation.isPending}
               initialValues={{
@@ -66,7 +69,7 @@ export default function CashflowPlanQuickAddModal({ item, categories, onClose, o
                 owner_user_id:
                   item.owner_user_id ?? (item.section === "income" ? "" : (currentUserId ?? "")),
               }}
-              onSubmit={(payload) => quickAddMutation.mutate(payload)}
+              onSubmit={(payload) => quickAddMutation.mutateAsync(payload)}
             />
           )}
         </QueryBoundary>

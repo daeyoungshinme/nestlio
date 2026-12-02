@@ -34,6 +34,7 @@ import { formatKrw, formatKrwAxis, formatKrwCompact, formatPercent, formatYearMo
 import { chartTooltipStyle, incomeExpenseChartColor, planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import { useThemeStore } from "@/stores/themeStore";
 import type { CategoryBenchmarkRowOut } from "@/types";
+import { trendChartRows, trendSeriesKey } from "@/components/plan/trendSeries";
 
 const PIE_TOP_COUNT = 5;
 
@@ -49,13 +50,13 @@ export default function YearlyReportSection({ year }: { year: number }) {
   const navigate = useNavigate();
   const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
   const isDark = useThemeStore((s) => s.isDark);
-  const toggleSeries = (name: string) => {
+  const toggleSeries = (key: string) => {
     setHiddenSeries((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
+      if (next.has(key)) {
+        next.delete(key);
       } else {
-        next.add(name);
+        next.add(key);
       }
       return next;
     });
@@ -79,17 +80,7 @@ export default function YearlyReportSection({ year }: { year: number }) {
   });
   const trend = trendQuery.data;
 
-  const trendData = useMemo(
-    () =>
-      trend?.months.map((month, i) => {
-        const row: Record<string, string | number> = { name: formatYearMonth(month) };
-        for (const series of trend.series) {
-          row[series.name] = Number(series.amounts[i]);
-        }
-        return row;
-      }),
-    [trend],
-  );
+  const trendData = useMemo(() => (trend ? trendChartRows(trend, formatYearMonth) : undefined), [trend]);
 
   const yearlyData = yearlyReportQuery.data;
   const monthlyData = useMemo(
@@ -215,11 +206,11 @@ export default function YearlyReportSection({ year }: { year: number }) {
                       <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => formatKrwAxis(Number(v))} width={44} />
                       <Tooltip {...chartTooltipStyle(isDark)} formatter={(v) => formatKrw(Number(v))} />
                       <Legend
-                        onClick={(e) => toggleSeries(String(e.value))}
+                        onClick={(e) => toggleSeries(String(e.dataKey))}
                         wrapperStyle={{ cursor: "pointer" }}
-                        formatter={(value) => (
+                        formatter={(value, entry) => (
                           <span
-                            className={`inline-block py-1 px-0.5 ${hiddenSeries.has(value) ? "line-through opacity-40" : ""}`}
+                            className={`inline-block py-1 px-0.5 ${hiddenSeries.has(String(entry.dataKey)) ? "line-through opacity-40" : ""}`}
                           >
                             {value}
                           </span>
@@ -227,13 +218,14 @@ export default function YearlyReportSection({ year }: { year: number }) {
                       />
                       {trend.series.map((series) => (
                         <Line
-                          key={series.category_id ?? "other"}
+                          key={trendSeriesKey(series)}
                           type="monotone"
-                          dataKey={series.name}
+                          dataKey={trendSeriesKey(series)}
+                          name={series.name}
                           stroke={series.color}
                           strokeWidth={2}
                           dot={{ r: 3 }}
-                          hide={hiddenSeries.has(series.name)}
+                          hide={hiddenSeries.has(trendSeriesKey(series))}
                         />
                       ))}
                     </LineChart>

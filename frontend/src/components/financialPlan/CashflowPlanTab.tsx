@@ -18,7 +18,8 @@ export default function CashflowPlanTab({ view }: { view: "monthly" | "annual" }
   const savingsPlanQuery = useSavingsProductsPlan(yearMonth, { enabled: view === "monthly", keepPrevious: true });
   const switching = cashflowQuery.isPlaceholderData || savingsPlanQuery.isPlaceholderData;
   // 월 선택기는 본문(CashflowPlanMonthView) 안에 있다 — 그 달을 못 불러오면 다른 달로 돌아갈 수 있게 따로 남긴다.
-  const failed = cashflowQuery.isError || savingsPlanQuery.isError;
+  // QueryBoundary와 같은 기준(데이터가 없을 때만 실패) — 백그라운드 재조회 실패에도 켜면 선택기가 두 개 뜬다.
+  const failed = [cashflowQuery, savingsPlanQuery].some((q) => q.isError && q.data === undefined);
 
   if (view === "annual") {
     return <AnnualPlanPanel />;

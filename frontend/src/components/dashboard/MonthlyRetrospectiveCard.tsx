@@ -31,10 +31,11 @@ function planRows(summary: CashflowPlanSummaryOut) {
 
 const actionLinkClass = `inline-flex items-center px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border border-primary-300 dark:border-primary-700 text-xs font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950`;
 
-function MonthlyRetrospectiveCard() {
+/** `yearMonth`: 홈을 연 달 — 회고는 그 전달 것이라 달이 바뀌면 새로 받는다. */
+function MonthlyRetrospectiveCard({ yearMonth }: { yearMonth: string }) {
   const [open, setOpen] = useState(false);
   const { data, isLoading, isError } = useQuery({
-    queryKey: QUERY_KEYS.monthlyRetrospective,
+    queryKey: QUERY_KEYS.monthlyRetrospective(yearMonth),
     queryFn: fetchMonthlyRetrospective,
   });
 

@@ -25,7 +25,7 @@ describe("useInvalidateTransactionRelated", () => {
       QUERY_KEYS.recentTransactionsAll,
       QUERY_KEYS.yearlyReportAll,
       QUERY_KEYS.categoryTrendAll,
-      QUERY_KEYS.monthlyRetrospective,
+      QUERY_KEYS.monthlyRetrospectiveAll,
     ]) {
       expect(invalidated).toContainEqual(key);
     }

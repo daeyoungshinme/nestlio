@@ -12,7 +12,7 @@ describe("query key groups", () => {
         QUERY_KEYS.transactionsAll,
         QUERY_KEYS.recurring,
         QUERY_KEYS.categoryTrendAll,
-        QUERY_KEYS.monthlyRetrospective,
+        QUERY_KEYS.monthlyRetrospectiveAll,
         QUERY_KEYS.dashboardAll,
       ]),
     );
@@ -26,7 +26,7 @@ describe("query key groups", () => {
         QUERY_KEYS.transactionsAll,
         QUERY_KEYS.eventsAll,
         QUERY_KEYS.todosAll,
-        QUERY_KEYS.monthlyRetrospective,
+        QUERY_KEYS.monthlyRetrospectiveAll,
         QUERY_KEYS.dashboardBootstrap,
       ]),
     );
@@ -40,7 +40,7 @@ describe("query key groups", () => {
   // 지난달 회고 인사이트는 계획·목표·자산·코칭 임계값을 모두 읽는다 — 그 변경들이 무효화하는 dashboardAll
   // 프리픽스 하위에 있어야 따로 나열하지 않아도 함께 갱신된다(예전 ["monthly-retrospective"]는 빠졌었다).
   it("monthly retrospective sits under the dashboard prefix", () => {
-    expect(QUERY_KEYS.monthlyRetrospective.slice(0, QUERY_KEYS.dashboardAll.length)).toEqual([
+    expect(QUERY_KEYS.monthlyRetrospectiveAll.slice(0, QUERY_KEYS.dashboardAll.length)).toEqual([
       ...QUERY_KEYS.dashboardAll,
     ]);
   });

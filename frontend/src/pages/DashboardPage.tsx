@@ -148,7 +148,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-4">
       {bootstrap.data?.jobs_stale && <JobsStaleBanner />}
-      {showRetrospective && <MonthlyRetrospectiveCard />}
+      {showRetrospective && <MonthlyRetrospectiveCard yearMonth={yearMonth} />}
 
       <HomeGoalHero
         goal={topGoal}
