@@ -38,7 +38,7 @@ def _push(db, product, token="token"):
     db.commit()
     if row is None:
         return None
-    return growlio_push_service.send_staged(db, row, token)
+    return not growlio_push_service.needs_warning(growlio_push_service.send_staged(db, row, token))
 
 
 def test_stage_ignores_products_without_growlio_link(seeded_db):
@@ -381,7 +381,7 @@ def test_send_staged_leaves_spouse_owned_row_for_its_owner(seeded_db):
     db.commit()
 
     with patch.object(growlio_client, "push_transaction") as push:
-        assert growlio_push_service.send_staged(db, row, "token", caller_id=user.id) is True
+        assert growlio_push_service.send_staged(db, row, "token", caller_id=user.id) == growlio_push_service.LEFT
     push.assert_not_called()
     assert (row.sent_at, row.attempts) == (None, 0)
 
@@ -396,3 +396,45 @@ def test_retry_keeps_row_abandoned_when_recording_fails(seeded_db):
     ):
         assert growlio_push_service.retry(db, row.id, user.id, "token") is False
     assert [f["id"] for f in growlio_push_service.list_failed(db, user.id)] == [row.id]
+
+
+def test_shared_row_denied_when_no_other_active_user_counts_as_failure(seeded_db):
+    """보낼 다른 사람이 없으면(배우자 없음·제거됨) 공동 행의 거부도 행의 문제 — 세지 않으면 아무도 못 보낸 채 남는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    _push(db, _product(db, "g-shared"), token=None)
+    row = db.query(GrowlioPushQueue).one()
+
+    with patch.object(growlio_client, "push_transaction", side_effect=_permanent()):
+        assert _flush(db, user.id) == 0
+    assert (row.denied_user_id, row.attempts) == (None, 1)
+    assert growlio_push_service.pending_query(db, user.id).count() == 1
+
+
+def test_removing_spouse_abandons_shared_rows_only_they_could_send(seeded_db):
+    """남은 사람이 이미 거부한 공동 행은 제거된 배우자만 보낼 수 있었다 — 실패 목록에 띄운다."""
+    from app.services import user_service
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    spouse = _spouse(db)
+    _push(db, _product(db, "g-theirs-shared"), token=None)
+    row = db.query(GrowlioPushQueue).one()
+    with patch.object(growlio_client, "push_transaction", side_effect=_permanent()):
+        _flush(db, user.id)
+    assert (row.denied_user_id, row.attempts) == (user.id, 0)
+
+    user_service.remove_user(db, spouse, user, now=NOW)
+
+    assert [f["id"] for f in growlio_push_service.list_failed(db, user.id)] == [row.id]
+
+
+def test_failed_list_names_the_active_product_of_the_account(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    old = _product(db, "g-reused")
+    old.is_active = False
+    old.name = "예전 상품"
+    db.commit()
+    db.add(SavingsProduct(name="지금 상품", current_balance=Decimal("0"), monthly_saving_amount=Decimal("0"), growlio_account_id="g-reused"))
+    db.commit()
+    row = _abandoned(db, old)
+
+    assert [(f["id"], f["product_name"]) for f in growlio_push_service.list_failed(db, user.id)] == [(row.id, "지금 상품")]

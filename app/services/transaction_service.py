@@ -256,8 +256,8 @@ def bulk_delete_transactions(
     except Exception:
         db.rollback()
         raise
-    # growlio가 응답하지 않으면 행마다 타임아웃을 기다리지 않게 첫 실패 뒤로는 보내지 않고 큐에 맡긴다 —
-    # 남은 행은 다음 화면 로드 때 flush_pending이 보낸다.
+    # growlio가 응답하지 않으면(OFFLINE) 행마다 타임아웃을 기다리지 않게 그 뒤로는 보내지 않고 큐에 맡긴다 — 남은 행은
+    # 다음 화면 로드 때 flush_pending이 보낸다. 입금 대기·그 행만의 오류는 다음 행과 무관해 계속 보낸다.
     gave_up = False
     for tx, row in pushes:
         if row is None:
@@ -265,8 +265,7 @@ def bulk_delete_transactions(
         if gave_up:
             tx.growlio_sync_failed = bool(bearer_token)
             continue
-        growlio_push_service.send_staged_for(db, tx, [row], bearer_token, caller_id)
-        gave_up = tx.growlio_sync_failed
+        gave_up = growlio_push_service.send_staged_for(db, tx, [row], bearer_token, caller_id)
     return len(deleted), [tx_id for tx_id in unique_ids if tx_id not in found]
 
 
