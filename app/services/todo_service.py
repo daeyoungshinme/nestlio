@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.errors import InvalidInputError
 from app.models.todo import Todo
 from app.models.todo_completion import TodoCompletion
-from app.models.user import User
 from app.services import user_service
 from app.utils.dates import advance_due_date, now_kst
 
@@ -24,11 +23,7 @@ class TodoAssigneeNotFoundError(InvalidInputError):
 
 
 def _ensure_assignable(db: Session, assignee_id: uuid.UUID | None) -> None:
-    if assignee_id is None:
-        return
-    user = db.get(User, assignee_id)
-    if user is None or user.removed_at is not None:
-        raise TodoAssigneeNotFoundError("담당자를 찾을 수 없습니다.")
+    user_service.ensure_assignable(db, assignee_id, TodoAssigneeNotFoundError("담당자를 찾을 수 없습니다."))
 
 
 def list_todos(db: Session, status: str) -> list[Todo]:

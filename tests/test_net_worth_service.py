@@ -4,9 +4,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.models.user import User
 from app.services import account_service, loan_service, net_worth_service, savings_product_service
 from app.services.growlio_client import GrowlioNotConfiguredError, GrowlioRequestError
+from tests.factories import make_user
 
 
 def _seed_balances(db):
@@ -260,9 +260,7 @@ def test_has_stale_growlio_links_ignores_spouse_owned_items(seeded_db):
     """호출자 JWT로는 배우자 항목이 growlio에서 매칭되지 않아 영원히 stale로 남는다 — 이걸 세면
     배우자가 아닌 쪽이 화면을 열 때마다 growlio를 호출한다."""
     db, user = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db)
     _linked_product(db, synced_at=None, owner_user_id=spouse.id)
     assert net_worth_service._has_stale_growlio_links(db, NOW, user.id) is False
     assert net_worth_service._has_stale_growlio_links(db, NOW, spouse.id) is True

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
+import { selectedChipClass } from "@/utils/colors";
 import { formatKrwCompact } from "@/utils/format";
 import { ownerSpending } from "@/utils/ownerSpending";
 import type { TransactionOut, UserOut } from "@/types";
@@ -31,7 +32,7 @@ export default function LedgerOwnerChips({
             onClick={() => onChangeUserFilter(active ? "all" : o.value)}
             className={`px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border text-xs transition-colors ${
               active
-                ? "border-primary-500 bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300 font-semibold"
+                ? selectedChipClass()
                 : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
             }`}
           >

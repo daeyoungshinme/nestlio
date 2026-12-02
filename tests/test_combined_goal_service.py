@@ -9,9 +9,9 @@ import pytest
 from app.models.combined_goal_member import CombinedGoalMember
 from app.models.growlio_goal_snapshot import GrowlioGoalSnapshot
 from app.models.savings_product import SavingsProduct
-from app.models.user import User
 from app.services import combined_goal_service, goal_progress_service, goal_service, notification_service
 from app.services import growlio_goal_snapshot_service as snapshot_service
+from tests.factories import make_user
 
 TODAY = date(2026, 11, 6)
 NOW = datetime(2026, 11, 6, 9, 0)
@@ -20,9 +20,7 @@ NOW = datetime(2026, 11, 6, 9, 0)
 @pytest.fixture()
 def household(seeded_db):
     db, me = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db)
     return db, me, spouse
 
 

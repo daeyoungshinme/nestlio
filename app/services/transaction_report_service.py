@@ -45,8 +45,20 @@ def empty_totals() -> dict:
     }
 
 
+# `category_row`가 받는 카테고리 칸 — 순서가 인자 순서다. 칸을 늘리면 이것과 `category_row`만 고친다(조회 3곳이 공유).
+CATEGORY_ROW_COLUMNS = (
+    Category.id,
+    Category.name,
+    Category.color,
+    Category.type,
+    Category.is_discretionary,
+    Category.is_debt,
+    Category.benchmark_group,
+)
+
+
 def category_row(cat_id, name, color, cat_type, is_discretionary, is_debt, benchmark_group, amount) -> dict:
-    """category_breakdown 계열이 공통으로 반환하는 카테고리별 합계 행."""
+    """category_breakdown 계열이 공통으로 반환하는 카테고리별 합계 행(`CATEGORY_ROW_COLUMNS` + 금액)."""
     return {
         "category_id": cat_id,
         "name": name,
@@ -199,13 +211,7 @@ def rank_owner_contributions(owner_totals: list[dict]) -> list[dict] | None:
 def _category_breakdown_base_query(db: Session, date_from: date, date_to: date, type_: str):
     return (
         db.query(
-            Category.id,
-            Category.name,
-            Category.color,
-            Category.type,
-            Category.is_discretionary,
-            Category.is_debt,
-            Category.benchmark_group,
+            *CATEGORY_ROW_COLUMNS,
             func.sum(Transaction.amount),
         )
         .join(Transaction, Transaction.category_id == Category.id)
@@ -268,13 +274,7 @@ def _category_breakdown_by_owner_batch(
     rows = (
         db.query(
             Transaction.owner_user_id,
-            Category.id,
-            Category.name,
-            Category.color,
-            Category.type,
-            Category.is_discretionary,
-            Category.is_debt,
-            Category.benchmark_group,
+            *CATEGORY_ROW_COLUMNS,
             func.sum(Transaction.amount),
         )
         .join(Category, Transaction.category_id == Category.id)

@@ -1,7 +1,7 @@
 /** 상태/심각도별 Tailwind 색상 매핑을 한 곳에 모아둔다 - 컴포넌트에서 조건부 색상 클래스를
  * 직접 작성하지 않고 항상 이 유틸을 통해서만 가져온다 (growlio의 utils/colors.ts 컨벤션과 동일). */
 
-import type { CoverageStatus } from "@/types";
+import type { CoverageStatus, SavingsProductType } from "@/types";
 
 type InsightSeverity = "info" | "warning" | "critical";
 
@@ -77,7 +77,6 @@ export function worseStatus(a: PlanStatus | null, b: PlanStatus | null): PlanSta
   return PLAN_STATUS_PRIORITY[a] >= PLAN_STATUS_PRIORITY[b] ? a : b;
 }
 
-export type SavingsProductType = "savings" | "investment" | "real_estate" | "emergency_fund";
 
 const SAVINGS_PRODUCT_TYPE_BADGE_STYLE: Record<SavingsProductType, string> = {
   savings: "bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-400",
@@ -468,6 +467,16 @@ export function selectableChipClass(selected: boolean): string {
 /** 반복 규칙 선택 칩(활성 상태) — RecurringForm의 요일/주기 토글. */
 export function recurringSelectedChipClass(): string {
   return "bg-indigo-600 text-white";
+}
+
+/** 고른 칩(둥근 선택 칩의 활성 상태) — 카테고리 칩, 가계부 '누가 썼나 합계' 칩. 모양·크기는 호출부가 붙인다. */
+export function selectedChipClass(): string {
+  return "border-primary-500 bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300 font-semibold";
+}
+
+/** 켜진 상태의 accent 테두리 버튼(옅은 배경) — 필터 적용 중 버튼, 목표 폼의 현재 단계. */
+export function activeOutlineClass(): string {
+  return "border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-400";
 }
 
 /** accent 테두리 버튼·칩(배경 없이 테두리와 글자만) — "다음 목표 만들기" 링크, 카테고리 제안 칩. 모양·크기는 호출부가 붙인다. */

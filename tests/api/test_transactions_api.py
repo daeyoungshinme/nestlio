@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 from app.models.category import Category
 from app.models.transaction import Transaction
-from app.models.user import User
 from app.services import transaction_service
+from tests.factories import make_user
 
 
 def test_create_transaction(client, seeded_db):
@@ -279,9 +279,7 @@ def test_category_breakdown(client, seeded_db):
 def test_category_breakdown_owner_filter_uses_who_spent_not_who_recorded(client, seeded_db):
     """가계부 사람 필터는 실제로 쓴 사람(owner_user_id) 기준 — 배우자 몫을 내가 대신 입력해도 배우자 쪽에 잡힌다."""
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
-    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="배우자")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db, id=uuid.uuid4(), email="spouse@example.com", display_name="배우자")
     common = {"user_id": user.id, "category_id": food.id, "type_": "expense", "transaction_date": date(2026, 7, 5)}
     transaction_service.create_transaction(db, amount=Decimal("1000"), owner_user_id=user.id, **common)
     transaction_service.create_transaction(db, amount=Decimal("2000"), owner_user_id=spouse.id, **common)

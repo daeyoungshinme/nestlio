@@ -5,6 +5,7 @@ import LongTermFundingStep from "@/components/financialPlan/goalForm/LongTermFun
 import LongTermPlanStep from "@/components/financialPlan/goalForm/LongTermPlanStep";
 import type { LongTermGoalFieldsProps } from "@/components/financialPlan/goalForm/longTermGoalTypes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+import { activeOutlineClass } from "@/utils/colors";
 import { useSavingsProductsPlan } from "@/hooks/usePlanQueries";
 import { sumAmounts } from "@/utils/amount";
 import { yearMonthOfDate } from "@/utils/date";
@@ -44,7 +45,7 @@ export default function LongTermGoalFields(props: LongTermGoalFieldsProps) {
               aria-current={index === step ? "step" : undefined}
               className={`w-full ${TOUCH_TARGET_MIN_HEIGHT} rounded-lg px-1 text-xs font-medium border transition-colors disabled:opacity-50 ${
                 index === step
-                  ? "border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-400"
+                  ? activeOutlineClass()
                   : "border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"
               }`}
             >

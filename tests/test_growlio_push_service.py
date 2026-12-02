@@ -12,7 +12,6 @@ from sqlalchemy import update
 from app.errors import NotFoundError
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
-from app.models.user import User
 from app.services import growlio_client, growlio_push_service
 from tests.factories import make_user
 
@@ -101,9 +100,7 @@ def _flush(db, user_id):
 
 def test_flush_resends_own_and_shared_rows_with_same_ref_but_skips_spouse_rows(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db)
     mine = _product(db, "g-mine", owner_user_id=user.id)
     shared = _product(db, "g-shared")
     theirs = _product(db, "g-theirs", owner_user_id=spouse.id)
@@ -297,9 +294,7 @@ def test_retry_transient_failure_returns_row_to_auto_resend(seeded_db):
 
 def test_retry_rejects_spouse_owned_and_sent_rows(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="spouse3@example.com", display_name="Spouse 3")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db, email="spouse3@example.com", display_name="Spouse 3")
     theirs = _abandoned(db, _product(db, "g-theirs", owner_user_id=spouse.id))
     assert growlio_push_service.list_failed(db, user.id) == []
     with pytest.raises(NotFoundError):

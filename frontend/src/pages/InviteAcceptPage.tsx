@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/authStore";
 import { acceptInvite, fetchInviteByToken } from "@/api/invites";
-import { INPUT_SM } from "@/constants/inputStyles";
+import { INPUT_SM, FORM_LABEL } from "@/constants/inputStyles";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { extractErrorMessage, getHttpStatus } from "@/utils/error";
 import AuthCard from "@/components/common/AuthCard";
@@ -191,7 +191,7 @@ export default function InviteAcceptPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor={`${fieldId}-0`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">이메일</label>
+          <label htmlFor={`${fieldId}-0`} className={FORM_LABEL}>이메일</label>
           <input
             id={`${fieldId}-0`}
             type="email"
@@ -203,7 +203,7 @@ export default function InviteAcceptPage() {
         <div>
           <label
             htmlFor={`${fieldId}-display-name`}
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className={FORM_LABEL}
           >
             표시 이름
           </label>
@@ -222,7 +222,7 @@ export default function InviteAcceptPage() {
         <div>
           <label
             htmlFor={`${fieldId}-password`}
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className={FORM_LABEL}
           >
             {alreadyRegistered ? "기존 비밀번호" : "비밀번호"}
           </label>
@@ -241,7 +241,7 @@ export default function InviteAcceptPage() {
           <div>
             <label
               htmlFor={`${fieldId}-password-confirm`}
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              className={FORM_LABEL}
             >
               비밀번호 확인
             </label>

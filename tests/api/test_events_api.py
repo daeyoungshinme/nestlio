@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.user import User
+from tests.factories import make_user
 
 
 def test_create_list_update_delete_event(client, seeded_db):
@@ -135,9 +135,7 @@ def test_weekly_event_expands_into_multiple_occurrences(client):
 @patch("app.services.notification_service.gmail_service.send_email")
 def test_event_crud_notifies_other_spouse(mock_send, client, seeded_db, gmail_connected):
     db = seeded_db["db"]
-    spouse2 = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse2)
-    db.commit()
+    spouse2 = make_user(db)
 
     event_id = client.post(
         "/api/v1/events", json={"title": "여행", "start_at": "2026-08-01T09:00:00", "frequency": "once"}

@@ -12,6 +12,7 @@ from app.models.notification_log import NotificationLog
 from app.models.transaction import Transaction
 from app.scheduler import jobs
 from app.services import recurring_service
+from tests.factories import make_user
 
 
 def test_job_wrapper_reraises_so_github_actions_marks_failure():
@@ -140,13 +141,10 @@ def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypa
     """20:00 안전망이 오늘 배우자가 기록한 지출을 요약해 남기고, 재실행해도 하루 한 번만."""
     from datetime import datetime
 
-    from app.models.user import User
     from app.services import transaction_service
 
     db, food = seeded_db["db"], seeded_db["food"]
-    spouse = User(id=uuid.uuid4(), email="spouse@example.com", display_name="배우자")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db, id=uuid.uuid4(), email="spouse@example.com", display_name="배우자")
     for amount in ("12000", "3000"):
         tx = transaction_service.create_transaction(
             db, user_id=spouse.id, category_id=food.id, type_="expense", amount=Decimal(amount),
