@@ -6,7 +6,7 @@ import AuthCard from "@/components/common/AuthCard";
 import Button from "@/components/common/Button";
 import { ROUTES } from "@/constants/routes";
 import { useAuthStore } from "@/stores/authStore";
-import { INPUT_SM } from "@/constants/inputStyles";
+import { INPUT_SM, FORM_LABEL } from "@/constants/inputStyles";
 import { extractErrorMessage } from "@/utils/error";
 import { currentYearMonth } from "@/utils/date";
 import { fetchDashboard } from "@/api/dashboard";
@@ -54,7 +54,7 @@ export default function LoginPage() {
     <AuthCard>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor={`${fieldId}-email`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor={`${fieldId}-email`} className={FORM_LABEL}>
               이메일
             </label>
             <input
@@ -71,7 +71,7 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor={`${fieldId}-password`}
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              className={FORM_LABEL}
             >
               비밀번호
             </label>

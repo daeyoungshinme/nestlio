@@ -10,7 +10,6 @@ from app.models.account import Account
 from app.models.category import Category
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
-from app.models.user import User
 from app.services import (
     account_service,
     card_service,
@@ -21,6 +20,7 @@ from app.services import (
     transaction_service,
 )
 from app.services.transaction_service import InvalidTransactionReferenceError
+from tests.factories import make_user
 
 NOW = datetime(2026, 11, 19, 9, 0)
 
@@ -206,9 +206,7 @@ def test_abandoning_deposit_drops_its_waiting_withdrawal(seeded_db):
 def test_removed_owners_product_stages_no_push(seeded_db):
     """제거된 배우자의 growlio 계좌를 아는 토큰은 다시 오지 않는다 — 큐에 쌓아도 아무도 보내지 못한다."""
     db, user = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="gone@example.com", display_name="떠난 배우자", removed_at=datetime(2026, 10, 1))
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db, email="gone@example.com", display_name="떠난 배우자", removed_at=datetime(2026, 10, 1))
     category, product = _savings(db)
     product.owner_user_id = spouse.id
     db.commit()
@@ -276,9 +274,7 @@ def test_editing_old_transaction_keeps_inactive_account(seeded_db):
 def test_removed_spouse_cannot_be_newly_assigned_as_owner(seeded_db):
     """제거된 배우자를 새 거래의 소유자로 지정하면 400 — 그 전에 그 사람 소유였던 거래는 그대로 고칠 수 있다."""
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db)
     old = transaction_service.create_transaction(
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
         transaction_date=date(2026, 11, 1), owner_user_id=spouse.id,

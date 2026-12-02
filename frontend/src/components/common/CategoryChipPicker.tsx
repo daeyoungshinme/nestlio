@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
-import { errorMessageTextClass } from "@/utils/colors";
+import { errorMessageTextClass, selectedChipClass } from "@/utils/colors";
 import type { CategoryOut } from "@/types";
 
 /** 접힌 상태에서 보여줄 칩 수 — 360px 시트에서 2~3줄. */
@@ -30,8 +30,7 @@ interface Props {
 const CHIP_BASE = `px-3 rounded-full border text-sm transition-colors whitespace-nowrap ${TOUCH_TARGET_MIN_HEIGHT}`;
 const CHIP_IDLE =
   "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800";
-const CHIP_SELECTED =
-  "border-primary-500 bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300 font-semibold";
+const CHIP_SELECTED = selectedChipClass();
 
 /** 거래 입력 시트의 카테고리 선택 — 네이티브 select(iOS 휠)를 열지 않고 자주 쓰는 카테고리를 탭 한 번에 고른다.
  * 기본 선택값이 없어서 바꾸지 않고 저장해 오분류되는 일이 없다(부모가 미선택 제출을 막는다). */

@@ -22,8 +22,7 @@ class EventAssigneeNotFoundError(InvalidInputError):
 
 
 def _ensure_assignable(db: Session, assignee_id: uuid.UUID | None) -> None:
-    if assignee_id is not None and user_service.get_active_user(db, assignee_id) is None:
-        raise EventAssigneeNotFoundError("담당자를 찾을 수 없습니다.")
+    user_service.ensure_assignable(db, assignee_id, EventAssigneeNotFoundError("담당자를 찾을 수 없습니다."))
 
 
 def occurrences_in_range(event: Event, range_start: date, range_end: date) -> list[datetime]:

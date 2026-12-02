@@ -5,16 +5,14 @@ import pytest
 from app.models.user import User
 from app.services import user_service
 from app.services.user_service import CannotRemoveSelfError
+from tests.factories import make_user
 
 NOW = datetime(2026, 8, 7, 12, 0, 0)
 
 
 def test_list_users_excludes_removed(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
+    spouse = make_user(db)
 
     user_service.remove_user(db, target=spouse, requested_by=user, now=NOW)
 
@@ -24,10 +22,7 @@ def test_list_users_excludes_removed(seeded_db):
 
 def test_remove_user_sets_removed_at_and_removed_by(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
+    spouse = make_user(db)
 
     result = user_service.remove_user(db, target=spouse, requested_by=user, now=NOW)
 

@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from app import dependencies
 from app.database import get_db
 from app.main import app as fastapi_app
-from app.models.user import User
 from app.services import user_service
+from tests.factories import make_user
 
 
 @pytest.fixture()
@@ -98,9 +98,7 @@ def test_valid_token_for_unknown_user_creates_mirror_row_when_household_has_room
 def test_valid_token_rejected_when_household_full(unauth_client, monkeypatch, seeded_db):
     """가구 인원 상한(2명)에 도달한 뒤에는, 유효한(하지만 로컬에 없는) JWT만으로는
     가입되지 않는다 - 인원 상한이 유일한 방어선이다."""
-    second_user = User(email="spouse2@example.com", display_name="Spouse 2")
-    seeded_db["db"].add(second_user)
-    seeded_db["db"].commit()
+    make_user(seeded_db["db"])
 
     unrelated_id = uuid.uuid4()
     monkeypatch.setattr(
@@ -130,10 +128,7 @@ def test_valid_token_for_removed_user_returns_403(unauth_client, monkeypatch, se
 def test_household_reopens_after_removal(unauth_client, monkeypatch, seeded_db):
     """배우자를 제거하면 list_users()가 그 유저를 세지 않으므로, 가구 정원이 다시 열려
     새 Supabase 계정이 자동 미러링으로 그 자리를 채울 수 있다."""
-    second_user = User(email="spouse2@example.com", display_name="Spouse 2")
-    seeded_db["db"].add(second_user)
-    seeded_db["db"].commit()
-    seeded_db["db"].refresh(second_user)
+    second_user = make_user(seeded_db["db"])
 
     user_service.remove_user(seeded_db["db"], target=second_user, requested_by=seeded_db["user"])
 

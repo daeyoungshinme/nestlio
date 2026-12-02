@@ -6,6 +6,7 @@ import pytest
 
 from app.models.insurance_policy import InsurancePolicy
 from app.services import insurance_service
+from tests.factories import make_user
 
 
 def _fields(**overrides):
@@ -123,12 +124,9 @@ def test_riders_none_keeps_existing_and_foreign_id_rejected(seeded_db):
 def test_removed_spouse_cannot_become_insured_but_existing_policy_stays_editable(seeded_db):
     from datetime import datetime
 
-    from app.models.user import User
 
     db = seeded_db["db"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
+    spouse = make_user(db)
     policy = insurance_service.create_policy(db, _fields(insured_user_id=spouse.id))
     spouse.removed_at = datetime(2026, 7, 1, 9, 0)
     db.commit()

@@ -82,10 +82,18 @@ def get_user(db: Session, user_id: uuid.UUID) -> User | None:
 def validate_owner(db: Session, owner_user_id: uuid.UUID | None, *, current: uuid.UUID | None = None) -> None:
     """계좌·상품·대출·계획 항목의 `owner_user_id` 검사 — 없는 사용자는 FK 위반(500)이라 400으로 막고, 제거된 배우자는
     **새로** 지정할 때만 막는다(지난 항목을 고칠 때 그대로 돌아오는 값은 통과)."""
-    if owner_user_id is None or owner_user_id == current:
+    ensure_assignable(db, owner_user_id, InvalidOwnerError("소유자를 찾을 수 없습니다."), current=current)
+
+
+def ensure_assignable(
+    db: Session, user_id: uuid.UUID | None, error: Exception, *, current: uuid.UUID | None = None
+) -> None:
+    """사람을 가리키는 칸(소유자·일정/할일 담당자)에 지정할 수 있는지 — 비었거나 그대로(`current`)면 통과, 없거나 제거된
+    사용자면 `error`를 던진다(도메인마다 예외 종류·문구가 다르다)."""
+    if user_id is None or user_id == current:
         return
-    if get_active_user(db, owner_user_id) is None:
-        raise InvalidOwnerError("소유자를 찾을 수 없습니다.")
+    if get_active_user(db, user_id) is None:
+        raise error
 
 
 def get_active_user(db: Session, user_id: uuid.UUID) -> User | None:

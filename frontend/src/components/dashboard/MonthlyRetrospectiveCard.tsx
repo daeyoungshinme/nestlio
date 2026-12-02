@@ -6,7 +6,7 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import { fetchMonthlyRetrospective } from "@/api/dashboard";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ROUTES, ledgerCategoryLink, planViewLink } from "@/constants/routes";
-import { cautionTextClass } from "@/utils/colors";
+import { accentOutlineClass, cautionTextClass } from "@/utils/colors";
 import { diffAmounts } from "@/utils/amount";
 import { coupleContribution } from "@/utils/contribution";
 import { formatKrw, formatKrwCompact, formatYearMonth } from "@/utils/format";
@@ -29,7 +29,7 @@ function planRows(summary: CashflowPlanSummaryOut) {
   });
 }
 
-const actionLinkClass = `inline-flex items-center px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full border border-primary-300 dark:border-primary-700 text-xs font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950`;
+const actionLinkClass = `inline-flex items-center px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full text-xs font-medium ${accentOutlineClass()}`;
 
 function MonthlyRetrospectiveCard() {
   const [open, setOpen] = useState(false);

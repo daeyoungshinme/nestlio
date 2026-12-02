@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.models.user import User
 from app.services import transaction_service
+from tests.factories import make_user
 
 
 def test_yearly_report_returns_monthly_and_breakdown(client, seeded_db):
@@ -51,10 +51,7 @@ def test_yearly_report_benchmark_empty_when_no_category_tagged(client, seeded_db
 
 def test_yearly_report_breakdown_filters_by_owner(client, seeded_db):
     db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
-    spouse2 = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse2)
-    db.commit()
-    db.refresh(spouse2)
+    spouse2 = make_user(db)
     transaction_service.create_transaction(
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("30000"), transaction_date=date(2026, 3, 6), owner_user_id=spouse2.id
     )

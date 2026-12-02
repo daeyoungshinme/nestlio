@@ -47,13 +47,7 @@ def _category_breakdown_by_month(db: Session, month_starts: list[date], type_: s
     rows = (
         db.query(
             Transaction.transaction_date,
-            Category.id,
-            Category.name,
-            Category.color,
-            Category.type,
-            Category.is_discretionary,
-            Category.is_debt,
-            Category.benchmark_group,
+            *transaction_report_service.CATEGORY_ROW_COLUMNS,
             Transaction.amount,
         )
         .join(Category, Transaction.category_id == Category.id)

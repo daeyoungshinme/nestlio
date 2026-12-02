@@ -1,4 +1,4 @@
-from app.models.user import User
+from tests.factories import make_user
 
 
 def test_list_categories(client):
@@ -119,10 +119,7 @@ def test_update_my_display_name_rejects_blank(client, seeded_db):
 
 def test_update_other_users_display_name(client, seeded_db):
     db = seeded_db["db"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
+    spouse = make_user(db)
 
     resp = client.put(f"/api/v1/users/{spouse.id}", json={"display_name": "아내"})
     assert resp.status_code == 200
@@ -142,10 +139,7 @@ def test_update_user_not_found(client, seeded_db):
 
 def test_remove_spouse(client, seeded_db):
     db = seeded_db["db"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
+    spouse = make_user(db)
 
     resp = client.delete(f"/api/v1/users/{spouse.id}")
     assert resp.status_code == 204
@@ -172,10 +166,7 @@ def test_remove_user_not_found(client, seeded_db):
 
 def test_remove_already_removed_user_returns_404(client, seeded_db):
     db = seeded_db["db"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
+    spouse = make_user(db)
 
     first = client.delete(f"/api/v1/users/{spouse.id}")
     assert first.status_code == 204
@@ -186,10 +177,7 @@ def test_remove_already_removed_user_returns_404(client, seeded_db):
 
 def test_rename_removed_user_returns_404(client, seeded_db):
     db = seeded_db["db"]
-    spouse = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse)
-    db.commit()
-    db.refresh(spouse)
+    spouse = make_user(db)
     assert client.delete(f"/api/v1/users/{spouse.id}").status_code == 204
 
     resp = client.put(f"/api/v1/users/{spouse.id}", json={"display_name": "아내"})

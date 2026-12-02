@@ -11,7 +11,6 @@ from app.models.deleted_transaction import DeletedTransaction
 from app.models.growlio_push_queue import GrowlioPushQueue
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.models.user import User
 from app.services import (
     growlio_client,
     growlio_push_service,
@@ -21,6 +20,7 @@ from app.services import (
     transaction_trend_service,
     transaction_validation,
 )
+from tests.factories import make_user
 
 
 def test_period_totals_splits_fixed_and_variable(seeded_db):
@@ -289,10 +289,7 @@ def test_category_breakdown_excludes_savings_linked_transactions(seeded_db):
 
 def test_category_breakdown_filters_by_user(seeded_db):
     db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
-    spouse2 = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse2)
-    db.commit()
-    db.refresh(spouse2)
+    spouse2 = make_user(db)
 
     transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("50000"), transaction_date=date(2026, 7, 5))
     transaction_service.create_transaction(db, user_id=spouse2.id, category_id=rent.id, type_="expense", amount=Decimal("800000"), transaction_date=date(2026, 7, 1))
@@ -306,10 +303,7 @@ def test_category_breakdown_filters_by_user(seeded_db):
 
 def test_totals_by_owner_splits_per_spouse_and_shared(seeded_db):
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
-    spouse2 = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse2)
-    db.commit()
-    db.refresh(spouse2)
+    spouse2 = make_user(db)
 
     # recorded by user, but owned by spouse2 - totals_by_owner must follow owner_user_id, not
     # who recorded it (that's Transaction.user_id, the wrong axis for this).
@@ -369,10 +363,7 @@ def test_totals_by_owner_tracks_savings_investment_separately_from_expense(seede
 
 def test_category_breakdown_by_owner_splits_per_spouse_and_shared(seeded_db):
     db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
-    spouse2 = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse2)
-    db.commit()
-    db.refresh(spouse2)
+    spouse2 = make_user(db)
 
     transaction_service.create_transaction(
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("30000"), transaction_date=date(2026, 7, 6), owner_user_id=spouse2.id
@@ -439,10 +430,7 @@ def test_owner_spending_detail_batches_across_owners(seeded_db):
     """owner_spending_detail()이 owner마다 반복 쿼리하지 않고 배치 조회한 결과가, 여전히
     owner별 최근 3개월 평균 대비 초과 지출만 하이라이트하는지 확인한다."""
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
-    spouse2 = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(spouse2)
-    db.commit()
-    db.refresh(spouse2)
+    spouse2 = make_user(db)
 
     # spouse2: 최근 3개월(4~6월) 식비 평균 10,000원, 이번 달(7월)은 40,000원 -> 초과 하이라이트
     for month in (4, 5, 6):

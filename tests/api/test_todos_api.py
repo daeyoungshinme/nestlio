@@ -6,7 +6,7 @@ import pytest
 from app.dependencies import get_current_user
 from app.main import app
 from app.models.notification_log import NotificationLog
-from app.models.user import User
+from tests.factories import make_user
 
 BASE = "/api/v1/todos"
 
@@ -14,10 +14,7 @@ BASE = "/api/v1/todos"
 @pytest.fixture()
 def spouse2(seeded_db):
     db = seeded_db["db"]
-    user = User(email="spouse2@example.com", display_name="Spouse 2")
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    user = make_user(db)
     return user
 
 
