@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchCards } from "@/api/cards";
 import { fetchCategorySuggestion, fetchRecentTransactions } from "@/api/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
@@ -256,6 +257,32 @@ describe("TransactionForm last payment — 저장 실패·쓴 사람·비활성 
     fireEvent.click(await screen.findByRole("button", { name: /식비 · 4,500원 · 커피/ }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amount: "4500", account_id: null }));
+    vi.unstubAllGlobals();
+  });
+
+  it("quick-add chip keeps its card while the card list is still loading", async () => {
+    // 카드 목록이 오기 전 빈 목록을 "비활성"으로 보면 카드 없이 저장된다(카드 사용액·결제계좌가 틀어진다).
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.mocked(fetchCards).mockReturnValueOnce(new Promise(() => {}));
+    vi.mocked(fetchRecentTransactions).mockResolvedValueOnce([
+      {
+        id: 2, type: "expense", amount: "8000", description: "점심", payment_method: "debit_card", card_id: 7,
+        savings_product_id: null, account: { id: 3, name: "월급통장" },
+        category: { id: 1, name: "식비", type: "variable" },
+      },
+    ] as unknown as TransactionOut[]);
+    const { onSubmit } = renderForm(vi.fn(), accounts, { currentUserId: "me" });
+
+    fireEvent.click(await screen.findByRole("button", { name: /식비 · 8,000원 · 점심/ }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ card_id: 7 }));
     vi.unstubAllGlobals();
   });
 

@@ -52,7 +52,7 @@ function renderCard(data: MonthlyRetrospectiveOut) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <MonthlyRetrospectiveCard />
+        <MonthlyRetrospectiveCard yearMonth="2026-11" />
       </MemoryRouter>
     </QueryClientProvider>,
   );

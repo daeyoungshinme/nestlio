@@ -45,8 +45,10 @@ interface Props {
   submitting?: boolean;
   /** Promise를 돌려주면(mutateAsync) 저장 성공 뒤에만 새 지출의 마지막 결제를 기억한다. */
   onSubmit: (payload: TransactionCreateIn) => unknown;
-  /** 새 거래 등록 컨텍스트에서만 "자주 쓰는 항목" 불러오기를 노출한다 (수정 폼에서는 숨김). */
+  /** 새 거래인지 — 메모 카테고리 제안·마지막 결제 기억·비활성 계좌 검사·"자주 쓰는 항목"이 새 거래에서만 동작한다. */
   isNew: boolean;
+  /** "자주 쓰는 항목" 칩을 보일지(기본 isNew) — 계획 항목에서 연 폼처럼 이미 채워 둔 새 거래는 끈다. */
+  showQuickPicks?: boolean;
   /** 수정 폼에서만 — 목록 행에 삭제 버튼을 두지 않고 여기로 모았다(확인 모달은 부모가 띄운다). */
   onDelete?: () => void;
   /** 수정 중인 거래의 카드 — 비활성화된 카드여도 선택지에 남겨 그대로 저장할 수 있게. */
@@ -65,6 +67,7 @@ export default function TransactionForm({
   submitting,
   onSubmit,
   isNew,
+  showQuickPicks = isNew,
   onDelete,
   editingCard,
 }: Props) {
@@ -128,7 +131,7 @@ export default function TransactionForm({
         className="w-full"
       />
 
-      {isNew && (
+      {isNew && showQuickPicks && (
         <TransactionQuickPicks
           uiType={uiType}
           transactionDate={values.transaction_date}

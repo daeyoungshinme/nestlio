@@ -12,7 +12,7 @@ vi.mock("@/hooks/useReferenceData", () => ({
   useUsers: () => loaded,
 }));
 vi.mock("@/hooks/useInvalidateTransactionRelated", () => ({
-  useCreateTransaction: () => ({ isPending: false, mutate: vi.fn() }),
+  useCreateTransaction: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
 vi.mock("@/stores/authStore", () => ({
   useAuthStore: (select: (state: { userId: string }) => unknown) => select({ userId: "me" }),
@@ -45,6 +45,13 @@ describe("CashflowPlanQuickAddModal", () => {
     renderModal();
     expect(screen.getByText("입력 양식을 불러오지 못했습니다.")).toBeInTheDocument();
     expect(screen.queryByText("입력 양식")).not.toBeInTheDocument();
+  });
+
+  // 계획 항목에서 여는 폼도 새 거래다 — 수정 모드로 열면 메모 카테고리 제안·마지막 결제 기억이 꺼진다.
+  it("opens the form as a new transaction without the quick-pick chips", () => {
+    useAccounts.mockReturnValue(loaded);
+    renderModal();
+    expect(formProps.mock.lastCall?.[0]).toEqual(expect.objectContaining({ isNew: true, showQuickPicks: false }));
   });
 
   it("shows the form once every lookup has data", () => {

@@ -201,8 +201,9 @@ export function useTransactionForm({
           // 그 사이 비활성화된 계좌도 빼고 넣는다 — 안 그러면 칩을 누를 때마다 400
           account_id: isStaleAccount(accountId) ? "" : accountId,
           savings_product_id: tx.savings_product_id ? String(tx.savings_product_id) : "",
-          // 그 사이 비활성화된 카드면 빼고 넣는다(새 거래엔 활성 카드만 지정할 수 있다)
-          card_id: tx.card_id && activeCards.some((c) => c.id === tx.card_id) ? String(tx.card_id) : "",
+          // 그 사이 비활성화된 카드면 빼고 넣는다(새 거래엔 활성 카드만 지정할 수 있다). 카드 목록을 아직 못 받았으면
+          // 판단하지 않는다 — 빈 목록으로 보면 카드 없이 저장된다(handleSubmit과 같은 기준, 서버가 마지막으로 검증).
+          card_id: tx.card_id && (cardRows === undefined || activeCards.some((c) => c.id === tx.card_id)) ? String(tx.card_id) : "",
         },
         Boolean(tx.savings_product_id),
       ),
