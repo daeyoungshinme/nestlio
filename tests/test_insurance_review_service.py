@@ -447,3 +447,38 @@ def test_paid_up_policy_premium_is_not_counted(seeded_db):
     summary = insurance_review_service.build_insurance_review(db, today=TODAY)["summary"]
 
     assert summary["protection_monthly_premium"] == D("30000")
+
+
+def test_paid_up_policy_premium_stays_out_of_savings_and_subtotals(seeded_db):
+    """납입이 끝난 실손과 납입 중 실손 — 중복은 알리되 절감은 0(남은 쪽이 이미 안 내는 계약)이고, 피보험자별 소계 합은
+    총 보험료와 같다. 납입 끝난 계약의 특약은 보험료 상위 목록에도 없다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    ended = TODAY - timedelta(days=1)
+    _create(db, name="옛 실손", insured_user_id=user.id, premium_amount=D("10000"), payment_end_date=ended)
+    _create(db, name="새 실손", insured_user_id=user.id, premium_amount=D("20000"))
+    _create(db, name="옛 연금", policy_type="savings", insured_user_id=user.id, premium_amount=D("50000"), payment_end_date=ended)
+    _create(db, name="옛 종합", policy_type="diagnosis", insured_user_id=user.id, premium_amount=D("40000"), payment_end_date=ended,
+            riders=[{"name": "옛 암", "coverage": "cancer", "coverage_amount": D("10000000"), "premium": D("40000"),
+                     "is_renewable": True, "end_date": None}])
+
+    review = insurance_review_service.build_insurance_review(db, today=TODAY)
+
+    [duplicate] = [f for f in review["findings"] if f["rule_code"] == "indemnity_duplicate"]
+    assert duplicate["estimated_monthly_saving"] == D("0")
+    codes = {f["rule_code"] for f in review["findings"]}
+    assert "savings_type" not in codes and "renewable_rider_share" not in codes
+    summary = review["summary"]
+    assert sum(e["monthly_premium"] for e in summary["by_insured"]) == summary["total_monthly_premium"] == D("20000")
+    assert summary["by_insured"][0]["count"] == 4
+    assert summary["top_riders"] == []
+
+
+def test_plan_reduction_cuts_paying_riders_before_paid_up_ones():
+    paid_up = _policy(1)
+    paying = _policy(2)
+    riders = [
+        (paid_up, InsuranceRider(name="옛", coverage="cancer", coverage_amount=D("10000000"), premium=D("30000"), is_renewable=True)),
+        (paying, InsuranceRider(name="새", coverage="cancer", coverage_amount=D("10000000"), premium=D("10000"), is_renewable=False)),
+    ]
+    plan = plan_reduction(riders, D("10000000"), frozenset({1}))
+    assert [(r.name, saving) for _, r, _, saving in plan] == [("새", D("10000"))]

@@ -292,23 +292,28 @@ def compute_plan_summary(
     }
 
 
-def actuals_for_year(db: Session, year: int) -> dict[int, Decimal]:
-    """해당 연도(1/1~12/31) 전체에 걸쳐 저축/투자 상품에 연결된 거래 합계.
+def actuals_for_year(db: Session, year: int, until: date | None = None) -> dict[int, Decimal]:
+    """해당 연도(1/1~12/31) 저축/투자 상품에 연결된 거래 합계 — `until`을 주면 그날까지만.
     `actuals_for_month`와 동일한 매칭 규칙(Transaction.savings_product_id)을 연 단위로 적용한다."""
-    return _actuals_between(db, *year_bounds(year))
+    start, end = year_bounds(year)
+    if until is not None:
+        end = min(end, until)
+    return _actuals_between(db, start, end)
 
 
 def compute_annual_plan_summary(
     db: Session, year: int, as_of: date, warn_pct: float | None = None, critical_pct: float | None = None
 ) -> dict:
-    """상품별 연간 누적 계획 대비 그 해 누적 실적(actuals_for_year)을 비교한다. 계획액은 달마다
+    """상품별 연간 누적 계획 대비 그 해 누적 실적(actuals_for_year, as_of가 든 달 말일까지)을 비교한다. 계획액은 달마다
     SavingsProductAnnualPlan(월별 그리드)에 값이 있으면 그 값을, 없으면 product.monthly_saving_amount로
     폴백해 12개월치를 합산한다(_monthly_targets_by_product_for_year). 월별 compute_plan_summary와
     달리 특정 달의 미달/초과가 다음 달로 이월되는 문제를 자연히 상쇄한다 — 한 달을 걸러도 이후 달에
     몰아 넣으면 누적 기준으로는 계획대로 납입한 것으로 인정된다."""
     elapsed_months = plan_targets.elapsed_months(year, as_of)
     products = plan_products(db)
-    actuals = actuals_for_year(db, year)
+    # 누적 목표(target_to_date)는 as_of가 든 달까지 — 실적도 그 달 말일까지만 센다. 미래 날짜로 미리 넣은 납입이
+    # "지금까지 달성률"을 부풀리지 않게.
+    actuals = actuals_for_year(db, year, until=month_bounds(as_of)[1])
     targets_by_product = _monthly_targets_by_product_for_year(db, [p.id for p in products], year)
     items = []
     annual_target_by_type: dict[str, Decimal] = {t: Decimal("0") for t in PLAN_PRODUCT_TYPES}

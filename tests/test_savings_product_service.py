@@ -941,3 +941,20 @@ def test_plan_view_defaults_to_this_month_and_uses_household_budget_thresholds(s
         annual = savings_product_plan_service.annual_plan_view(db, None, date(2026, 7, 15))
     assert thresholds.call_count == 2
     assert annual["year"] == 2026
+
+
+def test_compute_annual_plan_summary_ignores_payments_dated_after_this_month(seeded_db):
+    """미리 넣은 다음 달 납입은 아직 "지금까지 실적"이 아니다 — 누적 목표가 이번 달까지라 실적도 이번 달까지."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    savings_category = _add_savings_category(db)
+    product = savings_product_service.create_product(db, "적금", Decimal("0"), Decimal("100000"))
+    for tx_date in (date(2026, 8, 31), date(2026, 9, 1)):
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=savings_category.id, type_="expense", amount=Decimal("100000"),
+            transaction_date=tx_date, savings_product_id=product.id,
+        )
+
+    summary = savings_product_plan_service.compute_annual_plan_summary(db, 2026, as_of=date(2026, 8, 15))
+
+    item = next(i for i in summary["items"] if i["id"] == product.id)
+    assert item["actual"] == Decimal("100000")
