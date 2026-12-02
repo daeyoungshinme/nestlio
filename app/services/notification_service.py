@@ -79,12 +79,13 @@ def queue_email_best_effort(
     background_tasks: BackgroundTasks | None,
     html_body: str | None = None,
     to: list[str] | None = None,
+    today: date | None = None,
 ) -> None:
     """요청 처리 중에 부르는 알림 메일 — 수신자만 지금 정하고 Gmail 호출은 응답 뒤로 미룬다(BackgroundTasks).
     Gmail이 느리거나 응답하지 않아도 저장 요청이 그만큼 붙잡히지 않게. 응답 뒤에는 요청 세션이 닫히므로
     발송은 자체 세션으로 한다(`_send_email_detached`). background_tasks가 없으면(예약 잡·직접 호출) 바로 보낸다."""
     if background_tasks is None:
-        send_email_best_effort(db, subject, body, html_body=html_body, to=to)
+        send_email_best_effort(db, subject, body, html_body=html_body, to=to, today=today)
         return
     recipients = to if to is not None else notification_settings_service.get_recipients(db)
     if not recipients:

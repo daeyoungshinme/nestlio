@@ -1,3 +1,4 @@
+import os
 import sys
 from contextlib import contextmanager
 from datetime import date, datetime, time
@@ -11,6 +12,9 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# 로컬 .env(코칭 임계값·CORS 등)를 읽지 않는다 — 기본값 기준으로 쓴 경계값 테스트가 개발자 PC에서만 실패하지 않게.
+# app을 import하기 전에 정해야 한다(app.config가 import 시점에 settings를 만든다).
+os.environ["NESTLIO_ENV_FILE"] = ""
 
 import app.models  # noqa: F401 ensures all models are registered on Base.metadata
 from app.database import Base, get_db

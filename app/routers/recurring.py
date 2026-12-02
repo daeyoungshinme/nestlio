@@ -7,6 +7,7 @@ from app.models.user import User
 from app.schemas.common import DbIntPath
 from app.schemas.recurring import RecurringCreateIn, RecurringListOut, RecurringOut, RecurringUpdateIn
 from app.services import recurring_service
+from app.utils.dates import today_kst
 
 # 자동 생성은 app/scheduler/jobs.py의 daily_due_date_check가 recurring_service를 직접
 # 호출해서 처리한다. 규칙 등록/수정/비활성화는 가계부 페이지의 "반복 거래 관리"
@@ -22,7 +23,7 @@ def list_recurring(
 ):
     return {
         "items": recurring_service.list_recurring(db, active_only=not include_inactive),
-        "upcoming": recurring_service.upcoming(db, within_days=14),
+        "upcoming": recurring_service.upcoming(db, within_days=14, today=today_kst()),
     }
 
 
@@ -56,7 +57,7 @@ def update_recurring(
     _: User = Depends(get_current_user),
 ):
     fields = payload.model_dump(exclude_unset=True)
-    recurring = recurring_service.update_recurring(db, recurring_id, **fields)
+    recurring = recurring_service.update_recurring(db, recurring_id, today=today_kst(), **fields)
     if recurring is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
     return recurring
@@ -70,7 +71,7 @@ def deactivate(recurring_id: DbIntPath, db: Session = Depends(get_db), _: User =
 
 @router.post("/{recurring_id}/reactivate", response_model=RecurringOut)
 def reactivate(recurring_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    recurring = recurring_service.reactivate_recurring(db, recurring_id)
+    recurring = recurring_service.reactivate_recurring(db, recurring_id, today=today_kst())
     if recurring is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
     return recurring

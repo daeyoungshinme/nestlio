@@ -68,6 +68,7 @@ def _notify_assigned(
             email_templates.todo_summary_text(todo, header=mail_label),
             to=notification_settings_service.recipients_excluding(db, actor.id),
             background_tasks=background_tasks,
+            today=now.date(),
         )
     except Exception:
         logger.exception("할일 알림 이메일 처리 실패 (할일은 정상 저장됨): %s", title)

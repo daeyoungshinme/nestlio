@@ -2,8 +2,9 @@
 
 ## pytest 설정
 
-- `pyproject.toml` `[tool.pytest.ini_options]`: `--strict-markers`(오타 마커 = 에러), `filterwarnings = ["error", ...]`(deprecation 경고도 에러, 서드파티 알려진 경고만 화이트리스트). 커버리지 게이트·`pytest-randomly`는 없다.
+- `pyproject.toml` `[tool.pytest.ini_options]`: `--strict-markers`(오타 마커 = 에러), `--durations=10`(느린 테스트 10개 출력), `filterwarnings = ["error", ...]`(deprecation 경고도 에러, 서드파티 알려진 경고만 화이트리스트). 커버리지 게이트·`pytest-randomly`는 없다.
 - `conftest.py`가 `sys.path`를 조작해 `app`을 임포트한다.
+- `conftest.py`는 app을 import하기 전에 `NESTLIO_ENV_FILE=""`로 로컬 `.env`를 끈다 — 설정값은 `app/config.py` 기본값(셸 환경변수는 그대로 적용). 기대값은 기본값 기준으로 쓰고, 다른 값이 필요하면 `monkeypatch.setattr(settings, ...)`.
 
 ## DB 픽스처
 
