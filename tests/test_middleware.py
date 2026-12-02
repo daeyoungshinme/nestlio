@@ -68,8 +68,6 @@ def test_gzip_compresses_large_bodies(client):
 
 
 def test_cors_preflight_allows_configured_origin(client):
-    if not settings.cors_origins:
-        pytest.skip("CORS_ORIGINS가 비어 있다")
     origin = settings.cors_origins[0]
     response = client.options(
         "/api/v1/ping", headers={"Origin": origin, "Access-Control-Request-Method": "GET"}

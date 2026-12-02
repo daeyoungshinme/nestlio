@@ -48,6 +48,12 @@ export default defineConfig({
         target: `http://127.0.0.1:${process.env.VITE_BACKEND_PORT || 8899}`,
         changeOrigin: true,
       },
+      // 부부 사진(couple_photo_service가 상대경로 /media/couple-photo로 준다) — 정적 프론트 render.yaml rewrite와 같은 경로.
+      // 빠지면 개발 서버의 SPA 폴백이 index.html을 돌려줘 사진이 깨진다.
+      "/media": {
+        target: `http://127.0.0.1:${process.env.VITE_BACKEND_PORT || 8899}`,
+        changeOrigin: true,
+      },
       // 쓰기 전 서버 깨움 확인(api/client.ts waitForServer) — 정적 프론트 render.yaml rewrite와 같은 경로
       "/healthz": {
         target: `http://127.0.0.1:${process.env.VITE_BACKEND_PORT || 8899}`,

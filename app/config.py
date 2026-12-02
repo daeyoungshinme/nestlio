@@ -33,8 +33,12 @@ def threshold_order_errors(values: Mapping[str, float]) -> list[str]:
     return errors
 
 
+# 읽을 .env 경로 — 테스트는 빈 값으로 꺼서(tests/conftest.py) 로컬 .env의 임계값·CORS 같은 값에 결과가 흔들리지 않게 한다.
+_ENV_FILE = os.environ.get("NESTLIO_ENV_FILE", ".env") or None
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=_ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # "production"이면 시크릿 누락을 경고가 아니라 RuntimeError로 올린다(fail-fast). Render는
     # 컨테이너에 RENDER 환경변수를 항상 넣으므로 그것도 production 신호로 본다(_is_production).

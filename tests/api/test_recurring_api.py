@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 
-def test_create_list_deactivate_recurring(client, seeded_db):
+def test_create_list_deactivate_recurring(client, seeded_db, frozen_today):
     food = seeded_db["food"]
     resp = client.post(
         "/api/v1/recurring",
@@ -26,7 +26,7 @@ def test_create_list_deactivate_recurring(client, seeded_db):
     assert all(item["id"] != recurring_id for item in list_resp2.json()["items"])
 
 
-def test_deactivate_then_reactivate_recurring(client, seeded_db):
+def test_deactivate_then_reactivate_recurring(client, seeded_db, frozen_today):
     food = seeded_db["food"]
     resp = client.post(
         "/api/v1/recurring",

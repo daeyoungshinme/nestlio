@@ -75,6 +75,16 @@ def test_scheduled_workflow_calls_exactly_the_registered_jobs():
     )
 
 
+def test_scheduled_workflow_step_conditions_match_its_cron_list():
+    """스텝 조건 `github.event.schedule == '...'`의 문자열이 `on.schedule` cron 목록과 같아야 한다 — 한 글자만 어긋나도
+    그 스텝은 조용히 영영 돌지 않고, 반대로 조건에 안 쓰인 cron은 아무 잡도 부르지 않는 빈 실행이다."""
+    workflow = (ROOT / ".github" / "workflows" / "scheduled-jobs.yml").read_text(encoding="utf-8")
+    crons = set(re.findall(r'^\s*- cron: "([^"]+)"', workflow, re.M))
+    conditions = set(re.findall(r"github\.event\.schedule == '([^']+)'", workflow))
+    assert crons, "cron 목록을 찾지 못했다"
+    assert conditions == crons, f"조건에만: {sorted(conditions - crons)}, cron에만: {sorted(crons - conditions)}"
+
+
 def _env_example_keys() -> set[str]:
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
     return set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", text, re.M))

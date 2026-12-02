@@ -170,14 +170,20 @@ def notify_other_spouse_best_effort(
         logger.exception("일정 알림 설정 조회 실패 (일정은 정상 저장됨): %s", event.title)
         return
     try:
-        _log_change(db, event, actor_id, action_label, now or now_kst())
+        now = now or now_kst()
+        _log_change(db, event, actor_id, action_label, now)
     except Exception:
         logger.exception("일정 인앱 알림 기록 실패 (일정은 정상 저장됨): %s", event.title)
     try:
         recipients = notification_settings_service.recipients_excluding(db, actor_id)
         body = email_templates.event_summary_text(event, event.start_at, header=action_label)
         notification_service.queue_email_best_effort(
-            db, f"[Nestlio] {action_label}: {event.title}", body, to=recipients, background_tasks=background_tasks
+            db,
+            f"[Nestlio] {action_label}: {event.title}",
+            body,
+            to=recipients,
+            background_tasks=background_tasks,
+            today=(now or now_kst()).date(),
         )
     except Exception:
         logger.exception("일정 알림 이메일 처리 실패 (일정은 정상 저장됨): %s", event.title)

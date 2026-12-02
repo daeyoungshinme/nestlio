@@ -8,7 +8,7 @@ Node 22(`.nvmrc`). 모두 `frontend/`에서 실행.
 
 ```bash
 npm install
-npm run dev                 # Vite 5273(VITE_DEV_PORT로 변경), /api/* → 8899 프록시(VITE_BACKEND_PORT)
+npm run dev                 # Vite 5273(VITE_DEV_PORT로 변경), /api/*·/media/*·/healthz → 8899 프록시(VITE_BACKEND_PORT)
 npm run build               # tsc -b && vite build → dist/
 npm run typecheck           # tsc -b --noEmit — 루트 tsconfig.json은 references만 있어 -b 없이 돌리면 0개 파일을 검사하고 통과한다
 npm run lint                # oxlint --deny-warnings — 경고 1건도 CI 실패

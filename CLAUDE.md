@@ -63,7 +63,7 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 | 의존성 | `pip install -r requirements.txt -r requirements-dev.txt` (테스트 전용 의존성은 dev 파일에만) |
 | 개발 서버 | `dev.sh` / `dev.bat` (인자 없이) — uvicorn `--reload`(8899) + Vite(5273), `http://localhost:5273` 접속. HMR. 한쪽이 종료되면 나머지도 정리하고 끝난다(dev.bat은 `scripts/dev_supervisor.ps1`가 한 창에서 감시) |
 | 배포 스냅샷 | `dev.sh run` — `frontend/dist` 빌드 후 uvicorn 단일 프로세스(8899) |
-| 프론트만 | `cd frontend && npm run dev` (`/api` → 8899 프록시) |
+| 프론트만 | `cd frontend && npm run dev` (`/api`·`/media`·`/healthz` → 8899 프록시) |
 | 테스트 | `pytest` (일부만: `pytest tests/test_goal_service.py -k linked`) |
 | 린트 | `ruff check .` (pyflakes·import 정렬·bugbear·pyupgrade(UP)·comprehensions(C4)·시계 직접 호출 금지(DTZ003/005/011)만, 포매터 전면 재정렬 안 함) |
 | 마이그레이션 드리프트 | `python scripts/check_migration_drift.py` (임베디드 Postgres, 운영 DB 안 건드림 — CI `migration-drift`와 같음) |
@@ -72,13 +72,13 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 
 - `dev.sh`도 Windows(Git Bash) 전용이다. 8899/5273이 사용 중이면(대개 이미 떠 있는 사용자의 개발 서버) **기존 프로세스를 죽이지 않고** 다음 빈 포트로 넘어간다 — 실제 포트는 스크립트 출력으로 확인한다.
 - 마이그레이션/시드는 `dev.sh migrate`로만 돈다. 로컬 `DATABASE_URL`은 대개 **운영과 공유하는 Supabase Postgres**라, 기본 실행은 `alembic upgrade head`/`scripts/seed_data.py`를 건너뛴다(머지 안 된 마이그레이션이 운영에 적용되는 사고 방지). 운영 DB는 배포(`render.yaml`)가 head로 맞춘다.
-- pytest 설정(`pyproject.toml`)은 `--strict-markers`, `filterwarnings=["error", ...]`(deprecation 경고 = 에러).
+- pytest 설정(`pyproject.toml`)은 `--strict-markers --durations=10`, `filterwarnings=["error", ...]`(deprecation 경고 = 에러). 테스트는 로컬 `.env`를 읽지 않는다(`tests/conftest.py`가 `NESTLIO_ENV_FILE=""` — 기본값 기준 경계값 테스트가 PC마다 갈리지 않게).
 
 ## CI (`.github/workflows/ci.yml`)
 
 백엔드: `ruff check` · `pip check` · `pip-audit` · `pytest`. `migration-drift`: `scripts/check_migration_drift.py`(임베디드 Postgres)로 모델 == 마이그레이션 head. `api-types-drift`: 스키마 ↔ `api.generated.ts`. 프론트: `npm audit --omit=dev --audit-level=high`(게이트), raw `emerald-`/`indigo-`/`red-`/`rose-` 색상 grep 가드, `npm run lint`/`test`/`build`/`check:bundle-size`.
 
-PR은 `changes` job(dorny/paths-filter)이 바뀐 경로의 job만 돌린다(main push·CI 설정 변경은 전부). `migration-drift`는 모델·마이그레이션 경로만, `api-types-drift`는 OpenAPI에 들어가는 경로(`app/schemas`·`routers`·`main.py`·`dependencies.py`·`config.py`·`constants`·`utils`)만 본다. 공통 setup은 `.github/actions/setup-python-deps`·`setup-frontend-deps` composite action. `render.yaml`의 `PYTHON_VERSION`/`NODE_VERSION`은 `.python-version`/`.nvmrc`와 같아야 하고, 예약 워크플로의 `/internal/jobs/*` 경로는 `JOB_REGISTRY`와, `.env.example` 키는 `Settings` 필드(문자열 설정은 전부 문서화)와 맞아야 한다(`tests/test_dev_tooling.py`).
+PR은 `changes` job(dorny/paths-filter)이 바뀐 경로의 job만 돌린다(main push·CI 설정 변경은 전부). `migration-drift`는 모델·마이그레이션 경로만, `api-types-drift`는 OpenAPI에 들어가는 경로(`app/schemas`·`routers`·`main.py`·`dependencies.py`·`config.py`·`constants`·`utils`)와 생성 도구 쪽(`requirements.txt`·`frontend/src/types`·`frontend/scripts`·`frontend/package*.json`)만 본다. 공통 setup은 `.github/actions/setup-python-deps`·`setup-frontend-deps` composite action. `render.yaml`의 `PYTHON_VERSION`/`NODE_VERSION`은 `.python-version`/`.nvmrc`와 같아야 하고, 예약 워크플로의 `/internal/jobs/*` 경로는 `JOB_REGISTRY`와, 스텝 조건 `github.event.schedule == '...'`은 `on.schedule` cron 목록과, `.env.example` 키는 `Settings` 필드(문자열 설정은 전부 문서화)와 맞아야 한다(`tests/test_dev_tooling.py`).
 
 ## 마이그레이션
 
