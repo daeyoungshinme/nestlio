@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=_ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # "production"이면 시크릿 누락을 경고가 아니라 RuntimeError로 올린다(fail-fast). Render는
-    # 컨테이너에 RENDER 환경변수를 항상 넣으므로 그것도 production 신호로 본다(_is_production).
+    # 컨테이너에 RENDER 환경변수를 항상 넣으므로 그것도 production 신호로 본다(is_production).
     app_env: str = "development"
 
     database_url: str = "sqlite:///./data/app.db"
@@ -173,7 +173,7 @@ _PLACEHOLDERS = {
 _REQUIRED_IN_PROD = ("supabase_project_url", "internal_job_secret")
 
 
-def _is_production(s: "Settings") -> bool:
+def is_production(s: "Settings") -> bool:
     return s.app_env.lower() == "production" or os.getenv("RENDER") is not None
 
 
@@ -187,7 +187,7 @@ def validate_startup(s: "Settings") -> None:
     fail-fast, 개발/CI에서는 경고만."""
     on_default_db = s.database_url == Settings.model_fields["database_url"].default
 
-    if _is_production(s):
+    if is_production(s):
         problems = []
         if on_default_db:
             problems.append("DATABASE_URL (로컬 SQLite로 폴백 중 — Render 디스크는 휘발성)")

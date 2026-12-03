@@ -48,7 +48,7 @@ class DashboardBootstrapOut(BaseModel):
     goals: list[FinancialGoalOut]
     savings_products: list[SavingsProductOut]
     users: list[UserOut]
-    # 예약 작업(15분 일정 알림)이 하루 넘게 성공하지 않았다 — 홈이 "자동 작업이 멈췄어요" 배너를 띄운다
+    # 예약 작업(일정 리마인더)이 하루 넘게 성공하지 않았다 — 홈이 "자동 작업이 멈췄어요" 배너를 띄운다
     jobs_stale: bool = False
 
 

@@ -293,3 +293,20 @@ def test_partner_daily_spending_respects_toggle(seeded_db):
     notification_settings_service.set_prefs(db, {"partner_daily_spending": False}, spouse.id)
 
     assert notification_inbox_service.log_partner_daily_spending(db, today=_DAY.date(), now=_NOW) == 0
+
+
+def test_missed_partner_daily_spending_fills_closed_days_once(seeded_db):
+    """트리거가 이틀 건너뛰어도 닫힌 날마다 요약이 하나씩 — 아직 열려 있는 날(8일 20:00 이후)은 건드리지 않는다."""
+    db, food = seeded_db["db"], seeded_db["food"]
+    spouse = _spouse(db)
+    _expense(db, spouse, food, "1000", created_at=datetime(2026, 10, 5, 12, 0))  # 채우는 범위(3일) 밖
+    _expense(db, spouse, food, "2000", created_at=datetime(2026, 10, 6, 12, 0))
+    _expense(db, spouse, food, "3000", created_at=datetime(2026, 10, 8, 14, 0))
+    _expense(db, spouse, food, "4000", created_at=datetime(2026, 10, 8, 21, 0))
+    now = datetime(2026, 10, 9, 3, 59)
+
+    assert notification_inbox_service.log_missed_partner_daily_spending(db, last_day=date(2026, 10, 8), now=now) == 2
+    assert notification_inbox_service.log_missed_partner_daily_spending(db, last_day=date(2026, 10, 8), now=now) == 0
+
+    logs = db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending").order_by(NotificationLog.id)
+    assert [log.year_month[:10] for log in logs] == ["2026-10-06", "2026-10-08"]

@@ -215,7 +215,7 @@ export interface DashboardBootstrapOut {
   goals: FinancialGoalOut[];
   savings_products: SavingsProductOut[];
   users: UserOut[];
-  /** 15분 예약 작업이 하루 넘게 성공하지 않음 — 홈 "자동 작업이 멈췄어요" 배너. 옛 영속 캐시엔 없다(undefined). */
+  /** 일정 리마인더 예약 작업이 하루 넘게 성공하지 않음 — 홈 "자동 작업이 멈췄어요" 배너. 옛 영속 캐시엔 없다(undefined). */
   jobs_stale?: boolean;
 }
 

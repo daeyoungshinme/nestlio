@@ -271,12 +271,23 @@ def partner_daily_spending_window(today: date) -> tuple[datetime, datetime]:
     return end - timedelta(days=1), end
 
 
+# 트리거가 하루 넘게 멈췄다 돌아와도 빠진 날의 요약을 채우는 범위(마지막으로 닫힌 날 포함).
+PARTNER_DAILY_SPENDING_CATCH_UP_DAYS = 3
+
+
+def log_missed_partner_daily_spending(db: Session, *, last_day: date, now: datetime) -> int:
+    """`last_day`까지 최근 며칠의 하루 요약 중 아직 없는 것을 남긴다(이미 남긴 날은 dedup 키가 거른다). `last_day`는
+    집계 창이 **닫힌** 날이어야 한다 — 열려 있는 날을 미리 남기면 그 뒤에 기록한 지출이 어느 요약에도 안 들어간다."""
+    days = range(PARTNER_DAILY_SPENDING_CATCH_UP_DAYS - 1, -1, -1)
+    return sum(log_partner_daily_spending(db, today=last_day - timedelta(days=back), now=now) for back in days)
+
+
 def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> int:
     """한 사람이 하루 동안 기록한 지출을 하루 한 번 요약해 알림함에 남긴다 — 배우자가 가계부를 열어 보지 않아도 서로의
     지출을 알 수 있게(배우자 저축 알림 partner_saving의 지출판). 기준은 집계 창(`partner_daily_spending_window` —
     어제 20:00 초과 ~ 오늘 20:00 이하)에 **기록한**(created_at) 사람의 손 입력(`source="manual"`) 지출이다: 반복거래 자동
     생성분은 정해진 지출이고 CSV 가져오기는 지난 기록의 이관이라 빼고, 저축·투자도 뺀다(저축은 partner_saving이 건마다
-    알린다). 기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
+    알린다). 기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 `log_missed_partner_daily_spending`으로 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
     if not notification_settings_service.is_enabled(db, PARTNER_DAILY_SPENDING_NOTIF_TYPE):
         return 0
     users = user_service.list_users(db)

@@ -1,4 +1,4 @@
-from app.routers import internal_jobs
+from app.scheduler import runner
 
 
 def test_missing_secret_returns_401(client, monkeypatch):
@@ -34,7 +34,7 @@ def test_unknown_job_name_returns_404(client, monkeypatch):
 def test_correct_secret_runs_registered_job(client, monkeypatch):
     monkeypatch.setattr("app.routers.internal_jobs.settings.internal_job_secret", "test-secret")
     calls = []
-    monkeypatch.setitem(internal_jobs.JOB_REGISTRY, "daily-due-date-check", lambda: calls.append(1))
+    monkeypatch.setitem(runner.JOB_REGISTRY, "daily-due-date-check", lambda: calls.append(1))
 
     resp = client.post(
         "/internal/jobs/daily-due-date-check", headers={"X-Internal-Job-Secret": "test-secret"}
@@ -50,7 +50,7 @@ def test_failed_job_reports_exception_class_in_detail(client, monkeypatch):
     def boom():
         raise KeyError("secret-ish detail")
 
-    monkeypatch.setitem(internal_jobs.JOB_REGISTRY, "daily-due-date-check", boom)
+    monkeypatch.setitem(runner.JOB_REGISTRY, "daily-due-date-check", boom)
 
     resp = client.post(
         "/internal/jobs/daily-due-date-check", headers={"X-Internal-Job-Secret": "test-secret"}
@@ -65,13 +65,13 @@ def test_overlapping_run_of_same_job_is_skipped_not_rerun(client, monkeypatch):
 
     monkeypatch.setattr("app.routers.internal_jobs.settings.internal_job_secret", "test-secret")
     calls = []
-    monkeypatch.setitem(internal_jobs.JOB_REGISTRY, "daily-due-date-check", lambda: calls.append(1))
+    monkeypatch.setitem(runner.JOB_REGISTRY, "daily-due-date-check", lambda: calls.append(1))
 
     @contextmanager
     def _held(_job_name):
         yield False
 
-    monkeypatch.setattr(internal_jobs, "job_lock", _held)
+    monkeypatch.setattr(runner, "job_lock", _held)
     resp = client.post(
         "/internal/jobs/daily-due-date-check", headers={"X-Internal-Job-Secret": "test-secret"}
     )
@@ -88,16 +88,16 @@ def test_run_job_records_start_success_and_failure(client, seeded_db, monkeypatc
     db = seeded_db["db"]
     monkeypatch.setattr("app.routers.internal_jobs.settings.internal_job_secret", "test-secret")
     times = iter([datetime(2026, 8, 1, 7, 0), datetime(2026, 8, 1, 7, 1), datetime(2026, 8, 2, 7, 0), datetime(2026, 8, 2, 7, 2)])
-    monkeypatch.setattr(internal_jobs, "now_kst", lambda: next(times))
+    monkeypatch.setattr(runner, "now_kst", lambda: next(times))
     headers = {"X-Internal-Job-Secret": "test-secret"}
 
-    monkeypatch.setitem(internal_jobs.JOB_REGISTRY, "daily-due-date-check", lambda: None)
+    monkeypatch.setitem(runner.JOB_REGISTRY, "daily-due-date-check", lambda: None)
     assert client.post("/internal/jobs/daily-due-date-check", headers=headers).status_code == 200
 
     def boom():
         raise RuntimeError("반복거래 1건 실패")
 
-    monkeypatch.setitem(internal_jobs.JOB_REGISTRY, "daily-due-date-check", boom)
+    monkeypatch.setitem(runner.JOB_REGISTRY, "daily-due-date-check", boom)
     assert client.post("/internal/jobs/daily-due-date-check", headers=headers).status_code == 500
 
     db.expire_all()
@@ -119,8 +119,117 @@ def test_skipped_run_is_not_recorded(client, seeded_db, monkeypatch):
     def busy(_name):
         yield False
 
-    monkeypatch.setattr(internal_jobs, "job_lock", busy)
+    monkeypatch.setattr(runner, "job_lock", busy)
     resp = client.post("/internal/jobs/daily-due-date-check", headers={"X-Internal-Job-Secret": "test-secret"})
 
     assert resp.json()["status"] == "skipped"
     assert seeded_db["db"].get(JobRun, "daily-due-date-check") is None
+
+
+_SECRET = {"X-Internal-Job-Secret": "test-secret"}
+
+
+def _stub_jobs(monkeypatch, **overrides):
+    """모든 잡을 호출 기록용 스텁으로 바꾼다. overrides의 키는 잡 이름의 '-'를 '_'로."""
+    monkeypatch.setattr("app.routers.internal_jobs.settings.internal_job_secret", "test-secret")
+    calls: list[str] = []
+    for name in runner.JOB_REGISTRY:
+        stub = overrides.get(name.replace("-", "_")) or (lambda name=name: calls.append(name))
+        monkeypatch.setitem(runner.JOB_REGISTRY, name, stub)
+    return calls
+
+
+def test_tick_requires_secret(client, monkeypatch):
+    calls = _stub_jobs(monkeypatch)
+    assert client.post("/internal/jobs/tick").status_code == 401
+    assert calls == []
+
+
+def test_tick_runs_overdue_jobs_once_however_late(client, monkeypatch):
+    from datetime import datetime
+
+    calls = _stub_jobs(monkeypatch)
+    monkeypatch.setattr(runner, "now_kst", lambda: datetime(2026, 12, 2, 2, 8))  # 수요일 새벽 — 밀린 전날 몫까지
+    assert client.post("/internal/jobs/tick", headers=_SECRET).status_code == 200
+    assert set(calls) == set(runner.JOB_REGISTRY)
+
+    calls.clear()
+    assert client.post("/internal/jobs/tick", headers=_SECRET).json() == {
+        "results": [{"job": "event-reminder-check", "status": "ok"}]
+    }
+    assert calls == ["event-reminder-check"]
+
+    calls.clear()
+    monkeypatch.setattr(runner, "now_kst", lambda: datetime(2026, 12, 2, 7, 0))
+    client.post("/internal/jobs/tick", headers=_SECRET)
+    assert calls == ["daily-due-date-check", "event-reminder-check"]
+
+
+def test_tick_runs_the_rest_when_one_fails_and_retries_it_next_time(client, monkeypatch):
+    def boom():
+        raise KeyError("secret-ish detail")
+
+    calls = _stub_jobs(monkeypatch, monthly_net_worth_snapshot=boom)
+    resp = client.post("/internal/jobs/tick", headers=_SECRET)
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == "job 'monthly-net-worth-snapshot' failed: KeyError"
+    assert len(calls) == len(runner.JOB_REGISTRY) - 1
+
+    monkeypatch.setitem(runner.JOB_REGISTRY, "monthly-net-worth-snapshot", lambda: calls.append("retried"))
+    assert client.post("/internal/jobs/tick", headers=_SECRET).status_code == 200
+    assert "retried" in calls
+
+
+def test_run_only_if_due_rechecks_after_taking_the_lock(client, monkeypatch):
+    """겹친 tick이 목록을 만든 뒤 다른 실행이 먼저 끝냈으면 다시 돌리지 않는다."""
+    calls = _stub_jobs(monkeypatch)
+    assert runner.run("weekly-backup", only_if_due=True).status == "ok"
+    assert runner.run("weekly-backup", only_if_due=True).status == "skipped"
+    assert calls == ["weekly-backup"]
+
+
+def test_run_started_before_the_slot_does_not_count_for_it(client, seeded_db, monkeypatch):
+    from datetime import datetime
+
+    from app.models.job_run import JobRun
+
+    db = seeded_db["db"]
+    calls = _stub_jobs(monkeypatch)
+    db.add(
+        JobRun(
+            job_name="daily-threshold-safety-net",
+            last_started_at=datetime(2026, 12, 2, 19, 59),
+            last_succeeded_at=datetime(2026, 12, 2, 20, 1),
+        )
+    )
+    db.commit()
+    monkeypatch.setattr(runner, "now_kst", lambda: datetime(2026, 12, 2, 20, 30))
+    client.post("/internal/jobs/tick", headers=_SECRET)
+    assert "daily-threshold-safety-net" in calls
+
+
+def test_catch_up_skips_reminders_and_recent_failures(client, monkeypatch):
+    attempts: list[int] = []
+
+    def boom():
+        attempts.append(1)
+        raise RuntimeError("boom")
+
+    calls = _stub_jobs(monkeypatch, weekly_backup=boom)
+    runner.catch_up_best_effort()  # 실패해도 raise하지 않는다
+    runner.catch_up_best_effort()
+    assert attempts == [1]
+    assert "event-reminder-check" not in calls
+    assert calls.count("daily-due-date-check") == 1
+
+
+def test_bootstrap_catches_up_only_in_production(client, monkeypatch):
+    """로컬 개발 서버는 운영 DB를 공유하므로 화면을 연다고 잡을 돌리면 안 된다."""
+    ran: list[int] = []
+    monkeypatch.setattr(runner, "catch_up_best_effort", lambda: ran.append(1))
+    monkeypatch.setattr("app.routers.dashboard.is_production", lambda _s: False)
+    assert client.get("/api/v1/dashboard/bootstrap").status_code == 200
+    assert ran == []
+    monkeypatch.setattr("app.routers.dashboard.is_production", lambda _s: True)
+    assert client.get("/api/v1/dashboard/bootstrap").status_code == 200
+    assert ran == [1]
