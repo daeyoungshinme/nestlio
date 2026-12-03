@@ -635,6 +635,60 @@ export interface AllowanceStatusOut {
   status: "ok" | "warn" | "critical";
 }
 
+/** 연말정산 점검용 사람별 총급여("0" = 미입력)·자녀 수. */
+export interface CardDeductionProfileOut {
+  user_id: string;
+  display_name: string;
+  salary: string;
+  children: number;
+}
+
+export interface CardDeductionProfileItemIn {
+  user_id: string;
+  salary: string;
+  children: number;
+}
+
+export interface CardDeductionProfilesIn {
+  items: CardDeductionProfileItemIn[];
+}
+
+export interface CardDeductionExcludedOut {
+  category_name: string;
+  amount: string;
+}
+
+/** 명의자별 사용 누계 — cash(현금·이체 등)와 excluded(공제 제외로 추정한 카드 결제)는 예상액에 안 들어간다. */
+export interface CardDeductionUsageOut {
+  credit: string;
+  debit: string;
+  cash: string;
+  excluded_total: string;
+  excluded: CardDeductionExcludedOut[];
+}
+
+export interface CardDeductionEstimateOut {
+  threshold: string;
+  remaining_to_threshold: string;
+  limit: string;
+  deduction: string;
+  next_method: "credit" | "debit" | "any";
+  credit_room: string;
+}
+
+export interface CardDeductionPersonOut extends CardDeductionProfileOut {
+  usage: CardDeductionUsageOut;
+  estimate: CardDeductionEstimateOut | null;
+}
+
+export interface CardDeductionOut {
+  year: number;
+  rule_registered: boolean;
+  as_of: string;
+  people: CardDeductionPersonOut[];
+  unassigned: CardDeductionUsageOut;
+}
+
 export interface NotificationPrefsOut {
   email_weekly: boolean;
   email_monthly: boolean;

@@ -103,6 +103,9 @@ export const QUERY_KEYS = {
   allowances: ["settings", "allowances"] as const,
   /** 그 달 용돈 대비 실적 — dashboardAll 하위라 거래·카테고리·사용자 변경에 자동 갱신된다. */
   allowanceStatus: (yearMonth: string) => ["dashboard", "allowance-status", yearMonth] as const,
+  /** 연말정산 점검. 총급여가 실려 있어 localStorage에 남는 dashboardAll 하위에 두지 않는다 — 대신 아래 묶음에 넣는다. */
+  cardDeduction: (year: number) => ["card-deduction", year] as const,
+  cardDeductionAll: ["card-deduction"] as const,
 };
 
 /** 계좌/대출/저축·투자 상품/부동산 중 하나라도 바뀌면 함께 무효화해야 하는 캐시 묶음.
@@ -121,6 +124,7 @@ export const ASSET_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.dashboardBootstrap,
   QUERY_KEYS.financialGoals,
   QUERY_KEYS.dashboardAll,
+  QUERY_KEYS.cardDeductionAll,
 ];
 
 /** 카테고리 이름·색·활성 여부를 응답에 박아 두는 캐시 묶음 — 카테고리를 추가/수정/비활성화하면
@@ -140,6 +144,7 @@ export const CATEGORY_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.yearlyReportAll,
   QUERY_KEYS.dashboardAll,
   QUERY_KEYS.monthlyRetrospectiveAll,
+  QUERY_KEYS.cardDeductionAll,
 ];
 
 /** 가구 구성원의 표시 이름을 응답에 박아 두는 캐시 묶음 — 본인/배우자 이름 변경, 배우자 제거 시
@@ -160,6 +165,7 @@ export const USER_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.financialGoals,
   // 설정 › 각자 용돈 목록 — 사람별 행·이름이라 제거된 배우자 줄이 남지 않게
   QUERY_KEYS.allowances,
+  QUERY_KEYS.cardDeductionAll,
 ];
 
 /** 거래 추가/수정/삭제/가져오기가 바꾸는 캐시 묶음 — 거래 목록, 대시보드, 카테고리 분해, 저축·투자 상품,
@@ -182,6 +188,7 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.yearlyReportAll,
   QUERY_KEYS.categoryTrendAll,
   QUERY_KEYS.monthlyRetrospectiveAll,
+  QUERY_KEYS.cardDeductionAll,
 ];
 
 /** 지출 묶음 저장·보관·일괄 묶기 — 거래 행도 묶음 항목 이름을 싣는다. 월 집계는 묶음과 무관해 무효화하지 않는다. */

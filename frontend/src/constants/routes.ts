@@ -72,7 +72,7 @@ export function accountsSectionLink(section: AccountsSection): string {
 }
 
 /** `/review`의 탭(`?tab=`). SavingsReviewPage가 이 값을 그대로 탭 라벨로 쓴다. */
-export const SAVINGS_REVIEW_TABS = ["소비", "보험"] as const;
+export const SAVINGS_REVIEW_TABS = ["소비", "보험", "연말정산"] as const;
 type SavingsReviewTab = (typeof SAVINGS_REVIEW_TABS)[number];
 
 /** `/todos`의 탭(`?tab=`). */

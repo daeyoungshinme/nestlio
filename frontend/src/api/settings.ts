@@ -3,6 +3,8 @@ import { withJsonErrorBody } from "@/api/transactions";
 import type {
   AllowanceOut,
   AllowancesIn,
+  CardDeductionProfileOut,
+  CardDeductionProfilesIn,
   CoachingThresholdsIn,
   InsuranceTargetsIn,
   JobStatusOut,
@@ -17,6 +19,9 @@ export const fetchSettings = () => apiGet<SettingsOut>("/settings");
 export const fetchAllowances = () => apiGet<AllowanceOut[]>("/settings/allowances");
 
 export const setAllowances = (payload: AllowancesIn) => apiPut<AllowanceOut[]>("/settings/allowances", payload);
+
+export const setCardDeductionProfiles = (payload: CardDeductionProfilesIn) =>
+  apiPut<CardDeductionProfileOut[]>("/settings/card-deduction", payload);
 
 export const setNotifyEmails = (emails: string[]) =>
   apiPut<SettingsOut>("/settings/notify-emails", { emails } satisfies NotifyEmailsIn);

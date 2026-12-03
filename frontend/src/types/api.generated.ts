@@ -177,6 +177,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/card-deduction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Card Deduction
+         * @description 연말정산 카드 공제 점검 — 카드 명의자별 사용 누계와 예상 공제액(추정).
+         */
+        get: operations["card_deduction_api_v1_dashboard_card_deduction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/monthly-retrospective": {
         parameters: {
             query?: never;
@@ -908,6 +928,27 @@ export interface paths {
         get: operations["get_allowances_api_v1_settings_allowances_get"];
         /** Set Allowances */
         put: operations["set_allowances_api_v1_settings_allowances_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/card-deduction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Card Deduction Profiles */
+        get: operations["get_card_deduction_profiles_api_v1_settings_card_deduction_get"];
+        /**
+         * Set Card Deduction Profiles
+         * @description 연말정산 점검용 사람별 총급여·자녀 수 저장.
+         */
+        put: operations["set_card_deduction_profiles_api_v1_settings_card_deduction_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2422,6 +2463,115 @@ export interface components {
             payment_account_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+        };
+        /** CardDeductionEstimateOut */
+        CardDeductionEstimateOut: {
+            /** Threshold */
+            threshold: string;
+            /** Remaining To Threshold */
+            remaining_to_threshold: string;
+            /** Limit */
+            limit: string;
+            /** Deduction */
+            deduction: string;
+            /**
+             * Next Method
+             * @enum {string}
+             */
+            next_method: "credit" | "debit" | "any";
+            /** Credit Room */
+            credit_room: string;
+        };
+        /** CardDeductionExcludedOut */
+        CardDeductionExcludedOut: {
+            /** Category Name */
+            category_name: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * CardDeductionOut
+         * @description `rule_registered`가 false면 그 귀속연도의 세법 기준이 앱에 없어 사용액만 보여준다.
+         */
+        CardDeductionOut: {
+            /** Year */
+            year: number;
+            /** Rule Registered */
+            rule_registered: boolean;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** People */
+            people: components["schemas"]["CardDeductionPersonOut"][];
+            unassigned: components["schemas"]["CardDeductionUsageOut"];
+        };
+        /** CardDeductionPersonOut */
+        CardDeductionPersonOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Salary */
+            salary: string;
+            /** Children */
+            children: number;
+            usage: components["schemas"]["CardDeductionUsageOut"];
+            estimate: components["schemas"]["CardDeductionEstimateOut"] | null;
+        };
+        /** CardDeductionProfileItemIn */
+        CardDeductionProfileItemIn: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Salary */
+            salary: number | string;
+            /** Children */
+            children: number;
+        };
+        /**
+         * CardDeductionProfileOut
+         * @description 연말정산 점검용 사람별 총급여(0 = 미입력)·자녀 수.
+         */
+        CardDeductionProfileOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Salary */
+            salary: string;
+            /** Children */
+            children: number;
+        };
+        /** CardDeductionProfilesIn */
+        CardDeductionProfilesIn: {
+            /** Items */
+            items: components["schemas"]["CardDeductionProfileItemIn"][];
+        };
+        /**
+         * CardDeductionUsageOut
+         * @description 명의자별 사용 누계. `cash`(현금·이체 등)와 `excluded`(공제 제외로 추정한 카드 결제)는 예상액에 안 들어간다.
+         */
+        CardDeductionUsageOut: {
+            /** Credit */
+            credit: string;
+            /** Debit */
+            debit: string;
+            /** Cash */
+            cash: string;
+            /** Excluded Total */
+            excluded_total: string;
+            /** Excluded */
+            excluded: components["schemas"]["CardDeductionExcludedOut"][];
         };
         /** CardOut */
         CardOut: {
@@ -5636,6 +5786,39 @@ export interface operations {
             };
         };
     };
+    card_deduction_api_v1_dashboard_card_deduction_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDeductionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     monthly_retrospective_api_v1_dashboard_monthly_retrospective_get: {
         parameters: {
             query?: never;
@@ -7349,6 +7532,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AllowanceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_card_deduction_profiles_api_v1_settings_card_deduction_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDeductionProfileOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_card_deduction_profiles_api_v1_settings_card_deduction_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDeductionProfilesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDeductionProfileOut"][];
                 };
             };
             /** @description Validation Error */
