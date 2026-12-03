@@ -6,8 +6,9 @@ name: nestlio scheduled jobs
 # 보지 않는다. 언제 돌든 밀린 작업이 한 번씩 돈다.
 on:
   schedule:
-    # 매시 한 번(정각은 GitHub 부하가 몰려 더 밀린다)
-    - cron: "17 * * * *"
+    # 예비 트리거 — 주 트리거는 Supabase pg_cron(scripts/sql/setup_pg_cron.sql). 하루 4번만: 부를 때마다 앱과 growlio가
+    # 15분씩 깨어 있어 Render 무료 시간(워크스페이스당 월 750시간)을 쓴다.
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       job:

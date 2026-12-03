@@ -1,6 +1,6 @@
 # app/scheduler 컨벤션
 
-잡은 in-process 스케줄러가 아니라 GitHub Actions 예약 워크플로가 `POST /internal/jobs/tick`(`app/routers/internal_jobs.py`)을 호출해 실행한다. **트리거 시각은 믿지 않는다** — GitHub cron은 실측 7~19시간씩 밀리거나 건너뛴다(2026-11 기준 15분 cron이 하루 1~3회). 어느 작업이 밀렸는지는 앱이 정한다. Render 무료 티어가 15분 미사용 시 슬립해 APScheduler를 유지할 수 없기 때문이다. **사용자 Supabase JWT가 없으므로 growlio 호출은 잡에서 할 수 없다**(대안은 [app/services/CLAUDE.md](../services/CLAUDE.md)의 기회주의적 갱신).
+잡은 in-process 스케줄러가 아니라 외부 트리거가 `POST /internal/jobs/tick`(`app/routers/internal_jobs.py`)을 호출해 실행한다. 주 트리거는 **Supabase pg_cron**, 예비는 GitHub Actions 예약 워크플로다. **트리거 시각은 믿지 않는다** — GitHub cron은 실측 7~19시간씩 밀리거나 건너뛴다(2026-11 기준 15분 cron이 하루 1~3회). 어느 작업이 밀렸는지는 앱이 정한다. Render 무료 티어가 15분 미사용 시 슬립해 APScheduler를 유지할 수 없기 때문이다. **사용자 Supabase JWT가 없으므로 growlio 호출은 잡에서 할 수 없다**(대안은 [app/services/CLAUDE.md](../services/CLAUDE.md)의 기회주의적 갱신).
 
 ## 구조
 
@@ -8,7 +8,8 @@
 - `due.py`: 잡별 예정 시각 `SCHEDULE`(KST, 순서 = 실행 순서)과 판정 `due_jobs` — 가장 최근에 지난 예정 시각 이후 성공이 없으면 밀린 것. DB를 모르는 순수 함수.
 - `runner.py`: `JOB_REGISTRY`(`job_name → callable`), 잠금·실행 기록(`run`), 밀린 작업 전부 `run_due`(잠금을 잡은 뒤 밀렸는지 다시 확인), 홈 bootstrap 뒤 따라잡기 `catch_up_best_effort`(운영에서만 — 로컬은 운영 DB를 공유한다; 1시간 안에 실패한 잡과 일정 리마인더는 뺀다).
 - `app/routers/internal_jobs.py`: `X-Internal-Job-Secret` 헤더 검증(`settings.internal_job_secret`), `POST /internal/jobs/tick`(밀린 작업 모두, 하나가 실패해도 나머지를 돌리고 500)과 `POST /internal/jobs/{job_name}`(하나를 바로 실행).
-- `.github/workflows/scheduled-jobs.yml`: GitHub Actions `schedule:` cron (UTC 기준, KST = UTC+9로 환산)이 매시 `curl`로 tick을 부른다. 요일·날짜 조건은 두지 않는다(`due.py`가 정본). 수동 실행은 잡 이름을 고를 수 있다.
+- `.github/workflows/scheduled-jobs.yml`: GitHub Actions `schedule:` cron (UTC 기준, KST = UTC+9로 환산)이 6시간마다 `curl`로 tick을 부른다(예비, growlio 깨우기 겸용). 요일·날짜 조건은 두지 않는다(`due.py`가 정본). 수동 실행은 잡 이름을 고를 수 있다.
+- `scripts/sql/setup_pg_cron.sql`: 주 트리거 설치(사람이 Supabase SQL Editor에서 실행, 마이그레이션 아님 — 해제는 `remove_pg_cron.sql`). pg_cron `nestlio-tick`이 10분마다 `household.tick_due(now)`만 확인하고, 정해진 시각(KST 07·08·13·20시 10분과 20분)이거나 전후 10분 안에 리마인더가 있을 때만 tick을 부른다(주소·시크릿은 Vault). **무조건 자주 부르게 바꾸지 않는다** — Render 무료는 워크스페이스당(growlio 포함) 월 750시간이고 넘으면 모두 멈춘다. `check_migration_drift.py`가 이 함수를 실제 스키마에서 검증한다. `events` 칸이나 `due.SCHEDULE` 시각을 바꾸면 이 함수도 고치고 **Supabase에서 다시 실행**한다. 한계: 이미 있던 일정을 고쳐 리마인더 시각이 지나 버린 경우는 다음 tick에 나간다.
 
 ## 등록된 잡
 

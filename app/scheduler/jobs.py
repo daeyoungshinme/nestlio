@@ -117,7 +117,7 @@ def monthly_net_worth_snapshot(db) -> None:
 def event_reminder_check(db) -> None:
     """Sends reminder emails for shared events whose reminder time has arrived (트리거가 부를 때마다 실행).
 
-    리마인더 시각을 30분 앞까지 당겨 본다 — 트리거 간격이 30분이어도 리마인더가 제때(늦지 않게) 나간다. 중복 발송은 send_due_reminders의 NotificationLog dedup이 막는다. Google 미연결이어도
+    리마인더 시각을 30분 앞까지 당겨 본다 — 트리거(pg_cron `household.tick_due`)는 리마인더 10분 전부터 부르므로 실제로는 0~10분 일찍 나간다. 중복 발송은 send_due_reminders의 NotificationLog dedup이 막는다. Google 미연결이어도
     돌린다 — 인앱 리마인더는 남고 메일만 건너뛴다(다른 잡과 같은 규칙)."""
     event_reminder_service.send_due_reminders(db, now=now_kst(), window_minutes=30)
 
