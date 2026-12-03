@@ -104,6 +104,39 @@ def due_in_range(db: Session, range_start: date, range_end: date) -> list[Recurr
     )
 
 
+def occurrences_until(recurring: RecurringExpense, end: date) -> list[date]:
+    """다음 기한부터 `end`(종료일이 더 이르면 종료일)까지 모든 회차 — `due_in_range`는 다음 한 번만 본다."""
+    if recurring.end_date is not None:
+        end = min(end, recurring.end_date)
+    dates = []
+    due = recurring.next_due_date
+    while due <= end and len(dates) < _ADVANCE_GUARD:
+        dates.append(due)
+        due = advance_recurring_date(due, recurring.frequency, recurring.day_of_month, recurring.days_of_month)
+    return dates
+
+
+def pending_occurrences(db: Session, start: date, end: date) -> list[tuple[RecurringExpense, list[date]]]:
+    """켜진 반복거래마다 [start, end]에서 아직 거래가 만들어지지 않은 회차. 기한이 지났는데 자동 기록이 밀린 회차도
+    곧 기록될 돈이라 포함한다."""
+    generated = {
+        (recurring_id, tx_date)
+        for recurring_id, tx_date in db.query(Transaction.recurring_expense_id, Transaction.transaction_date).filter(
+            Transaction.recurring_expense_id.isnot(None),
+            Transaction.transaction_date >= start,
+            Transaction.transaction_date <= end,
+        )
+    }
+    result = []
+    for recurring in db.query(RecurringExpense).filter(
+        RecurringExpense.is_active.is_(True), RecurringExpense.next_due_date <= end
+    ):
+        dates = [d for d in occurrences_until(recurring, end) if d >= start and (recurring.id, d) not in generated]
+        if dates:
+            result.append((recurring, dates))
+    return result
+
+
 def create_recurring(
     db: Session,
     name: str,

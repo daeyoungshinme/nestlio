@@ -177,6 +177,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/month-outlook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Month Outlook
+         * @description 이번 달 앞으로 쓸 수 있는 돈(오늘 기준, 이번 달만).
+         */
+        get: operations["month_outlook_api_v1_dashboard_month_outlook_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/card-deduction": {
         parameters: {
             query?: never;
@@ -4343,6 +4363,33 @@ export interface components {
             /** Amount */
             amount: string;
         };
+        /**
+         * MonthOutlookOut
+         * @description 이번 달 앞으로 쓸 수 있는 돈과 계산 내역. `available`이 음수면 부족액이고 `daily`는 null이다.
+         *     `expected_income`이 0이면(수입 계획·기록 없음) 화면은 보여주지 않는다.
+         */
+        MonthOutlookOut: {
+            /** Year Month */
+            year_month: string;
+            /** Expected Income */
+            expected_income: string;
+            /** Spent */
+            spent: string;
+            /** Saved */
+            saved: string;
+            /** Remaining Fixed */
+            remaining_fixed: string;
+            /** Remaining Flexible */
+            remaining_flexible: string;
+            /** Remaining Savings */
+            remaining_savings: string;
+            /** Available */
+            available: string;
+            /** Days Left */
+            days_left: number;
+            /** Daily */
+            daily: string | null;
+        };
         /** MonthlyRetrospectiveOut */
         MonthlyRetrospectiveOut: {
             /** Year Month */
@@ -5773,6 +5820,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AllowanceStatusOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    month_outlook_api_v1_dashboard_month_outlook_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthOutlookOut"];
                 };
             };
             /** @description Validation Error */

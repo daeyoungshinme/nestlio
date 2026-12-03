@@ -6,6 +6,7 @@ import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
 import HomeGoalHero from "@/components/home/HomeGoalHero";
 import AllowanceCard from "@/components/home/AllowanceCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
+import MonthOutlook from "@/components/home/MonthOutlook";
 import MonthlyRetrospectiveCard from "@/components/dashboard/MonthlyRetrospectiveCard";
 import TodayScheduleCard from "@/components/dashboard/TodayScheduleCard";
 import TodoCard from "@/components/dashboard/TodoCard";
@@ -39,7 +40,7 @@ const RETROSPECTIVE_DAYS = 7;
 /** 홈 — "오늘 우리 목표는 어디쯤?"을 한 화면에 답한다. 위에서부터:
  *   ⓪ (월초 7일) 지난달 회고(부부 기여·저축 리더 포함)
  *   ① 목표 히어로(대표 목표 = 순자산 목표 우선, 연속 달성·배우자 응원·순자산 칩·이번 달 함께 모은 돈·응원 보내기)
- *   ② 이번 달 흐름(5개 축 미니 막대 + 남은 여유자금 → 저축·투자 기록)
+ *   ② 이번 달 흐름(앞으로 쓸 수 있는 돈 + 5개 축 미니 막대 + 남은 여유자금 → 저축·투자 기록)
  *   ③ 코칭 상위 2개(부부별 증가 지출 포함)  ④ 오늘 일정·다가오는 고정 수입/지출
  * 구 "지출 줄이기"·"함께 모은 돈" 카드는 각각 코칭·히어로/회고로 흡수했다.
  * 구 대시보드의 오늘/이번주/이번달 기간 탭은 없앴다(홈은 늘 이번 달 — 날짜별 내역은 가계부가 담당). 순자산 상세
@@ -174,6 +175,7 @@ export default function DashboardPage() {
           void savingsPlanQuery.refetch();
         }}
         savingsPlan={savingsPlanQuery.data}
+        header={<MonthOutlook today={today} />}
         footer={
           <InvestSurplusCard
             embedded

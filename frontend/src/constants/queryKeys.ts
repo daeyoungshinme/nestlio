@@ -103,6 +103,9 @@ export const QUERY_KEYS = {
   allowances: ["settings", "allowances"] as const,
   /** 그 달 용돈 대비 실적 — dashboardAll 하위라 거래·카테고리·사용자 변경에 자동 갱신된다. */
   allowanceStatus: (yearMonth: string) => ["dashboard", "allowance-status", yearMonth] as const,
+  /** 이번 달 앞으로 쓸 수 있는 돈 — dashboardAll 하위라 거래·계획·반복거래·저축 상품 변경에 자동 갱신된다. 하루 금액이
+   * 날마다 달라져 키가 달이 아니라 오늘 날짜다. */
+  monthOutlook: (today: string) => ["dashboard", "month-outlook", today] as const,
   /** 연말정산 점검. 총급여가 실려 있어 localStorage에 남는 dashboardAll 하위에 두지 않는다 — 대신 아래 묶음에 넣는다. */
   cardDeduction: (year: number) => ["card-deduction", year] as const,
   cardDeductionAll: ["card-deduction"] as const,

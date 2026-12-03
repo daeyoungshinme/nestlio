@@ -161,3 +161,14 @@ def test_card_deduction(client, seeded_db, frozen_today):
     assert body["as_of"] == frozen_today.isoformat()
     assert Decimal(body["people"][0]["estimate"]["threshold"]) == Decimal("12500000")
     assert client.get(url, params={"year": 99999}).status_code == 422
+
+
+def test_month_outlook(client, seeded_db, frozen_today):
+    db, user, salary = seeded_db["db"], seeded_db["user"], seeded_db["salary"]
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=salary.id, type_="income", amount=Decimal("17000"), transaction_date=frozen_today
+    )
+    body = client.get("/api/v1/dashboard/month-outlook").json()
+    assert body["year_month"] == "2026-07"
+    assert body["days_left"] == 17
+    assert Decimal(body["daily"]) == Decimal("1000")
