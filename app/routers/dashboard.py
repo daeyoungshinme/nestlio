@@ -1,5 +1,7 @@
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.config import is_production, settings
@@ -7,10 +9,11 @@ from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
 from app.scheduler import runner
-from app.schemas.common import YearMonth
+from app.schemas.card_deduction import CardDeductionOut
+from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
 from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut
 from app.schemas.settings import AllowanceStatusOut
-from app.services import allowance_service, dashboard_service, net_worth_service
+from app.services import allowance_service, card_deduction_service, dashboard_service, net_worth_service
 from app.utils.dates import now_kst, today_kst, year_month_str
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -49,6 +52,16 @@ def allowance_status(
 ):
     """용돈을 정한 사람마다 그 달 용돈 대비 실적(기본 이번 달). 용돈을 아무도 안 정했으면 빈 목록."""
     return allowance_service.month_status(db, year_month or year_month_str(today_kst()))
+
+
+@router.get("/card-deduction", response_model=CardDeductionOut)
+def card_deduction(
+    year: Annotated[int, Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)],
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """연말정산 카드 공제 점검 — 카드 명의자별 사용 누계와 예상 공제액(추정)."""
+    return card_deduction_service.build(db, year, today_kst())
 
 
 @router.get("/monthly-retrospective", response_model=MonthlyRetrospectiveOut)

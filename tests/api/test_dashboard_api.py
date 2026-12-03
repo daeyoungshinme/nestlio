@@ -148,3 +148,16 @@ def test_dashboard_bootstrap_flags_stalled_jobs(client, seeded_db, frozen_today)
     job_run_service.record_success(job_run_service.WATCHED_JOB, now=noon - timedelta(days=2))
     seeded_db["db"].expire_all()
     assert client.get("/api/v1/dashboard/bootstrap").json()["jobs_stale"] is True
+
+
+def test_card_deduction(client, seeded_db, frozen_today):
+    url = "/api/v1/dashboard/card-deduction"
+    user = seeded_db["user"]
+    client.put(
+        "/api/v1/settings/card-deduction", json={"items": [{"user_id": str(user.id), "salary": "50000000", "children": 0}]}
+    )
+    body = client.get(url, params={"year": 2026}).json()
+    assert body["rule_registered"] is True
+    assert body["as_of"] == frozen_today.isoformat()
+    assert Decimal(body["people"][0]["estimate"]["threshold"]) == Decimal("12500000")
+    assert client.get(url, params={"year": 99999}).status_code == 422

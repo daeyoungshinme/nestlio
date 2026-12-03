@@ -6,6 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.scheduler.runner import JOB_REGISTRY
+from app.schemas.card_deduction import CardDeductionProfileOut, CardDeductionProfilesIn
 from app.schemas.settings import (
     AllowanceOut,
     AllowancesIn,
@@ -20,6 +21,7 @@ from app.schemas.settings import (
 from app.services import (
     allowance_service,
     backup_service,
+    card_deduction_service,
     coaching_settings_service,
     couple_photo_service,
     insurance_target_service,
@@ -99,6 +101,22 @@ def set_allowances(
 ):
     allowance_service.set_allowances(db, {item.user_id: item.amount for item in payload.items}, current_user.id)
     return allowance_service.list_allowances(db)
+
+
+@router.get("/card-deduction", response_model=list[CardDeductionProfileOut])
+def get_card_deduction_profiles(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    return card_deduction_service.list_profiles(db)
+
+
+@router.put("/card-deduction", response_model=list[CardDeductionProfileOut])
+def set_card_deduction_profiles(
+    payload: CardDeductionProfilesIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """연말정산 점검용 사람별 총급여·자녀 수 저장."""
+    items = [(item.user_id, item.salary, item.children) for item in payload.items]
+    return card_deduction_service.set_profiles(db, items, current_user.id)
 
 
 @router.put("/notification-prefs", response_model=SettingsOut)

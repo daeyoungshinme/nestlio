@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -355,3 +356,20 @@ def test_list_job_status_lists_every_registered_job(client, seeded_db):
     assert list(rows) == list(JOB_REGISTRY)
     assert rows["weekly-backup"]["last_succeeded_at"] == "2026-08-10T03:00:00"
     assert rows["event-reminder-check"]["last_succeeded_at"] is None
+
+
+def test_card_deduction_profiles_round_trip_and_validation(client, seeded_db):
+    user = seeded_db["user"]
+    url = "/api/v1/settings/card-deduction"
+
+    def put(**item):
+        return client.put(url, json={"items": [{"user_id": str(user.id), "salary": "50000000", "children": 1, **item}]})
+
+    assert client.get(url).json()[0]["salary"] == "0"
+    assert put().status_code == 200
+    [saved] = client.get(url).json()
+    assert Decimal(saved["salary"]) == Decimal("50000000")
+    assert saved["children"] == 1
+    assert put(user_id="00000000-0000-0000-0000-000000000001").status_code == 400
+    assert put(salary="-1").status_code == 422
+    assert put(children=11).status_code == 422
