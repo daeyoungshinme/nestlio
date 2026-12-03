@@ -387,6 +387,7 @@ export interface ImportResultOut {
   unmatched_accounts: string[];
   unmatched_owners: string[];
   unmatched_cards: string[];
+  unmatched_project_items: string[];
   updated: number;
 }
 

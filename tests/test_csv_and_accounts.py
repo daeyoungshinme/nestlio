@@ -8,9 +8,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.errors import InvalidInputError
 from app.models.category import Category
+from app.schemas.expense_project import ExpenseProjectItemIn
 from app.services import (
     account_service,
     card_service,
+    expense_project_service,
     transaction_import_inference,
     transaction_import_parsing,
     transaction_import_service,
@@ -18,7 +20,7 @@ from app.services import (
     transaction_trend_service,
 )
 from app.services.growlio_client import GrowlioNotConfiguredError
-from tests.factories import make_user
+from tests.factories import make_transaction, make_user
 
 
 def test_export_csv_round_trips_through_import(seeded_db):
@@ -310,8 +312,8 @@ def test_export_includes_account_and_payment_method_and_round_trips(seeded_db):
     )
     txs = _july(db)
     csv_text = transaction_import_service.export_csv(txs)
-    assert csv_text.splitlines()[0] == "날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드"
-    assert csv_text.splitlines()[1].endswith(",신한통장,신용카드,공통,")
+    assert csv_text.splitlines()[0] == "날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목"
+    assert csv_text.splitlines()[1].endswith(",신한통장,신용카드,공통,,,")
 
     transaction_service.delete_transaction(db, txs[0].id)
     transaction_import_service.import_csv(db, csv_text, user.id)
@@ -794,7 +796,7 @@ def test_export_and_reimport_keep_card(seeded_db):
     )
     txs = _july(db)
     csv_text = transaction_import_service.export_csv(txs)
-    assert csv_text.splitlines()[1].endswith(",월급통장,신용카드,공통,신한카드")
+    assert csv_text.splitlines()[1].endswith(",월급통장,신용카드,공통,신한카드,,")
 
     transaction_service.delete_transaction(db, txs[0].id)
     transaction_import_service.import_csv(db, csv_text, user.id)
@@ -891,3 +893,108 @@ def test_import_card_without_account_column_uses_card_payment_account(seeded_db)
 
     [tx] = _july(db)
     assert (tx.card_id, tx.account_id) == (card.id, bank.id)
+
+
+PROJECT_HEADER = "날짜,구분,카테고리,금액,메모,지출묶음,묶음항목"
+
+
+def _project(db, name="결혼 준비", items=("예식장", "기타")):
+    out = expense_project_service.create_project(db, name, [ExpenseProjectItemIn(name=i) for i in items])
+    return {i["name"]: i["id"] for i in out["items"]}
+
+
+def _import(seeded_db, *rows, header=PROJECT_HEADER, **kwargs):
+    csv_text = "\n".join([header, *rows]) + "\n"
+    return transaction_import_service.import_csv(seeded_db["db"], csv_text, seeded_db["user"].id, **kwargs)
+
+
+def test_export_and_reimport_keep_project_item(seeded_db):
+    db = seeded_db["db"]
+    hall = _project(db)["예식장"]
+    tx = make_transaction(db, seeded_db["user"], seeded_db["food"], "5000", date(2026, 7, 5), expense_project_item_id=hall)
+    csv_text = transaction_import_service.export_csv(_july(db))
+    assert csv_text.splitlines()[1].endswith(",결혼 준비,예식장")
+
+    transaction_service.delete_transaction(db, tx.id)
+    # 헤더 없는 파일도 같은 칸 순서로 읽는다
+    transaction_import_service.import_csv(db, csv_text.split("\n", 1)[1], seeded_db["user"].id)
+    assert [t.expense_project_item_id for t in _july(db)] == [hall]
+
+
+@pytest.mark.parametrize(
+    ("cells", "expected"),
+    [
+        ("결혼 준비,예식장", "예식장"),
+        (" 결혼  준비 , 예식장", "예식장"),
+        (",예식장", "예식장"),
+        (",기타", None),  # 두 묶음에 같은 이름이 있어 고를 수 없다
+        ("결혼 준비,기타", "기타"),
+        ("결혼 준비,예식", None),  # 부분 일치는 받지 않는다
+        ("결혼 준비,", None),
+        ("지난 묶음,폐백", None),  # 보관한 묶음
+    ],
+)
+def test_import_matches_project_item_by_exact_name(seeded_db, cells, expected):
+    db = seeded_db["db"]
+    items = _project(db)
+    _project(db, "이사", ("기타",))
+    _project(db, "지난 묶음", ("폐백",))
+    archived = next(p for p in expense_project_service.list_projects(db) if p["name"] == "지난 묶음")
+    expense_project_service.set_active(db, archived["id"], False)
+
+    result = _import(seeded_db, f"2026-07-05,지출,식비,5000,점심,{cells}")
+
+    [tx] = _july(db)
+    assert tx.expense_project_item_id == (items[expected] if expected else None)
+    assert len(result["unmatched_project_items"]) == (0 if expected else 1)
+
+
+def test_import_default_project_item_yields_to_written_one_and_skips_savings_and_income(seeded_db):
+    db = seeded_db["db"]
+    items = _project(db)
+    db.add(Category(name="적금", type="fixed", color="#000000", is_savings=True))
+    db.commit()
+
+    result = _import(
+        seeded_db,
+        "2026-07-01,지출,식비,1000,가,,",
+        "2026-07-02,지출,식비,2000,나,결혼 준비,없는항목",
+        # 합쳐지는 두 줄 — 앞 줄이 비어 있어도 적힌 항목이 기본 항목보다 우선
+        "2026-07-03,지출,식비,3000,다라,,",
+        "2026-07-03,지출,식비,4000,다라,결혼 준비,예식장",
+        "2026-07-04,지출,적금,5000,마,결혼 준비,예식장",
+        f"2026-07-05,수입,{seeded_db['salary'].name},6000,바,결혼 준비,예식장",
+        project_item_id=items["기타"],
+    )
+
+    by_day = {t.transaction_date.day: t.expense_project_item_id for t in _july(db)}
+    assert by_day == {1: items["기타"], 2: items["기타"], 3: items["예식장"], 4: None, 5: None}
+    assert result["unmatched_project_items"] == ["결혼 준비 › 없는항목"]
+
+
+def test_reupload_fills_only_empty_project_item_and_is_idempotent(seeded_db):
+    db = seeded_db["db"]
+    items = _project(db)
+    db.add(Category(name="적금", type="fixed", color="#000000", is_savings=True))
+    db.commit()
+    plain = "날짜,구분,카테고리,금액,메모"
+    _import(seeded_db, "2026-07-01,지출,식비,1000,계약금", "2026-07-02,지출,적금,2000,웨딩적금", header=plain)
+    rows = ["2026-07-01,지출,식비,1000,계약금", "2026-07-02,지출,식비,2000,웨딩적금"]
+
+    first = _import(seeded_db, *rows, header=plain, project_item_id=items["예식장"])
+    # 이미 묶인 거래는 다른 항목을 골라 다시 올려도 옮기지 않고, 겹친 기존 거래가 저축이면 묶지 않는다
+    second = _import(seeded_db, *rows, header=plain, project_item_id=items["기타"])
+
+    assert (first["created"], first["updated"]) == (0, 1)
+    assert (second["created"], second["updated"], len(second["skipped"])) == (0, 0, 2)
+    assert {t.transaction_date.day: t.expense_project_item_id for t in _july(db)} == {1: items["예식장"], 2: None}
+
+
+def test_import_rejects_missing_or_archived_default_project_item(seeded_db):
+    db = seeded_db["db"]
+    hall = _project(db)["예식장"]
+    expense_project_service.set_active(db, expense_project_service.list_projects(db)[0]["id"], False)
+    for item_id in (hall, 9999):
+        with pytest.raises(InvalidInputError):
+            _import(seeded_db, "2026-07-01,지출,식비,1000,가,,", project_item_id=item_id)
+    assert _july(db) == []
