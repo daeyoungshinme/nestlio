@@ -60,6 +60,8 @@ export default function TransactionImportPage() {
     },
     onError: (err) => {
       setShowUndoConfirm(false);
+      // 나눠 지우다 중간에 실패하면 앞 묶음은 이미 지워졌다. 결과 카드는 남겨 다시 누를 수 있게 한다.
+      invalidateTransactionRelated();
       toast(extractErrorMessage(err), "error");
     },
   });

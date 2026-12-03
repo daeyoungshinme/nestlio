@@ -39,8 +39,26 @@ export const updateTransaction = (id: number, payload: TransactionUpdateIn) =>
 
 export const deleteTransaction = (id: number) => apiDelete(`/transactions/${id}`);
 
-export const bulkDeleteTransactions = (ids: number[]) =>
-  apiPost<BulkDeleteResultOut>("/transactions/bulk-delete", { ids });
+/** 백엔드 `schemas/transaction.BULK_DELETE_MAX`와 같은 값 — 넘기면 422(`tests/test_dev_tooling.py`가 대조). */
+const BULK_DELETE_MAX = 500;
+/** 행 수에 비례해 오래 걸리는 가져오기·일괄 삭제용. 기본 15초면 서버는 저장을 마치는데 화면은 실패로 뜬다. */
+const BULK_TIMEOUT_MS = 90_000;
+
+/** 상한만큼 나눠 차례로 지운다. 중간에 실패하면 앞 묶음은 이미 지워진 채 거부한다 — 같은 ids로 다시 부르면 지운 id는
+ * `failed`로 돌아온다. */
+export async function bulkDeleteTransactions(ids: number[]): Promise<BulkDeleteResultOut> {
+  const total: BulkDeleteResultOut = { deleted: 0, failed: [] };
+  for (let start = 0; start < ids.length; start += BULK_DELETE_MAX) {
+    const result = await apiPost<BulkDeleteResultOut>(
+      "/transactions/bulk-delete",
+      { ids: ids.slice(start, start + BULK_DELETE_MAX) },
+      { timeout: BULK_TIMEOUT_MS },
+    );
+    total.deleted += result.deleted;
+    total.failed.push(...result.failed);
+  }
+  return total;
+}
 
 export const fetchDeletedTransactions = () => apiGet<DeletedTransactionOut[]>("/transactions/deleted");
 
@@ -54,6 +72,7 @@ export const importTransactionsCsv = (file: File, fallbackCategoryId?: number, p
   if (projectItemId !== undefined) form.append("project_item_id", String(projectItemId));
   return apiPost<ImportResultOut>("/transactions/import", form, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: BULK_TIMEOUT_MS,
   });
 };
 

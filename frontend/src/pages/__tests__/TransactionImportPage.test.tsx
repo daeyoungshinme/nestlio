@@ -91,6 +91,19 @@ describe("TransactionImportPage", () => {
     await waitFor(() => expect(screen.queryByText(/2건 생성됨/)).not.toBeInTheDocument());
   });
 
+  it("keeps the result so undo can be retried when it fails midway", async () => {
+    importTransactionsCsv.mockResolvedValue(RESULT);
+    bulkDeleteTransactions.mockRejectedValue(new Error("network"));
+    const container = renderPage();
+    upload(container);
+
+    fireEvent.click(await screen.findByRole("button", { name: "방금 가져온 2건 되돌리기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "되돌리기" }));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "되돌리기" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "방금 가져온 2건 되돌리기" })).toBeInTheDocument();
+  });
+
   it("clears the previous result when a later upload fails", async () => {
     importTransactionsCsv.mockResolvedValueOnce(RESULT).mockRejectedValueOnce({
       isAxiosError: true,

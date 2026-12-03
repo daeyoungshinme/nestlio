@@ -120,6 +120,16 @@ def test_removed_user_detail_matches_frontend_client():
     assert match.group(1) == REMOVED_USER_DETAIL
 
 
+def test_bulk_delete_max_matches_frontend_chunk_size():
+    """화면은 CSV 가져오기 되돌리기를 이 크기로 나눠 보낸다 — 프론트 값이 더 크면 되돌리기가 422로 실패한다."""
+    from app.schemas.transaction import BULK_DELETE_MAX
+
+    api_ts = (ROOT / "frontend" / "src" / "api" / "transactions.ts").read_text(encoding="utf-8")
+    match = re.search(r"const BULK_DELETE_MAX = (\d+);", api_ts)
+    assert match, "frontend/src/api/transactions.ts에 BULK_DELETE_MAX 상수가 없다"
+    assert int(match.group(1)) == BULK_DELETE_MAX
+
+
 def test_render_env_keys_are_known():
     """render.yaml의 백엔드 키는 `Settings` 필드, `VITE_` 키는 `frontend/.env.example`에 있어야 한다 — 오타 난 키는
     `extra="ignore"`로 조용히 무시돼 배포에서 기본값(연동 꺼짐 등)으로 돈다."""
