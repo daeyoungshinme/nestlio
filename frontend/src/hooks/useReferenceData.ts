@@ -3,6 +3,7 @@ import { fetchAccounts } from "@/api/accounts";
 import { fetchCards } from "@/api/cards";
 import { fetchCategories } from "@/api/categories";
 import { fetchDashboardBootstrap } from "@/api/dashboardBootstrap";
+import { fetchExpenseProjects } from "@/api/expenseProjects";
 import { fetchGoals } from "@/api/goals";
 import { fetchLoans } from "@/api/loans";
 import { fetchNetWorth } from "@/api/netWorth";
@@ -37,6 +38,15 @@ export function useCards(options?: RefDataOptions) {
   return useQuery({
     queryKey: QUERY_KEYS.cards,
     queryFn: fetchCards,
+    staleTime: STALE_TIME.MEDIUM,
+    ...options,
+  });
+}
+
+export function useExpenseProjects(options?: RefDataOptions) {
+  return useQuery({
+    queryKey: QUERY_KEYS.expenseProjects,
+    queryFn: fetchExpenseProjects,
     staleTime: STALE_TIME.MEDIUM,
     ...options,
   });

@@ -11,6 +11,8 @@ vi.mock("@/api/transactions", () => ({
   fetchCategorySuggestion: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan: vi.fn().mockResolvedValue({ items: [] }) }));
+const { fetchExpenseProjects } = vi.hoisted(() => ({ fetchExpenseProjects: vi.fn() }));
+vi.mock("@/api/expenseProjects", () => ({ fetchExpenseProjects }));
 vi.mock("@/api/cards", () => ({
   fetchCards: vi.fn().mockResolvedValue([
     {
@@ -62,6 +64,7 @@ function renderForm(
 
 beforeEach(() => {
   window.localStorage.clear();
+  fetchExpenseProjects.mockResolvedValue([]);
 });
 
 // 신규 입력에 카테고리를 미리 골라 두면 바꾸지 않고 저장해 오분류된다 — 고르기 전엔 제출되지 않아야 한다.
@@ -326,5 +329,55 @@ describe("TransactionForm category suggestion", () => {
     expect(screen.getByRole("button", { name: "교통" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2, description: "지하철" }));
+  });
+});
+
+// 지출 묶음은 진행 중인 묶음이 있을 때만 보이고, 유형을 바꾸면 비운다(수입·저축에는 서버가 400).
+describe("TransactionForm expense project", () => {
+  const project = (id: number, is_active: boolean) => ({
+    id,
+    name: `묶음${id}`,
+    is_active,
+    items: [{ id: id * 10, name: `항목${id}` }],
+  });
+
+  it("sends the chosen item and clears it when the type changes", async () => {
+    fetchExpenseProjects.mockResolvedValue([project(1, true), project(2, false)]);
+    const { onSubmit } = renderForm();
+    const select = await screen.findByLabelText("지출 묶음");
+    expect(screen.queryByRole("option", { name: "항목2" })).not.toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ expense_project_item_id: 10 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "수입" }));
+    expect(screen.queryByLabelText("지출 묶음")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "지출" }));
+    expect(screen.getByLabelText("지출 묶음")).toHaveValue("");
+  });
+
+  it("keeps an archived project's item when editing", async () => {
+    fetchExpenseProjects.mockResolvedValue([project(2, false)]);
+    const onSubmit = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TransactionForm
+          categories={categories}
+          accounts={[]}
+          savingsProducts={[]}
+          users={[]}
+          submitLabel="저장"
+          onSubmit={onSubmit}
+          isNew={false}
+          initialValues={{ amount: "1000", type: "expense", category_id: "1", expense_project_item_id: "20" }}
+          editingProjectItem={{ id: 20, name: "항목2", project_id: 2, project_name: "묶음2" }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByLabelText("지출 묶음")).toHaveValue("20");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ expense_project_item_id: 20 }));
   });
 });

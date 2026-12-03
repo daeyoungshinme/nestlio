@@ -6,13 +6,15 @@ import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 interface Props {
   header: ReactNode;
   amount?: ReactNode;
+  /** 접혀 있어도 머리글 바로 아래에 늘 보이는 내용(예산 막대 등). */
+  summary?: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
 }
 
 /** Collapsible section with a dot/name/amount header row, used for grouped transaction
  * lists (by category, by savings product, ...). Manages its own open/closed state. */
-export default function CollapsibleGroup({ header, amount, defaultOpen = true, children }: Props) {
+export default function CollapsibleGroup({ header, amount, summary, defaultOpen = true, children }: Props) {
   const [open, setOpen] = useState(defaultOpen);
 
   return (
@@ -34,6 +36,7 @@ export default function CollapsibleGroup({ header, amount, defaultOpen = true, c
           />
         </div>
       </button>
+      {summary}
       {open && <div className="space-y-2">{children}</div>}
     </div>
   );

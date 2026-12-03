@@ -1,5 +1,5 @@
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
-import { transactionAmountTextColor } from "@/utils/colors";
+import { neutralBadgeClass, transactionAmountTextColor } from "@/utils/colors";
 import { formatDate, formatKrw, resolveOwnerLabel } from "@/utils/format";
 import type { TransactionOut, UserOut } from "@/types";
 
@@ -10,11 +10,13 @@ interface Props {
   showUser?: boolean;
   users?: UserOut[];
   hideCategoryBadge?: boolean;
+  /** 지출 묶음 상세처럼 이미 그 항목 아래에 있을 때. */
+  hideProjectBadge?: boolean;
 }
 
 /** 거래 한 줄 — 행 전체가 수정 버튼이다(삭제는 수정 폼 안). 왼쪽은 메모/부가정보 2줄, 오른쪽은 금액이라
  * 금액만 세로로 훑어볼 수 있다. 수입/지출은 금액 부호·색으로 이미 구분돼 따로 배지를 두지 않는다. */
-export default function TransactionListItem({ tx, onEdit, showDate, showUser, users, hideCategoryBadge }: Props) {
+export default function TransactionListItem({ tx, onEdit, showDate, showUser, users, hideCategoryBadge, hideProjectBadge }: Props) {
   const ownerLabel = resolveOwnerLabel(tx.owner_user_id, users);
   const title = tx.description || tx.category.name;
   const meta = [
@@ -33,7 +35,17 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
       className="card w-full flex items-center justify-between gap-3 text-left min-h-[56px] hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
     >
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-gray-900 dark:text-gray-50 truncate">{title}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="text-sm font-medium text-gray-900 dark:text-gray-50 truncate">{title}</span>
+          {tx.expense_project_item && !hideProjectBadge && (
+            <span
+              title={`${tx.expense_project_item.project_name} › ${tx.expense_project_item.name}`}
+              className={`shrink-0 max-w-24 truncate px-1.5 py-0.5 rounded-sm text-[11px] font-medium ${neutralBadgeClass()}`}
+            >
+              {tx.expense_project_item.name}
+            </span>
+          )}
+        </span>
         {meta.length > 0 && (
           <span className="block mt-0.5 text-xs text-gray-500 dark:text-gray-400 truncate">{meta.join(" · ")}</span>
         )}

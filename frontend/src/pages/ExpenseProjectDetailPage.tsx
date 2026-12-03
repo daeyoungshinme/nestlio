@@ -1,0 +1,214 @@
+import { useState } from "react";
+import { Archive, ArchiveRestore, ArrowLeft, ListPlus, Plus } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  archiveExpenseProject,
+  deleteExpenseProject,
+  fetchExpenseProject,
+  unarchiveExpenseProject,
+  updateExpenseProject,
+} from "@/api/expenseProjects";
+import Button from "@/components/common/Button";
+import CollapsibleGroup from "@/components/common/CollapsibleGroup";
+import QueryBoundary from "@/components/common/QueryBoundary";
+import RowActionButtons from "@/components/common/RowActionButtons";
+import SkeletonCard from "@/components/common/SkeletonCard";
+import ProjectAssignModal from "@/components/expenseProjects/ProjectAssignModal";
+import ProjectBudgetBar from "@/components/expenseProjects/ProjectBudgetBar";
+import ProjectFormModal from "@/components/expenseProjects/ProjectFormModal";
+import TransactionListItem from "@/components/transactions/TransactionListItem";
+import { EXPENSE_PROJECT_RELATED_KEYS, QUERY_KEYS } from "@/constants/queryKeys";
+import { ROUTES } from "@/constants/routes";
+import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+import { useConfirmDelete } from "@/hooks/useConfirmDelete";
+import { useAccounts, useCategories, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
+import { useTransactionActions } from "@/hooks/useTransactionActions";
+import { useAuthStore } from "@/stores/authStore";
+import { currentDateIso } from "@/utils/date";
+import { projectOwnerRows } from "@/utils/expenseProjects";
+import { formatKrw } from "@/utils/format";
+import { invalidateKeys } from "@/utils/queryClient";
+import { toast } from "@/utils/toast";
+import type { ExpenseProjectDetailOut, ExpenseProjectIn } from "@/types";
+
+/** 지출 묶음 하나 — 전체 기간 총액·예산, 누가 냈는지, 항목별 소계와 거래. 부부가 같은 화면을 본다. */
+export default function ExpenseProjectDetailPage() {
+  const projectId = Number(useParams().id);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [modal, setModal] = useState<"edit" | "assign" | null>(null);
+  const meId = useAuthStore((s) => s.userId) ?? undefined;
+
+  const projectQuery = useQuery({
+    queryKey: QUERY_KEYS.expenseProject(projectId),
+    queryFn: () => fetchExpenseProject(projectId),
+  });
+  const categoriesQuery = useCategories();
+  const accountsQuery = useAccounts();
+  const savingsProductsQuery = useSavingsProducts();
+  const { data: users } = useUsers();
+  const txActions = useTransactionActions({
+    categories: categoriesQuery.data,
+    accounts: accountsQuery.data,
+    savingsProducts: savingsProductsQuery.data,
+    users,
+    currentUserId: meId,
+  });
+
+  const refresh = () => invalidateKeys(queryClient, EXPENSE_PROJECT_RELATED_KEYS);
+  const updateMutation = useMutation({
+    mutationFn: (payload: ExpenseProjectIn) => updateExpenseProject(projectId, payload),
+    onSuccess: () => {
+      refresh();
+      setModal(null);
+      toast("지출 묶음을 수정했습니다.", "success");
+    },
+  });
+  const archiveMutation = useMutation({
+    mutationFn: (archive: boolean) => (archive ? archiveExpenseProject(projectId) : unarchiveExpenseProject(projectId)),
+    onSuccess: ({ is_active }) => {
+      refresh();
+      toast(is_active ? "보관을 해제했습니다." : "보관했습니다. 합계와 거래는 그대로 남아요.", "success");
+    },
+  });
+  const { openDelete, modal: deleteModal } = useConfirmDelete<ExpenseProjectDetailOut>({
+    remove: deleteExpenseProject,
+    message: (project) => `"${project.name}" 묶음을 삭제할까요?`,
+    onDeleted: () => {
+      // 목록만 새로 받는다 — 묶음 전체를 무효화하면 아직 열려 있는 이 상세가 다시 조회돼 404가 난다.
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.expenseProjects });
+      toast("지출 묶음을 삭제했습니다.", "success");
+      navigate(ROUTES.expenseProjects, { replace: true });
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <Link
+        to={ROUTES.expenseProjects}
+        className={`inline-flex items-center gap-1 ${TOUCH_TARGET_MIN_HEIGHT} text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200`}
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        지출 묶음 목록
+      </Link>
+
+      <QueryBoundary
+        queries={[projectQuery, categoriesQuery, accountsQuery, savingsProductsQuery]}
+        errorMessage="지출 묶음을 불러오지 못했어요."
+        loadingFallback={<SkeletonCard rows={6} />}
+      >
+        {() => {
+          const project = projectQuery.data!;
+          return (
+            <div className="space-y-4">
+              <div className="card space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm text-gray-500 dark:text-gray-400 break-words">
+                      {project.name}
+                      {!project.is_active && " (보관됨)"}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">{formatKrw(project.total_spent)}</p>
+                  </div>
+                  <RowActionButtons
+                    onEdit={() => setModal("edit")}
+                    onDelete={() => openDelete(project)}
+                    editLabel="묶음 수정"
+                    deleteLabel="묶음 삭제"
+                    // 거래가 있으면 서버가 거절한다 — 남기고 싶은 묶음은 보관한다.
+                    deleteDisabled={project.transaction_count > 0}
+                  />
+                </div>
+                <ProjectBudgetBar spent={project.total_spent} budget={project.total_budget} />
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" icon={<ListPlus size={14} />} onClick={() => setModal("assign")}>
+                    거래 묶기
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={project.is_active ? <Archive size={14} /> : <ArchiveRestore size={14} />}
+                    loading={archiveMutation.isPending}
+                    onClick={() => archiveMutation.mutate(project.is_active)}
+                  >
+                    {project.is_active ? "보관" : "보관 해제"}
+                  </Button>
+                </div>
+              </div>
+
+              {project.owners.length > 0 && (
+                <section aria-label="누가 냈는지" className="card space-y-2">
+                  <p className="text-xs text-gray-500 dark:text-gray-400">누가 냈는지</p>
+                  <dl className="space-y-1.5 text-sm">
+                    {projectOwnerRows(project.owners, meId).map((row) => (
+                      <div key={row.key} className="flex justify-between gap-3">
+                        <dt className="min-w-0 truncate text-gray-700 dark:text-gray-300">{row.label}</dt>
+                        <dd className="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-gray-50">
+                          {formatKrw(row.amount)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+
+              {project.items.map((item) => {
+                const transactions = project.transactions.filter((tx) => tx.expense_project_item?.id === item.id);
+                return (
+                  <section key={item.id} aria-label={item.name}>
+                    <CollapsibleGroup
+                      defaultOpen={false}
+                      header={
+                        <>
+                          <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-50">{item.name}</span>
+                          <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{item.transaction_count}건</span>
+                        </>
+                      }
+                      amount={formatKrw(item.spent)}
+                      summary={<ProjectBudgetBar spent={item.spent} budget={item.budget_amount} />}
+                    >
+                      {transactions.map((tx) => (
+                        <TransactionListItem
+                          key={tx.id}
+                          tx={tx}
+                          onEdit={txActions.openEdit}
+                          showDate
+                          showUser
+                          users={users}
+                          hideProjectBadge
+                        />
+                      ))}
+                      {project.is_active && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={<Plus size={14} />}
+                          onClick={() => txActions.openCreate(currentDateIso(), item.id)}
+                        >
+                          {item.name} 지출 추가
+                        </Button>
+                      )}
+                    </CollapsibleGroup>
+                  </section>
+                );
+              })}
+
+              {modal === "edit" && (
+                <ProjectFormModal
+                  project={project}
+                  submitting={updateMutation.isPending}
+                  onSubmit={(payload) => updateMutation.mutate(payload)}
+                  onClose={() => setModal(null)}
+                />
+              )}
+              {modal === "assign" && <ProjectAssignModal project={project} onClose={() => setModal(null)} />}
+            </div>
+          );
+        }}
+      </QueryBoundary>
+      {txActions.modals}
+      {deleteModal}
+    </div>
+  );
+}

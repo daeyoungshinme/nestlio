@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Repeat } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
-import { LEDGER_VIEWS } from "@/constants/routes";
+import { FolderHeart, Repeat } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { LEDGER_VIEWS, ROUTES } from "@/constants/routes";
 import { useTabParam } from "@/hooks/useTabParam";
 import Tabs from "@/components/common/Tabs";
 import LedgerScheduleList from "@/components/transactions/LedgerScheduleList";
@@ -127,6 +127,13 @@ export default function TransactionsPage() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <MonthPicker yearMonth={yearMonth} onChange={changeMonth} />
           <div className="flex gap-2">
+            <Link
+              to={ROUTES.expenseProjects}
+              className={`flex items-center gap-1.5 px-3 ${TOUCH_TARGET_MIN_HEIGHT} text-sm font-medium text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors`}
+            >
+              <FolderHeart size={16} aria-hidden="true" />
+              지출 묶음
+            </Link>
             <button
               type="button"
               onClick={() => setShowRecurringSheet(true)}
