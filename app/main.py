@@ -10,6 +10,7 @@ from app.routers import (
     categories,
     dashboard,
     events,
+    expense_projects,
     goals,
     health,
     insurance,
@@ -54,6 +55,7 @@ API_ROUTERS = (
     net_worth.router,
     notifications.router,
     annual_plan.router,
+    expense_projects.router,
 )
 
 app = FastAPI(title="Nestlio")

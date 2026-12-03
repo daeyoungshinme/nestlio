@@ -1,4 +1,4 @@
-"""거래 입력 규칙 — 유형·카테고리 구분 일치, 저축상품 연결 조건.
+"""거래 입력 규칙 — 유형·카테고리 구분 일치, 저축상품·지출 묶음 연결 조건.
 
 거래(`transaction_service`)·반복거래(`recurring_service`)·지운 거래 되돌리기(`transaction_trash_service`)가 공유하는
 말단 모듈이다(모델만 import). 휴지통은 `transaction_service`를 import하면 순환이 되므로 규칙을 여기 둔다."""
@@ -7,9 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.errors import InvalidInputError
 from app.models.category import Category
+from app.models.expense_project import ExpenseProjectItem
 
 
 class InvalidSavingsLinkError(InvalidInputError):
+    pass
+
+
+class InvalidProjectItemError(InvalidInputError):
     pass
 
 
@@ -40,3 +45,24 @@ def validate_savings_link(db: Session, category_id: int, type_: str, savings_pro
         raise InvalidSavingsLinkError("저축상품은 지출 내역에만 연결할 수 있습니다.")
     if not savings_link_allowed(db.get(Category, category_id), type_):
         raise InvalidSavingsLinkError("저축상품은 저축 전용 카테고리에서만 연결할 수 있습니다.")
+
+
+def project_item_allowed(category: Category | None, type_: str) -> bool:
+    """지출 묶음에는 저축이 아닌 지출만 — 저축은 쓴 돈이 아니라 묶음 합계에서도 빠진다."""
+    return type_ == "expense" and category is not None and not category.is_savings
+
+
+def validate_project_item(
+    db: Session, category_id: int, type_: str, item_id: int | None, *, new_item: bool = True
+) -> None:
+    """거래를 묶음 항목에 연결할 수 있는지. 보관한 묶음에는 **새로** 연결할 수 없다 — 이미 연결된 거래를 고치는 것
+    (`new_item=False`)은 된다(카드·계좌와 같은 규칙)."""
+    if item_id is None:
+        return
+    if not project_item_allowed(db.get(Category, category_id), type_):
+        raise InvalidProjectItemError("지출 묶음에는 저축이 아닌 지출만 넣을 수 있습니다.")
+    item = db.get(ExpenseProjectItem, item_id)
+    if item is None:
+        raise InvalidProjectItemError("지출 묶음 항목을 찾을 수 없습니다.")
+    if new_item and not item.project.is_active:
+        raise InvalidProjectItemError("보관한 지출 묶음에는 새로 넣을 수 없습니다.")

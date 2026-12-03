@@ -237,6 +237,14 @@ export type TransactionType = "income" | "expense";
 
 export type PaymentMethod = "cash" | "credit_card" | "debit_card" | "transfer" | "other";
 
+/** 거래에 붙은 지출 묶음 항목(배지·폼 초기값용). */
+export interface TransactionProjectItemOut {
+  id: number;
+  name: string;
+  project_id: number;
+  project_name: string;
+}
+
 export interface TransactionOut {
   id: number;
   type: TransactionType;
@@ -251,6 +259,8 @@ export interface TransactionOut {
   account: AccountOut | null;
   card: CardOut | null;
   savings_product: SavingsProductOut | null;
+  /** 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
+  expense_project_item?: TransactionProjectItemOut | null;
   user: UserOut;
   owner_user_id: string | null;
   created_at: string;
@@ -268,10 +278,63 @@ export interface TransactionCreateIn {
   savings_product_id?: number | null;
   /** 지정하면 account_id·payment_method는 무시되고 카드의 결제계좌·종류로 저장된다 */
   card_id?: number | null;
+  /** 지출 묶음 항목. 수정에서 생략하면 기존 연결 유지, null이면 푼다 */
+  expense_project_item_id?: number | null;
   owner_user_id?: string | null;
 }
 
 export type TransactionUpdateIn = TransactionCreateIn;
+
+export interface ExpenseProjectItemIn {
+  id?: number | null;
+  name: string;
+  budget_amount?: string;
+}
+
+export interface ExpenseProjectIn {
+  name: string;
+  items: ExpenseProjectItemIn[];
+}
+
+export interface ExpenseProjectAssignIn {
+  transaction_ids: number[];
+  /** null이면 묶음에서 푼다 */
+  item_id: number | null;
+}
+
+export interface ExpenseProjectAssignOut {
+  updated: number;
+}
+
+export interface ExpenseProjectItemOut {
+  id: number;
+  name: string;
+  budget_amount: string;
+  spent: string;
+  transaction_count: number;
+}
+
+export interface ExpenseProjectOut {
+  id: number;
+  name: string;
+  is_active: boolean;
+  total_budget: string;
+  total_spent: string;
+  transaction_count: number;
+  items: ExpenseProjectItemOut[];
+}
+
+export interface ExpenseProjectOwnerOut {
+  /** 실제로 쓴 사람, null = 공통 */
+  owner_user_id: string | null;
+  display_name: string;
+  amount: string;
+}
+
+export interface ExpenseProjectDetailOut extends ExpenseProjectOut {
+  owners: ExpenseProjectOwnerOut[];
+  transactions: TransactionOut[];
+}
 
 export interface TransactionListOut {
   items: TransactionOut[];

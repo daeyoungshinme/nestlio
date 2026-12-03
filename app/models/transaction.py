@@ -10,6 +10,7 @@ from app.database import Base
 from app.models.account import Account
 from app.models.card import Card
 from app.models.category import Category
+from app.models.expense_project import ExpenseProjectItem
 from app.models.savings_product import SavingsProduct
 from app.models.user import User
 from app.utils.dates import now_kst
@@ -49,6 +50,10 @@ class Transaction(Base):
     )
     # 결제카드. 있으면 account_id·payment_method는 저장 시 카드에서 채운다(transaction_service._apply_card)
     card_id: Mapped[int | None] = mapped_column(ForeignKey("cards.id"), nullable=True, index=True)
+    # 지출 묶음의 항목(결혼 준비 › 예식장 등). 저축이 아닌 지출에만 — transaction_validation.validate_project_item
+    expense_project_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("expense_project_items.id"), nullable=True, index=True
+    )
     source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")  # TRANSACTION_SOURCES
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)
@@ -59,6 +64,7 @@ class Transaction(Base):
     account: Mapped["Account | None"] = relationship(lazy="joined")
     savings_product: Mapped["SavingsProduct | None"] = relationship(lazy="joined")
     card: Mapped["Card | None"] = relationship(lazy="joined")
+    expense_project_item: Mapped["ExpenseProjectItem | None"] = relationship(lazy="joined")
 
     # 비영속(트랜잭션 스코프) 플래그 — DB 컬럼이 아니다(그래서 Mapped 애노테이션을 붙이지 않는다).
     # growlio 잔액 반영이 best-effort로 실패했을 때 growlio_push_service.send_staged_for가 True로

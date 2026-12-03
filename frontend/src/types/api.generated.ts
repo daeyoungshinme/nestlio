@@ -1934,6 +1934,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expense-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Projects */
+        get: operations["list_projects_api_v1_expense_projects_get"];
+        put?: never;
+        /** Create Project */
+        post: operations["create_project_api_v1_expense_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-projects/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Transactions */
+        post: operations["assign_transactions_api_v1_expense_projects_assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["get_project_api_v1_expense_projects__project_id__get"];
+        /** Update Project */
+        put: operations["update_project_api_v1_expense_projects__project_id__put"];
+        post?: never;
+        /** Delete Project */
+        delete: operations["delete_project_api_v1_expense_projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-projects/{project_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Project */
+        post: operations["archive_project_api_v1_expense_projects__project_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-projects/{project_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Project */
+        post: operations["unarchive_project_api_v1_expense_projects__project_id__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/jobs/{job_name}": {
         parameters: {
             query?: never;
@@ -2998,6 +3086,100 @@ export interface components {
             reminder_minutes_before?: number | null;
             /** Assignee Id */
             assignee_id?: string | null;
+        };
+        /** ExpenseProjectAssignIn */
+        ExpenseProjectAssignIn: {
+            /** Transaction Ids */
+            transaction_ids: number[];
+            /** Item Id */
+            item_id: number | null;
+        };
+        /** ExpenseProjectAssignOut */
+        ExpenseProjectAssignOut: {
+            /** Updated */
+            updated: number;
+        };
+        /** ExpenseProjectDetailOut */
+        ExpenseProjectDetailOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Total Budget */
+            total_budget: string;
+            /** Total Spent */
+            total_spent: string;
+            /** Transaction Count */
+            transaction_count: number;
+            /** Items */
+            items: components["schemas"]["ExpenseProjectItemOut"][];
+            /** Owners */
+            owners: components["schemas"]["ExpenseProjectOwnerOut"][];
+            /** Transactions */
+            transactions: components["schemas"]["TransactionOut"][];
+        };
+        /**
+         * ExpenseProjectIn
+         * @description 생성·수정 공용. 항목은 목록 순서대로 저장하고, 수정에서 빠진 항목은 지운다.
+         */
+        ExpenseProjectIn: {
+            /** Name */
+            name: string;
+            /** Items */
+            items: components["schemas"]["ExpenseProjectItemIn"][];
+        };
+        /** ExpenseProjectItemIn */
+        ExpenseProjectItemIn: {
+            /** Id */
+            id?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Budget Amount
+             * @default 0
+             */
+            budget_amount: number | string;
+        };
+        /** ExpenseProjectItemOut */
+        ExpenseProjectItemOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Budget Amount */
+            budget_amount: string;
+            /** Spent */
+            spent: string;
+            /** Transaction Count */
+            transaction_count: number;
+        };
+        /** ExpenseProjectOut */
+        ExpenseProjectOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Total Budget */
+            total_budget: string;
+            /** Total Spent */
+            total_spent: string;
+            /** Transaction Count */
+            transaction_count: number;
+            /** Items */
+            items: components["schemas"]["ExpenseProjectItemOut"][];
+        };
+        /** ExpenseProjectOwnerOut */
+        ExpenseProjectOwnerOut: {
+            /** Owner User Id */
+            owner_user_id: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Amount */
+            amount: string;
         };
         /** FinancialGoalCreateIn */
         FinancialGoalCreateIn: {
@@ -4825,6 +5007,8 @@ export interface components {
             savings_product_id?: number | null;
             /** Card Id */
             card_id?: number | null;
+            /** Expense Project Item Id */
+            expense_project_item_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
         };
@@ -4864,6 +5048,7 @@ export interface components {
             account?: components["schemas"]["AccountOut"] | null;
             card?: components["schemas"]["CardOut"] | null;
             savings_product?: components["schemas"]["SavingsProductOut"] | null;
+            expense_project_item?: components["schemas"]["TransactionProjectItemOut"] | null;
             user: components["schemas"]["UserOut"];
             /** Owner User Id */
             owner_user_id?: string | null;
@@ -4877,6 +5062,20 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * TransactionProjectItemOut
+         * @description 거래에 붙은 지출 묶음 항목 — 배지와 폼 초기값용(합계는 `/expense-projects`).
+         */
+        TransactionProjectItemOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id: number;
+            /** Project Name */
+            project_name: string;
         };
         /** TransactionRestoreOut */
         TransactionRestoreOut: {
@@ -4910,6 +5109,8 @@ export interface components {
             savings_product_id?: number | null;
             /** Card Id */
             card_id?: number | null;
+            /** Expense Project Item Id */
+            expense_project_item_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
         };
@@ -9250,6 +9451,274 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnualPlanListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_projects_api_v1_expense_projects_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_api_v1_expense_projects_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_transactions_api_v1_expense_projects_assign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseProjectAssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectAssignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_api_v1_expense_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_api_v1_expense_projects__project_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_api_v1_expense_projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_project_api_v1_expense_projects__project_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_project_api_v1_expense_projects__project_id__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseProjectOut"];
                 };
             };
             /** @description Validation Error */
