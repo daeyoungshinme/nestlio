@@ -1,3 +1,4 @@
+import { isRefund } from "@/utils/refund";
 import type { EventOut, RecurringOut, TransactionOut } from "@/types";
 
 /** 캘린더 칸 한 줄 미리보기. `muted`는 완료된 일정처럼 흐리게(취소선) 보여줄 항목. */
@@ -25,7 +26,7 @@ export function txPreviewLines(transactions: TransactionOut[], max: number): Cel
     .sort((a, b) => a.id - b.id)
     .map<CellPreviewLine>((tx) => ({
       key: `tx-${tx.id}`,
-      label: tx.description || tx.category.name,
+      label: `${isRefund(tx) ? "환불 " : ""}${tx.description || tx.category.name}`,
       kind: tx.type === "income" ? "income" : "expense",
     }));
   return take(lines, max);

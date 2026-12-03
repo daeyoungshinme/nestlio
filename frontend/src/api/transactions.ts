@@ -5,6 +5,7 @@ import type {
   CategorySuggestionOut,
   DeletedTransactionOut,
   ImportResultOut,
+  RefundCreateIn,
   TransactionCreateIn,
   TransactionFilters,
   TransactionListOut,
@@ -36,6 +37,9 @@ export const createTransaction = (payload: TransactionCreateIn) =>
 
 export const updateTransaction = (id: number, payload: TransactionUpdateIn) =>
   apiPut<TransactionOut>(`/transactions/${id}`, payload);
+
+export const createRefund = (id: number, payload: RefundCreateIn) =>
+  apiPost<TransactionOut>(`/transactions/${id}/refund`, payload);
 
 export const deleteTransaction = (id: number) => apiDelete(`/transactions/${id}`);
 

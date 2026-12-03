@@ -12,6 +12,7 @@ interface PieSlice {
 export function groupTopCategories(breakdown: readonly CategoryAmountOut[], topCount: number): PieSlice[] {
   const rows = breakdown
     .map((row) => ({ name: row.name, value: Number(row.amount), color: row.color }))
+    .filter((row) => row.value > 0) // 환불이 더 많은 카테고리는 조각을 그릴 수 없다
     .sort((a, b) => b.value - a.value);
   if (rows.length <= topCount + 1) return rows;
   const rest = rows.slice(topCount).reduce((sum, row) => sum + row.value, 0);

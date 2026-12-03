@@ -331,7 +331,7 @@ def top_overspend_categories(
     for row in current_breakdown:
         avg = avg_by_category.get(row["category_id"], Decimal("0"))
         delta = row["amount"] - avg
-        if delta > 0:
+        if delta > 0 and row["amount"] > 0:  # 환불이 더 많은 카테고리는 줄일 지출이 아니다
             rows.append(
                 {
                     "category_name": row["name"],

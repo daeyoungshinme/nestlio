@@ -44,7 +44,7 @@ def parse_amount(raw: str) -> Decimal:
     if not amount.is_finite():  # NaN·Infinity도 Decimal로는 파싱된다
         raise ValueError(f"금액을 읽을 수 없습니다: '{raw.strip()}'")
     if amount < 0:
-        raise ValueError(f"음수 금액은 가져오지 않습니다(취소·환불 내역은 직접 정리해 주세요): '{raw.strip()}'")
+        raise ValueError(f"음수 금액은 가져오지 않습니다(취소·환불이면 구분을 '환불'로, 금액은 양수로 적어 주세요): '{raw.strip()}'")
     if amount >= AMOUNT_LIMIT:
         raise ValueError(f"금액이 너무 큽니다: '{raw.strip()}'")
     if amount.as_tuple().exponent < -2:

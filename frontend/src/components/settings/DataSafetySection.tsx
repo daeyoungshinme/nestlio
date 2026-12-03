@@ -12,6 +12,7 @@ import { useRestoreDeletedTransaction } from "@/hooks/useInvalidateTransactionRe
 import { currentDateIso } from "@/utils/date";
 import { triggerBlobDownload } from "@/utils/download";
 import { formatDate, formatKrw } from "@/utils/format";
+import { absAmount, isRefund } from "@/utils/refund";
 import type { DeletedTransactionOut } from "@/types";
 
 /** 데이터 지키기 — 가구 데이터 전체 내려받기(JSON), 최근 30일 안에 지운 거래 되돌리기, 예약 작업 기록.
@@ -88,8 +89,8 @@ function DeletedRow({
     <li className="flex items-center justify-between gap-2 py-2">
       <div className="min-w-0">
         <p className="truncate text-sm text-gray-700 dark:text-gray-300">
-          {label} · {row.type === "income" ? "+" : ""}
-          {formatKrw(row.amount)}
+          {label} · {isRefund(row) ? "환불 " : row.type === "income" ? "+" : ""}
+          {formatKrw(absAmount(row.amount))}
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
           {formatDate(row.transaction_date)} 거래

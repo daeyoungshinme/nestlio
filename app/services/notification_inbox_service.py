@@ -287,7 +287,7 @@ def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> in
     지출을 알 수 있게(배우자 저축 알림 partner_saving의 지출판). 기준은 집계 창(`partner_daily_spending_window` —
     어제 20:00 초과 ~ 오늘 20:00 이하)에 **기록한**(created_at) 사람의 손 입력(`source="manual"`) 지출이다: 반복거래 자동
     생성분은 정해진 지출이고 CSV 가져오기는 지난 기록의 이관이라 빼고, 저축·투자도 뺀다(저축은 partner_saving이 건마다
-    알린다). 기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 `log_missed_partner_daily_spending`으로 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
+    알린다). 환불은 지출 합계에 섞지 않고 따로 적으며, 환불만 있는 날은 남기지 않는다. 기록한 본인에게는 읽음 처리한다. 예약 잡(20:00 안전망)이 `log_missed_partner_daily_spending`으로 부르고, (날짜, 사람)마다 한 번만 남긴다. 남긴 건수를 반환."""
     if not notification_settings_service.is_enabled(db, PARTNER_DAILY_SPENDING_NOTIF_TYPE):
         return 0
     users = user_service.list_users(db)
@@ -313,7 +313,9 @@ def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> in
 
     logged = 0
     for spender in users:
-        spent = by_spender.get(spender.id)
+        recorded = by_spender.get(spender.id, [])
+        spent = [tx for tx in recorded if tx.amount >= 0]
+        refunded = -sum((tx.amount for tx in recorded if tx.amount < 0), Decimal("0"))
         key = partner_daily_spending_key(today, spender.id)
         if not spent or notification_log_service.already_sent(db, PARTNER_DAILY_SPENDING_NOTIF_TYPE, key):
             continue
@@ -323,6 +325,8 @@ def log_partner_daily_spending(db: Session, *, today: date, now: datetime) -> in
         detail = f"하루 동안 {spender.display_name}님이 지출 {len(spent)}건, {format_won(total)}을 기록했어요"
         if shared:
             detail += f" (공통 {shared}건)"
+        if refunded:
+            detail += f", 환불 {format_won(refunded)}도 기록했어요"
         detail += f"\n가장 큰 지출: {biggest.description or biggest.category.name} {format_won(biggest.amount)}"
         notification_log_service.log_sent(
             db, PARTNER_DAILY_SPENDING_NOTIF_TYPE, key, related_type="user", detail=detail, read_by=spender.id, now=now

@@ -134,12 +134,14 @@ function LedgerDayCell({
               +{formatKrwCompact(income)}
             </span>
           )}
-          {expense > 0 && (
+          {/* 환불이 더 많은 날은 지출 합계가 음수 — 돌아온 돈이라 "+"로 보인다. */}
+          {expense !== 0 && (
             <span
-              className={`hidden sm:block text-xs font-medium truncate w-full ${transactionAmountTextColor("expense")}`}
-              title={formatKrw(expense)}
+              className={`hidden sm:block text-xs font-medium truncate w-full ${transactionAmountTextColor(expense > 0 ? "expense" : "income")}`}
+              title={expense > 0 ? formatKrw(expense) : `환불 ${formatKrw(-expense)}`}
             >
-              -{formatKrwCompact(expense)}
+              {expense > 0 ? "-" : "+"}
+              {formatKrwCompact(Math.abs(expense))}
             </span>
           )}
           <PreviewLines preview={txPreviewLines(transactions, PREVIEW_LINES)} className="hidden sm:flex" />

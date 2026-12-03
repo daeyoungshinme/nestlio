@@ -2,9 +2,9 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, func, select
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, relationship
 
 from app.database import Base
 from app.models.account import Account
@@ -54,6 +54,10 @@ class Transaction(Base):
     expense_project_item_id: Mapped[int | None] = mapped_column(
         ForeignKey("expense_project_items.id"), nullable=True, index=True
     )
+    # 환불(금액이 음수인 지출)의 원 거래 — transaction_refund_service. 원 거래를 지우면 연결만 풀린다.
+    refund_of_id: Mapped[int | None] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")  # TRANSACTION_SOURCES
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)
@@ -71,3 +75,13 @@ class Transaction(Base):
     # 세팅하고, 라우터가 이를 읽어 응답 헤더(X-Growlio-Sync-Warning)로만 알린다.
     # TransactionOut 스키마에는 포함하지 않는다.
     growlio_sync_failed = False
+
+
+_Refund = aliased(Transaction)
+# 이 거래에 기록된 환불 합(양수, 없으면 0) — 목록 응답에 실어 화면이 남은 환불 가능액과 삭제 안내를 보여준다.
+Transaction.refunded_amount = column_property(
+    select(-func.coalesce(func.sum(_Refund.amount), 0))
+    .where(_Refund.refund_of_id == Transaction.id)
+    .correlate_except(_Refund)
+    .scalar_subquery()
+)

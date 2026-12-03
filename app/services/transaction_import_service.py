@@ -20,7 +20,7 @@ from app.models.category import Category
 from app.models.expense_project import ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services import card_service, user_service
+from app.services import card_service, transaction_refund_service, user_service
 from app.services import transaction_import_inference as inference
 from app.services import transaction_import_parsing as parsing
 from app.services.transaction_validation import project_item_allowed
@@ -32,7 +32,9 @@ CSV_HEADER = [
     "날짜", "구분", "카테고리", "금액", "메모", "입력자", "계좌", "결제수단", "소유자", "카드", "지출묶음", "묶음항목",
 ]
 CSV_TYPE_LABELS = {"income": "수입", "expense": "지출"}
-CSV_TYPE_BY_LABEL = {"수입": "income", "지출": "expense", "income": "income", "expense": "expense"}
+# 환불(금액이 음수인 지출)은 구분을 "환불", 금액을 양수로 내보내고 다시 받는다 — 원 거래 연결(refund_of_id)은 옮기지 않는다.
+CSV_REFUND_LABEL = "환불"
+CSV_TYPE_BY_LABEL = {"수입": "income", "지출": "expense", CSV_REFUND_LABEL: "expense", "income": "income", "expense": "expense"}
 DUPLICATE_REASON = "이미 같은 날 같은 금액의 비슷한 거래가 있어 건너뛰었습니다"
 SAVE_FAILED_REASON = "저장하지 못했습니다. 메모 길이와 금액을 확인해 주세요"
 # 행 수 상한. 파일 크기 상한(max_upload_size_mb)만으로는 짧은 행 수십만 개가 들어와 요청이 오래 묶인다.
@@ -151,9 +153,9 @@ def export_csv(transactions: list[Transaction]) -> str:
         writer.writerow(
             [
                 tx.transaction_date.isoformat(),
-                CSV_TYPE_LABELS.get(tx.type, tx.type),
+                CSV_REFUND_LABEL if transaction_refund_service.is_refund(tx) else CSV_TYPE_LABELS.get(tx.type, tx.type),
                 tx.category.name,
-                str(tx.amount),
+                str(abs(tx.amount)),
                 tx.description or "",
                 tx.user.display_name,
                 tx.account.name if tx.account else "",
@@ -240,14 +242,14 @@ class _ParsedRows:
     unmatched_owners: dict[str, None] = field(default_factory=dict)
     unmatched_cards: dict[str, None] = field(default_factory=dict)
     unmatched_project_items: dict[str, None] = field(default_factory=dict)
-    # (날짜, 구분, 카테고리 id) → 그 키의 묶음들. 메모 비교는 같은 키 안에서만 한다.
-    _by_key: dict[tuple[date, str, int], list[_ImportGroup]] = field(default_factory=dict)
+    # (날짜, 구분, 카테고리 id, 환불인지) → 그 키의 묶음들. 메모 비교는 같은 키 안에서만 한다.
+    _by_key: dict[tuple[date, str, int, bool], list[_ImportGroup]] = field(default_factory=dict)
 
     def add(
         self, tx_date: date, tx_type: str, category: Category, description: str, line: _ImportLine,
         source: CategorySource | None,
     ) -> None:
-        bucket = self._by_key.setdefault((tx_date, tx_type, category.id), [])
+        bucket = self._by_key.setdefault((tx_date, tx_type, category.id, line.amount < 0), [])
         group = next((g for g in bucket if g.has_similar_memo(line.memo)), None)
         if group is None:
             group = _ImportGroup(tx_date, tx_type, category, description or None)
@@ -313,12 +315,16 @@ def _parse_rows(ctx: _ImportContext, rows: list[list[str]], columns: dict[str, i
             amount = parsing.parse_amount(cell("amount"))
             tx_type = CSV_TYPE_BY_LABEL.get(raw_type)
             if tx_type is None:
-                raise ValueError(f"구분은 수입/지출이어야 합니다: '{raw_type}'")
+                raise ValueError(f"구분은 수입/지출/환불이어야 합니다: '{raw_type}'")
             category, source = _resolve_category(ctx, tx_type, raw_category, description)
+            if raw_type == CSV_REFUND_LABEL:
+                if amount == 0 or category.is_savings:
+                    raise ValueError("환불은 0원보다 커야 하고 저축 카테고리에는 쓸 수 없습니다")
+                amount = -amount
         except (ValueError, InvalidOperation, IndexError) as exc:
             parsed.skipped.append({"line": line_no, "row": row, "reason": str(exc)})
             continue
-        if source is None:
+        if source is None and amount >= 0:
             ctx.memo_index.learn(tx_type, description, category.id, 1, tx_date)
         can_link_project = project_item_allowed(category, tx_type)
         line = _parse_line(ctx, parsed, cell, line_no, row, amount, description, can_link_project)
@@ -403,7 +409,7 @@ def import_rows(
     (날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목)로 읽는다. 입력자 칸은 쓰지 않는다(입력자 = 가져온 사람).
     Unknown categories or malformed rows are skipped and reported, not raised,
     so one bad row doesn't abort an otherwise-good import. 금액은 저장 범위 안의 0 이상만 받는다(`parsing.parse_amount`) —
-    취소·환불처럼 음수인 행은 건너뛰고 사유로 알린다.
+    음수인 행은 건너뛰고 사유로 알린다. 환불은 구분 "환불" + 양수 금액으로 받아 음수 지출로 저장하고, 지출 행과 합치지 않는다.
 
     계좌·카드 칸은 활성 계좌·카드 이름으로(`parsing.NameIndex`), 소유자 칸은 가구 사용자 표시 이름·이메일로(`parsing.match_owner`,
     "공통"은 소유자 없음) 매칭하고, 못 찾은 이름은 비워 넣고 `unmatched_accounts`/`unmatched_owners`로 알린다.
@@ -453,7 +459,7 @@ def import_rows(
                 else:
                     _skip_lines(skipped, lines, DUPLICATE_REASON)
             continue
-        if group.amount >= parsing.AMOUNT_LIMIT:
+        if abs(group.amount) >= parsing.AMOUNT_LIMIT:
             _skip_lines(
                 skipped, group.lines, f"같은 날 비슷한 메모의 행을 합친 금액이 너무 큽니다: {format_won(group.amount)}"
             )

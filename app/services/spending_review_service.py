@@ -229,7 +229,7 @@ def small_frequent_opportunities(
     sums: dict[int, Decimal] = defaultdict(lambda: Decimal("0"))
     for row in rows:
         cat = meta.get(row.category_id)
-        if row.type != "expense" or cat is None or not cat.is_discretionary or row.amount > max_amount:
+        if row.type != "expense" or cat is None or not cat.is_discretionary or not 0 <= row.amount <= max_amount:
             continue
         counts[row.category_id] += 1
         sums[row.category_id] += row.amount
@@ -306,6 +306,8 @@ def unregistered_recurring_opportunities(
     latest_desc: dict[str, tuple[str, str]] = {}
     for row in rows:
         if row.type != "expense" or row.recurring_expense_id is not None or row.year_month not in month_set:
+            continue
+        if row.amount < 0:  # 환불은 정기결제 금액이 아니다(카테고리 합계에는 들어간다)
             continue
         cat = meta.get(row.category_id)
         key = normalize_description(row.description)

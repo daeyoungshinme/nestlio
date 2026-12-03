@@ -133,7 +133,7 @@ def _type_breakdown_bar(fixed: Decimal, variable: Decimal, irregular: Decimal) -
 
     legend_items = []
     for key, amount in segments:
-        pct = int(amount / total * 100) if total > 0 else 0
+        pct = max(int(amount / total * 100), 0) if total > 0 else 0
         legend_items.append(
             f'<span style="display:inline-block; margin-right:16px; font-size:12px; color:{_MUTED};">'
             f'<span style="display:inline-block; width:8px; height:8px; border-radius:2px; '
@@ -151,7 +151,8 @@ def _category_bars(breakdown: list[dict]) -> str:
     if not breakdown:
         return f'<div style="font-size:13px; color:{_MUTED}; padding:8px 0;">이 기간 지출 내역이 없어요.</div>'
 
-    max_amount = max((row["amount"] for row in breakdown), default=Decimal("0")) or Decimal("1")
+    # 환불이 더 많은 카테고리만 있으면 최댓값이 0 이하일 수 있다 — 막대 비율의 분모는 양수로 둔다.
+    max_amount = max(*(row["amount"] for row in breakdown), Decimal("1"))
     rows_html = []
     for row in breakdown:
         pct = max(int(row["amount"] / max_amount * 100), 4)

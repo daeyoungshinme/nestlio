@@ -382,7 +382,7 @@ def alert_budget_after_transaction_save(db: Session, tx, background_tasks: Backg
     """지출 거래 저장 직후 그 카테고리 예산 임계치 알림 — 실패해도 거래는 이미 저장됐으니 로그만 남긴다
     (check_and_alert_budget_threshold가 실패 시 롤백까지 하므로 호출자는 같은 세션으로 응답을 만들 수 있다).
     과거 날짜 지출이면 그 달 예산을 본다(이번 달 기준이면 엉뚱한 달을 검사한다). 메일은 응답 뒤에 보낸다."""
-    if tx.type != "expense":
+    if tx.type != "expense" or tx.amount < 0:  # 환불은 지출을 줄인다 — 이미 넘은 예산을 환불했다고 다시 알리지 않는다
         return
     try:
         check_and_alert_budget_threshold(

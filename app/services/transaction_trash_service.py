@@ -20,8 +20,8 @@ from app.models.expense_project import ExpenseProjectItem
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.services import growlio_push_service, savings_product_service
-from app.services.transaction_validation import project_item_allowed, savings_link_allowed
+from app.services import growlio_push_service, savings_product_service, transaction_refund_service
+from app.services.transaction_validation import lock_transactions, project_item_allowed, savings_link_allowed
 from app.utils.dates import now_kst
 
 # 지운 거래는 이 기간 동안 되돌릴 수 있다(스냅샷은 daily-due-date-check가 지운다 — purge_deleted).
@@ -145,6 +145,26 @@ def _restorable_ref(db: Session, model, ref_id: int | None, label: str, warnings
     return ref_id
 
 
+def _restorable_refund_of(db: Session, s: dict, category: Category, warnings: list[str]) -> int | None:
+    """지운 환불을 되살릴 때의 원 거래 연결. 원 거래가 없어졌으면 연결만 비운다. 그 사이 다른 환불을 적어 원 금액을
+    넘게 되거나 카테고리가 저축으로 바뀌었으면 409 — 되살리면 쓴 돈이 실제보다 줄어든다."""
+    amount = Decimal(s["amount"])
+    if amount >= 0 or s["type"] != "expense":
+        return None
+    if category.is_savings:
+        raise TransactionNotRestorableError("카테고리가 저축으로 바뀌어서 환불을 되돌릴 수 없습니다.")
+    refund_of_id = s.get("refund_of_id")
+    if refund_of_id is None:
+        return None
+    lock_transactions(db, [refund_of_id])
+    original = db.get(Transaction, refund_of_id)
+    if original is None:
+        warnings.append("원래 지출이 없어져서 연결 없이 환불만 되돌렸어요.")
+        return None
+    transaction_refund_service.ensure_within_original(db, original, -amount)
+    return refund_of_id
+
+
 def restore_deleted(
     db: Session,
     tx_id: int,
@@ -182,6 +202,7 @@ def restore_deleted(
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
+    refund_of_id = _restorable_refund_of(db, s, category, warnings)
     columns = {c.key: c for c in _snapshot_columns()}
     # 빈 값이 NOT NULL 칸이면 넣지 않는다 — 모델 기본값(예: created_at=now_kst)이 채운다.
     values = {
@@ -196,6 +217,7 @@ def restore_deleted(
         savings_product_id=savings_product_id,
         card_id=card_id,
         expense_project_item_id=expense_project_item_id,
+        refund_of_id=refund_of_id,
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
     tx = Transaction(id=tx_id, **values)

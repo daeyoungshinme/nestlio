@@ -1,0 +1,88 @@
+"""환불·취소 — **금액이 음수인 지출 거래**다. 집계가 거의 다 SUM(amount)라 카테고리·예산·용돈·지출 묶음·계좌 잔액이 따로
+손대지 않아도 줄고, 돈이 돌아온 날의 달에서 빠진다. 원 거래가 있으면 `refund_of_id`로 잇는다(CSV로 들어온 환불과 원
+거래를 지운 환불은 비어 있다 — 환불인지는 이 칸이 아니라 `is_refund`(금액 부호)로 판단한다).
+
+`transaction_service`와 휴지통이 함께 쓰는 말단 모듈이다 — 둘을 import하지 않는다(순환)."""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.errors import ConflictError, InvalidInputError
+from app.models.transaction import Transaction
+from app.services.transaction_validation import lock_transactions
+from app.utils.money import format_won
+
+
+class RefundNotAllowedError(ConflictError):
+    pass
+
+
+class RefundExceedsOriginalError(ConflictError):
+    pass
+
+
+class InvalidRefundAmountError(InvalidInputError):
+    pass
+
+
+# 환불 때 원 거래에서 그대로 가져오는 칸. 비활성 계좌·카드·보관한 묶음이어도 원 거래와 같은 곳에서 빠져야 해서 다시
+# 검사하지 않는다. 반복거래 연결은 가져오지 않는다(그 회차가 또 생긴 것으로 보인다).
+_COPIED_FIELDS = (
+    "category_id", "owner_user_id", "account_id", "card_id", "payment_method", "expense_project_item_id",
+)
+# 원 거래를 고치면 같은 값이던 환불도 따라가는 칸 — 안 그러면 옛 카테고리에 환불만 남아 마이너스가 된다.
+FOLLOWED_FIELDS = ("category_id", "owner_user_id", "expense_project_item_id")
+
+
+def is_refund(tx: Transaction) -> bool:
+    return tx.type == "expense" and tx.amount < 0
+
+
+def refunded_total(db: Session, original_id: int, *, exclude_id: int | None = None) -> Decimal:
+    """원 거래의 환불 합(양수)."""
+    query = db.query(func.sum(Transaction.amount)).filter(Transaction.refund_of_id == original_id)
+    if exclude_id is not None:
+        query = query.filter(Transaction.id != exclude_id)
+    return -(query.scalar() or Decimal("0"))
+
+
+def ensure_within_original(db: Session, original: Transaction, amount: Decimal, *, exclude_id: int | None = None) -> None:
+    """환불 합이 원 금액을 넘지 않게. 호출자가 원 거래를 먼저 잠근다 — 두 사람이 동시에 환불하면 둘 다 통과한다."""
+    available = original.amount - refunded_total(db, original.id, exclude_id=exclude_id)
+    if amount > available:
+        raise RefundExceedsOriginalError(f"환불할 수 있는 금액은 {format_won(max(available, Decimal('0')))}까지예요.")
+
+
+def create_refund(
+    db: Session, tx_id: int, *, user_id: uuid.UUID, amount: Decimal, transaction_date: date, description: str | None = None
+) -> Transaction | None:
+    """저축이 아닌 지출 `tx_id`의 환불 거래를 만든다(`amount`는 양수로 받는다). 원 거래가 없으면 None(404)."""
+    lock_transactions(db, [tx_id])
+    original = db.get(Transaction, tx_id)
+    if original is None:
+        return None
+    if amount <= 0:
+        raise InvalidRefundAmountError("환불 금액은 0원보다 커야 합니다.")
+    if original.type != "expense" or is_refund(original):
+        raise RefundNotAllowedError("지출 내역에만 환불을 기록할 수 있습니다.")
+    if original.category.is_savings or original.savings_product_id is not None:
+        raise RefundNotAllowedError("저축·투자 내역에는 환불을 기록할 수 없습니다.")
+    ensure_within_original(db, original, amount)
+    refund = Transaction(
+        **{field: getattr(original, field) for field in _COPIED_FIELDS},
+        user_id=user_id,
+        type="expense",
+        amount=-amount,
+        transaction_date=transaction_date,
+        description=description or original.description,
+        refund_of_id=original.id,
+        source="manual",
+    )
+    db.add(refund)
+    db.commit()
+    db.refresh(refund)
+    return refund

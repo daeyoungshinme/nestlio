@@ -107,7 +107,7 @@ export default function TransactionImportPage() {
       <div className="card space-y-3">
         <p className="text-sm font-medium text-gray-900 dark:text-gray-50">CSV 내보내기</p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          날짜, 구분, 카테고리, 금액, 메모, 입력자, 계좌, 결제수단, 소유자, 카드, 지출묶음, 묶음항목 순서로 내려받아요 (가져오기와 동일한 형식).
+          날짜, 구분, 카테고리, 금액, 메모, 입력자, 계좌, 결제수단, 소유자, 카드, 지출묶음, 묶음항목 순서로 내려받아요 (가져오기와 동일한 형식). 환불은 구분을 환불로, 금액은 양수로 적어요.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button

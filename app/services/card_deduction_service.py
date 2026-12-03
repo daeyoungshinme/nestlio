@@ -56,6 +56,8 @@ class Estimate:
 def estimate(rule: CardDeductionRule, salary: Decimal, children: int, credit: Decimal, debit: Decimal) -> Estimate:
     """문턱(총급여 25%)은 공제율이 낮은 신용카드 사용분부터 채운다(법 제126조의2 ②). 그래서 신용카드 누계가 문턱보다
     작은 동안은 신용카드로 더 써도 체크카드와 공제액이 같다."""
+    # 지난해 쓴 것을 올해 환불하면 누계가 음수일 수 있다.
+    credit, debit = max(credit, _ZERO), max(debit, _ZERO)
     threshold = whole_won(salary * rule.threshold_rate)
     credit_in_threshold = min(credit, threshold)
     debit_in_threshold = min(debit, threshold - credit_in_threshold)

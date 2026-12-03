@@ -40,6 +40,18 @@ describe("TransactionListItem", () => {
     expect(screen.getByText("식비 · 신용카드")).toBeInTheDocument();
     expect(screen.getByText("-12,000원")).toBeInTheDocument();
   });
+
+  it("shows a refund (negative expense) with a badge and a plus sign", () => {
+    render(<TransactionListItem tx={tx("2026-10-01", { amount: "-5000.00" })} onEdit={() => {}} />);
+    expect(screen.getByText("환불")).toBeInTheDocument();
+    expect(screen.getByText("+5,000원")).toBeInTheDocument();
+  });
+
+  it("tells how much of an expense was refunded", () => {
+    render(<TransactionListItem tx={tx("2026-10-01", { refunded_amount: "5000.00" })} onEdit={() => {}} />);
+    expect(screen.getByText(/환불 5,000원/)).toBeInTheDocument();
+    expect(screen.getByText("-12,000원")).toBeInTheDocument();
+  });
 });
 
 describe("DailyTransactionGroups default open", () => {
