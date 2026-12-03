@@ -13,8 +13,8 @@ export default function JobsStaleBanner() {
         자동 작업이 멈췄어요
       </p>
       <p className="mt-1 text-xs">
-        반복거래 자동 기록·알림·백업이 하루 넘게 돌지 않았어요. GitHub Actions에서 “nestlio scheduled jobs” 워크플로를
-        다시 켜 주세요.{" "}
+        알림·백업 같은 자동 작업이 하루 넘게 돌지 않았어요. Supabase의 예약 작업(nestlio-tick)과 GitHub Actions의
+        “nestlio scheduled jobs”가 켜져 있는지 확인해 주세요.{" "}
         <Link to={ROUTES.settings} className="underline">
           작업별 기록 보기
         </Link>

@@ -8,6 +8,7 @@
   2. `alembic revision --autogenerate` 가 비어 있는 마이그레이션을 만드는지 확인
      (= 현재 모델 == 마이그레이션 head)
   3. 하나라도 `op.*` 작업이 나오면 non-zero exit + 그 작업 목록 출력
+  4. pg_cron 트리거 조건 함수(`scripts/sql/setup_pg_cron.sql`의 `household.tick_due`)가 이 스키마에서 맞게 도는지 확인
 
 SQLite로는 대체할 수 없다 — 모델·마이그레이션이 `household` 스키마와 raw SQL을 쓴다.
 
@@ -61,6 +62,60 @@ def _drift_ops(probe_body: str) -> list[str]:
     return ops
 
 
+# (이름, 일정 행 또는 None, 지금, 앱을 깨워야 하나). 행 = start_at, frequency, recurrence_end_date, 리마인더 분, completed_at, created_at
+_OLD = "2026-01-01 09:00"
+_TICK_DUE_CASES = [
+    ("정해진 시각", None, "2026-12-07 07:10", True),
+    ("정해진 시각 재시도", None, "2026-12-07 20:20", True),
+    ("정해진 시각 전", None, "2026-12-07 07:00", False),
+    ("평시", None, "2026-12-07 15:10", False),
+    ("단건 리마인더 10분 전", ("2026-12-07 16:20", "once", None, 60, None, _OLD), "2026-12-07 15:10", True),
+    ("단건 리마인더 아직", ("2026-12-07 16:30", "once", None, 60, None, _OLD), "2026-12-07 15:10", False),
+    ("단건 완료함", ("2026-12-07 16:20", "once", None, 60, "2026-12-07 10:00", _OLD), "2026-12-07 15:10", False),
+    ("이미 시작함", ("2026-12-07 15:05", "once", None, 0, None, _OLD), "2026-12-07 15:10", False),
+    ("리마인더 시각 뒤에 방금 만듦", ("2026-12-07 16:00", "once", None, 180, None, "2026-12-07 15:05"), "2026-12-07 15:10", True),
+    ("리마인더 없음", ("2026-12-07 15:15", "once", None, None, None, _OLD), "2026-12-07 15:10", False),
+    ("매주 같은 요일, 하루 전", ("2026-11-03 15:10", "weekly", None, 1440, None, _OLD), "2026-12-07 15:10", True),
+    ("매주 다른 요일", ("2026-11-04 15:10", "weekly", None, 1440, None, _OLD), "2026-12-07 15:10", False),
+    ("매주 종료됨", ("2026-11-03 15:10", "weekly", "2026-12-07", 1440, None, _OLD), "2026-12-07 15:10", False),
+    ("매월 31일 → 11월 30일", ("2026-08-31 16:10", "monthly", None, 60, None, _OLD), "2026-11-30 15:10", True),
+    ("매월 다른 날", ("2026-08-31 16:10", "monthly", None, 60, None, _OLD), "2026-11-29 15:10", False),
+    ("매주 자정을 넘긴 회차", ("2026-12-01 00:05", "weekly", None, 10, None, _OLD), "2026-12-07 23:50", True),
+]
+
+
+def _tick_due_failures(db_uri: str) -> list[str]:
+    import psycopg2
+
+    sql = (ROOT / "scripts" / "sql" / "setup_pg_cron.sql").read_text(encoding="utf-8")
+    function_sql = sql.split("-- [tick_due:begin]")[1].split("-- [tick_due:end]")[0]
+    failures = []
+    conn = psycopg2.connect(db_uri)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(function_sql)
+            user_id = "00000000-0000-0000-0000-000000000001"
+            cur.execute(
+                "insert into household.users (id, email, display_name) values (%s, 'tick@example.com', 'tick')", (user_id,)
+            )
+            for name, event, now, expected in _TICK_DUE_CASES:
+                cur.execute("delete from household.events")
+                if event is not None:
+                    cur.execute(
+                        "insert into household.events (title, all_day, start_at, frequency, recurrence_end_date,"
+                        " reminder_minutes_before, completed_at, created_at, created_by)"
+                        " values ('t', false, %s, %s, %s, %s, %s, %s, %s)",
+                        (*event, user_id),
+                    )
+                cur.execute("select household.tick_due(%s::timestamp)", (now,))
+                if cur.fetchone()[0] is not expected:
+                    failures.append(f"{name} ({now}): {expected}여야 한다")
+    finally:
+        conn.rollback()
+        conn.close()
+    return failures
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as d:
         srv = pgserver.get_server(d)
@@ -96,6 +151,10 @@ def main() -> None:
                     "→ `alembic revision --autogenerate -m \"...\"` 로 리비전을 만들고 커밋하세요."
                 )
             print("[ok] 모델 == 마이그레이션 head (autogenerate diff 없음)")
+
+            if failures := _tick_due_failures(db_uri):
+                sys.exit("[tick_due] pg_cron 트리거 조건이 어긋납니다:\n    " + "\n    ".join(failures))
+            print(f"[ok] household.tick_due {len(_TICK_DUE_CASES)}건")
         finally:
             srv.cleanup()
 

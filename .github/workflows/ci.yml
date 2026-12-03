@@ -62,6 +62,7 @@ jobs:
               - "migrations/**"
               - "alembic.ini"
               - "scripts/check_migration_drift.py"
+              - "scripts/sql/**"
               - "requirements*.txt"
             frontend:
               - "frontend/**"
