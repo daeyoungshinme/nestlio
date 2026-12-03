@@ -16,11 +16,12 @@ from app.models.account import Account
 from app.models.card import Card
 from app.models.category import Category
 from app.models.deleted_transaction import DeletedTransaction
+from app.models.expense_project import ExpenseProjectItem
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
 from app.services import growlio_push_service, savings_product_service
-from app.services.transaction_validation import savings_link_allowed
+from app.services.transaction_validation import project_item_allowed, savings_link_allowed
 from app.utils.dates import now_kst
 
 # 지운 거래는 이 기간 동안 되돌릴 수 있다(스냅샷은 daily-due-date-check가 지운다 — purge_deleted).
@@ -172,6 +173,12 @@ def restore_deleted(
         warnings.append("카테고리가 더 이상 저축 카테고리가 아니라 저축상품 연결을 비워 두고 되돌렸어요.")
         savings_product_id = None
     card_id = _restorable_ref(db, Card, s.get("card_id"), "결제카드", warnings)
+    expense_project_item_id = s.get("expense_project_item_id")
+    if expense_project_item_id is not None:
+        item = db.get(ExpenseProjectItem, expense_project_item_id)
+        if item is None or not item.project.is_active or not project_item_allowed(category, s["type"]):
+            warnings.append("지출 묶음에 더 이상 넣을 수 없어 묶음 없이 되돌렸어요.")
+            expense_project_item_id = None
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
@@ -188,6 +195,7 @@ def restore_deleted(
         account_id=account_id,
         savings_product_id=savings_product_id,
         card_id=card_id,
+        expense_project_item_id=expense_project_item_id,
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
     tx = Transaction(id=tx_id, **values)

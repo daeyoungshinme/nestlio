@@ -27,6 +27,17 @@ def _unknown_payment_method_to_other(v: object) -> object:
 PaymentMethodOut = Annotated[PaymentMethod, BeforeValidator(_unknown_payment_method_to_other)]
 
 
+class TransactionProjectItemOut(BaseModel):
+    """거래에 붙은 지출 묶음 항목 — 배지와 폼 초기값용(합계는 `/expense-projects`)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    project_id: int
+    project_name: str
+
+
 class TransactionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -43,6 +54,7 @@ class TransactionOut(BaseModel):
     account: AccountOut | None = None
     card: CardOut | None = None
     savings_product: SavingsProductOut | None = None
+    expense_project_item: TransactionProjectItemOut | None = None
     user: UserOut
     owner_user_id: uuid.UUID | None = None
     created_at: datetime
@@ -61,6 +73,8 @@ class TransactionCreateIn(BaseModel):
     savings_product_id: DbInt | None = None
     # 결제카드를 고르면 account_id·payment_method는 무시하고 카드의 결제계좌·종류로 저장한다
     card_id: DbInt | None = None
+    # 지출 묶음 항목. 수정(PUT)에서 이 칸을 생략하면 기존 연결을 유지하고, null이면 푼다
+    expense_project_item_id: DbInt | None = None
     owner_user_id: uuid.UUID | None = None
 
 

@@ -20,7 +20,12 @@ from app.services import (
     transaction_trash_service,
     user_service,
 )
-from app.services.transaction_validation import validate_category_kind, validate_savings_link
+from app.services.transaction_validation import (
+    project_item_allowed,
+    validate_category_kind,
+    validate_project_item,
+    validate_savings_link,
+)
 from app.utils.dates import month_bounds
 
 # 검색(q)만 주고 기간을 안 주면 "전체 기간" 합계를 낸다 — 하한을 이 앱에 거래가 있을 리 없는
@@ -81,12 +86,14 @@ def create_transaction(
     account_id: int | None = None,
     savings_product_id: int | None = None,
     card_id: int | None = None,
+    expense_project_item_id: int | None = None,
     owner_user_id: uuid.UUID | None = None,
     bearer_token: str | None = None,
     source: str = "manual",
 ) -> Transaction:
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
+    validate_project_item(db, category_id, type_, expense_project_item_id)
     # 카드가 있으면 계좌는 카드의 결제계좌로 덮인다 — 버려질 클라이언트 계좌(낡은 비활성 id 등)로 400을 내지 않게
     # 카드를 먼저 적용하고 계좌 검사는 카드가 없을 때만 한다.
     if card_id is not None:
@@ -104,6 +111,7 @@ def create_transaction(
         account_id=account_id,
         savings_product_id=savings_product_id,
         card_id=card_id,
+        expense_project_item_id=expense_project_item_id,
         owner_user_id=owner_user_id,
         source=source,
     )
@@ -143,6 +151,14 @@ def update_transaction(
     new_savings_product_id = fields.get("savings_product_id", tx.savings_product_id)
     validate_category_kind(db, new_category_id, new_type)
     validate_savings_link(db, new_category_id, new_type, new_savings_product_id)
+    if "expense_project_item_id" in fields:
+        new_item_id = fields["expense_project_item_id"]
+        validate_project_item(
+            db, new_category_id, new_type, new_item_id, new_item=new_item_id != tx.expense_project_item_id
+        )
+    elif not project_item_allowed(db.get(Category, new_category_id), new_type):
+        # 이 칸을 모르는 옛 화면이 수입·저축으로 바꾼 경우 — 고칠 방법이 없는 400 대신 연결만 푼다.
+        fields["expense_project_item_id"] = None
     new_account_id = fields.get("account_id", tx.account_id)
     new_card_id = fields.get("card_id", tx.card_id)
     _validate_references(

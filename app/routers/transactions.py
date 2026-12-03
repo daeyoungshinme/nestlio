@@ -75,6 +75,7 @@ def create_transaction(
         account_id=payload.account_id,
         savings_product_id=payload.savings_product_id,
         card_id=payload.card_id,
+        expense_project_item_id=payload.expense_project_item_id,
         owner_user_id=payload.owner_user_id,
         bearer_token=bearer_token,
     )
@@ -216,6 +217,12 @@ def update_transaction(
     current_user: User = Depends(get_current_user),
     bearer_token: str = Depends(get_bearer_token),
 ):
+    # 칸을 모르는 옛 화면(배포 때 열려 있던 탭)의 저장이 묶음 연결을 지우지 않게, 보낸 경우에만 넘긴다.
+    project_fields = (
+        {"expense_project_item_id": payload.expense_project_item_id}
+        if "expense_project_item_id" in payload.model_fields_set
+        else {}
+    )
     tx = transaction_service.update_transaction(
         db,
         tx_id,
@@ -231,6 +238,7 @@ def update_transaction(
         savings_product_id=payload.savings_product_id,
         card_id=payload.card_id,
         owner_user_id=payload.owner_user_id,
+        **project_fields,
     )
     if tx is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")

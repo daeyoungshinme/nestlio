@@ -7,6 +7,7 @@ from app.models.combined_goal_member import CombinedGoalMember
 from app.models.deleted_transaction import DeletedTransaction
 from app.models.event import Event
 from app.models.event_occurrence_completion import EventOccurrenceCompletion
+from app.models.expense_project import ExpenseProject, ExpenseProjectItem
 from app.models.financial_goal import FinancialGoal
 from app.models.goal_funding_source import GoalFundingSource
 from app.models.goal_monthly_target import GoalMonthlyTarget
@@ -42,6 +43,8 @@ __all__ = [
     "DeletedTransaction",
     "Event",
     "EventOccurrenceCompletion",
+    "ExpenseProject",
+    "ExpenseProjectItem",
     "FinancialGoal",
     "GoalFundingSource",
     "GoalMonthlyTarget",
