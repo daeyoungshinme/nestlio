@@ -1,4 +1,4 @@
-from tests.factories import make_user
+from tests.factories import make_transaction, make_user
 
 
 def test_list_categories(client):
@@ -69,6 +69,16 @@ def test_update_category_not_found(client):
         json={"name": "존재안함", "kind": "expense", "type": "irregular", "color": "#000000"},
     )
     assert resp.status_code == 404
+
+
+def test_update_category_kind_in_use_is_409(client, seeded_db):
+    make_transaction(seeded_db["db"], seeded_db["user"], seeded_db["food"])
+    resp = client.put(
+        f"/api/v1/categories/{seeded_db['food'].id}",
+        json={"name": "식비", "kind": "income", "type": "variable", "color": "#000000"},
+    )
+    assert resp.status_code == 409
+    assert "새 카테고리" in resp.json()["detail"]
 
 
 def test_deactivate_category_excludes_it_from_list(client):

@@ -140,8 +140,8 @@ BULK_DELETE_MAX = 500
 
 
 class BulkDeleteIn(BaseModel):
-    # 한 요청이 지울 수 있는 상한 — 화면의 다중 선택은 한 달치 목록 단위라 이 정도면 충분하고,
-    # 무제한이면 행마다 growlio 호출(최대 5초)이 이어져 요청이 타임아웃된다.
+    # 한 요청이 지울 수 있는 상한 — 무제한이면 요청이 길어져 타임아웃된다. CSV 가져오기 되돌리기는 이보다 많을 수 있어
+    # 화면(api/transactions.ts의 BULK_DELETE_MAX — 같은 값)이 나눠 보낸다.
     ids: list[DbInt] = Field(max_length=BULK_DELETE_MAX)
 
 

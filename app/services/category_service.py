@@ -1,7 +1,15 @@
 from sqlalchemy.orm import Session
 
 from app.constants.sort_order import DEFAULT_SORT_ORDER
+from app.errors import ConflictError
+from app.models.annual_plan_item import AnnualPlanItem
 from app.models.category import Category
+from app.models.recurring_expense import RecurringExpense
+from app.models.transaction import Transaction
+
+
+class CategoryKindInUseError(ConflictError):
+    pass
 
 
 def list_categories(db: Session, active_only: bool = True, kind: str | None = None) -> list[Category]:
@@ -23,6 +31,18 @@ def create_category(
     return category
 
 
+def _ensure_kind_changeable(db: Session, category: Category) -> None:
+    """쓰고 있는 카테고리의 수입↔지출은 바꿀 수 없다 — 지난 거래·반복거래의 유형과 어긋나 거래는 고칠 수 없고 반복거래는
+    매일 자동 생성이 실패한다(`transaction_validation.validate_category_kind`). 저축 카테고리는 쓰임과 무관하게 지출이다."""
+    if category.is_savings:
+        raise CategoryKindInUseError("저축 카테고리는 수입으로 바꿀 수 없습니다.")
+    for model in (Transaction, RecurringExpense, AnnualPlanItem):
+        if db.query(model.id).filter(model.category_id == category.id).first() is not None:
+            raise CategoryKindInUseError(
+                "이미 쓰고 있는 카테고리는 수입·지출 종류를 바꿀 수 없습니다. 새 카테고리를 만들어 주세요."
+            )
+
+
 def update_category(
     db: Session,
     category_id: int,
@@ -35,6 +55,8 @@ def update_category(
     category = db.get(Category, category_id)
     if category is None:
         return None
+    if kind is not None and kind != category.kind:
+        _ensure_kind_changeable(db, category)
     category.name = name
     category.type = type_
     category.color = color
