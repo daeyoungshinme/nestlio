@@ -77,7 +77,7 @@ def snapshot_of(tx: Transaction) -> dict:
 
 def _lock_snapshot_stmt(tx_id: int, cutoff: datetime):
     """복원할 스냅샷 행 잠금 — **id만** 고른다. `DeletedTransaction.deleted_by`가 `lazy="joined"`(nullable FK)라
-    엔티티째 FOR UPDATE를 걸면 OUTER JOIN에 잠금이 붙어 Postgres가 거부한다(`transaction_service._lock_transactions`와
+    엔티티째 FOR UPDATE를 걸면 OUTER JOIN에 잠금이 붙어 Postgres가 거부한다(`transaction_service.lock_transactions`와
     같은 이유). SQLite 테스트는 FOR UPDATE를 무시하므로 conftest의 가드(`_guard_for_update_outer_join`)가 잡는다.
     보관 기간(`cutoff`)이 지난 스냅샷은 고르지 않는다 — 목록(`list_deleted`)엔 없는데 정리 잡이 실패해 남은 행을
     API로 되살리지 못하게."""

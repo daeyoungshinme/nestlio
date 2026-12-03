@@ -206,7 +206,7 @@ export default function TransactionImportPage() {
 
       {showUndoConfirm && result && (
         <ConfirmModal
-          message={`방금 가져온 ${result.created_ids.length}건을 모두 삭제할까요? 지운 거래 목록에는 남지 않아요 — 같은 파일을 다시 가져오면 돌아와요.`}
+          message={`방금 가져온 ${result.created_ids.length}건을 모두 삭제할까요? 지운 거래 목록에는 남지 않아요 — 같은 파일을 다시 가져오면 돌아와요.${result.updated > 0 ? ` 이미 있던 거래 ${result.updated}건에 채운 내용은 그대로 남아요.` : ""}`}
           confirmLabel="되돌리기"
           loading={undoMutation.isPending}
           onConfirm={() => undoMutation.mutate(result.created_ids)}

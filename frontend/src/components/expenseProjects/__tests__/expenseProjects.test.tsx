@@ -30,6 +30,7 @@ vi.mock("@/api/savingsProducts", () => ({ fetchSavingsProducts: vi.fn(async () =
 vi.mock("@/api/users", () => ({ fetchUsers: vi.fn(async () => []), fetchMe: vi.fn() }));
 
 const { default: ExpenseProjectDetailPage } = await import("@/pages/ExpenseProjectDetailPage");
+const { default: ExpenseProjectsPage } = await import("@/pages/ExpenseProjectsPage");
 const { default: ProjectAssignModal } = await import("@/components/expenseProjects/ProjectAssignModal");
 const { default: ProjectFormModal } = await import("@/components/expenseProjects/ProjectFormModal");
 
@@ -87,18 +88,58 @@ describe("지출 묶음 계산", () => {
   });
 });
 
+const renderRoute = (path: string) =>
+  render(
+    <QueryClientProvider client={client()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/expense-projects" element={<ExpenseProjectsPage />} />
+          <Route path="/expense-projects/:id" element={<ExpenseProjectDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+describe("ExpenseProjectsPage", () => {
+  it("묶음이 없으면 빈 상태를 보여준다", async () => {
+    api.fetchExpenseProjects.mockResolvedValue([]);
+    renderRoute("/expense-projects");
+    expect(await screen.findByText("진행 중인 지출 묶음이 없어요")).toBeInTheDocument();
+    expect(screen.queryByText(/보관함/)).not.toBeInTheDocument();
+  });
+
+  it("보관한 묶음은 접힌 보관함에 둔다", async () => {
+    api.fetchExpenseProjects.mockResolvedValue([project, { ...project, id: 2, name: "지난 이사", is_active: false }]);
+    renderRoute("/expense-projects");
+    expect(await screen.findByRole("link", { name: /결혼 준비/ })).toHaveAttribute("href", "/expense-projects/1");
+    expect(screen.queryByText("지난 이사")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /보관함 1개/ }));
+    expect(screen.getByRole("link", { name: /지난 이사/ })).toBeInTheDocument();
+  });
+});
+
 describe("ExpenseProjectDetailPage", () => {
+  it("없는 묶음이면 오류 대신 목록으로 가는 안내를 보여준다", async () => {
+    api.fetchExpenseProject.mockRejectedValue({ isAxiosError: true, response: { status: 404, data: {} } });
+    renderRoute("/expense-projects/99");
+    expect(await screen.findByText("지출 묶음을 찾을 수 없어요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "지출 묶음 목록으로" })).toHaveAttribute("href", "/expense-projects");
+  });
+
+  it("숫자가 아닌 주소는 조회하지 않고, 404가 아닌 실패는 오류로 남긴다", async () => {
+    const { unmount } = renderRoute("/expense-projects/abc");
+    expect(screen.getByText("지출 묶음을 찾을 수 없어요")).toBeInTheDocument();
+    expect(api.fetchExpenseProject).not.toHaveBeenCalled();
+    unmount();
+
+    api.fetchExpenseProject.mockRejectedValue({ isAxiosError: true, response: { status: 500, data: {} } });
+    renderRoute("/expense-projects/1");
+    expect(await screen.findByText("지출 묶음을 불러오지 못했어요.")).toBeInTheDocument();
+  });
+
   it("총액·초과 금액과 항목별 거래를 보여준다", async () => {
     api.fetchExpenseProject.mockResolvedValue(project);
-    render(
-      <QueryClientProvider client={client()}>
-        <MemoryRouter initialEntries={["/expense-projects/1"]}>
-          <Routes>
-            <Route path="/expense-projects/:id" element={<ExpenseProjectDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderRoute("/expense-projects/1");
     const hall = await screen.findByRole("region", { name: "예식장" });
     expect(within(hall).getByText("2,000원 초과")).toBeInTheDocument();
     expect(screen.queryByText("거래1")).not.toBeInTheDocument();

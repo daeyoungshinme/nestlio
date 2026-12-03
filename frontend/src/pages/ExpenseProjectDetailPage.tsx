@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, ArrowLeft, ListPlus, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, FolderHeart, ListPlus, Plus } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/api/expenseProjects";
 import Button from "@/components/common/Button";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
+import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import RowActionButtons from "@/components/common/RowActionButtons";
 import SkeletonCard from "@/components/common/SkeletonCard";
@@ -26,6 +27,7 @@ import { useAccounts, useCategories, useSavingsProducts, useUsers } from "@/hook
 import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAuthStore } from "@/stores/authStore";
 import { currentDateIso } from "@/utils/date";
+import { getHttpStatus } from "@/utils/error";
 import { projectOwnerRows } from "@/utils/expenseProjects";
 import { formatKrw } from "@/utils/format";
 import { invalidateKeys } from "@/utils/queryClient";
@@ -35,6 +37,7 @@ import type { ExpenseProjectDetailOut, ExpenseProjectIn } from "@/types";
 /** 지출 묶음 하나 — 전체 기간 총액·예산, 누가 냈는지, 항목별 소계와 거래. 부부가 같은 화면을 본다. */
 export default function ExpenseProjectDetailPage() {
   const projectId = Number(useParams().id);
+  const validId = Number.isInteger(projectId) && projectId > 0;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [modal, setModal] = useState<"edit" | "assign" | null>(null);
@@ -43,7 +46,10 @@ export default function ExpenseProjectDetailPage() {
   const projectQuery = useQuery({
     queryKey: QUERY_KEYS.expenseProject(projectId),
     queryFn: () => fetchExpenseProject(projectId),
+    enabled: validId,
   });
+  // 배우자가 지웠거나 잘못된 주소 — 다시 시도해도 없으므로 오류 화면 대신 안내한다.
+  const notFound = !validId || (projectQuery.data === undefined && getHttpStatus(projectQuery.error) === 404);
   const categoriesQuery = useCategories();
   const accountsQuery = useAccounts();
   const savingsProductsQuery = useSavingsProducts();
@@ -82,6 +88,19 @@ export default function ExpenseProjectDetailPage() {
       navigate(ROUTES.expenseProjects, { replace: true });
     },
   });
+
+  if (notFound) {
+    return (
+      <div className="card">
+        <EmptyState icon={FolderHeart} title="지출 묶음을 찾을 수 없어요" description="삭제됐거나 잘못된 주소예요." compact />
+        <div className="flex justify-center">
+          <Link to={ROUTES.expenseProjects} className="text-sm text-primary-600 dark:text-primary-400 hover:underline">
+            지출 묶음 목록으로
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
