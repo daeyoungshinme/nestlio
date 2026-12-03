@@ -20,9 +20,10 @@ cp frontend/.env.example frontend/.env  # VITE_SUPABASE_* — 빠지면 빌드�
 
 - **[CLAUDE.md](CLAUDE.md)** — 기술 스택, 아키텍처(계층 규칙), 실행/커맨드, 환경 변수
 - [app/services/CLAUDE.md](app/services/CLAUDE.md) — 서비스 계층 컨벤션
-- [app/scheduler/CLAUDE.md](app/scheduler/CLAUDE.md) — 예약 작업 (GitHub Actions 트리거)
+- [app/scheduler/CLAUDE.md](app/scheduler/CLAUDE.md) — 예약 작업 (pg_cron 주 트리거, GitHub Actions 예비)
 - [tests/CLAUDE.md](tests/CLAUDE.md) — 테스트 컨벤션
 - [frontend/CLAUDE.md](frontend/CLAUDE.md) — 프론트엔드 컨벤션
+- [.claude/rules/](.claude/rules/) — 주제별 상세 규칙 (거래·계획·목표·growlio·화면·배포 등)
 
 ## 테스트 / 린트
 

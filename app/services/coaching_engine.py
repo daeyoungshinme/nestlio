@@ -22,7 +22,7 @@ from app.services import (
 from app.utils.dates import month_bounds, parse_year_month, today_kst, year_month_str
 from app.utils.money import format_won
 
-# 코칭 임계값은 app/config.py의 settings에 있다 (app/services/CLAUDE.md 컨벤션). 뜻:
+# 코칭 임계값은 app/config.py의 settings에 있다 (.claude/rules/coaching.md). 뜻:
 #   emergency_fund_min/target_months — 비상금 런웨이(고정지출 기준 개월수)
 #   goal_pace_critical/info_pct       — 실제 저축 vs 계획 월저축액의 % (savings_pace_basis, 100=info, 70미만=critical)
 #   savings_execution_critical/warn_pct — 그 달 실제 납입액 vs 이론적 잉여(수입-지출)의 %

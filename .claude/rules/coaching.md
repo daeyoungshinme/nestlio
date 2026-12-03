@@ -1,0 +1,28 @@
+---
+paths:
+  - "app/services/*coaching*.py"
+  - "app/services/spending_review_service.py"
+  - "app/services/insurance*_service.py"
+  - "app/services/user_setting_service.py"
+  - "app/services/dashboard_service.py"
+  - "app/services/budget_service.py"
+  - "app/services/savings_product_plan_service.py"
+  - "app/constants/benchmark_groups.py"
+  - "tests/**/*coaching*.py"
+---
+
+# 코칭·절감 점검·가구 설정값
+
+## coaching_engine / savings_coaching_service
+
+- DB 쓰기 없음. 대부분 순수 계산 함수(집계값 → `Insight`)라 파라미터화 테스트로 경계값을 촘촘히 검증한다(`tests/test_coaching_engine.py`). 새 룰도 같은 방식으로.
+- 예외: `compute_insights`, `emergency_fund_context`, `compute_surplus_allocation`, `savings_pace_history`는 `db`를 받아 직접 조회까지 하는 DB-aware 래퍼다 — 순수 함수로 착각하지 않는다.
+- 부부가 바꿀 수 있는 설정값(코칭 임계값 `coaching_settings_service`, 보험 적정 기준 `insurance_target_service`)은 `user_setting_service.get_overrides`/`set_overrides`(키 prefix + `settings` 기본값 폴백, 손상 값도 폴백)로 읽고 쓴다 — 새 설정 묶음도 같은 헬퍼로. `user_settings`는 가구 공유라 key당 한 행(`uq_user_settings_key`)이고 `user_id`는 마지막으로 저장한 사람이다. 심각도 정렬은 `app/constants/severity.severity_rank`, 문구의 금액 표기는 `app/utils/money.format_won`.
+- 그룹 기반 규칙(벤치마크 인사이트·절감 점검 벤치마크·정기결제 후보 제외)은 `Category.benchmark_group`에 기댄다. 흔한 이름 → 그룹 표는 `app/constants/benchmark_groups.DEFAULT_CATEGORY_BENCHMARKS`(시드와 백필 마이그레이션 `d3a7e1c5b9f2`가 공유)이고, 그룹을 안 붙인 가구를 위해 보험·주거는 이름으로도 본다(`spending_review_service.is_insurance_category`/`is_housing_category`). 카테고리 단위 인사이트는 `Insight.category_id`를, 모든 인사이트는 `year_month`를 실어 화면이 그 카테고리·그 달로 링크한다.
+- 임계값은 하드코딩하지 않고 `settings`에서. 예산 경고/위험 %는 가구가 바꿀 수 있으므로 예산 상태를 계산하는 곳(계획 화면, 예산 알림 메일)은 `coaching_settings_service.budget_thresholds(db)`를 꺼내 `budget_vs_actual` 등에 넘긴다 — 생략하면 env 기본값이 쓰여 화면과 알림 판정이 어긋난다.
+- **"얼마 저축할지"의 원본은 저축·투자 상품의 월 계획**(`savings_product_plan_service.planned_by_product_for_month` — 그 해 `SavingsProductAnnualPlan`이 있으면 그 기간(start~end) 밖 달은 0, 기간 안은 그리드 값(빈 달은 `monthly_saving_amount`), 그 해 계획이 없으면 `monthly_saving_amount`. 규칙은 `_planned_amount` 한 곳).
+  - 목표 페이스(`goal_pace`)는 진행 중인 달이면 월 계획 × 경과일/말일(`month_elapsed_ratio`) 대비로 보고, 아직 납입이 0원이면 내지 않는다.
+  - 연속 달성(`savings_streak_months(last_in_progress=)`)은 진행 중인 달을 이미 달성했을 때만 센다.
+  - `savings_pace_basis`가 (실적, 목표)를 고른다: 그 달 상품 계획이 있으면 계획 대비 실제 납입액(저축상품 연결 거래), 없는 가구만 목표들의 `monthly_saving_amount` 합 대비 수입−지출로 폴백.
+  - 목표의 월 계획액도 같은 원본(`goal_progress_service.planned_monthly_for_goal`)이고, 목표 저장은 연동 상품의 계획액을 건드리지 않는다.
+- **"남은 돈 중 실제 저축"**(`savings_execution` 인사이트, `investable_surplus`)의 실적은 그 달 납입액(`savings_product_plan_service.deposits_total_for_month`)이다. 순자산 스냅샷 차이는 쓰지 않는다 — 스냅샷은 매월 1일에 찍혀 한 달 밀리고 평가액 변동도 섞인다. 인사이트는 끝난 달에만 낸다(달 초에는 납입 전이라 "0원뿐" 경고가 된다).

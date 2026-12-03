@@ -34,7 +34,7 @@ function goalFormTitle(formTarget: "new-goal" | FinancialGoalOut): string {
 
 /** 목표 탭 — 장기목표/챌린지를 함께 관리한다. 현금흐름 계획(가계 전체 달력월 기준 수입·지출
  * 계획)과는 별개의 독립 탭이다: 개별 목표는 각자 다른 기간(목표일)을 기준으로 한 "전체 목표
- * 설정 → 월별 계획 → 월별 달성 확인" 루프를 갖기 때문(frontend/CLAUDE.md 참고). */
+ * 설정 → 월별 계획 → 월별 달성 확인" 루프를 갖기 때문(.claude/rules/frontend-plan-goals.md 참고). */
 export default function GoalsTab() {
   const [formTarget, setFormTarget] = useState<"new-goal" | FinancialGoalOut | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);

@@ -1,0 +1,41 @@
+---
+paths:
+  - "render.yaml"
+  - ".github/**"
+  - "app/spa.py"
+  - "app/main.py"
+  - "app/middleware.py"
+  - "app/config.py"
+  - "app/routers/health.py"
+  - "app/routers/media.py"
+  - "dev.sh"
+  - "dev.bat"
+  - ".env.example"
+  - ".python-version"
+  - ".nvmrc"
+  - "tests/test_dev_tooling.py"
+  - "tests/test_spa.py"
+  - "tests/test_middleware.py"
+---
+
+# 배포·CI
+
+## 배포
+
+- **배포**: `render.yaml`에 서비스 둘 — 백엔드 무료 웹서비스 `nestlio`(FastAPI, `/api`·`/media`·`/internal`·`/healthz`)와 정적 프론트 `nestlio-web`(`frontend/dist`, 잠들지 않음).
+  - 정적 사이트가 `/api/*`·`/media/*`를 백엔드로 rewrite해 같은 오리진으로 쓰고(CORS 불필요), 보안 헤더는 `app/middleware.SECURITY_HEADERS`와 같은 값을 static `headers`에 적는다(`tests/test_dev_tooling.py`가 대조).
+  - 백엔드도 여전히 `frontend/dist`를 서빙한다(전환기 롤백용 — 백엔드 URL로 접속해도 동작).
+  - 백엔드가 잠든 동안 프론트는 "서버를 깨우는 중" 배너(`utils/serverWaking.ts`)를 띄운다.
+  - 주소 설정: `APP_BASE_URL`(메일·초대 링크)과 Supabase Auth redirect 허용 목록은 **정적 프론트** 주소, 예약 워크플로 `APP_URL`과 `render.yaml` rewrite destination은 **백엔드** 주소.
+  - 백엔드의 SPA 서빙은 정적 프론트가 운영에서 2주 무장애면(2026-12-13 이후) 지운다 — 함께 걷어낼 것: `app/spa.py`와 `app/main.py`의 마운트·`tests/test_spa.py`, 백엔드 buildCommand의 npm 빌드와 롤백 주석(`render.yaml`), 백엔드 `VITE_*`(`tests/test_dev_tooling.py`의 키 대조도), `app/middleware.py`의 `/assets/` immutable 캐시와 `tests/test_middleware.py`의 그 테스트, `dev.sh run`/`dev.bat run`(백엔드 단일 프로세스 스냅샷 — 없애거나 `vite preview` + 백엔드로 바꾼다; 루트 CLAUDE.md 커맨드 표·`README.md`도), `app/config.py`·`.env.example`의 "8899 = 배포 스냅샷" CORS 주석, 이 문단과 루트 CLAUDE.md "배포"·"앱 조립"의 SPA 서빙 언급.
+  - 헬스 체크는 DB 왕복까지 하는 `GET /healthz`(`app/routers/health.py`, OpenAPI 밖).
+  - 디스크가 휘발성이라 부부 사진은 Supabase Storage, Google OAuth 토큰은 Postgres(`household.google_oauth_tokens`)에 저장한다
+
+## CI (`.github/workflows/ci.yml`)
+
+백엔드: `ruff check` · `pip check` · `pip-audit` · `pytest`. `migration-drift`: `scripts/check_migration_drift.py`(임베디드 Postgres)로 모델 == 마이그레이션 head, pg_cron 조건 함수 `household.tick_due`. `api-types-drift`: 스키마 ↔ `api.generated.ts`. 프론트: `npm audit --omit=dev --audit-level=high`(게이트), raw `emerald-`/`indigo-`/`red-`/`rose-` 색상 grep 가드, `npm run lint`/`test`/`build`/`check:bundle-size`.
+
+- PR은 `changes` job(dorny/paths-filter)이 바뀐 경로의 job만 돌린다(main push·CI 설정 변경은 전부).
+- `migration-drift`는 모델·마이그레이션·`scripts/sql` 경로만, `api-types-drift`는 OpenAPI에 들어가는 경로(`app/schemas`·`routers`·`main.py`·`dependencies.py`·`config.py`·`constants`·`utils`)와 생성 도구 쪽(`requirements.txt`·`frontend/src/types`·`frontend/scripts`·`frontend/package*.json`)만 본다.
+- 공통 setup은 `.github/actions/setup-python-deps`·`setup-frontend-deps` composite action.
+- `render.yaml`의 `PYTHON_VERSION`/`NODE_VERSION`은 `.python-version`/`.nvmrc`와 같아야 하고, 예약 워크플로의 수동 실행 선택지는 `JOB_REGISTRY`와, `.env.example` 키는 `Settings` 필드(문자열 설정은 전부 문서화)와 맞아야 한다(`tests/test_dev_tooling.py`).

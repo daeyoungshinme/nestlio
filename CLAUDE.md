@@ -5,9 +5,9 @@
 
 부부 전용 가계부 웹앱. UI 문구는 한국어. FastAPI JSON API(`/api/v1`) + React/TypeScript SPA(`frontend/`). growlio(자산관리 앱, `d:\project\growlio`)와 디자인 시스템·인증·Supabase 프로젝트·Postgres를 공유한다.
 
-하위 문서 — 해당 디렉토리를 건드릴 때 먼저 읽는다:
-- [app/services/CLAUDE.md](app/services/CLAUDE.md) — 서비스 계층 컨벤션, 모듈 분할, growlio 연동, 계획 데이터 모델
-- [app/scheduler/CLAUDE.md](app/scheduler/CLAUDE.md) — 예약 작업(GitHub Actions 트리거)
+하위 문서 — 해당 디렉토리를 건드릴 때 먼저 읽는다. 주제별 상세 규칙은 `.claude/rules/*.md`에 있고 `paths:`에 맞는 파일을 열면 자동으로 로드된다(새 파일을 만들 때는 직접 읽는다):
+- [app/services/CLAUDE.md](app/services/CLAUDE.md) — 서비스 계층 컨벤션, 모듈 분할 지도, 주제별 규칙 색인
+- [app/scheduler/CLAUDE.md](app/scheduler/CLAUDE.md) — 예약 작업(pg_cron 주 트리거, GitHub Actions 예비)
 - [tests/CLAUDE.md](tests/CLAUDE.md) — 픽스처, 시간 결정론, mocking 범위
 - [frontend/CLAUDE.md](frontend/CLAUDE.md) — 프론트 구조, 라우트, 절대 규칙
 
@@ -18,7 +18,7 @@
 - **인증**: 프론트가 `@supabase/supabase-js`로 직접 로그인해 JWT를 받고, 백엔드는 `app/dependencies.py`에서 JWKS(`PyJWKClient`)로 서명만 검증한다. 백엔드엔 로그인 엔드포인트·세션 쿠키가 없다(`Authorization: Bearer`만)
 - **예약 작업**: in-process 스케줄러가 아니라 Supabase pg_cron(`scripts/sql/setup_pg_cron.sql` — 필요할 때만 앱을 깨움)이, 예비로 GitHub Actions(`.github/workflows/scheduled-jobs.yml`)가 `POST /internal/jobs/tick`을 호출하고, 어떤 작업이 밀렸는지는 앱이 예정 시각과 마지막 성공으로 정한다(`app/scheduler/due.py` — GitHub cron은 몇 시간씩 밀린다). Render 무료 티어는 15분 미사용 시 슬립한다
 - **외부 연동**: Gmail(알림 메일 발송만 — 구글 캘린더·시트 연동은 2026-10 제거), growlio 자산 API(`app/services/growlio_client.py` — 사용자 JWT를 그대로 전달, 별도 API 키 없음). growlio 연동은 **읽기전용이 아니다** — 저축/투자 거래 입력 시 growlio 계좌에 입출금을 쓰는 `push_transaction`이 있다(실패분은 `growlio_push_service` 아웃박스가 재전송)
-- **배포**: `render.yaml`에 서비스 둘 — 백엔드 무료 웹서비스 `nestlio`(FastAPI, `/api`·`/media`·`/internal`·`/healthz`)와 정적 프론트 `nestlio-web`(`frontend/dist`, 잠들지 않음). 정적 사이트가 `/api/*`·`/media/*`를 백엔드로 rewrite해 같은 오리진으로 쓰고(CORS 불필요), 보안 헤더는 `app/middleware.SECURITY_HEADERS`와 같은 값을 static `headers`에 적는다(`tests/test_dev_tooling.py`가 대조). 백엔드도 여전히 `frontend/dist`를 서빙한다(전환기 롤백용 — 백엔드 URL로 접속해도 동작). 백엔드가 잠든 동안 프론트는 "서버를 깨우는 중" 배너(`utils/serverWaking.ts`)를 띄운다. 주소 설정: `APP_BASE_URL`(메일·초대 링크)과 Supabase Auth redirect 허용 목록은 **정적 프론트** 주소, 예약 워크플로 `APP_URL`과 `render.yaml` rewrite destination은 **백엔드** 주소. 백엔드의 SPA 서빙은 정적 프론트가 운영에서 2주 무장애면(2026-12-13 이후) 지운다 — 함께 걷어낼 것: `app/spa.py`와 `app/main.py`의 마운트·`tests/test_spa.py`, 백엔드 buildCommand의 npm 빌드와 롤백 주석(`render.yaml`), 백엔드 `VITE_*`(`tests/test_dev_tooling.py`의 키 대조도), `app/middleware.py`의 `/assets/` immutable 캐시와 `tests/test_middleware.py`의 그 테스트, `dev.sh run`/`dev.bat run`(백엔드 단일 프로세스 스냅샷 — 없애거나 `vite preview` + 백엔드로 바꾼다; 아래 커맨드 표·`README.md`도), `app/config.py`·`.env.example`의 "8899 = 배포 스냅샷" CORS 주석, 이 문단과 아래 "앱 조립"의 SPA 서빙 언급. 헬스 체크는 DB 왕복까지 하는 `GET /healthz`(`app/routers/health.py`, OpenAPI 밖). 디스크가 휘발성이라 부부 사진은 Supabase Storage, Google OAuth 토큰은 Postgres(`household.google_oauth_tokens`)에 저장한다
+- **배포**: `render.yaml`에 서비스 둘 — 백엔드 `nestlio`(FastAPI, 무료라 15분 미사용 시 슬립)와 정적 프론트 `nestlio-web`(`/api/*`·`/media/*`를 백엔드로 rewrite → 같은 오리진, CORS 불필요). 디스크가 휘발성이라 파일은 Supabase Storage, Google OAuth 토큰은 Postgres에 둔다. 주소 설정·보안 헤더 동기화·백엔드 SPA 서빙 제거 체크리스트(2026-12-13 이후)는 [deploy.md](.claude/rules/deploy.md)
 
 ## 아키텍처 규칙
 
@@ -31,10 +31,7 @@
 
 ### schemas (`app/schemas/`)
 
-- 출력 모델은 `ConfigDict(from_attributes=True)`.
-- 입력(`*In`) 필드 타입은 저장 컬럼에 맞춘다: `KrwAmount`=`Numeric(12,2)`, `KrwBalance`=`Numeric(14,2)`(둘 다 음수 불가), `SignedKrwBalance`=마이너스가 정상인 계좌 잔액, `Pct`=`Numeric(5,2)`, `String(N)` 컬럼은 `bounded_str(N)`, int(id·FK·정렬·연도)는 `DbInt`(Postgres `INTEGER` 범위, 더 좁은 범위가 있으면 `Field(ge=, le=)`). 이유: Postgres는 범위 초과 시 500(DataError)을 내지만 테스트용 SQLite는 무시하므로 스키마에서 422로 막아야 한다. `KrwAmount` 등은 빈 문자열(비운 `<input type="number">`)을 0으로 받는다. 누락은 `tests/test_schemas_krw_amount.py::test_every_input_decimal_and_str_field_is_bounded`가 잡는다(int 포함). 라우터의 경로·쿼리 int(`{tx_id}`, `?category_id=`)도 같은 이유로 `DbIntPath`/`OptionalDbIntQuery`(연도 경로는 `PlanYearPath`, 그 밖엔 `Query(ge=, le=)`) — `tests/test_route_int_params.py`가 잡는다.
-- 자유텍스트 컬럼을 출력에서 `Literal`로 좁힐 때는 `app/schemas/transaction.py`의 `PaymentMethodOut` 패턴(미지 값 → `"other"` 폴백 `BeforeValidator`)을 출력 타입에만 쓴다. 입력은 순수 `Literal`로 엄격하게. 안 그러면 기존 레거시 행 때문에 응답 직렬화가 500으로 터진다.
-- 스키마를 바꾸면 `cd frontend && npm run generate:api-types`로 `frontend/src/types/api.generated.ts`를 갱신해 함께 커밋한다(CI `api-types-drift`). 상세는 [frontend/CLAUDE.md](frontend/CLAUDE.md).
+입력 필드와 라우터 경로·쿼리 int는 저장 컬럼 범위에 맞춘 타입(`KrwAmount`·`bounded_str(N)`·`DbInt`·`DbIntPath` 등)을 쓴다 — Postgres는 범위 초과 시 500인데 테스트용 SQLite는 못 잡는다. 스키마를 바꾸면 `api.generated.ts`를 재생성해 함께 커밋한다. 상세는 [schemas.md](.claude/rules/schemas.md).
 
 ### 가구(사용자) 모델
 
@@ -47,12 +44,12 @@
 새 필드·엔드포인트는 보통 아래를 한 PR에서 함께 바꾼다. 빠뜨린 항목 대부분은 CI가 잡지만 그 전에 챙긴다.
 
 1. `app/models/` 모델 → Alembic 리비전(아래 "마이그레이션")
-2. `app/schemas/` 입출력 스키마(입력 필드 타입 규칙은 위 "schemas")
+2. `app/schemas/` 입출력 스키마(입력 필드 타입 규칙은 `.claude/rules/schemas.md`)
 3. `app/services/` 로직 + 도메인 예외(`app/errors.py` 베이스 상속) — [app/services/CLAUDE.md](app/services/CLAUDE.md)
 4. `app/routers/` 엔드포인트, 새 라우터면 `app/main.py`의 `API_ROUTERS`에 등록
 5. 테스트: 서비스 `tests/test_<module>.py` + HTTP `tests/api/test_<router>_api.py` — [tests/CLAUDE.md](tests/CLAUDE.md)
 6. `api.generated.ts` 재생성 → 손 타입 `frontend/src/types/index.ts` 수정 → `frontend/src/api/<리소스>.ts` → 화면. 영속 캐시 대상 응답 형태를 바꿨으면 `buster`도 — [frontend/CLAUDE.md](frontend/CLAUDE.md)
-7. 하위 CLAUDE.md에 적힌 동작(모듈 지도·라우트 표·잡 표 등)을 바꿨으면 그 문서도 같이 고친다
+7. 하위 CLAUDE.md·`.claude/rules/`에 적힌 동작(모듈 지도·라우트 표·잡 표 등)을 바꿨으면 그 문서도 같이 고친다. 새 상세 규칙은 CLAUDE.md가 아니라 맞는 rules 문서에 적고, 코드·docstring에서 바로 읽히는 내용은 적지 않는다
 
 growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\growlio`) PR이 따로 필요하다. 배포 순서가 어긋나도 깨지지 않게 nestlio 쪽은 구버전 growlio(404·필드 없음)를 best-effort로 견디게 만든다(기존 `fetch_*` 패턴).
 
@@ -76,9 +73,7 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 
 ## CI (`.github/workflows/ci.yml`)
 
-백엔드: `ruff check` · `pip check` · `pip-audit` · `pytest`. `migration-drift`: `scripts/check_migration_drift.py`(임베디드 Postgres)로 모델 == 마이그레이션 head, pg_cron 조건 함수 `household.tick_due`. `api-types-drift`: 스키마 ↔ `api.generated.ts`. 프론트: `npm audit --omit=dev --audit-level=high`(게이트), raw `emerald-`/`indigo-`/`red-`/`rose-` 색상 grep 가드, `npm run lint`/`test`/`build`/`check:bundle-size`.
-
-PR은 `changes` job(dorny/paths-filter)이 바뀐 경로의 job만 돌린다(main push·CI 설정 변경은 전부). `migration-drift`는 모델·마이그레이션·`scripts/sql` 경로만, `api-types-drift`는 OpenAPI에 들어가는 경로(`app/schemas`·`routers`·`main.py`·`dependencies.py`·`config.py`·`constants`·`utils`)와 생성 도구 쪽(`requirements.txt`·`frontend/src/types`·`frontend/scripts`·`frontend/package*.json`)만 본다. 공통 setup은 `.github/actions/setup-python-deps`·`setup-frontend-deps` composite action. `render.yaml`의 `PYTHON_VERSION`/`NODE_VERSION`은 `.python-version`/`.nvmrc`와 같아야 하고, 예약 워크플로의 수동 실행 선택지는 `JOB_REGISTRY`와, `.env.example` 키는 `Settings` 필드(문자열 설정은 전부 문서화)와 맞아야 한다(`tests/test_dev_tooling.py`).
+백엔드(`ruff`·`pip-audit`·`pytest`), `migration-drift`, `api-types-drift`, 프론트(audit·색상 grep 가드·lint·test·build·번들 크기). PR은 바뀐 경로의 job만 돈다. 경로 필터와 설정 파일 간 일치 규칙은 [deploy.md](.claude/rules/deploy.md).
 
 ## 마이그레이션
 

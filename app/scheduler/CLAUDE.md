@@ -1,6 +1,6 @@
 # app/scheduler 컨벤션
 
-잡은 in-process 스케줄러가 아니라 외부 트리거가 `POST /internal/jobs/tick`(`app/routers/internal_jobs.py`)을 호출해 실행한다. 주 트리거는 **Supabase pg_cron**, 예비는 GitHub Actions 예약 워크플로다. **트리거 시각은 믿지 않는다** — GitHub cron은 실측 7~19시간씩 밀리거나 건너뛴다(2026-11 기준 15분 cron이 하루 1~3회). 어느 작업이 밀렸는지는 앱이 정한다. Render 무료 티어가 15분 미사용 시 슬립해 APScheduler를 유지할 수 없기 때문이다. **사용자 Supabase JWT가 없으므로 growlio 호출은 잡에서 할 수 없다**(대안은 [app/services/CLAUDE.md](../services/CLAUDE.md)의 기회주의적 갱신).
+잡은 in-process 스케줄러가 아니라 외부 트리거가 `POST /internal/jobs/tick`(`app/routers/internal_jobs.py`)을 호출해 실행한다. 주 트리거는 **Supabase pg_cron**, 예비는 GitHub Actions 예약 워크플로다. **트리거 시각은 믿지 않는다** — GitHub cron은 실측 7~19시간씩 밀리거나 건너뛴다(2026-11 기준 15분 cron이 하루 1~3회). 어느 작업이 밀렸는지는 앱이 정한다. Render 무료 티어가 15분 미사용 시 슬립해 APScheduler를 유지할 수 없기 때문이다. **사용자 Supabase JWT가 없으므로 growlio 호출은 잡에서 할 수 없다**(대안은 [growlio.md](../../.claude/rules/growlio.md)의 기회주의적 갱신).
 
 ## 구조
 
@@ -54,4 +54,4 @@
 - 워크플로가 쓰는 Actions 시크릿: `APP_URL`(**백엔드** 서비스 `nestlio`의 URL — 정적 프론트 `nestlio-web`은 `/internal`을 넘기지 않아 SPA 폴백이 200을 돌려주므로 잡이 조용히 안 돈다), `INTERNAL_JOB_SECRET`(Render 환경변수와 같은 값), 선택 `GROWLIO_APP_URL`(growlio 슬립 해제용 warm-up, 없으면 건너뜀). 앞의 둘 중 하나라도 비면 첫 스텝이 `::error::Missing repository secrets`로 실패한다.
 - curl은 `--fail-with-body`라 500 응답 본문(`job '<name>' failed: <예외 클래스명>`, 여럿이면 `; `로 이음)이 Actions 로그에 남는다 — 스택트레이스는 Render 로그에서 본다.
 - GitHub은 **60일간 저장소 활동이 없으면 예약(schedule) 워크플로를 자동 비활성화**한다 — 모든 잡이 조용히 멈춘다. 오래 커밋이 없었다면 Actions 탭에서 "nestlio scheduled jobs"가 활성 상태인지 확인한다.
-- 실행 기록: `runner.run`이 잡 앞뒤로 `job_run_service.record_start`/`record_success`/`record_failure`(자체 세션, 절대 raise 안 함 — skipped는 기록 안 함)를 남긴다(`household.job_runs`, 잡 이름당 한 행). 설정 › 데이터 지키기가 `GET /settings/jobs`로 잡별 마지막 성공·실패를 보이고, `event-reminder-check`(`WATCHED_JOB`)의 마지막 성공이 24시간을 넘으면 bootstrap `jobs_stale` → 홈 "자동 작업이 멈췄어요" 배너. 새 잡을 추가하면 프론트 `components/settings/JobStatusList.tsx`의 `JOB_LABELS`에도 이름을 넣는다.
+- 실행 기록: `runner.run`이 잡 앞뒤로 `job_run_service.record_start`/`record_success`/`record_failure`(자체 세션, 절대 raise 안 함 — skipped는 기록 안 함)를 남긴다(`household.job_runs`, 잡 이름당 한 행). 설정 › 데이터 지키기가 `GET /settings/jobs`로 잡별 마지막 성공·실패를 보이고, `event-reminder-check`(`WATCHED_JOB`)의 마지막 성공이 24시간을 넘으면 bootstrap `jobs_stale` → 홈 "자동 작업이 멈췄어요" 배너.
