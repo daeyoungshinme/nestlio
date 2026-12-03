@@ -1,0 +1,31 @@
+---
+paths:
+  - "frontend/src/components/transactions/**"
+  - "frontend/src/components/schedule/**"
+  - "frontend/src/pages/TransactionsPage.tsx"
+  - "frontend/src/hooks/useLedger*"
+  - "frontend/src/hooks/useTransactionActions.tsx"
+  - "frontend/src/hooks/useEventActions.tsx"
+  - "frontend/src/utils/refund.ts"
+  - "frontend/src/utils/lastPayment.ts"
+  - "frontend/src/utils/ownerSpending.ts"
+  - "frontend/src/utils/dayCashflow.ts"
+---
+
+# 가계부 화면 (`/transactions`)
+
+- `[내역 | 일정]` 세그먼트(`?view=`, 달력 위) + 월간 캘린더.
+- 캘린더 칸(`LedgerDayCell`)도 탭을 따라 sm 이상에서 그날 거래 이름 또는 일정 제목을 2줄 + `+N`으로 미리 보여준다(문구 조립은 `ledgerCellPreview.ts`, 모바일은 내역=순액·일정=첫 제목 한 줄; 칸·상세 순액은 `utils/dayCashflow.ts` 한 기준 — 저축 제외).
+- 날짜 클릭 → 아래 목록이 그날 이력 `LedgerDayDetail`(현재 탭 기준)로 바뀌고, 같은 날짜 재클릭·"한 달 전체"·달 이동으로 해제.
+- 추가·수정은 아래 훅들의 독립 폼 모달.
+- 일정 CRUD는 `hooks/useEventActions.tsx`, 거래 CRUD(추가 "취소"·삭제 "되돌리기" 토스트 포함 — 되돌리기는 `useRestoreDeletedTransaction`, 설정 › 데이터 지키기와 공유)는 같은 모양의 `hooks/useTransactionActions.tsx`.
+- 거래 폼은 `TransactionForm`(배치) + `useTransactionForm`(상태) + `transactionPayment.ts`(결제 칸 값·선택지·카드↔계좌 규칙, 비활성 카드 판정, 저장 성공 뒤 마지막 결제 기억 — 순수 함수) + `TransactionFormFields`(선택 칸).
+- '누가 썼나'(`OwnerSegment` [나 | 배우자 | 공통])는 '상세 입력' 밖에 있고, 새 지출의 결제·계좌는 사람별로 마지막 값을 기억한다(`utils/lastPayment.ts`, localStorage — **쓴 사람**(owner, 공통이면 기록한 사람) 키로 **저장 성공 뒤에만**(`onSubmit`이 `mutateAsync` Promise를 돌려줌), 프리필이 있으면 프리필 우선, 비활성 카드·계좌는 저장 시 뺌. '누가 썼나'를 바꾸면 결제·계좌를 직접 고르지 않은 한 그 사람의 마지막 값으로 바뀐다 — `changeOwner`).
+- 가계부·계획 "가계부에 추가"의 '나'는 `/me`가 아니라 `useAuthStore`의 `userId`(서버가 깨어나는 동안 연 폼이 공통으로 저장되지 않게), 계획 항목에서 열면 그 항목의 사람(없으면 지출=나·수입=공통).
+- 환불은 금액이 음수인 지출이라 부호 판단·표시는 `utils/refund.ts`(`isRefund`/`amountSign`/`absAmount`/`refundableAmount`)만 쓴다 — 목록은 "환불" 배지와 `+`, 입력은 항상 양수(서버가 부호를 붙인다), 기록은 수정 폼의 "환불 기록" → `RefundModal`.
+- 메모를 먼저 쓰고 카테고리가 비었으면 `GET /transactions/category-suggestion`(CSV 가져오기와 같은 추론)으로 제안 칩만 띄운다(자동 선택 안 함, 쿼리 키는 `recentTransactionsAll` 하위).
+- 반복 거래 관리는 `RecurringManageSheet`.
+- `?date=YYYY-MM-DD`로 그 날 선택(다른 달이면 그 달을 받을 때까지 상세는 스켈레톤), 검색어가 걸린 채 날짜를 고르면 상세 위에 검색창(`LedgerSearchInput`)을 남긴다.
+- `?category=<id>&month=YYYY-MM`(`ledgerCategoryLink` — 코칭·절감 점검의 "이 카테고리 지출 보기")은 그 달 지출을 그 카테고리로 거른다(`?date=`·`?category=&month=`·`?recurring=manage`는 `hooks/useLedgerDeepLinks`가 한 번의 replace로 함께 소비 — 소비 훅을 파라미터마다 두면 같은 틱의 replace가 서로 덮어쓴다).
+- 월 합계 아래 '누가 썼나 합계' 칩(`LedgerOwnerChips` — 합계는 `utils/ownerSpending.ts`, "나" 먼저 순서·라벨은 같은 파일의 `meFirst`/`personLabel` — 공통·나·배우자 지출, 누르면 사람 필터)이 있다.
+- 사람 필터(전체/나/배우자/공통)는 **기록한 사람이 아니라 실제로 쓴 사람**(`owner_user_id`, 공통=null) 기준이고 카테고리 분해도 `owner=`로 같은 축을 쓴다

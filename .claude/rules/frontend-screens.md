@@ -1,0 +1,61 @@
+---
+paths:
+  - "frontend/src/components/home/**"
+  - "frontend/src/components/dashboard/**"
+  - "frontend/src/components/accounts/**"
+  - "frontend/src/components/review/**"
+  - "frontend/src/components/todos/**"
+  - "frontend/src/components/expenseProjects/**"
+  - "frontend/src/components/settings/**"
+  - "frontend/src/pages/DashboardPage.tsx"
+  - "frontend/src/pages/AccountsPage.tsx"
+  - "frontend/src/pages/SavingsReviewPage.tsx"
+  - "frontend/src/pages/TodosPage.tsx"
+  - "frontend/src/pages/ExpenseProject*.tsx"
+  - "frontend/src/pages/SettingsPage.tsx"
+  - "frontend/src/hooks/useAssetSection.ts"
+  - "frontend/src/hooks/useTodoActions.tsx"
+  - "frontend/src/utils/todos.ts"
+---
+
+# 홈·자산·절감 점검·할일·지출 묶음·설정 화면
+
+## 홈 (`/`)
+
+- 항상 이번 달 기준: (예약 작업이 하루 넘게 멈췄으면 bootstrap `jobs_stale` → `JobsStaleBanner`) → (월초 1~7일) `MonthlyRetrospectiveCard`(펼치면 각자 모은 돈·계획 대비 실적·넘친 카테고리·"이번 달에 해볼 것" 링크 — 월간 메일 `email_templates.retrospective_links`와 같은 목적지) → `HomeGoalHero`(대표 목표 — 통합 목표, 없으면 순자산 목표가 있으면 그것, 함께 모은 돈·저축 리더·응원 보내기, 카드·응원 모두 목표 상세로, 스파크라인은 sm 이상만) → `MonthFlowCard`(앞으로 쓸 수 있는 돈 `MonthOutlook` + 계획 대비 미니 막대 + `InvestSurplusCard embedded`) → `AllowanceCard`(각자 용돈 — 설정에서 정한 사람만, 없으면 안 그림) → `CoachingInsights`(상위 2개, 위 카드와 겹치는 `budget_overrun`·`savings_execution`은 숨김) → `SavingsReviewLinkCard` → `TodayScheduleCard` → `TodoCard`.
+- 배우자 응원은 `utils/cheers.ts::latestPartnerCheer`
+
+## 자산 (`/accounts`)
+
+- 계좌(결제카드 `CardsSection` 포함)/저축·투자/부동산/대출 4개 `CollapsibleGroup`(접힌 섹션은 마운트·쿼리 안 함).
+- `?section=`.
+- 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기).
+- 상단 `AccountsSnapshotCard`의 "전체 동기화"가 **growlio 잔액 동기화의 유일한 수동 진입점**.
+- 네 섹션은 같은 골격 — 상태·뮤테이션 `hooks/useAssetSection`(대출은 가져오기·행 동기화 없음) + `AssetSectionShell`, 행 `AssetRow`(growlio 배지·행 동기화 버튼·마지막 동기화 시각), 저축·부동산 행 조각 `productRowParts`(유형·목표 배지, 원금/매입가 줄), 폼은 섹션마다 `*FormModal.tsx`.
+- 결제카드 `CardsSection`도 `useAssetSection`(가져오기·동기화 없음)과 `CardFormModal.tsx`를 쓰되, 계좌 섹션 안의 하위 목록이라 `AssetSectionShell` 대신 제목 줄을 직접 그린다
+
+## 절감 점검 (`/review`)
+
+- 절감 점검 `[소비 | 보험 | 연말정산]`(`?tab=`).
+- 연말정산 탭(`CardDeductionSection`)은 쿼리가 따로이고, 키 `cardDeduction`은 총급여가 localStorage에 남지 않게 `dashboardAll` 밖에 두고 `*_RELATED_KEYS` 묶음에 넣는다(11~2월엔 `SavingsReviewLinkCard`에 바로가기 줄).
+- 주 메뉴에 없음 — 홈·계획 "실적 분석"의 `SavingsReviewLinkCard`로 진입.
+- 컴포넌트는 `components/review/`(보험 계약 폼 `InsurancePolicyFormModal` + 순수 변환 `insurancePolicyDraft.ts`, 특약 `RiderListEditor`, 보장 현황 `CoverageStatusTable`·적정 기준 `InsuranceTargetsModal`).
+- 쿼리 키 `savingsReview`는 `dashboardAll` 하위라 거래·계획·반복·카테고리·이름·임계값 변경에 자동 갱신되고, 보험 계약·적정 기준 저장만 `savingsReviewAll`을 직접 무효화한다
+
+## 할일 (`/todos`)
+
+- 부부 할일 `[진행 중 | 완료]`(`?tab=`) + 담당 필터 전체/나/배우자/공동(나·배우자는 담당자가 그 사람인 것만, 공동은 담당자 없음만 — 단 각자 완료 할일은 나·배우자·공동 모두에, 내 몫이 남았으면 "내 차례" 배지).
+- 진행 중은 `sortOpenTodos`(우선순위 긴급 → 기한 긴급도 지남→오늘→3일 이내 → 우선순위 높음→보통→낮음 → 기한순) 순이고 홈 `TodoCard` 상위 3개도 같은 순서.
+- 배지는 우선순위 `TodoPriorityBadge`(깃발, 보통은 없음)·긴급도 `todoUrgencyLabel`.
+- 주 메뉴에 없음 — 홈 `TodoCard`로 진입.
+- CRUD·완료는 `hooks/useTodoActions.tsx`, 표시 규칙은 `utils/todos.ts`.
+- "각자 완료" 옵션(공동 할일만)은 두 사람이 각자 체크해야 완료 — 체크박스는 내 몫 기준(`isCheckedBy`), 진행 라벨 `completionProgressLabel`.
+- 반복 할일은 회차마다 항목이 하나이고 완료하면 다음 회차가 새 항목으로 생긴다
+
+## 지출 묶음 (`/expense-projects`)
+
+지출 묶음(결혼 준비 등 여러 달에 걸친 지출). 주 메뉴에 없고 가계부 상단 "지출 묶음" 버튼으로 진입. 상세는 총액·예산(`ProjectBudgetBar`)·사람별 합계·항목별 거래, "거래 묶기"(`ProjectAssignModal` — 지난 지출을 검색해 일괄 묶기·옮기기·풀기, **보이는** 선택만 적용). 컴포넌트는 `components/expenseProjects/`. 거래 폼은 지출일 때 `ProjectItemSelect`로 항목을 고른다(진행 중 묶음이 있을 때만 보임, "자주 쓰는 항목" 즉시 등록에는 싣지 않음). 저장·일괄 묶기는 `EXPENSE_PROJECT_RELATED_KEYS`
+
+## 설정 (`/settings`)
+
+헤더 톱니 아이콘으로 진입. 순서: 계정(다크모드 스위치) → 가구·초대 → 각자 용돈(`AllowanceSection`) → 알림(Gmail 연결 상태 배지 포함) → 부부 사진 → 고급(카테고리·거래 데이터 링크, 코칭 민감도) → 데이터 지키기(`DataSafetySection` — 전체 JSON 내려받기 `GET /settings/export`, 최근 30일 지운 거래 되돌리기, 예약 작업 기록 `JobStatusList`) → 로그아웃. 켜고 끄는 항목은 `settings/shared.tsx`의 `ToggleRow`
