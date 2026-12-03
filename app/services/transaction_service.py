@@ -2,7 +2,6 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants.payment_methods import PAYMENT_METHOD_BY_CARD_TYPE
@@ -16,17 +15,20 @@ from app.services import (
     card_service,
     growlio_push_service,
     savings_product_service,
+    transaction_refund_service,
     transaction_report_service,
     transaction_trash_service,
     user_service,
 )
 from app.services.transaction_validation import (
+    lock_transactions,
     project_item_allowed,
     validate_category_kind,
     validate_project_item,
     validate_savings_link,
 )
 from app.utils.dates import month_bounds
+from app.utils.money import format_won
 
 # 검색(q)만 주고 기간을 안 주면 "전체 기간" 합계를 낸다 — 하한을 이 앱에 거래가 있을 리 없는
 # 먼 과거로 잡아 사실상 무한 하한처럼 쓴다.
@@ -131,19 +133,51 @@ def create_transaction(
     return tx
 
 
-def lock_transactions(db: Session, tx_ids: list[int]) -> None:
-    """수정·삭제·일괄 묶기할 거래 행을 읽기 전에 잠근다(Postgres, SQLite는 무시). 항상 id 순으로 — 여러 행을 잠그는 두 요청이
-    서로 다른 순서로 잡으면 교착된다. 두 사람이 같은 저축 거래를 동시에 고치면
-    둘 다 옛 금액을 빼고 새 금액을 더해 상품 잔액이 틀어지고 growlio에도 같은 입출금이 두 번 간다. id만 잠그는
-    이유: Transaction의 lazy="joined" 관계가 outer join이라 엔티티째 FOR UPDATE를 걸면 Postgres가 거부한다."""
-    if tx_ids:
-        db.execute(select(Transaction.id).where(Transaction.id.in_(tx_ids)).order_by(Transaction.id).with_for_update())
+def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
+    """수정에서 환불이 지켜야 할 것. 환불을 고칠 때: 화면은 금액을 양수로 보내므로 부호를 여기서 붙이고, 지출(저축 제외)로
+    남아야 하며 원 거래 금액을 넘을 수 없다. 환불이 달린 원 거래를 고칠 때: 환불 합보다 작게 줄이거나 수입·저축으로
+    바꿀 수 없고, 카테고리·쓴 사람·묶음은 같은 값이던 환불도 함께 옮긴다."""
+    refund = transaction_refund_service.is_refund(tx)
+    refunded = Decimal("0") if refund else transaction_refund_service.refunded_total(db, tx.id)
+    if not refund and refunded == 0:
+        return
+    category = db.get(Category, fields.get("category_id", tx.category_id))
+    if fields.get("type", tx.type) != "expense" or category.is_savings:
+        raise transaction_refund_service.RefundNotAllowedError(
+            "환불 내역은 지출(저축 제외)로만 둘 수 있습니다."
+            if refund
+            else "환불이 기록된 지출은 수입이나 저축으로 바꿀 수 없습니다. 환불을 먼저 지워 주세요."
+        )
+    if refund:
+        if "amount" not in fields:
+            return
+        amount = abs(fields["amount"])
+        if amount == 0:
+            raise transaction_refund_service.InvalidRefundAmountError("환불 금액은 0원보다 커야 합니다.")
+        fields["amount"] = -amount
+        original = db.get(Transaction, tx.refund_of_id) if tx.refund_of_id is not None else None
+        if original is not None:
+            transaction_refund_service.ensure_within_original(db, original, amount, exclude_id=tx.id)
+        return
+    if fields.get("amount", tx.amount) < refunded:
+        raise transaction_refund_service.RefundExceedsOriginalError(
+            f"이미 {format_won(refunded)}을 환불로 기록해서 그보다 작게 바꿀 수 없습니다."
+        )
+    for field in transaction_refund_service.FOLLOWED_FIELDS:
+        old, new = getattr(tx, field), fields.get(field, getattr(tx, field))
+        if new != old:
+            column = getattr(Transaction, field)
+            db.query(Transaction).filter(
+                Transaction.refund_of_id == tx.id, column.is_(None) if old is None else column == old
+            ).update({column: new}, synchronize_session=False)
 
 
 def update_transaction(
     db: Session, tx_id: int, bearer_token: str | None = None, caller_id: uuid.UUID | None = None, **fields
 ) -> Transaction | None:
-    lock_transactions(db, [tx_id])
+    # 환불이면 원 거래도 함께 잠근다 — 원 금액·다른 환불과의 합을 보고 저장하기 때문.
+    refund_of_id = db.query(Transaction.refund_of_id).filter(Transaction.id == tx_id).scalar()
+    lock_transactions(db, [tx_id] if refund_of_id is None else [tx_id, refund_of_id])
     tx = db.get(Transaction, tx_id)
     if tx is None:
         return None
@@ -178,6 +212,8 @@ def update_transaction(
         # 카드가 그대로면 저장된 계좌·결제수단을 유지한다 — 그 뒤 카드의 결제계좌를 바꿨어도 지난 거래는
         # 실제로 나간 계좌에 남아야 하고, 비활성화한 카드의 거래도 메모 등은 고칠 수 있어야 한다.
         fields["account_id"], fields["payment_method"] = tx.account_id, tx.payment_method
+
+    _apply_refund_rules(db, tx, fields)
 
     old_amount = tx.amount
     old_savings_product_id = tx.savings_product_id
@@ -360,6 +396,7 @@ def frequent_unique_transactions(
         .join(Category, Transaction.category_id == Category.id)
         .filter(
             Transaction.type == type_,
+            Transaction.amount >= 0,  # 환불은 다시 등록할 항목이 아니다
             Category.is_savings.is_(is_savings),
             Transaction.transaction_date >= cutoff,
         )

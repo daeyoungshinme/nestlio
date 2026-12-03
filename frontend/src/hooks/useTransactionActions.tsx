@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import Modal from "@/components/common/Modal";
+import RefundModal from "@/components/transactions/RefundModal";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import type { TransactionFormValues } from "@/components/transactions/TransactionForm";
 import { deleteTransaction, updateTransaction } from "@/api/transactions";
@@ -11,12 +12,14 @@ import {
   useInvalidateTransactionRelated,
   useRestoreDeletedTransaction,
 } from "@/hooks/useInvalidateTransactionRelated";
+import { formatKrw } from "@/utils/format";
+import { absAmount, isRefund, refundableAmount } from "@/utils/refund";
 import { toast } from "@/utils/toast";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
 function formValuesOf(tx: TransactionOut): Partial<TransactionFormValues> {
   return {
-    amount: tx.amount,
+    amount: absAmount(tx.amount), // 환불(음수)도 양수로 고친다
     type: tx.type,
     category_id: String(tx.category.id),
     transaction_date: tx.transaction_date,
@@ -52,6 +55,7 @@ export function useTransactionActions({
   modals: ReactNode;
 } {
   const [formTarget, setFormTarget] = useState<"new" | TransactionOut | null>(null);
+  const [refundTarget, setRefundTarget] = useState<TransactionOut | null>(null);
   const [createDate, setCreateDate] = useState("");
   const [createProjectItemId, setCreateProjectItemId] = useState<number | undefined>(undefined);
   const invalidateAll = useInvalidateTransactionRelated();
@@ -69,7 +73,10 @@ export function useTransactionActions({
   const restore = useRestoreDeletedTransaction();
   const { openDelete, deleteNow, modal: deleteModal } = useConfirmDelete<TransactionOut>({
     remove: deleteTransaction,
-    message: () => "이 내역을 삭제할까요? 30일 안에는 설정 › 데이터 지키기에서 되돌릴 수 있어요.",
+    message: (tx) =>
+      (Number(tx.refunded_amount) > 0
+        ? `이 지출에 기록한 환불 ${formatKrw(tx.refunded_amount)}은 남아서 지출 합계에서 계속 빠져요. `
+        : "") + "이 내역을 삭제할까요? 30일 안에는 설정 › 데이터 지키기에서 되돌릴 수 있어요.",
     onDeleted: (deletedId) => {
       invalidateAll();
       // 수정 폼에서 지운 거래면 그 폼을 닫는다. 추가 직후 "취소"(deleteNow)는 그 사이 새로 연 폼을 건드리지 않는다.
@@ -95,6 +102,8 @@ export function useTransactionActions({
       currentUserId={currentUserId}
       isNew={target === "new"}
       onDelete={target === "new" ? undefined : () => openDelete(target)}
+      onRefund={target !== "new" && refundableAmount(target) > 0 ? () => setRefundTarget(target) : undefined}
+      isRefund={target !== "new" && isRefund(target)}
       submitLabel={target === "new" ? "추가" : "저장"}
       submitting={createMutation.isPending || updateMutation.isPending}
       // 묶음에서 연 폼 — "자주 쓰는 항목" 즉시 등록은 묶음을 싣지 않으므로 숨긴다.
@@ -118,9 +127,24 @@ export function useTransactionActions({
   const modals = (
     <>
       {formTarget && (
-        <Modal onClose={() => setFormTarget(null)} title={formTarget === "new" ? "내역 추가" : "내역 수정"}>
+        <Modal
+          onClose={() => setFormTarget(null)}
+          title={formTarget === "new" ? "내역 추가" : isRefund(formTarget) ? "환불 수정" : "내역 수정"}
+        >
           <div className="p-6 overflow-y-auto">{renderForm(formTarget, createDate)}</div>
         </Modal>
+      )}
+      {refundTarget && (
+        <RefundModal
+          original={refundTarget}
+          onClose={() => setRefundTarget(null)}
+          onCreated={(refund) => {
+            invalidateAll();
+            setRefundTarget(null);
+            setFormTarget(null);
+            toast("환불을 기록했습니다.", "success", { label: "취소", onClick: () => deleteNow(refund.id) });
+          }}
+        />
       )}
       {deleteModal}
     </>

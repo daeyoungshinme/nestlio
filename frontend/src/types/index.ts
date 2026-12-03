@@ -263,8 +263,19 @@ export interface TransactionOut {
   expense_project_item?: TransactionProjectItemOut | null;
   user: UserOut;
   owner_user_id: string | null;
+  /** 환불(금액이 음수인 지출)의 원 거래. CSV 환불·원 거래를 지운 환불은 null. */
+  refund_of_id: number | null;
+  /** 이 거래에 기록된 환불 합(양수). */
+  refunded_amount: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 환불 기록 — 금액은 양수로 보낸다. */
+export interface RefundCreateIn {
+  amount: string;
+  transaction_date: string;
+  description?: string | null;
 }
 
 export interface TransactionCreateIn {

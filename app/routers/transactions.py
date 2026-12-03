@@ -16,6 +16,7 @@ from app.schemas.transaction import (
     CategorySuggestionOut,
     DeletedTransactionOut,
     ImportResultOut,
+    RefundCreateIn,
     TransactionCreateIn,
     TransactionListOut,
     TransactionOut,
@@ -27,6 +28,7 @@ from app.services import (
     notification_service,
     transaction_import_inference,
     transaction_import_service,
+    transaction_refund_service,
     transaction_report_service,
     transaction_service,
     transaction_trash_service,
@@ -207,6 +209,27 @@ def restore_deleted_transaction(
     if tx.growlio_sync_failed:
         response.headers["X-Growlio-Sync-Warning"] = "1"
     return {"transaction": tx, "warnings": warnings}
+
+
+@router.post("/{tx_id}/refund", response_model=TransactionOut, status_code=status.HTTP_201_CREATED)
+def create_refund(
+    tx_id: DbIntPath,
+    payload: RefundCreateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """지출의 환불·취소 기록 — 카테고리·계좌·카드 등은 원 거래를 따른다."""
+    refund = transaction_refund_service.create_refund(
+        db,
+        tx_id,
+        user_id=current_user.id,
+        amount=payload.amount,
+        transaction_date=payload.transaction_date,
+        description=payload.description,
+    )
+    if refund is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")
+    return refund
 
 
 @router.put("/{tx_id}", response_model=TransactionOut)

@@ -54,6 +54,10 @@ interface Props {
   showQuickPicks?: boolean;
   /** 수정 폼에서만 — 목록 행에 삭제 버튼을 두지 않고 여기로 모았다(확인 모달은 부모가 띄운다). */
   onDelete?: () => void;
+  /** 수정 중인 거래에 환불을 더 기록할 수 있을 때만 — "환불 기록" 버튼. */
+  onRefund?: () => void;
+  /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). */
+  isRefund?: boolean;
   /** 수정 중인 거래의 카드 — 비활성화된 카드여도 선택지에 남겨 그대로 저장할 수 있게. */
   editingCard?: CardOut | null;
   /** 수정 중인 거래의 지출 묶음 항목 — 보관한 묶음이어도 선택지에 남긴다. */
@@ -74,6 +78,8 @@ export default function TransactionForm({
   isNew,
   showQuickPicks = isNew,
   onDelete,
+  onRefund,
+  isRefund = false,
   editingCard,
   editingProjectItem,
 }: Props) {
@@ -131,12 +137,16 @@ export default function TransactionForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 max-w-sm">
-      <TransactionTypeToggle
-        value={uiType}
-        onChange={form.switchType}
-        showSavings={Boolean(form.savingsCategory)}
-        className="w-full"
-      />
+      {isRefund ? (
+        <p className="text-sm text-gray-600 dark:text-gray-300">돌려받은 돈이에요. 이 날짜가 있는 달의 지출에서 빠져요.</p>
+      ) : (
+        <TransactionTypeToggle
+          value={uiType}
+          onChange={form.switchType}
+          showSavings={Boolean(form.savingsCategory)}
+          className="w-full"
+        />
+      )}
 
       {isNew && showQuickPicks && (
         <TransactionQuickPicks
@@ -150,7 +160,7 @@ export default function TransactionForm({
       )}
 
       <AmountInput
-        label="금액"
+        label={isRefund ? "환불 금액" : "금액"}
         value={values.amount}
         onChange={(amount) => setField("amount", amount)}
         required
@@ -240,6 +250,12 @@ export default function TransactionForm({
           savingsProducts={savingsProducts}
           onChange={(productId) => setField("savings_product_id", productId)}
         />
+      )}
+
+      {onRefund && (
+        <Button type="button" variant="secondary" onClick={onRefund} disabled={submitting} className="justify-center">
+          환불 기록
+        </Button>
       )}
 
       {/* 모바일 키보드가 열리면 폼이 시트 높이를 넘겨 맨 아래 버튼이 화면 밖으로 밀린다. */}

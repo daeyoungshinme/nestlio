@@ -57,6 +57,10 @@ class TransactionOut(BaseModel):
     expense_project_item: TransactionProjectItemOut | None = None
     user: UserOut
     owner_user_id: uuid.UUID | None = None
+    # 환불은 amount가 음수인 지출이다. refund_of_id는 원 거래(CSV 환불·원 거래를 지운 환불은 null)
+    refund_of_id: int | None = None
+    # 이 거래에 기록된 환불 합(양수)
+    refunded_amount: Decimal = Decimal("0")
     created_at: datetime
     updated_at: datetime
 
@@ -80,6 +84,13 @@ class TransactionCreateIn(BaseModel):
 
 class TransactionUpdateIn(TransactionCreateIn):
     pass
+
+
+class RefundCreateIn(BaseModel):
+    # 양수로 받아 서버가 음수 지출로 저장한다
+    amount: KrwAmount
+    transaction_date: date
+    description: bounded_str(255) | None = None
 
 
 class TransactionListOut(BaseModel):

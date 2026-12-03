@@ -6,7 +6,7 @@ from unittest.mock import patch
 from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services import transaction_service
-from tests.factories import make_user
+from tests.factories import make_transaction, make_user
 
 
 def test_create_transaction(client, seeded_db):
@@ -467,3 +467,22 @@ def test_deleted_transactions_list_and_restore(client, seeded_db, frozen_today):
     assert body["warnings"] == []
     assert client.get("/api/v1/transactions/deleted").json() == []
     assert client.post(f"/api/v1/transactions/deleted/{tx.id}/restore").status_code == 404
+
+
+def test_refund_endpoint(client, seeded_db):
+    user, food = seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(seeded_db["db"], user, food, "30000")
+    url = f"/api/v1/transactions/{tx.id}/refund"
+    body = {"amount": "10000", "transaction_date": "2026-08-10"}
+
+    created = client.post(url, json=body)
+    assert created.status_code == 201
+    assert Decimal(created.json()["amount"]) == Decimal("-10000")
+    assert created.json()["refund_of_id"] == tx.id
+    listed = client.get("/api/v1/transactions", params={"date_from": "2026-08-01", "date_to": "2026-08-31"}).json()
+    assert {Decimal(i["refunded_amount"]) for i in listed["items"]} == {Decimal("0"), Decimal("10000")}
+
+    assert client.post(url, json={**body, "amount": "20001"}).status_code == 409
+    assert client.post(url, json={**body, "amount": "0"}).status_code == 400
+    assert client.post(url, json={**body, "amount": "-1"}).status_code == 422
+    assert client.post("/api/v1/transactions/99999/refund", json=body).status_code == 404

@@ -401,6 +401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/{tx_id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Refund
+         * @description 지출의 환불·취소 기록 — 카테고리·계좌·카드 등은 원 거래를 따른다.
+         */
+        post: operations["create_refund_api_v1_transactions__tx_id__refund_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{tx_id}": {
         parameters: {
             query?: never;
@@ -4755,6 +4775,18 @@ export interface components {
             /** Savings Product Id */
             savings_product_id?: number | null;
         };
+        /** RefundCreateIn */
+        RefundCreateIn: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /** Description */
+            description?: string | null;
+        };
         /** SavingOpportunityOut */
         SavingOpportunityOut: {
             /**
@@ -5286,6 +5318,13 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Refund Of Id */
+            refund_of_id?: number | null;
+            /**
+             * Refunded Amount
+             * @default 0
+             */
+            refunded_amount: string;
             /**
              * Created At
              * Format: date-time
@@ -6263,6 +6302,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionRestoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_refund_api_v1_transactions__tx_id__refund_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"];
                 };
             };
             /** @description Validation Error */

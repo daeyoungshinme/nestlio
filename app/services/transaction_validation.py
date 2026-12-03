@@ -1,13 +1,15 @@
-"""거래 입력 규칙 — 유형·카테고리 구분 일치, 저축상품·지출 묶음 연결 조건.
+"""거래 입력 규칙과 행 잠금 — 유형·카테고리 구분 일치, 저축상품·지출 묶음 연결 조건.
 
-거래(`transaction_service`)·반복거래(`recurring_service`)·지운 거래 되돌리기(`transaction_trash_service`)가 공유하는
+거래(`transaction_service`)·반복거래(`recurring_service`)·지운 거래 되돌리기(`transaction_trash_service`)·환불(`transaction_refund_service`)이 공유하는
 말단 모듈이다(모델만 import). 휴지통은 `transaction_service`를 import하면 순환이 되므로 규칙을 여기 둔다."""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors import InvalidInputError
 from app.models.category import Category
 from app.models.expense_project import ExpenseProjectItem
+from app.models.transaction import Transaction
 
 
 class InvalidSavingsLinkError(InvalidInputError):
@@ -66,3 +68,12 @@ def validate_project_item(
         raise InvalidProjectItemError("지출 묶음 항목을 찾을 수 없습니다.")
     if new_item and not item.project.is_active:
         raise InvalidProjectItemError("보관한 지출 묶음에는 새로 넣을 수 없습니다.")
+
+
+def lock_transactions(db: Session, tx_ids: list[int]) -> None:
+    """수정·삭제·일괄 묶기할 거래 행을 읽기 전에 잠근다(Postgres, SQLite는 무시). 항상 id 순으로 — 여러 행을 잠그는 두 요청이
+    서로 다른 순서로 잡으면 교착된다. 두 사람이 같은 저축 거래를 동시에 고치면
+    둘 다 옛 금액을 빼고 새 금액을 더해 상품 잔액이 틀어지고 growlio에도 같은 입출금이 두 번 간다. id만 잠그는
+    이유: Transaction의 lazy="joined" 관계가 outer join이라 엔티티째 FOR UPDATE를 걸면 Postgres가 거부한다."""
+    if tx_ids:
+        db.execute(select(Transaction.id).where(Transaction.id.in_(tx_ids)).order_by(Transaction.id).with_for_update())

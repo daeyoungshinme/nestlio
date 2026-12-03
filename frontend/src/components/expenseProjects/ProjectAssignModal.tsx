@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { sumAmounts } from "@/utils/amount";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
+import { isRefund } from "@/utils/refund";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { ExpenseProjectOut } from "@/types";
@@ -132,6 +133,7 @@ export default function ProjectAssignModal({ project, onClose }: { project: Expe
                         </span>
                         <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
                           {[
+                            isRefund(tx) && "환불",
                             formatDate(tx.transaction_date),
                             tx.category.name,
                             tx.expense_project_item &&
