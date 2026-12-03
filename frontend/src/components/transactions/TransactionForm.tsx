@@ -13,6 +13,7 @@ import {
   CategorySuggestionChip,
   OwnerSegment,
   PaymentSelect,
+  ProjectItemSelect,
   SavingsProductSelect,
   TransactionTypeToggle,
 } from "@/components/transactions/TransactionFormFields";
@@ -21,6 +22,7 @@ import { LABEL_SM } from "@/constants/inputStyles";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useExpenseProjects } from "@/hooks/useReferenceData";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import type {
   AccountWithBalanceOut,
@@ -28,6 +30,7 @@ import type {
   CategoryOut,
   SavingsProductOut,
   TransactionCreateIn,
+  TransactionProjectItemOut,
   UserOut,
 } from "@/types";
 
@@ -53,6 +56,8 @@ interface Props {
   onDelete?: () => void;
   /** 수정 중인 거래의 카드 — 비활성화된 카드여도 선택지에 남겨 그대로 저장할 수 있게. */
   editingCard?: CardOut | null;
+  /** 수정 중인 거래의 지출 묶음 항목 — 보관한 묶음이어도 선택지에 남긴다. */
+  editingProjectItem?: TransactionProjectItemOut | null;
 }
 
 /** 거래 입력 폼(모달·시트의 세로 배치). 상태·동작은 `useTransactionForm`, 선택 칸은 `TransactionFormFields`. */
@@ -70,10 +75,12 @@ export default function TransactionForm({
   showQuickPicks = isNew,
   onDelete,
   editingCard,
+  editingProjectItem,
 }: Props) {
   const fieldId = useId();
   const form = useTransactionForm({ categories, initialValues, isNew, currentUserId, editingCard, onSubmit, accounts });
   const { values, setField, uiType, payment } = form;
+  const { data: expenseProjects } = useExpenseProjects();
 
   /** 결제·계좌 접기/펼치기. 프리필로 값이 들어온 상태(수정 모드 포함)로 시작하면 숨겨져 놀라지 않도록 펼친 채로 시작한다.
    * 마지막 결제를 기억해 채운 값은 접힌 채로 두고 버튼에 요약을 보여준다. */
@@ -191,6 +198,16 @@ export default function TransactionForm({
           currentUserId={currentUserId}
           value={values.owner_user_id}
           onChange={form.changeOwner}
+        />
+      )}
+
+      {uiType === "expense" && (
+        <ProjectItemSelect
+          id={`${fieldId}-5`}
+          value={values.expense_project_item_id}
+          projects={expenseProjects}
+          editingItem={editingProjectItem}
+          onChange={(itemId) => setField("expense_project_item_id", itemId)}
         />
       )}
 

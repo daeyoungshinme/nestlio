@@ -16,6 +16,8 @@ export const ROUTES = {
   savingsReview: "/review",
   /** 부부 할일 — 주 메뉴에 없고 홈의 "우리 할일" 카드에서 들어간다. */
   todos: "/todos",
+  /** 지출 묶음(결혼 준비 등) — 주 메뉴에 없고 가계부 상단 버튼으로 들어간다. */
+  expenseProjects: "/expense-projects",
   login: "/login",
   inviteAccept: "/invite/accept",
   authCallback: "/auth/callback",
@@ -51,6 +53,10 @@ export function ledgerCategoryLink(categoryId: number, yearMonth?: string | null
   const params = new URLSearchParams({ category: String(categoryId) });
   if (yearMonth) params.set("month", yearMonth);
   return `${ROUTES.transactions}?${params.toString()}`;
+}
+
+export function expenseProjectLink(projectId: number): string {
+  return `${ROUTES.expenseProjects}/${projectId}`;
 }
 
 export function goalDetailLink(goalId: number): string {

@@ -89,6 +89,14 @@ export const QUERY_KEYS = {
   savingsReview: (yearMonth: string | undefined, owner?: string) =>
     ["dashboard", "savings-review", yearMonth ?? "default", owner ?? "all"] as const,
   savingsReviewAll: ["dashboard", "savings-review"] as const,
+  /** 지출 묶음 목록(합계 포함) — 거래 폼의 묶음 선택도 같은 캐시를 읽는다. */
+  expenseProjects: ["expense-projects", "list"] as const,
+  expenseProject: (id: number) => ["expense-projects", "detail", id] as const,
+  /** 일괄 묶기 후보. 1년치 거래라 localStorage에 남는 transactions 키를 쓰지 않는다. */
+  expenseProjectCandidates: (filters: Record<string, string | undefined>) =>
+    ["expense-projects", "candidates", filters] as const,
+  /** Prefix for invalidating the project list, details and candidates at once. */
+  expenseProjectsAll: ["expense-projects"] as const,
   insurancePolicies: ["insurance-policies"] as const,
   notifications: ["notifications"] as const,
   /** 사람별 월 용돈액(설정). 저장하면 allowanceStatus(dashboardAll 하위)도 함께 무효화한다. */
@@ -104,6 +112,7 @@ export const QUERY_KEYS = {
 export const ASSET_RELATED_KEYS: QueryKey[] = [
   // 거래 행이 계좌·카드 이름과 결제계좌를 싣는다 — 이름을 바꾸거나 비활성화하면 가계부 목록도 새로 받는다.
   QUERY_KEYS.transactionsAll,
+  QUERY_KEYS.expenseProjectsAll,
   QUERY_KEYS.accounts,
   QUERY_KEYS.cards,
   QUERY_KEYS.loans,
@@ -121,6 +130,7 @@ export const ASSET_RELATED_KEYS: QueryKey[] = [
 export const CATEGORY_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.categoriesAll,
   QUERY_KEYS.transactionsAll,
+  QUERY_KEYS.expenseProjectsAll,
   QUERY_KEYS.categoryBreakdownAll,
   QUERY_KEYS.recentTransactionsAll,
   QUERY_KEYS.recurring,
@@ -139,6 +149,7 @@ export const USER_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.me,
   QUERY_KEYS.users,
   QUERY_KEYS.transactionsAll,
+  QUERY_KEYS.expenseProjectsAll,
   QUERY_KEYS.eventsAll,
   QUERY_KEYS.todosAll,
   QUERY_KEYS.notifications,
@@ -156,6 +167,7 @@ export const USER_RELATED_KEYS: QueryKey[] = [
  * summary.actual·category_budgets를 거래에서 계산하는 현금흐름/연간 계획 응답. */
 export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.transactionsAll,
+  QUERY_KEYS.expenseProjectsAll,
   QUERY_KEYS.dashboardAll,
   QUERY_KEYS.categoryBreakdownAll,
   QUERY_KEYS.savingsProducts,
@@ -171,6 +183,9 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.categoryTrendAll,
   QUERY_KEYS.monthlyRetrospectiveAll,
 ];
+
+/** 지출 묶음 저장·보관·일괄 묶기 — 거래 행도 묶음 항목 이름을 싣는다. 월 집계는 묶음과 무관해 무효화하지 않는다. */
+export const EXPENSE_PROJECT_RELATED_KEYS: QueryKey[] = [QUERY_KEYS.expenseProjectsAll, QUERY_KEYS.transactionsAll];
 
 /** 현금흐름(이번 달)·연간 계획을 저장하면 함께 무효화하는 묶음. 이번 달 계획은 연간계획의 한 달 단면이고
  * 항목 이름·카테고리는 모든 달 공통이라 월과 무관하게 두 계획 쿼리를 전부 무효화한다. 대시보드 코칭과

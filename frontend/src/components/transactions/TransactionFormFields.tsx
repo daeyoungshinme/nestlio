@@ -6,7 +6,17 @@ import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { CARD_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { accentOutlineClass, errorMessageTextClass } from "@/utils/colors";
-import type { AccountWithBalanceOut, CardOut, CategoryOut, CategorySuggestionOut, PaymentMethod, SavingsProductOut, UserOut } from "@/types";
+import type {
+  AccountWithBalanceOut,
+  CardOut,
+  CategoryOut,
+  CategorySuggestionOut,
+  ExpenseProjectOut,
+  PaymentMethod,
+  SavingsProductOut,
+  TransactionProjectItemOut,
+  UserOut,
+} from "@/types";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 
 const TYPE_TOGGLE_LABEL: Record<UiType, string> = { expense: "지출", income: "수입", savings: "저축/투자" };
@@ -144,6 +154,49 @@ export function SavingsProductSelect({
           <option key={product.id} value={product.id}>
             {product.name}
           </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** 지출 묶음(결혼 준비 등) 항목 선택 — 진행 중인 묶음이 없고 이미 묶인 거래도 아니면 그리지 않는다. 보관한 묶음에 묶인
+ * 거래를 고칠 때는 지금 항목을 선택지에 남긴다(없으면 저장하면서 풀린다). */
+export function ProjectItemSelect({
+  id,
+  value,
+  projects,
+  editingItem,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  projects: ExpenseProjectOut[] | undefined;
+  editingItem?: TransactionProjectItemOut | null;
+  onChange: (itemId: string) => void;
+}) {
+  const active = (projects ?? []).filter((project) => project.is_active);
+  const missing =
+    editingItem && !active.some((project) => project.items.some((item) => item.id === editingItem.id)) ? editingItem : null;
+  if (active.length === 0 && !missing) return null;
+  return (
+    <div>
+      <label htmlFor={id} className={`block mb-1 font-medium ${LABEL_SM}`}>지출 묶음</label>
+      <select id={id} className={`${INPUT_SM} w-full`} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">(묶지 않음)</option>
+        {missing && (
+          <option value={missing.id}>
+            {missing.project_name} › {missing.name}
+          </option>
+        )}
+        {active.map((project) => (
+          <optgroup key={project.id} label={project.name}>
+            {project.items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
     </div>

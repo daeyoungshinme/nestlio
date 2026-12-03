@@ -35,6 +35,8 @@ export interface TransactionFormValues {
   owner_user_id: string;
   /** 결제카드 — 고르면 계좌는 카드의 결제계좌로 잠긴다(서버도 카드 기준으로 덮어쓴다). */
   card_id: string;
+  /** 지출 묶음 항목 — 지출(저축 제외)에만 보낸다. */
+  expense_project_item_id: string;
 }
 
 export { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/transactionPayment";
@@ -50,6 +52,8 @@ function buildPayload(v: TransactionFormValues, forSavings: boolean): Transactio
     account_id: v.account_id ? Number(v.account_id) : null,
     savings_product_id: forSavings && v.savings_product_id ? Number(v.savings_product_id) : null,
     card_id: v.card_id ? Number(v.card_id) : null,
+    expense_project_item_id:
+      v.type === "expense" && !forSavings && v.expense_project_item_id ? Number(v.expense_project_item_id) : null,
     owner_user_id: v.owner_user_id || null,
   };
 }
@@ -111,6 +115,7 @@ export function useTransactionForm({
     savings_product_id: initialValues?.savings_product_id ?? "",
     owner_user_id: initialValues?.owner_user_id ?? (isNew ? (currentUserId ?? "") : ""),
     card_id: initialValues?.card_id ?? lastPayment?.card_id ?? "",
+    expense_project_item_id: initialValues?.expense_project_item_id ?? "",
   });
   // 결제·계좌를 사람이 직접 골랐는지 — 고른 뒤엔 '누가 썼나'를 바꿔도 덮어쓰지 않는다.
   const paymentTouched = useRef(false);
@@ -152,6 +157,7 @@ export function useTransactionForm({
       savings_product_id: "",
       card_id: "",
       payment_method: "",
+      expense_project_item_id: "",
     }));
   };
 
@@ -197,6 +203,7 @@ export function useTransactionForm({
           savings_product_id: tx.savings_product_id ? String(tx.savings_product_id) : "",
           // 그 사이 비활성화된 카드면 빼고 넣는다(handleSubmit과 같은 기준 — 목록을 아직 못 받았으면 그대로)
           card_id: tx.card_id && !isStaleCard(tx.card_id, cardRows && activeCards) ? String(tx.card_id) : "",
+          expense_project_item_id: "",
         },
         Boolean(tx.savings_product_id),
       ),

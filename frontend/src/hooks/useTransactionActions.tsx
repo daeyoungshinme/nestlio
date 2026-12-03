@@ -26,6 +26,7 @@ function formValuesOf(tx: TransactionOut): Partial<TransactionFormValues> {
     savings_product_id: tx.savings_product_id ? String(tx.savings_product_id) : "",
     owner_user_id: tx.owner_user_id ?? "",
     card_id: tx.card_id ? String(tx.card_id) : "",
+    expense_project_item_id: tx.expense_project_item ? String(tx.expense_project_item.id) : "",
   };
 }
 
@@ -45,12 +46,14 @@ export function useTransactionActions({
   users: UserOut[] | undefined;
   currentUserId: string | undefined;
 }): {
-  openCreate: (dateHint: string) => void;
+  /** `projectItemId`를 주면 그 지출 묶음 항목이 골라진 폼으로 연다. */
+  openCreate: (dateHint: string, projectItemId?: number) => void;
   openEdit: (tx: TransactionOut) => void;
   modals: ReactNode;
 } {
   const [formTarget, setFormTarget] = useState<"new" | TransactionOut | null>(null);
   const [createDate, setCreateDate] = useState("");
+  const [createProjectItemId, setCreateProjectItemId] = useState<number | undefined>(undefined);
   const invalidateAll = useInvalidateTransactionRelated();
 
   const updateMutation = useMutation({
@@ -94,7 +97,17 @@ export function useTransactionActions({
       onDelete={target === "new" ? undefined : () => openDelete(target)}
       submitLabel={target === "new" ? "추가" : "저장"}
       submitting={createMutation.isPending || updateMutation.isPending}
-      initialValues={target === "new" ? { transaction_date: dateHint } : formValuesOf(target)}
+      // 묶음에서 연 폼 — "자주 쓰는 항목" 즉시 등록은 묶음을 싣지 않으므로 숨긴다.
+      showQuickPicks={target === "new" && createProjectItemId === undefined}
+      initialValues={
+        target === "new"
+          ? {
+              transaction_date: dateHint,
+              expense_project_item_id: createProjectItemId === undefined ? "" : String(createProjectItemId),
+            }
+          : formValuesOf(target)
+      }
+      editingProjectItem={target === "new" ? null : target.expense_project_item}
       editingCard={target === "new" ? null : target.card}
       onSubmit={(payload) =>
         target === "new" ? createMutation.mutateAsync(payload) : updateMutation.mutate({ id: target.id, payload })
@@ -114,8 +127,9 @@ export function useTransactionActions({
   );
 
   return {
-    openCreate: (dateHint) => {
+    openCreate: (dateHint, projectItemId) => {
       setCreateDate(dateHint);
+      setCreateProjectItemId(projectItemId);
       setFormTarget("new");
     },
     openEdit: setFormTarget,

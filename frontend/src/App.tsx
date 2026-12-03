@@ -28,6 +28,8 @@ const LegacyFinancialPlanRedirect = lazy(() => import("./pages/LegacyFinancialPl
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const SavingsReviewPage = lazy(() => import("./pages/SavingsReviewPage"));
 const TodosPage = lazy(() => import("./pages/TodosPage"));
+const ExpenseProjectsPage = lazy(() => import("./pages/ExpenseProjectsPage"));
+const ExpenseProjectDetailPage = lazy(() => import("./pages/ExpenseProjectDetailPage"));
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -85,6 +87,8 @@ function AppRoutes() {
         <Route path={ROUTES.settings} element={<LazyRoute Component={SettingsPage} />} />
         <Route path={ROUTES.savingsReview} element={<LazyRoute Component={SavingsReviewPage} />} />
         <Route path={ROUTES.todos} element={<LazyRoute Component={TodosPage} />} />
+        <Route path={ROUTES.expenseProjects} element={<LazyRoute Component={ExpenseProjectsPage} />} />
+        <Route path={`${ROUTES.expenseProjects}/:id`} element={<LazyRoute Component={ExpenseProjectDetailPage} />} />
         <Route path="*" element={<Navigate to={ROUTES.dashboard} replace />} />
       </Route>
       <Route path="*" element={<Navigate to={ROUTES.login} replace />} />
