@@ -3,7 +3,7 @@
 안전망 잡의 단계별 에러 누적/롤백을 검증한다. 잡의 SessionLocal()은 conftest가 테스트 DB로 돌린다."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -93,7 +93,7 @@ def test_safety_net_rolls_back_failed_step_and_runs_the_rest(seeded_db, monkeypa
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", later_step)
     # 4번째 단계도 막아 둔다 — 안 막으면 실제 today_kst()로 돌아 말일 3일간만 결과가 달라진다.
     monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", later_step)
-    monkeypatch.setattr(jobs.notification_inbox_service, "log_partner_daily_spending", later_step)
+    monkeypatch.setattr(jobs.notification_inbox_service, "log_missed_partner_daily_spending", later_step)
 
     with pytest.raises(RuntimeError, match="예산 초과 체크") as exc_info:
         jobs.daily_threshold_safety_net()
@@ -111,8 +111,8 @@ def test_safety_net_runs_savings_pace_reminder_with_kst_today(seeded_db, monkeyp
     monkeypatch.setattr(
         jobs.notification_service, "check_savings_pace_reminder", lambda db, today: seen.append(today)
     )
-    monkeypatch.setattr(jobs.notification_inbox_service, "log_partner_daily_spending", noop)
-    monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 9, 28))
+    monkeypatch.setattr(jobs.notification_inbox_service, "log_missed_partner_daily_spending", noop)
+    monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 28, 20, 0))
 
     jobs.daily_threshold_safety_net()
 
@@ -128,9 +128,9 @@ def test_safety_net_injects_kst_today_into_every_dated_step(seeded_db, monkeypat
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", lambda db, today: seen.update(goal=today))
     monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", lambda db, today: None)
     monkeypatch.setattr(
-        jobs.notification_inbox_service, "log_partner_daily_spending", lambda db, today, now: seen.update(spending=today)
+        jobs.notification_inbox_service, "log_missed_partner_daily_spending", lambda db, last_day, now: seen.update(spending=last_day)
     )
-    monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 9, 28))
+    monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 28, 20, 0))
 
     jobs.daily_threshold_safety_net()
 
@@ -139,8 +139,6 @@ def test_safety_net_injects_kst_today_into_every_dated_step(seeded_db, monkeypat
 
 def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypatch):
     """20:00 안전망이 오늘 배우자가 기록한 지출을 요약해 남기고, 재실행해도 하루 한 번만."""
-    from datetime import datetime
-
     from app.services import transaction_service
 
     db, food = seeded_db["db"], seeded_db["food"]
@@ -157,7 +155,6 @@ def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypa
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", noop)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", noop)
     monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", noop)
-    monkeypatch.setattr(jobs, "today_kst", lambda: date(2026, 9, 28))
     monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 28, 20, 0))
 
     jobs.daily_threshold_safety_net()
@@ -166,6 +163,27 @@ def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypa
     logs = db.query(NotificationLog).filter(NotificationLog.notif_type == "partner_daily_spending").all()
     assert len(logs) == 1
     assert "배우자님이 지출 2건, 15,000원" in logs[0].detail
+
+
+def test_safety_net_run_before_dawn_closes_yesterday(seeded_db, monkeypatch):
+    """20:00 몫이 새벽에 밀려 돌면 어제를 마감한다 — 저축 리마인더·목표만 실제 오늘 기준."""
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(
+        jobs.notification_service, "check_all_categories_threshold", lambda db, year_month: seen.update(ym=year_month)
+    )
+    monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", lambda db, now: None)
+    monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", lambda db, today: None)
+    monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", lambda db, today: seen.update(pace=today))
+    monkeypatch.setattr(
+        jobs.notification_inbox_service,
+        "log_missed_partner_daily_spending",
+        lambda db, last_day, now: seen.update(spending=last_day),
+    )
+    monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 12, 1, 3, 59))
+
+    jobs.daily_threshold_safety_net()
+
+    assert seen == {"ym": "2026-11", "pace": date(2026, 12, 1), "spending": date(2026, 11, 30)}
 
 
 def test_daily_due_date_check_fails_job_when_an_item_fails(seeded_db, monkeypatch):

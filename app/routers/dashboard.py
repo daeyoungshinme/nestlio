@@ -2,9 +2,11 @@
 from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
+from app.config import is_production, settings
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
+from app.scheduler import runner
 from app.schemas.common import YearMonth
 from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut
 from app.schemas.settings import AllowanceStatusOut
@@ -30,8 +32,12 @@ def dashboard_bootstrap(
     bearer_token: str = Depends(get_bearer_token),
     user: User = Depends(get_current_user),
 ):
-    """대시보드 첫 화면 묶음 조회(dashboard_service.bootstrap) — GET /net-worth와 같은 기회주의적 growlio 후크도 건다."""
+    """대시보드 첫 화면 묶음 조회(dashboard_service.bootstrap) — GET /net-worth와 같은 기회주의적 growlio 후크도 건다.
+    마지막으로 밀린 예약 작업을 따라잡는다 — 운영에서만. 로컬 개발 서버는 운영 DB를 공유해 머지 안 된 코드로 메일·거래를
+    만들 수 있다."""
     net_worth_service.schedule_background_refresh(background_tasks, bearer_token, user.id, now=now_kst())
+    if is_production(settings):
+        background_tasks.add_task(runner.catch_up_best_effort)
     return dashboard_service.bootstrap(db, today_kst(), user.id, now=now_kst())
 
 

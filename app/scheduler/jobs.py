@@ -3,6 +3,7 @@ import logging
 from collections.abc import Callable
 
 from app.database import SessionLocal
+from app.scheduler.due import last_daily
 from app.services import (
     backup_service,
     event_reminder_service,
@@ -78,16 +79,19 @@ def daily_threshold_safety_net() -> None:
     넘는 경우를 잡기 위함(goal_service.sync_challenge_statuses). Google 미연결이어도 인앱
     알림함에는 항상 기록된다 (이메일만 조건부)."""
     # 시각은 잡이 읽어 단계마다 주입한다(서비스 안에서 today_kst()를 다시 읽지 않게 — app/services/CLAUDE.md "시간 결정론").
-    now, today = now_kst(), today_kst()
+    now = now_kst()
+    today = now.date()
+    # 하루를 마감하는 단계는 "가장 최근에 지난 20:00"의 날짜로 돈다 — 새벽에 밀려 돌면 어제분이다.
+    closed_day = last_daily(now, notification_inbox_service.PARTNER_DAILY_SPENDING_CUTOFF).date()
     db = SessionLocal()
     errors: list[str] = []
     try:
         for step_name, step in (
-            ("예산 초과 체크", lambda: notification_service.check_all_categories_threshold(db, year_month=year_month_str(today))),
+            ("예산 초과 체크", lambda: notification_service.check_all_categories_threshold(db, year_month=year_month_str(closed_day))),
             ("챌린지 상태 재평가", lambda: goal_service.sync_challenge_statuses(db, now=now)),
             ("목표 달성 체크", lambda: notification_service.check_all_goal_milestones(db, today=today)),
             ("월말 저축 리마인더", lambda: notification_service.check_savings_pace_reminder(db, today=today)),
-            ("배우자 지출 하루 요약", lambda: notification_inbox_service.log_partner_daily_spending(db, today=today, now=now)),
+            ("배우자 지출 하루 요약", lambda: notification_inbox_service.log_missed_partner_daily_spending(db, last_day=closed_day, now=now)),
         ):
             try:
                 step()
@@ -111,11 +115,9 @@ def monthly_net_worth_snapshot(db) -> None:
 
 @_job("일정 리마인더 발송 실패")
 def event_reminder_check(db) -> None:
-    """Sends reminder emails for shared events whose reminder time has arrived (15분 간격 실행).
+    """Sends reminder emails for shared events whose reminder time has arrived (트리거가 부를 때마다 실행).
 
-    윈도우를 실행 주기(15분)보다 넓은 30분으로 잡는다 — GitHub Actions cron은 best-effort라
-    5~15분씩 밀리거나 틱이 통째로 누락될 수 있는데, 좁은 윈도우면 그 사이 리마인더가 조용히
-    유실된다. 중복 발송은 send_due_reminders의 NotificationLog dedup이 막는다. Google 미연결이어도
+    리마인더 시각을 30분 앞까지 당겨 본다 — 트리거 간격이 30분이어도 리마인더가 제때(늦지 않게) 나간다. 중복 발송은 send_due_reminders의 NotificationLog dedup이 막는다. Google 미연결이어도
     돌린다 — 인앱 리마인더는 남고 메일만 건너뛴다(다른 잡과 같은 규칙)."""
     event_reminder_service.send_due_reminders(db, now=now_kst(), window_minutes=30)
 

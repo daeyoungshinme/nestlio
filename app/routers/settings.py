@@ -5,6 +5,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.scheduler.runner import JOB_REGISTRY
 from app.schemas.settings import (
     AllowanceOut,
     AllowancesIn,
@@ -51,8 +52,6 @@ def export_household_data(db: Session = Depends(get_db), _: User = Depends(get_c
 @router.get("/jobs", response_model=list[JobStatusOut])
 def list_job_status(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """예약 작업별 마지막 시작·성공·실패 시각(등록 순)."""
-    from app.routers.internal_jobs import JOB_REGISTRY  # 잡 목록의 정본 — 라우터 모듈 간 순환을 피해 지연 import
-
     return job_run_service.list_runs(db, list(JOB_REGISTRY))
 
 

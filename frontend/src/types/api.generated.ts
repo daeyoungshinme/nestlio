@@ -145,6 +145,8 @@ export interface paths {
         /**
          * Dashboard Bootstrap
          * @description 대시보드 첫 화면 묶음 조회(dashboard_service.bootstrap) — GET /net-worth와 같은 기회주의적 growlio 후크도 건다.
+         *     마지막으로 밀린 예약 작업을 따라잡는다 — 운영에서만. 로컬 개발 서버는 운영 DB를 공유해 머지 안 된 코드로 메일·거래를
+         *     만들 수 있다.
          */
         get: operations["dashboard_bootstrap_api_v1_dashboard_bootstrap_get"];
         put?: never;
@@ -2022,6 +2024,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/jobs/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick
+         * @description 트리거가 부르는 유일한 주소 — 예정 시각이 지났는데 아직 성공하지 않은 작업을 모두 돌린다(app/scheduler/due.py).
+         */
+        post: operations["tick_internal_jobs_tick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/jobs/{job_name}": {
         parameters: {
             query?: never;
@@ -2031,7 +2053,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run Job */
+        /**
+         * Run Job
+         * @description 잡 하나를 예정 시각과 무관하게 바로 돌린다(수동 실행·동작 확인용).
+         */
         post: operations["run_job_internal_jobs__job_name__post"];
         delete?: never;
         options?: never;
@@ -4847,6 +4872,11 @@ export interface components {
             sent: boolean;
             /** Message */
             message: string;
+        };
+        /** TickOut */
+        TickOut: {
+            /** Results */
+            results: components["schemas"]["JobRunOut"][];
         };
         /** TodoCompleteIn */
         TodoCompleteIn: {
@@ -9726,6 +9756,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpenseProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_internal_jobs_tick_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-job-secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickOut"];
                 };
             };
             /** @description Validation Error */

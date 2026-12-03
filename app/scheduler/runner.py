@@ -1,0 +1,112 @@
+"""예약 작업 실행부 — 잠금·실행 기록·밀린 작업 따라잡기.
+
+부르는 곳은 셋이다: 트리거의 `POST /internal/jobs/tick`(`run_due`), 수동 실행 `POST /internal/jobs/{job_name}`(`run`),
+홈 화면을 연 뒤의 백그라운드(`catch_up_best_effort`)."""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
+
+from app.scheduler import due
+from app.scheduler.job_lock import job_lock
+from app.scheduler.jobs import (
+    daily_due_date_check,
+    daily_threshold_safety_net,
+    event_reminder_check,
+    monthly_net_worth_snapshot,
+    monthly_summary_email,
+    weekly_backup,
+    weekly_summary_email,
+)
+from app.services import job_run_service
+from app.utils.dates import now_kst
+
+logger = logging.getLogger("scheduler")
+
+JOB_REGISTRY: dict[str, Callable[[], None]] = {
+    "daily-due-date-check": daily_due_date_check,
+    "weekly-summary-email": weekly_summary_email,
+    "monthly-summary-email": monthly_summary_email,
+    "daily-threshold-safety-net": daily_threshold_safety_net,
+    "monthly-net-worth-snapshot": monthly_net_worth_snapshot,
+    "event-reminder-check": event_reminder_check,
+    "weekly-backup": weekly_backup,
+}
+
+# 화면을 열 때마다 방금 실패한 작업을 다시 돌리지 않게 — 트리거(tick)는 이 간격과 무관하게 다시 시도한다.
+CATCH_UP_RETRY_AFTER = timedelta(hours=1)
+
+
+@dataclass
+class JobResult:
+    job: str
+    # skipped: 같은 잡이 이미 도는 중이거나, 잠금을 기다리는 사이 다른 실행이 끝냈다
+    status: Literal["ok", "skipped", "failed"]
+    error: Exception | None = None
+
+
+def run(job_name: str, *, only_if_due: bool = False) -> JobResult:
+    """잡 하나를 잠그고 실행해 결과를 기록한다. 잡의 예외는 던지지 않고 결과에 담는다. `only_if_due`면 잠금을 잡은 뒤
+    마지막 성공을 다시 읽어, 겹친 호출이 방금 끝낸 잡을 또 돌리지 않는다."""
+    with job_lock(job_name) as acquired:
+        if not acquired:
+            return JobResult(job_name, "skipped")
+        if only_if_due and not due.is_due(job_name, now_kst(), _last_success(_rows()).get(job_name)):
+            return JobResult(job_name, "skipped")
+        # 기록은 자체 세션·best-effort(job_run_service) — 기록 실패가 잡을 막지 않는다. skipped는 남기지 않는다.
+        job_run_service.record_start(job_name, now=now_kst())
+        try:
+            JOB_REGISTRY[job_name]()
+        except Exception as exc:
+            job_run_service.record_failure(job_name, now=now_kst(), error=exc)
+            return JobResult(job_name, "failed", exc)
+        # 잠금 안에서 기록한다 — 풀고 나서 쓰면 그 틈의 겹친 tick이 아직 밀린 것으로 보고 다시 돌린다.
+        job_run_service.record_success(job_name, now=now_kst())
+    return JobResult(job_name, "ok")
+
+
+def run_due() -> list[JobResult]:
+    """밀린 작업을 `due.SCHEDULE` 순서로 모두 돌린다. 하나가 실패해도 나머지는 돈다."""
+    return [run(name, only_if_due=True) for name in due.due_jobs(now_kst(), _last_success(_rows()))]
+
+
+def catch_up_best_effort() -> None:
+    """홈 화면 응답 뒤 BackgroundTasks — 트리거가 밀려도 앱을 쓰면 반복거래가 기록되게. 절대 raise하지 않는다.
+    부를 때마다 도는 잡(일정 리마인더)은 뺀다: 돌리면 트리거가 멈춰도 마지막 성공이 갱신돼 "자동 작업이 멈췄어요"
+    배너(`job_run_service.is_stale`)가 뜨지 않는다."""
+    try:
+        now = now_kst()
+        rows = _rows()
+        failures = {row["job_name"]: row["last_failed_at"] for row in rows}
+        for name in due.due_jobs(now, _last_success(rows)):
+            if due.SCHEDULE[name] is None or _failed_recently(failures.get(name), now):
+                continue
+            run(name, only_if_due=True)
+    except Exception:
+        logger.exception("밀린 예약 작업 따라잡기 실패")
+
+
+def _failed_recently(last_failed_at: datetime | None, now: datetime) -> bool:
+    return last_failed_at is not None and now - last_failed_at < CATCH_UP_RETRY_AFTER
+
+
+def _rows() -> list[dict]:
+    from app.database import SessionLocal  # 테스트는 conftest가 app.database.SessionLocal을 바꾼다
+
+    db = SessionLocal()
+    try:
+        return job_run_service.list_runs(db, list(JOB_REGISTRY))
+    finally:
+        db.close()
+
+
+def _last_success(rows: list[dict]) -> dict[str, datetime | None]:
+    """잡별 마지막으로 성공한 실행의 기준 시각. 시작 시각이 더 이르면 그것을 쓴다 — 19:59에 시작해 20:01에 끝난 실행이
+    20:00 예정분을 한 것으로 치지 않게(마지막 실행이 실패했으면 시작이 더 늦으므로 성공 시각이 남는다)."""
+    out: dict[str, datetime | None] = {}
+    for row in rows:
+        started, succeeded = row["last_started_at"], row["last_succeeded_at"]
+        out[row["job_name"]] = min(started, succeeded) if started and succeeded else succeeded
+    return out

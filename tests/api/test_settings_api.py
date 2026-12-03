@@ -343,7 +343,7 @@ def test_export_household_data_downloads_json(client, seeded_db, frozen_today):
 def test_list_job_status_lists_every_registered_job(client, seeded_db):
     from datetime import datetime
 
-    from app.routers.internal_jobs import JOB_REGISTRY
+    from app.scheduler.runner import JOB_REGISTRY
     from app.services import job_run_service
 
     job_run_service.record_success("weekly-backup", now=datetime(2026, 8, 10, 3, 0))

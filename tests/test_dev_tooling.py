@@ -55,7 +55,7 @@ def test_render_services_share_vite_build_keys():
 
 def test_job_status_labels_cover_exactly_the_registered_jobs():
     """설정 › 자동 작업 기록의 화면 이름(JOB_LABELS)이 JOB_REGISTRY와 같아야 한다 — 빠지면 잡 id가 그대로 보인다."""
-    from app.routers.internal_jobs import JOB_REGISTRY
+    from app.scheduler.runner import JOB_REGISTRY
 
     source = (ROOT / "frontend" / "src" / "components" / "settings" / "JobStatusList.tsx").read_text(encoding="utf-8")
     block = re.search(r"const JOB_LABELS[^{]*\{(.*?)\};", source, re.S)
@@ -63,26 +63,22 @@ def test_job_status_labels_cover_exactly_the_registered_jobs():
     assert set(re.findall(r'"([a-z0-9-]+)":', block.group(1))) == set(JOB_REGISTRY)
 
 
-def test_scheduled_workflow_calls_exactly_the_registered_jobs():
-    """예약 워크플로가 부르는 `/internal/jobs/{name}`과 `JOB_REGISTRY` 키가 같아야 한다 — 잡 이름을 한쪽만
-    바꾸면 운영에서 매일 404가 나는데 CI는 모른다(워크플로는 스케줄로만 돈다)."""
-    from app.routers.internal_jobs import JOB_REGISTRY
+def test_scheduled_workflow_offers_tick_and_exactly_the_registered_jobs():
+    """수동 실행 선택지 = tick + `JOB_REGISTRY` — 잡 이름을 한쪽만 바꾸면 수동 실행이 404가 되는데 CI는 모른다."""
+    from app.scheduler.runner import JOB_REGISTRY
 
     workflow = (ROOT / ".github" / "workflows" / "scheduled-jobs.yml").read_text(encoding="utf-8")
-    called = set(re.findall(r"/internal/jobs/([a-z0-9-]+)", workflow))
-    assert called == set(JOB_REGISTRY), (
-        f"워크플로에만: {sorted(called - set(JOB_REGISTRY))}, JOB_REGISTRY에만: {sorted(set(JOB_REGISTRY) - called)}"
-    )
+    block = re.search(r"options:\n((?:\s+- \S+\n)+)", workflow)
+    assert block
+    assert set(re.findall(r"- (\S+)", block.group(1))) == {"tick", *JOB_REGISTRY}
 
 
-def test_scheduled_workflow_step_conditions_match_its_cron_list():
-    """스텝 조건 `github.event.schedule == '...'`의 문자열이 `on.schedule` cron 목록과 같아야 한다 — 한 글자만 어긋나도
-    그 스텝은 조용히 영영 돌지 않고, 반대로 조건에 안 쓰인 cron은 아무 잡도 부르지 않는 빈 실행이다."""
+def test_scheduled_workflow_cron_calls_tick():
+    """예약 실행은 입력이 없으므로 기본값 tick을 부른다 — 다른 값이면 나머지 잡이 조용히 안 돈다."""
     workflow = (ROOT / ".github" / "workflows" / "scheduled-jobs.yml").read_text(encoding="utf-8")
-    crons = set(re.findall(r'^\s*- cron: "([^"]+)"', workflow, re.M))
-    conditions = set(re.findall(r"github\.event\.schedule == '([^']+)'", workflow))
-    assert crons, "cron 목록을 찾지 못했다"
-    assert conditions == crons, f"조건에만: {sorted(conditions - crons)}, cron에만: {sorted(crons - conditions)}"
+    assert re.search(r'^\s*- cron: "[^"]+"', workflow, re.M)
+    assert "JOB: ${{ inputs.job || 'tick' }}" in workflow
+    assert '"$APP_URL/internal/jobs/$JOB"' in workflow
 
 
 def _env_example_keys() -> set[str]:

@@ -3,7 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { cautionCalloutClass, cautionCalloutTextClass } from "@/utils/colors";
 
-/** 15분마다 도는 예약 작업이 하루 넘게 성공하지 않았을 때(bootstrap `jobs_stale`) — GitHub은 60일 비활성 저장소의
+/** 트리거가 부를 때마다 도는 예약 작업이 하루 넘게 성공하지 않았을 때(bootstrap `jobs_stale`) — GitHub은 60일 비활성 저장소의
  * 예약 워크플로를 조용히 끈다. 반복거래 자동 기록·알림·백업이 모두 멈추므로 홈 맨 위에 알린다. */
 export default function JobsStaleBanner() {
   return (

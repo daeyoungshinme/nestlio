@@ -1,52 +1,47 @@
 name: nestlio scheduled jobs
 
 # Render 무료 웹서비스는 15분 미사용 시 슬립하고, 인프로세스 스케줄러를 유지할 수 없다.
-# 대신 이 워크플로가 GitHub Actions cron으로 깨어나 /internal/jobs/{name}을 호출한다.
-# 시간은 전부 UTC (GitHub Actions는 cron에 타임존을 지원하지 않음, KST = UTC+9).
-# workflow_dispatch(수동 실행)로 돌리면 요일/말일 조건과 무관하게 7개 잡이 모두 실행된다 (동작 확인용).
+# 대신 이 워크플로가 앱을 깨워 POST /internal/jobs/tick을 부른다. 어떤 작업이 밀렸는지는 앱이 예정 시각(KST)과 마지막
+# 성공을 비교해 정한다(app/scheduler/due.py) — GitHub cron은 실측 7~19시간씩 밀리거나 건너뛰므로 여기서 요일·날짜를
+# 보지 않는다. 언제 돌든 밀린 작업이 한 번씩 돈다.
 on:
   schedule:
-    # daily_due_date_check: 매일 07:00 KST = 전날 22:00 UTC
-    - cron: "0 22 * * *"
-    # weekly_summary_email(매주 월 08:00 KST) + monthly_summary_email(매월 1일 08:00 KST)
-    # 둘 다 23:00 UTC 트리거이며, 아래 스텝에서 요일/말일 여부로 각각 분기한다.
-    - cron: "0 23 * * *"
-    # monthly_net_worth_snapshot: 매월 1일 08:05 KST = 전월 말일 23:05 UTC
-    - cron: "5 23 * * *"
-    # daily_threshold_safety_net: 매일 20:00 KST = 11:00 UTC
-    - cron: "0 11 * * *"
-    # event_reminder_check: 15분 간격
-    - cron: "*/15 * * * *"
-    # weekly_backup: 매주 월 03:00 KST = 일 18:00 UTC (요일을 cron에 둔다 — 늦게 돌아도 같은 날짜 키를 덮어써 멱등)
-    - cron: "0 18 * * 0"
-  workflow_dispatch: {}
+    # 매시 한 번(정각은 GitHub 부하가 몰려 더 밀린다)
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "tick = 밀린 작업 모두, 그 밖은 그 작업 하나를 바로 실행"
+        type: choice
+        default: tick
+        options:
+          - tick
+          - daily-due-date-check
+          - weekly-summary-email
+          - monthly-summary-email
+          - daily-threshold-safety-net
+          - monthly-net-worth-snapshot
+          - event-reminder-check
+          - weekly-backup
 
-# 같은 cron끼리만 직렬화한다(느린 event_reminder_check(*/15)가 다음 틱과 겹치지 않게). 진행 중인
-# 실행은 죽이지 않고(요약 이메일 발송 중 취소 방지) 뒤 실행이 대기하도록 cancel-in-progress: false.
-# 그룹을 cron별로 나누는 이유: GitHub은 그룹당 "대기 중" 실행을 1개만 유지하고 새로 들어온 실행이
-# 기존 대기 실행을 취소한다 — 단일 그룹이면 22:00/23:00/23:05 잡이 */15 틱과 겹칠 때 조용히 유실된다.
+# 겹치면 뒤 실행이 대기한다(요약 메일 발송 중 취소 방지). GitHub은 대기 실행을 1개만 남기지만, 버려진 tick의 몫은
+# 다음 tick이 그대로 처리한다. 수동 실행은 그룹을 나눠 예약 실행에 밀려나지 않게 한다.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.schedule || 'manual' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
-# 스텝 조건의 `!cancelled()`: 명시적 if는 암묵적 success()가 붙어 앞 스텝이 실패하면 뒤 스텝이 건너뛰어진다 —
-# 1일이 월요일이면 주간 메일 실패가 월간 메일을, 15분 틱이면 일정 알림 실패가 growlio 깨우기를 막았다. 잡끼리는
-# 독립이라 앞 실패와 무관하게 돌리고, 실패한 스텝이 하나라도 있으면 워크플로는 그대로 실패로 남는다.
-# 시크릿 확인이 실패하면 curl이 전부 같은 이유로 실패하므로 그때만 건너뛴다.
-
 jobs:
   call-internal-job:
     runs-on: ubuntu-24.04
-    # 매달린 실행이 cancel-in-progress:false 직렬화 큐를 막지 않도록. 각 curl은 최악 3회 × 170초 + 재시도 대기 ≈ 9분이고,
-    # 월요일이 1일이면 23:00 틱에서 주간·월간 메일 두 curl이 연달아 돌아 ≈ 18분 — 그보다 여유 있게.
-    timeout-minutes: 25
+    # 매달린 실행이 대기열을 막지 않도록. curl은 최악 3회 × 170초 + 재시도 대기 ≈ 9분.
+    timeout-minutes: 15
     env:
       APP_URL: ${{ secrets.APP_URL }}
       INTERNAL_JOB_SECRET: ${{ secrets.INTERNAL_JOB_SECRET }}
-      FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+      JOB: ${{ inputs.job || 'tick' }}
     steps:
       - name: verify required secrets
         id: secrets
@@ -59,70 +54,18 @@ jobs:
             exit 1
           fi
 
-      - name: daily_due_date_check
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '0 22 * * *' || github.event_name == 'workflow_dispatch') }}
+      - name: call internal job
         run: |
-          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/daily-due-date-check" \
-            -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
-
-      # 요일/말일 판정은 실행 시점의 KST 날짜로 한다 — cron 실행이 수십 분 밀려 UTC 자정을 넘겨도
-      # KST로는 여전히 "월요일 08시대 / 1일 08시대"라 판정이 흔들리지 않는다. 재실행돼도
-      # 서버 쪽 already_sent/스냅샷 upsert가 중복을 막는다.
-      - name: weekly_summary_email (Mon 08:00 KST = Sun 23:00 UTC)
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '0 23 * * *' || github.event_name == 'workflow_dispatch') }}
-        run: |
-          if [ "$(TZ=Asia/Seoul date +%u)" = "1" ] || [ -n "$FORCE_RUN" ]; then
-            curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/weekly-summary-email" \
-              -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
-          else
-            echo "not Monday KST, skipping weekly_summary_email"
-          fi
-
-      - name: monthly_summary_email (1st 08:00 KST = last day of month 23:00 UTC)
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '0 23 * * *' || github.event_name == 'workflow_dispatch') }}
-        run: |
-          if [ "$(TZ=Asia/Seoul date +%d)" = "01" ] || [ -n "$FORCE_RUN" ]; then
-            curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/monthly-summary-email" \
-              -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
-          else
-            echo "not the 1st (KST), skipping monthly_summary_email"
-          fi
-
-      - name: monthly_net_worth_snapshot (1st 08:05 KST = last day of month 23:05 UTC)
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '5 23 * * *' || github.event_name == 'workflow_dispatch') }}
-        run: |
-          if [ "$(TZ=Asia/Seoul date +%d)" = "01" ] || [ -n "$FORCE_RUN" ]; then
-            curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/monthly-net-worth-snapshot" \
-              -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
-          else
-            echo "not the 1st (KST), skipping monthly_net_worth_snapshot"
-          fi
-
-      - name: daily_threshold_safety_net
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '0 11 * * *' || github.event_name == 'workflow_dispatch') }}
-        run: |
-          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/daily-threshold-safety-net" \
-            -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
-
-      - name: event_reminder_check
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '*/15 * * * *' || github.event_name == 'workflow_dispatch') }}
-        run: |
-          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/event-reminder-check" \
-            -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
-
-      - name: weekly_backup
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '0 18 * * 0' || github.event_name == 'workflow_dispatch') }}
-        run: |
-          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/weekly-backup" \
+          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/$JOB" \
             -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
 
       # growlio(자산관리 앱)는 Render 무료 티어라 15분 미사용 시 슬립하는데 nestlio처럼
       # self-ping하는 워크플로가 없어, nestlio -> growlio 호출(계좌/부동산 동기화 등)이
       # growlio_client.py의 5초 타임아웃보다 긴 콜드스타트에 걸려 느려지거나 실패한다.
-      # 이 잡이 이미 15분 간격으로 도는 김에 growlio도 함께 깨워둔다. 실패해도(시크릿 미설정
+      # 이 워크플로가 도는 김에 growlio도 함께 깨워둔다. 실패해도(시크릿 미설정
       # 포함) 다른 잡을 막지 않는 best-effort라 || true로 무시한다.
       - name: warm_up_growlio
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' && (github.event.schedule == '*/15 * * * *' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ !cancelled() && steps.secrets.outcome == 'success' }}
         env:
           GROWLIO_APP_URL: ${{ secrets.GROWLIO_APP_URL }}
         run: |

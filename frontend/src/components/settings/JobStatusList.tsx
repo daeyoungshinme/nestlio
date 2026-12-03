@@ -14,7 +14,7 @@ const JOB_LABELS: Record<string, string> = {
   "monthly-summary-email": "월간 요약 (1일 8시)",
   "daily-threshold-safety-net": "예산·목표 확인 (매일 20시)",
   "monthly-net-worth-snapshot": "순자산 기록 (1일)",
-  "event-reminder-check": "일정 리마인더 (15분마다)",
+  "event-reminder-check": "일정 리마인더 (수시)",
   "weekly-backup": "자동 백업 (월 3시)",
 };
 
