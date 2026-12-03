@@ -13,6 +13,7 @@ vi.mock("@/api/transactions", () => ({
 }));
 vi.mock("@/hooks/useReferenceData", () => ({
   useCategories: () => ({ data: [{ id: 1, name: "식비", is_active: true }] }),
+  useExpenseProjects: () => ({ data: [{ id: 1, name: "결혼 준비", is_active: true, items: [{ id: 10, name: "예식장" }] }] }),
 }));
 
 const { default: TransactionImportPage } = await import("@/pages/TransactionImportPage");
@@ -26,6 +27,7 @@ const RESULT: ImportResultOut = {
   unmatched_accounts: [],
   unmatched_owners: [],
   unmatched_cards: [],
+  unmatched_project_items: [],
   updated: 0,
 };
 
@@ -63,6 +65,17 @@ describe("TransactionImportPage", () => {
     expect(await screen.findByText(/2건 생성됨/)).toBeInTheDocument();
     expect(importTransactionsCsv.mock.calls[0][0]).toBeInstanceOf(File);
     expect(importTransactionsCsv.mock.calls[0][1]).toBe(1);
+  });
+
+  it("sends the chosen project item and says where unmatched names went", async () => {
+    importTransactionsCsv.mockResolvedValue({ ...RESULT, unmatched_project_items: ["결혼 › 폐백"] });
+    const container = renderPage();
+
+    fireEvent.change(screen.getByLabelText("이 파일의 지출을 묶을 항목"), { target: { value: "10" } });
+    upload(container);
+
+    expect(await screen.findByText(/고른 항목에 넣었어요: 결혼 › 폐백/)).toBeInTheDocument();
+    expect(importTransactionsCsv.mock.calls[0][2]).toBe(10);
   });
 
   it("undoes the imported rows after confirmation", async () => {

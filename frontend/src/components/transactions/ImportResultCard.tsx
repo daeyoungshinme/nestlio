@@ -12,7 +12,14 @@ const AUTO_CATEGORY_SOURCE_LABELS: Record<AutoCategorySource, string> = {
   fallback: "기본값",
 };
 
-export default function ImportResultCard({ result, onUndo }: { result: ImportResultOut; onUndo?: () => void }) {
+interface Props {
+  result: ImportResultOut;
+  /** 업로드 때 지출 묶음 항목을 골랐는지 — 못 찾은 묶음 이름의 행이 그 항목으로 들어갔다. */
+  projectItemChosen?: boolean;
+  onUndo?: () => void;
+}
+
+export default function ImportResultCard({ result, projectItemChosen = false, onUndo }: Props) {
   const shownSkipped = result.skipped.slice(0, SKIPPED_ROWS_LIMIT);
   const hiddenSkipped = result.skipped.length - shownSkipped.length;
   const autoCategorized = result.auto_categorized;
@@ -49,6 +56,12 @@ export default function ImportResultCard({ result, onUndo }: { result: ImportRes
       {result.unmatched_cards.length > 0 && (
         <p className={`text-xs ${cautionTextClass()}`}>
           등록되지 않은 카드라 카드 없이 넣었어요: {result.unmatched_cards.join(", ")}
+        </p>
+      )}
+      {result.unmatched_project_items.length > 0 && (
+        <p className={`text-xs ${cautionTextClass()}`}>
+          진행 중인 지출 묶음에 없는 항목이라 {projectItemChosen ? "고른 항목에" : "묶음 없이"} 넣었어요:{" "}
+          {result.unmatched_project_items.join(", ")}
         </p>
       )}
       {result.unmatched_owners.length > 0 && (

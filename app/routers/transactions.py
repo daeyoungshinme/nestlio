@@ -153,6 +153,8 @@ def import_csv(
     file: UploadFile = File(...),
     # 메모로도 카테고리를 못 정한 행을 넣을 카테고리(비우면 그 행은 건너뜀)
     fallback_category_id: OptionalDbIntForm = None,
+    # 묶음 칸이 비었거나 못 찾은 지출을 넣을 지출 묶음 항목(비우면 묶지 않음)
+    project_item_id: OptionalDbIntForm = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -160,7 +162,7 @@ def import_csv(
     # 상한+1바이트까지만 읽는다(크기 초과 판정과 인코딩 판별은 decode_upload).
     raw = file.file.read(settings.max_upload_bytes + 1)
     text = transaction_import_service.decode_upload(raw)
-    return transaction_import_service.import_csv(db, text, current_user.id, fallback_category_id)
+    return transaction_import_service.import_csv(db, text, current_user.id, fallback_category_id, project_item_id)
 
 
 @router.post("/bulk-delete", response_model=BulkDeleteResultOut)

@@ -47,10 +47,11 @@ export const fetchDeletedTransactions = () => apiGet<DeletedTransactionOut[]>("/
 export const restoreDeletedTransaction = (id: number) =>
   apiPost<TransactionRestoreOut>(`/transactions/deleted/${id}/restore`);
 
-export const importTransactionsCsv = (file: File, fallbackCategoryId?: number) => {
+export const importTransactionsCsv = (file: File, fallbackCategoryId?: number, projectItemId?: number) => {
   const form = new FormData();
   form.append("file", file);
   if (fallbackCategoryId !== undefined) form.append("fallback_category_id", String(fallbackCategoryId));
+  if (projectItemId !== undefined) form.append("project_item_id", String(projectItemId));
   return apiPost<ImportResultOut>("/transactions/import", form, {
     headers: { "Content-Type": "multipart/form-data" },
   });

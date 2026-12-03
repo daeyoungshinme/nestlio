@@ -236,6 +236,18 @@ def test_import_csv_with_fallback_category(client, seeded_db):
     assert resp.json()["auto_categorized"][0]["source"] == "fallback"
 
 
+def test_import_csv_with_project_item(client):
+    project = client.post("/api/v1/expense-projects", json={"name": "결혼", "items": [{"name": "예식장"}]}).json()
+    item_id = project["items"][0]["id"]
+    files = {"file": ("import.csv", "2026-07-05,지출,식비,5000,계약금\n".encode(), "text/csv")}
+    resp = client.post("/api/v1/transactions/import", files=files, data={"project_item_id": str(item_id)})
+    assert resp.status_code == 200
+    assert resp.json()["unmatched_project_items"] == []
+    detail = client.get(f"/api/v1/expense-projects/{project['id']}").json()
+    assert detail["items"][0]["transaction_count"] == 1
+    assert client.post("/api/v1/transactions/import", files=files, data={"project_item_id": "999"}).status_code == 400
+
+
 def test_import_csv_undecodable_file_returns_400(client):
     # UTF-8도 CP949도 아닌 바이트(0xFF 0xFF는 CP949 선행바이트로도 무효) → 500이 아니라 안내 400
     resp = client.post(

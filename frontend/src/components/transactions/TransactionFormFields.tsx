@@ -164,12 +164,14 @@ export function SavingsProductSelect({
  * 거래를 고칠 때는 지금 항목을 선택지에 남긴다(없으면 저장하면서 풀린다). */
 export function ProjectItemSelect({
   id,
+  label = "지출 묶음",
   value,
   projects,
   editingItem,
   onChange,
 }: {
   id: string;
+  label?: string;
   value: string;
   projects: ExpenseProjectOut[] | undefined;
   editingItem?: TransactionProjectItemOut | null;
@@ -181,7 +183,7 @@ export function ProjectItemSelect({
   if (active.length === 0 && !missing) return null;
   return (
     <div>
-      <label htmlFor={id} className={`block mb-1 font-medium ${LABEL_SM}`}>지출 묶음</label>
+      <label htmlFor={id} className={`block mb-1 font-medium ${LABEL_SM}`}>{label}</label>
       <select id={id} className={`${INPUT_SM} w-full`} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">(묶지 않음)</option>
         {missing && (

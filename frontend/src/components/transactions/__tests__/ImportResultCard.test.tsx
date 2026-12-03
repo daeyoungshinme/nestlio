@@ -14,6 +14,7 @@ describe("ImportResultCard", () => {
       unmatched_accounts: [],
       unmatched_owners: [],
       unmatched_cards: [],
+      unmatched_project_items: [],
       updated: 0,
       skipped: Array.from({ length: 25 }, (_, i) => ({ line: i + 2, reason: "날짜 형식 오류" })),
     } as unknown as ImportResultOut;
@@ -32,6 +33,7 @@ describe("ImportResultCard", () => {
       unmatched_accounts: [],
       unmatched_owners: [],
       unmatched_cards: [],
+      unmatched_project_items: [],
       updated: 0,
     };
     render(<ImportResultCard result={result} />);
@@ -49,6 +51,7 @@ describe("ImportResultCard", () => {
       unmatched_accounts: ["없는카드"],
       unmatched_owners: ["모르는사람"],
       unmatched_cards: ["없는카드2"],
+      unmatched_project_items: ["없는항목"],
       updated: 3,
     };
     render(<ImportResultCard result={result} />);
@@ -57,6 +60,7 @@ describe("ImportResultCard", () => {
     expect(screen.getByText(/계좌 없이 넣었어요: 없는카드/)).toBeInTheDocument();
     expect(screen.getByText(/공통으로 넣었어요: 모르는사람/)).toBeInTheDocument();
     expect(screen.getByText(/카드 없이 넣었어요: 없는카드2/)).toBeInTheDocument();
+    expect(screen.getByText(/묶음 없이 넣었어요: 없는항목/)).toBeInTheDocument();
     expect(screen.getByText(/3건 채움/)).toBeInTheDocument();
   });
 });

@@ -2364,6 +2364,8 @@ export interface components {
             file: string;
             /** Fallback Category Id */
             fallback_category_id?: number | null;
+            /** Project Item Id */
+            project_item_id?: number | null;
         };
         /** Body_upload_couple_photo_api_v1_settings_couple_photo_post */
         Body_upload_couple_photo_api_v1_settings_couple_photo_post: {
@@ -3731,6 +3733,11 @@ export interface components {
              * @default []
              */
             unmatched_cards: string[];
+            /**
+             * Unmatched Project Items
+             * @default []
+             */
+            unmatched_project_items: string[];
             /**
              * Unmatched Owners
              * @default []

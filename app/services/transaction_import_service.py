@@ -17,16 +17,20 @@ from app.errors import InvalidInputError, PayloadTooLargeError
 from app.models.account import Account
 from app.models.card import Card
 from app.models.category import Category
+from app.models.expense_project import ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.services import card_service, user_service
 from app.services import transaction_import_inference as inference
 from app.services import transaction_import_parsing as parsing
+from app.services.transaction_validation import project_item_allowed
 from app.utils.money import format_won
 
 logger = logging.getLogger(__name__)
 
-CSV_HEADER = ["날짜", "구분", "카테고리", "금액", "메모", "입력자", "계좌", "결제수단", "소유자", "카드"]
+CSV_HEADER = [
+    "날짜", "구분", "카테고리", "금액", "메모", "입력자", "계좌", "결제수단", "소유자", "카드", "지출묶음", "묶음항목",
+]
 CSV_TYPE_LABELS = {"income": "수입", "expense": "지출"}
 CSV_TYPE_BY_LABEL = {"수입": "income", "지출": "expense", "income": "income", "expense": "expense"}
 DUPLICATE_REASON = "이미 같은 날 같은 금액의 비슷한 거래가 있어 건너뛰었습니다"
@@ -49,12 +53,13 @@ class _ImportLine:
     payment_method: str | None
     owner: User | None
     card: Card | None = None
+    project_item: ExpenseProjectItem | None = None
 
 
 @dataclass
 class _ImportGroup:
     """같은 날·구분·카테고리에 메모가 비슷한 CSV 행 묶음 — 거래 한 건이 된다.
-    계좌·결제수단·소유자는 병합 기준에 넣지 않는다 — 넣으면 처음 합쳐 가져온 줄들에 나중에 서로 다른 계좌를
+    계좌·결제수단·소유자·지출 묶음 항목은 병합 기준에 넣지 않는다 — 넣으면 처음 합쳐 가져온 줄들에 나중에 서로 다른 계좌를
     채워 다시 올렸을 때 묶음이 갈라져 금액이 기존 거래와 어긋나고, 기존 거래를 못 찾아 중복 생성된다.
     묶음 안에서 값이 다르면 처음 나온 비어 있지 않은 값을 쓴다."""
 
@@ -96,9 +101,10 @@ def _take_existing(same_day: list[Transaction], amount: Decimal, memos: list[str
     return tx
 
 
-def _backfill(tx: Transaction, lines: list[_ImportLine]) -> bool:
-    """기존 거래의 비어 있는 카드·계좌·결제수단·소유자만 CSV 값으로 채운다. 이미 있는 값은 건드리지 않는다
-    (소유자 None은 '공통'과 구분되지 않아, CSV가 사람을 지정했을 때만 채운다). 바뀐 게 있으면 True."""
+def _backfill(tx: Transaction, lines: list[_ImportLine], default_item: ExpenseProjectItem | None) -> bool:
+    """기존 거래의 비어 있는 카드·계좌·결제수단·소유자·지출 묶음 항목만 CSV 값(항목은 없으면 업로드 때 고른 기본
+    항목)으로 채운다. 이미 있는 값은 건드리지 않는다(소유자 None은 '공통'과 구분되지 않아, CSV가 사람을 지정했을
+    때만 채운다). 바뀐 게 있으면 True."""
     changed = False
     card = _first_filled(lines, "card")
     if tx.card_id is None and card is not None:
@@ -115,6 +121,11 @@ def _backfill(tx: Transaction, lines: list[_ImportLine]) -> bool:
     owner = _first_filled(lines, "owner")
     if tx.owner_user_id is None and owner is not None:
         tx.owner_user_id = owner.id
+        changed = True
+    item = _first_filled(lines, "project_item") or default_item
+    # 겹친 기존 거래의 카테고리는 CSV 행과 다를 수 있다 — 저축이면 묶지 않는다.
+    if tx.expense_project_item_id is None and item is not None and project_item_allowed(tx.category, tx.type):
+        tx.expense_project_item_id = item.id
         changed = True
     return changed
 
@@ -149,6 +160,8 @@ def export_csv(transactions: list[Transaction]) -> str:
                 PAYMENT_METHOD_LABELS.get(tx.payment_method or "", tx.payment_method or ""),
                 tx.owner.display_name if tx.owner else parsing.COMMON_OWNER_LABEL,
                 tx.card.name if tx.card else "",
+                tx.expense_project_item.project_name if tx.expense_project_item else "",
+                tx.expense_project_item.name if tx.expense_project_item else "",
             ]
         )
     return buffer.getvalue()
@@ -167,15 +180,24 @@ class _ImportContext:
     accounts: parsing.NameIndex[Account]
     cards: parsing.NameIndex[Card]
     users: list[User]
+    project_items: parsing.ProjectItemIndex
+    # 업로드 때 고른 항목 — 칸이 비었거나 못 찾은 지출에 쓴다.
+    default_item: ExpenseProjectItem | None
 
 
-def _load_context(db: Session, fallback_category_id: int | None) -> _ImportContext:
+def _load_context(
+    db: Session, fallback_category_id: int | None, project_item_id: int | None
+) -> _ImportContext:
     categories = db.query(Category).all()
     active_categories = {(c.kind, c.name): c for c in categories if c.is_active}
     categories_by_id = {c.id: c for c in categories}
     fallback = categories_by_id.get(fallback_category_id) if fallback_category_id is not None else None
     if fallback_category_id is not None and (fallback is None or not fallback.is_active):
         raise InvalidInputError("기본 카테고리를 찾을 수 없습니다.")
+    project_items = db.query(ExpenseProjectItem).order_by(ExpenseProjectItem.id).all()
+    default_item = next((i for i in project_items if i.id == project_item_id and i.project.is_active), None)
+    if project_item_id is not None and default_item is None:
+        raise InvalidInputError("진행 중인 지출 묶음 항목을 찾을 수 없습니다.")
     return _ImportContext(
         active_categories=active_categories,
         expense_categories_by_name={name: c for (kind, name), c in active_categories.items() if kind == "expense"},
@@ -185,6 +207,8 @@ def _load_context(db: Session, fallback_category_id: int | None) -> _ImportConte
         accounts=parsing.NameIndex(db.query(Account).all()),
         cards=parsing.NameIndex(card_service.list_cards(db)),
         users=user_service.list_users(db),
+        project_items=parsing.ProjectItemIndex(project_items),
+        default_item=default_item,
     )
 
 
@@ -215,6 +239,7 @@ class _ParsedRows:
     unmatched_accounts: dict[str, None] = field(default_factory=dict)
     unmatched_owners: dict[str, None] = field(default_factory=dict)
     unmatched_cards: dict[str, None] = field(default_factory=dict)
+    unmatched_project_items: dict[str, None] = field(default_factory=dict)
     # (날짜, 구분, 카테고리 id) → 그 키의 묶음들. 메모 비교는 같은 키 안에서만 한다.
     _by_key: dict[tuple[date, str, int], list[_ImportGroup]] = field(default_factory=dict)
 
@@ -235,9 +260,9 @@ class _ParsedRows:
 
 def _parse_line(
     ctx: _ImportContext, parsed: _ParsedRows, cell: Callable[[str], str], line_no: int, row: list[str],
-    amount: Decimal, description: str,
+    amount: Decimal, description: str, can_link_project: bool,
 ) -> _ImportLine:
-    """계좌·카드·결제수단·소유자 칸을 해석한다. 못 찾은 이름은 `parsed`의 unmatched_*에 모은다."""
+    """계좌·카드·결제수단·소유자·지출 묶음 칸을 해석한다(묶음은 저축 아닌 지출만, 그 밖엔 무시). 못 찾은 이름은 `parsed`의 unmatched_*에 모은다."""
     raw_account, raw_card, raw_payment = cell("account"), cell("card"), cell("payment_method")
     account = ctx.accounts.match(raw_account)
     card = parsing.resolve_card(raw_card, raw_account if account is None else "", raw_payment, ctx.cards)
@@ -258,7 +283,15 @@ def _parse_line(
         owner = parsing.match_owner(raw_owner, ctx.users)
         if owner is None:
             parsed.unmatched_owners.setdefault(raw_owner)
-    return _ImportLine(line_no, row, amount, parsing.normalize_memo(description), account, payment_method, owner, card)
+    raw_project, raw_item = cell("project"), cell("project_item")
+    project_item = None
+    if can_link_project and (raw_project or raw_item):
+        project_item = ctx.project_items.match(raw_project, raw_item)
+        if project_item is None:
+            parsed.unmatched_project_items.setdefault(" › ".join(filter(None, (raw_project, raw_item))))
+    return _ImportLine(
+        line_no, row, amount, parsing.normalize_memo(description), account, payment_method, owner, card, project_item
+    )
 
 
 def _parse_rows(ctx: _ImportContext, rows: list[list[str]], columns: dict[str, int]) -> _ParsedRows:
@@ -287,7 +320,8 @@ def _parse_rows(ctx: _ImportContext, rows: list[list[str]], columns: dict[str, i
             continue
         if source is None:
             ctx.memo_index.learn(tx_type, description, category.id, 1, tx_date)
-        line = _parse_line(ctx, parsed, cell, line_no, row, amount, description)
+        can_link_project = project_item_allowed(category, tx_type)
+        line = _parse_line(ctx, parsed, cell, line_no, row, amount, description, can_link_project)
         parsed.add(tx_date, tx_type, category, description, line, source)
     return parsed
 
@@ -320,13 +354,18 @@ def _skip_lines(skipped: list[dict], lines: list[_ImportLine], reason: str) -> N
     skipped.extend({"line": ln.line_no, "row": ln.row, "reason": reason} for ln in lines)
 
 
-def _create_group(db: Session, group: _ImportGroup, user_id: uuid.UUID) -> Transaction | None:
+def _create_group(
+    db: Session, group: _ImportGroup, user_id: uuid.UUID, default_item: ExpenseProjectItem | None
+) -> Transaction | None:
     """묶음 하나를 거래로 저장한다. 저장에 실패하면 None.
     묶음마다 SAVEPOINT로 감싼다 — db.flush()가 IntegrityError/DataError(금액 정밀도 초과, 메모 길이 초과 등)를 내면
     세션이 오염돼 이후 행과 최종 commit이 모두 실패하므로, 묶음 단위로 롤백해 나머지 가져오기를 계속 진행한다."""
     account = _first_filled(group.lines, "account")
     owner = _first_filled(group.lines, "owner")
     card = _first_filled(group.lines, "card")
+    project_item = None
+    if project_item_allowed(group.category, group.tx_type):
+        project_item = _first_filled(group.lines, "project_item") or default_item
     try:
         with db.begin_nested():
             tx = Transaction(
@@ -340,6 +379,7 @@ def _create_group(db: Session, group: _ImportGroup, user_id: uuid.UUID) -> Trans
                 payment_method=_first_filled(group.lines, "payment_method"),
                 owner_user_id=owner.id if owner else None,
                 card_id=card.id if card else None,
+                expense_project_item_id=project_item.id if project_item else None,
                 source="import",
             )
             db.add(tx)
@@ -352,11 +392,15 @@ def _create_group(db: Session, group: _ImportGroup, user_id: uuid.UUID) -> Trans
 
 
 def import_rows(
-    db: Session, rows: list[list[str]], user_id: uuid.UUID, fallback_category_id: int | None = None
+    db: Session,
+    rows: list[list[str]],
+    user_id: uuid.UUID,
+    fallback_category_id: int | None = None,
+    project_item_id: int | None = None,
 ) -> dict:
     """Bulk-create transactions from already-split rows. import_csv가 파싱한 행을 넘긴다.
     헤더 행이 있으면 칸을 이름으로 찾고(`parsing.column_map`, 순서 무관), 없으면 export_csv 순서
-    (날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드)로 읽는다. 입력자 칸은 쓰지 않는다(입력자 = 가져온 사람).
+    (날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목)로 읽는다. 입력자 칸은 쓰지 않는다(입력자 = 가져온 사람).
     Unknown categories or malformed rows are skipped and reported, not raised,
     so one bad row doesn't abort an otherwise-good import. 금액은 저장 범위 안의 0 이상만 받는다(`parsing.parse_amount`) —
     취소·환불처럼 음수인 행은 건너뛰고 사유로 알린다.
@@ -367,19 +411,23 @@ def import_rows(
     시절의 내보내기) → 결제수단 칸(일반 표기 제외) 순으로 찾고(`parsing.resolve_card`), 찾으면 결제수단은 카드 종류, 계좌는
     계좌 칸에 적힌 계좌(없으면 카드의 결제계좌)로 정한다 — 화면 입력(카드 우선)과 달리 적힌 계좌가 실제 나간 계좌다.
 
+    지출묶음·묶음항목 칸은 진행 중인 묶음의 항목 이름과 정확히 같을 때만 연결하고(`parsing.ProjectItemIndex`), 못 찾은 이름은
+    `unmatched_project_items`로 알린다. 칸이 비었거나 못 찾은 행은 `project_item_id`(업로드 때 고른 항목)에 넣는다. 저축·수입은
+    묶지 않는다.
+
     카테고리 칸은 그 행 구분의 활성 카테고리 이름으로 찾는다. 비었거나 찾지 못하면 메모로 과거 거래 이력(`inference.infer_category`) → 가맹점 키워드 사전
     (`inference.keyword_category`, 지출만) → `fallback_category_id`(같은 구분일 때만) 순으로 정하고 `auto_categorized`에
     출처(`source`)와 함께 알린다. 명시된 카테고리는 덮어쓰지 않는다. 앞 행의 명시 카테고리도 뒤 행의 학습에 쓴다.
 
     같은 날·구분·카테고리에 메모가 비슷한(`parsing.similar_memo`) 행은 금액을 합쳐 한 건으로 만들고(`merged`),
     합친 결과가 이미 저장된 거래(같은 날·구분·금액, 비슷한 메모)와 겹치면 새로 만들지 않고 그 거래의 비어 있는
-    계좌·결제수단·소유자만 채운다(`_backfill`, `updated`). 채울 게 없으면 중복으로 건너뛴다 — 같은 CSV를 다시
+    계좌·카드·결제수단·소유자·묶음 항목만 채운다(`_backfill`, `updated`). 채울 게 없으면 중복으로 건너뛴다 — 같은 CSV를 다시
     올려도 두 번 들어가지 않고, 칸을 채운 CSV를 다시 올리면 기존 거래가 채워진다. 묶음으로 못 찾았지만 줄마다
     서로 다른 기존 거래가 있으면(합치지 않고 들어간 예전 데이터) 줄 단위로 같은 처리를 한다.
 
     단계: 1) 행 해석 + 파일 안 병합(`_parse_rows`) 2) 기존 거래 조회(`_existing_by_day`) 3) 묶음마다 기존 거래
     채우기·건너뛰기(`_match_existing`/`_backfill`) 또는 생성(`_create_group`), 마지막에 한 번 commit."""
-    ctx = _load_context(db, fallback_category_id)
+    ctx = _load_context(db, fallback_category_id, project_item_id)
     columns = parsing.column_map(rows[0]) if rows else None
     if columns is not None:
         rows = rows[1:]
@@ -400,7 +448,7 @@ def import_rows(
         matched = _match_existing(group, existing.get((group.transaction_date, group.tx_type), []))
         if matched:
             for lines, tx in matched:
-                if _backfill(tx, lines):
+                if _backfill(tx, lines, ctx.default_item):
                     updated_ids.append(tx.id)
                 else:
                     _skip_lines(skipped, lines, DUPLICATE_REASON)
@@ -410,7 +458,7 @@ def import_rows(
                 skipped, group.lines, f"같은 날 비슷한 메모의 행을 합친 금액이 너무 큽니다: {format_won(group.amount)}"
             )
             continue
-        if (tx := _create_group(db, group, user_id)) is None:
+        if (tx := _create_group(db, group, user_id, ctx.default_item)) is None:
             _skip_lines(skipped, group.lines, SAVE_FAILED_REASON)
             continue
         created_transactions.append(tx)
@@ -432,12 +480,19 @@ def import_rows(
         "unmatched_accounts": list(parsed.unmatched_accounts),
         "unmatched_owners": list(parsed.unmatched_owners),
         "unmatched_cards": list(parsed.unmatched_cards),
+        "unmatched_project_items": list(parsed.unmatched_project_items),
         "auto_categorized": auto_categorized,
         "merged": merged,
     }
 
 
-def import_csv(db: Session, content: str, user_id: uuid.UUID, fallback_category_id: int | None = None) -> dict:
+def import_csv(
+    db: Session,
+    content: str,
+    user_id: uuid.UUID,
+    fallback_category_id: int | None = None,
+    project_item_id: int | None = None,
+) -> dict:
     rows = list(csv.reader(io.StringIO(content)))
-    return import_rows(db, rows, user_id, fallback_category_id)
+    return import_rows(db, rows, user_id, fallback_category_id, project_item_id)
 

@@ -128,9 +128,11 @@ class ImportResultOut(BaseModel):
     unmatched_accounts: list[str] = []
     # 카드 칸에 적혔지만 활성 카드와 매칭되지 않은 이름(그 행은 카드 없이 들어감)
     unmatched_cards: list[str] = []
+    # 묶음 칸에 적혔지만 진행 중인 지출 묶음 항목과 맞지 않은 이름(업로드 때 고른 항목에, 안 골랐으면 묶음 없이 들어감)
+    unmatched_project_items: list[str] = []
     # 소유자 칸에 적혔지만 가구 사용자와 매칭되지 않은 이름(그 행은 소유자 없이 = 공통으로 들어감)
     unmatched_owners: list[str] = []
-    # 이미 있는 거래로 판정돼 비어 있던 계좌·결제수단·소유자를 채운 건수
+    # 이미 있는 거래로 판정돼 비어 있던 계좌·카드·결제수단·소유자·묶음 항목을 채운 건수
     updated: int = 0
 
 

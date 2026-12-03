@@ -12,18 +12,24 @@ import { toast } from "@/utils/toast";
 import { triggerBlobDownload } from "@/utils/download";
 import { TOUCH_TARGET_MIN_HEIGHT, TOUCH_TARGET_ROW } from "@/constants/uiSizes";
 import type { ImportResultOut } from "@/types";
-import { useCategories } from "@/hooks/useReferenceData";
+import { useCategories, useExpenseProjects } from "@/hooks/useReferenceData";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { ROUTES } from "@/constants/routes";
 import { errorMessageTextClass } from "@/utils/colors";
 import ImportResultCard from "@/components/transactions/ImportResultCard";
+import { ProjectItemSelect } from "@/components/transactions/TransactionFormFields";
 
 export default function TransactionImportPage() {
   const fileInputId = useId();
   const fallbackSelectId = useId();
+  const projectSelectId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [fallbackCategoryId, setFallbackCategoryId] = useState<number | undefined>(undefined);
   const { data: expenseCategories = [] } = useCategories("expense");
+  const [projectItemId, setProjectItemId] = useState("");
+  const { data: expenseProjects } = useExpenseProjects();
+  // 결과 문구는 업로드한 때의 선택 기준 — 그 뒤 선택을 바꿔도 그대로.
+  const [resultUsedProjectItem, setResultUsedProjectItem] = useState(false);
   const [exportingKind, setExportingKind] = useState<"month" | "year" | null>(null);
   const [result, setResult] = useState<ImportResultOut | null>(null);
   const [error, setError] = useState("");
@@ -59,8 +65,12 @@ export default function TransactionImportPage() {
   });
 
   const csvMutation = useMutation({
-    mutationFn: (f: File) => importTransactionsCsv(f, fallbackCategoryId),
-    onSuccess: onImportSuccess,
+    mutationFn: ({ file: f, itemId }: { file: File; itemId?: number }) =>
+      importTransactionsCsv(f, fallbackCategoryId, itemId),
+    onSuccess: (data, { itemId }) => {
+      setResultUsedProjectItem(itemId !== undefined);
+      onImportSuccess(data);
+    },
     onError: onImportError,
   });
 
@@ -95,7 +105,7 @@ export default function TransactionImportPage() {
       <div className="card space-y-3">
         <p className="text-sm font-medium text-gray-900 dark:text-gray-50">CSV 내보내기</p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          날짜, 구분, 카테고리, 금액, 메모, 입력자, 계좌, 결제수단, 소유자 순서로 내려받아요 (가져오기와 동일한 형식).
+          날짜, 구분, 카테고리, 금액, 메모, 입력자, 계좌, 결제수단, 소유자, 카드, 지출묶음, 묶음항목 순서로 내려받아요 (가져오기와 동일한 형식).
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -123,7 +133,7 @@ export default function TransactionImportPage() {
 
       <div className="card space-y-3">
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          내보내기와 같은 형식의 CSV 파일을 올리세요. 첫 줄에 헤더가 있으면 칸 순서는 달라도 돼요. 계좌는 등록된 계좌 이름으로, 결제수단은 현금·신용카드·체크카드·계좌이체로, 소유자는 구성원 이름이나 "공통"으로 맞춰요. 이미 있는 거래는 비어 있는 계좌·결제수단·소유자만 채워요. 카테고리 칸을 비워 두면 메모를 보고 이전 거래와 같은
+          내보내기와 같은 형식의 CSV 파일을 올리세요. 첫 줄에 헤더가 있으면 칸 순서는 달라도 돼요. 계좌는 등록된 계좌 이름으로, 결제수단은 현금·신용카드·체크카드·계좌이체로, 소유자는 구성원 이름이나 "공통"으로 맞춰요. 이미 있는 거래는 비어 있는 계좌·카드·결제수단·소유자·지출 묶음만 채워요. 카테고리 칸을 비워 두면 메모를 보고 이전 거래와 같은
           카테고리로 채우고, 처음 보는 메모는 가맹점 이름(스타벅스·이마트 등)으로 짐작해요. 같은 날 비슷한 메모는 한 건으로 합치고, 이미 있는 거래는 건너뛰어요.
         </p>
         {/* 브라우저 기본 파일 입력은 버튼이 작고 화면마다 모양이 달라 label 버튼으로 감싼다(부부 사진과 같은 방식). */}
@@ -165,17 +175,32 @@ export default function TransactionImportPage() {
               ))}
           </select>
         </div>
+        <div className="space-y-1">
+          <ProjectItemSelect
+            id={projectSelectId}
+            label="이 파일의 지출을 묶을 항목"
+            value={projectItemId}
+            projects={expenseProjects}
+            onChange={setProjectItemId}
+          />
+          {expenseProjects?.some((p) => p.is_active) && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              파일에 지출묶음·묶음항목 칸이 있으면 그 이름이 먼저예요. 가계부에 이미 적은 지출은 날짜·금액이 같고 메모가 비슷해야 같은
+              거래로 봐요. 다르게 적었다면 두 번 들어갈 수 있으니 가져온 뒤 지출 묶음에서 확인해 주세요.
+            </p>
+          )}
+        </div>
         <Button
           disabled={!file}
           loading={csvMutation.isPending}
-          onClick={() => file && csvMutation.mutate(file)}
+          onClick={() => file && csvMutation.mutate({ file, itemId: projectItemId ? Number(projectItemId) : undefined })}
         >
           업로드
         </Button>
       </div>
 
       {error && <p className={`text-sm ${errorMessageTextClass()}`}>{error}</p>}
-      {result && <ImportResultCard result={result} onUndo={() => setShowUndoConfirm(true)} />}
+      {result && <ImportResultCard result={result} projectItemChosen={resultUsedProjectItem} onUndo={() => setShowUndoConfirm(true)} />}
 
       {showUndoConfirm && result && (
         <ConfirmModal

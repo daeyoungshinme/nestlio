@@ -1,4 +1,4 @@
-"""CSV 가져오기의 칸 해석 — 날짜·금액·결제수단 파싱, 메모 정규화·유사도, 헤더 → 칸 번호, 계좌·카드·소유자 이름 매칭.
+"""CSV 가져오기의 칸 해석 — 날짜·금액·결제수단 파싱, 메모 정규화·유사도, 헤더 → 칸 번호, 계좌·카드·소유자·지출 묶음 이름 매칭.
 DB를 건드리지 않는 순수 함수(이름 매칭은 호출부가 조회한 목록을 받는다). 흐름은 `transaction_import_service`."""
 
 import re
@@ -10,6 +10,7 @@ from app.constants.payment_methods import PAYMENT_METHOD_LABELS, PAYMENT_METHODS
 from app.errors import InvalidInputError
 from app.models.account import Account
 from app.models.card import Card
+from app.models.expense_project import ExpenseProjectItem
 from app.models.user import User
 
 # 부분 일치로 쓸 학습 메모의 최소 길이 — 한 글자("커")는 거의 모든 메모에 들어가 엉뚱하게 매칭된다.
@@ -108,6 +109,27 @@ class NameIndex[T: (Account, Card)]:
         return max(partial, key=lambda p: p[0])[1] if partial else None
 
 
+class ProjectItemIndex:
+    """지출묶음·묶음항목 칸 → 진행 중인 묶음의 항목. 이름이 정규화 후 **정확히** 같을 때만 — 부분 일치를 받으면
+    "기타" 같은 짧은 이름이 엉뚱한 항목의 예산에 잡힌다. 묶음 칸이 비었으면 항목 이름이 하나뿐일 때만 찾는다."""
+
+    def __init__(self, items: Iterable[ExpenseProjectItem]):
+        self._by_names: dict[tuple[str, str], ExpenseProjectItem] = {}
+        self._by_item: dict[str, list[ExpenseProjectItem]] = {}
+        for item in items:
+            if item.project.is_active:
+                name = normalize_memo(item.name)
+                self._by_names.setdefault((normalize_memo(item.project_name), name), item)
+                self._by_item.setdefault(name, []).append(item)
+
+    def match(self, raw_project: str, raw_item: str) -> ExpenseProjectItem | None:
+        project, name = normalize_memo(raw_project), normalize_memo(raw_item)
+        if project:
+            return self._by_names.get((project, name))
+        candidates = self._by_item.get(name, [])
+        return candidates[0] if len(candidates) == 1 else None
+
+
 def resolve_card(raw_card: str, raw_account: str, raw_payment: str, cards: NameIndex[Card]) -> Card | None:
     """카드 칸 → (계좌로 못 찾은) 계좌 칸 → 결제수단 칸 순으로 카드를 찾는다. 카드 칸이 채워져 있으면 그것만 본다."""
     if raw_card:
@@ -143,6 +165,8 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "card": ("카드", "카드명", "결제카드"),
     "payment_method": ("결제수단", "결제 수단"),
     "owner": ("소유자", "사용자"),
+    "project": ("지출묶음", "묶음"),
+    "project_item": ("묶음항목",),
 }
 REQUIRED_COLUMNS = ("date", "type", "amount")
 
@@ -166,5 +190,5 @@ def column_map(header: list[str]) -> dict[str, int] | None:
 
 POSITIONAL_COLUMNS = {
     "date": 0, "type": 1, "category": 2, "amount": 3, "description": 4, "account": 6, "payment_method": 7, "owner": 8,
-    "card": 9,
+    "card": 9, "project": 10, "project_item": 11,
 }
