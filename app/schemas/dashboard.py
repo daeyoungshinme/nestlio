@@ -38,6 +38,22 @@ class DashboardOut(BaseModel):
     surplus_allocation: SurplusAllocationOut
 
 
+class MonthOutlookOut(BaseModel):
+    """이번 달 앞으로 쓸 수 있는 돈과 계산 내역. `available`이 음수면 부족액이고 `daily`는 null이다.
+    `expected_income`이 0이면(수입 계획·기록 없음) 화면은 보여주지 않는다."""
+
+    year_month: str
+    expected_income: Decimal
+    spent: Decimal
+    saved: Decimal
+    remaining_fixed: Decimal
+    remaining_flexible: Decimal
+    remaining_savings: Decimal
+    available: Decimal
+    days_left: int
+    daily: Decimal | None
+
+
 class DashboardBootstrapOut(BaseModel):
     """대시보드 첫 화면에 필요한, 느리게 변하는 참조 데이터를 한 번에 묶어 조회한다 — 요청 수를
     줄이기 위한 것으로 dashboard/cashflow-plan(기간별 캐시 키가 다름)과 events/notifications

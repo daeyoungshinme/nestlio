@@ -635,6 +635,20 @@ export interface AllowanceStatusOut {
   status: "ok" | "warn" | "critical";
 }
 
+/** 이번 달 앞으로 쓸 수 있는 돈 — available이 음수면 부족액이고 daily는 null. */
+export interface MonthOutlookOut {
+  year_month: string;
+  expected_income: string;
+  spent: string;
+  saved: string;
+  remaining_fixed: string;
+  remaining_flexible: string;
+  remaining_savings: string;
+  available: string;
+  days_left: number;
+  daily: string | null;
+}
+
 /** 연말정산 점검용 사람별 총급여("0" = 미입력)·자녀 수. */
 export interface CardDeductionProfileOut {
   user_id: string;
