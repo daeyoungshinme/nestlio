@@ -14,6 +14,7 @@ from app.models.expense_project import ExpenseProject, ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.expense_project import ExpenseProjectItemIn
+from app.services import transaction_service
 from app.services.transaction_report_service import is_savings_transaction
 from app.services.transaction_validation import validate_project_item
 
@@ -206,8 +207,7 @@ def assign_transactions(db: Session, transaction_ids: list[int], item_id: int | 
     """거래 여러 건을 항목에 묶는다(이미 묶인 거래는 옮긴다, `item_id=None`이면 푼다). 하나라도 없거나 묶을 수 없으면
     아무것도 바꾸지 않는다."""
     unique_ids = list(dict.fromkeys(transaction_ids))
-    # id만 잠근다 — Transaction의 joined 관계 때문에 엔티티째 FOR UPDATE는 Postgres가 거부한다.
-    db.execute(select(Transaction.id).where(Transaction.id.in_(unique_ids)).order_by(Transaction.id).with_for_update())
+    transaction_service.lock_transactions(db, unique_ids)
     transactions = db.query(Transaction).filter(Transaction.id.in_(unique_ids)).populate_existing().all()
     if len(transactions) != len(unique_ids):
         raise AssignTransactionNotFoundError("거래 중 일부를 찾을 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.")

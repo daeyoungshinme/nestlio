@@ -91,6 +91,15 @@ describe("TransactionImportPage", () => {
     await waitFor(() => expect(screen.queryByText(/2건 생성됨/)).not.toBeInTheDocument());
   });
 
+  it("says that fields filled into existing rows stay after undo", async () => {
+    importTransactionsCsv.mockResolvedValue({ ...RESULT, updated: 3 });
+    const container = renderPage();
+    upload(container);
+
+    fireEvent.click(await screen.findByRole("button", { name: "방금 가져온 2건 되돌리기" }));
+    expect(await screen.findByText(/이미 있던 거래 3건에 채운 내용은 그대로 남아요/)).toBeInTheDocument();
+  });
+
   it("keeps the result so undo can be retried when it fails midway", async () => {
     importTransactionsCsv.mockResolvedValue(RESULT);
     bulkDeleteTransactions.mockRejectedValue(new Error("network"));

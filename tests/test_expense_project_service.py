@@ -2,6 +2,8 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.dialects import postgresql
 
 from app.models.category import Category
 from app.models.transaction import Transaction
@@ -220,3 +222,24 @@ def test_restoring_deleted_transaction_keeps_or_clears_link(seeded_db, change):
     else:
         assert tx.expense_project_item_id is None
         assert len(warnings) == 1 and "지출 묶음" in warnings[0]
+
+
+def test_bulk_paths_lock_transactions_in_id_order(seeded_db):
+    """일괄 묶기와 일괄 삭제가 서로 다른 순서로 잠그면 Postgres에서 교착된다(SQLite는 FOR UPDATE를 무시해 문장만 본다)."""
+    db = seeded_db["db"]
+    ids = [make_transaction(db, seeded_db["user"], seeded_db["food"]).id for _ in range(2)]
+    locks = []
+
+    def record(conn, clause, multiparams, params, execution_options):
+        if getattr(clause, "_for_update_arg", None) is not None:
+            locks.append(str(clause.compile(dialect=postgresql.dialect())))
+
+    event.listen(db.get_bind(), "before_execute", record)
+    try:
+        service.assign_transactions(db, ids[::-1], None)
+        transaction_service.bulk_delete_transactions(db, ids[::-1])
+    finally:
+        event.remove(db.get_bind(), "before_execute", record)
+
+    assert len(locks) == 2
+    assert all("ORDER BY household.transactions.id FOR UPDATE" in " ".join(sql.split()) for sql in locks)
