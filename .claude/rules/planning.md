@@ -2,6 +2,7 @@
 paths:
   - "app/services/*plan*.py"
   - "app/services/budget_service.py"
+  - "app/services/month_outlook_service.py"
   - "app/routers/*plan*.py"
   - "app/models/*plan*.py"
   - "tests/**/*plan*.py"
@@ -27,3 +28,7 @@ paths:
 - `apply_monthly_targets(parent, monthly_targets, target_cls)`: year_month로 매칭해 갱신/생성, 빠진 월은 delete-orphan. 기존 행을 재사용하므로 `achieved_amount` 같은 다른 컬럼은 보존된다.
 - `elapsed_months(year, today)`: 그 해 몇 월까지 실적을 집계할 수 있는지.
 - `budget_status(section, pct)`(income일 때만 invert) / `savings_status(pct)`(항상 invert): `utils/plan_status.status_from_pct` 래퍼.
+
+## 이번 달 남은 돈 (month_outlook_service)
+
+- 계획과 남은 반복거래는 같은 돈일 때가 많아(월세 = 고정비 계획) 더하지 않고 **큰 쪽**만 뺀다. 저축 계획을 채운 금액 = 저축 거래 전체 − 계획 밖 상품(비상금·부동산) 납입. 하루 금액은 **내림**(`whole_won(floor=True)` — 하루 금액 × 남은 일수가 쓸 수 있는 돈을 넘지 않게).

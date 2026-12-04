@@ -73,7 +73,7 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 
 ## CI (`.github/workflows/ci.yml`)
 
-백엔드(`ruff`·`pip-audit`·`pytest`), `migration-drift`, `api-types-drift`, 프론트(audit·색상 grep 가드·lint·test·build·번들 크기). PR은 바뀐 경로의 job만 돈다. 경로 필터와 설정 파일 간 일치 규칙은 [deploy.md](.claude/rules/deploy.md).
+백엔드(`ruff`·`pip check`·`pip-audit`·`pytest`), `migration-drift`, `api-types-drift`, 프론트(audit·색상 grep 가드·lint·test·build·번들 크기). PR은 바뀐 경로의 job만 돈다. 경로 필터와 설정 파일 간 일치 규칙은 [deploy.md](.claude/rules/deploy.md).
 
 ## 마이그레이션
 

@@ -53,6 +53,13 @@ def test_overspent_fixed_or_savings_does_not_add_money_back():
     assert (result.remaining_fixed, result.remaining_savings) == (0, 0)
 
 
+def test_daily_amount_rounds_down_so_it_never_exceeds_what_is_left():
+    result = _compute(income_plan=1000, days_left=3)  # 333.33…
+    assert result.daily == 333
+    assert result.daily * 3 <= result.available
+    assert _compute(income_plan=2000, days_left=3).daily == 666  # 666.67 — 반올림이면 667 × 3 = 2001원으로 넘친다
+
+
 def test_shortfall_has_no_daily_amount():
     result = _compute(spent=6000)
     assert result.available == -1000

@@ -12,7 +12,7 @@ export const ROUTES = {
   plan: "/plan",
   goals: "/goals",
   settings: "/settings",
-  /** 절감 점검(소비·보험) — 주 메뉴에 없고 홈 코칭·계획 실적 분석에서 들어간다. */
+  /** 절감 점검(소비·보험·연말정산) — 주 메뉴에 없고 홈 코칭·계획 실적 분석에서 들어간다. */
   savingsReview: "/review",
   /** 부부 할일 — 주 메뉴에 없고 홈의 "우리 할일" 카드에서 들어간다. */
   todos: "/todos",
