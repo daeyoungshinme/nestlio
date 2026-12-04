@@ -12,6 +12,7 @@ const original = {
   id: 7,
   type: "expense",
   amount: "30000.00",
+  transaction_date: "2026-08-10",
   refunded_amount: "10000.00",
   description: "신발",
   savings_product_id: null,
@@ -43,5 +44,15 @@ describe("RefundModal", () => {
     fireEvent.change(screen.getByLabelText(/환불 금액/), { target: { value: "20001" } });
     expect(screen.getByRole("button", { name: "환불 기록" })).toBeDisabled();
     expect(screen.getByText(/20,000원까지/)).toBeInTheDocument();
+  });
+
+  it("원래 지출보다 앞선 날짜는 막는다", () => {
+    const input = screen.getByLabelText(/돌려받은 날짜/);
+    expect(input).toHaveAttribute("min", "2026-08-10");
+    fireEvent.change(input, { target: { value: "2026-08-09" } });
+    expect(screen.getByRole("button", { name: "환불 기록" })).toBeDisabled();
+    expect(screen.getByText(/2026-08-10\)부터/)).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "2026-08-10" } });
+    expect(screen.getByRole("button", { name: "환불 기록" })).toBeEnabled();
   });
 });
