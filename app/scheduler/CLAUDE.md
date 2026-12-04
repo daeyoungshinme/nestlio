@@ -5,7 +5,7 @@
 ## 구조
 
 - `jobs.py`: 잡 본문 (실제 로직은 `app/services`에 위임) — 트리거 방식이 바뀌어도 이 파일은 그대로 재사용된다. 시각은 `app/utils/dates.py`의 `now_kst()`/`today_kst()`로 읽어 서비스에 명시 주입한다(`datetime.now()`/`date.today()` 직접 호출 금지).
-- `due.py`: 잡별 예정 시각 `SCHEDULE`(KST, 순서 = 실행 순서)과 판정 `due_jobs` — 가장 최근에 지난 예정 시각 이후 성공이 없으면 밀린 것. DB를 모르는 순수 함수.
+- `due.py`: 잡별 예정 시각 `SCHEDULE`(KST, 순서 = 실행 순서)과 판정 `due_jobs` — 가장 최근에 지난 예정 시각 이후 성공이 없으면 밀린 것. DB를 모르는 순수 함수. 가장 최근 회차만 따라잡는다 — 트리거가 한 주기 넘게 멈췄으면 그 사이 회차(예: 지난주 주간 요약)는 건너뛴다.
 - `runner.py`: `JOB_REGISTRY`(`job_name → callable`), 잠금·실행 기록(`run`), 밀린 작업 전부 `run_due`(잠금을 잡은 뒤 밀렸는지 다시 확인), 홈 bootstrap 뒤 따라잡기 `catch_up_best_effort`(운영에서만 — 로컬은 운영 DB를 공유한다; 1시간 안에 실패한 잡과 일정 리마인더는 뺀다).
 - `app/routers/internal_jobs.py`: `X-Internal-Job-Secret` 헤더 검증(`settings.internal_job_secret`), `POST /internal/jobs/tick`(밀린 작업 모두, 하나가 실패해도 나머지를 돌리고 500)과 `POST /internal/jobs/{job_name}`(하나를 바로 실행).
 - `.github/workflows/scheduled-jobs.yml`: GitHub Actions `schedule:` cron (UTC 기준, KST = UTC+9로 환산)이 6시간마다 `curl`로 tick을 부른다(예비, growlio 깨우기 겸용). 요일·날짜 조건은 두지 않는다(`due.py`가 정본). 수동 실행은 잡 이름을 고를 수 있다.
@@ -23,7 +23,7 @@
 | `daily-threshold-safety-net` | 매일 20:00 | `notification_service.check_all_categories_threshold` + `goal_service.sync_challenge_statuses` + `check_all_goal_milestones` + `check_savings_pace_reminder`(월말 3일 전 저축 계획 미달 알림, 월 1회) + `notification_inbox_service.log_missed_partner_daily_spending`(각자 기록한 손 입력 지출의 하루 요약을 알림함에, (날짜, 사람)당 1회, 최근 3일 중 빠진 날을 채움). 예산 확인의 달과 하루 요약은 "가장 최근에 지난 20:00"의 날짜 기준이다(새벽에 밀려 돌면 어제분) (실시간 체크 누락 대비 백스톱, 저장 이벤트 없이 연동 잔액만 자연 증가한 챌린지 상태 전환 포함) |
 | `monthly-net-worth-snapshot` | 매월 1일 08:05 | `net_worth_service.record_snapshot` (순자산 추이 차트용 월별 스냅샷 기록) |
 | `event-reminder-check` | tick마다 | `event_reminder_service.send_due_reminders` (일정 시작 전 리마인더 — 인앱 + 연결 시 메일) |
-| `weekly-backup` | 매주 월 03:00 | `backup_service.upload_weekly_backup` (가구 데이터 전체 → Supabase Storage `backups/YYYY-MM-DD.json.gz`, 최근 8개 유지, Storage 미설정이면 `BackupNotConfiguredError`로 실패 기록, 오래된 백업 정리 실패는 경고만) |
+| `weekly-backup` | 매주 월 03:00(pg_cron은 3시에 깨우지 않으므로 실제로는 보통 07:10 tick, 예비 GitHub 03:17이 제때 오면 그때) | `backup_service.upload_weekly_backup` (가구 데이터 전체 → Supabase Storage `backups/YYYY-MM-DD.json.gz`, 최근 8개 유지, Storage 미설정이면 `BackupNotConfiguredError`로 실패 기록, 오래된 백업 정리 실패는 경고만) |
 
 ## 세션 패턴
 

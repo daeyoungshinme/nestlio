@@ -75,7 +75,8 @@ def compute(
         remaining_savings=remaining_savings,
         available=available,
         days_left=days_left,
-        daily=whole_won(available / days_left) if available >= 0 else None,
+        # 내림 — 반올림하면 하루 금액 × 남은 일수가 쓸 수 있는 돈을 몇 원 넘는다
+        daily=whole_won(available / days_left, floor=True) if available >= 0 else None,
     )
 
 

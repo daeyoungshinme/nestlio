@@ -272,8 +272,10 @@ def test_net_negative_category_does_not_break_reports(seeded_db):
     breakdown = transaction_report_service.category_breakdown(db, AUG1, AUG31, "expense")
     assert breakdown[0]["amount"] == -30000
     assert transaction_report_service.top_overspend_categories(breakdown, {food.id: Decimal("-50000")}) == []
-    assert "width=\"-" not in email_templates._category_bars(breakdown)
-    email_templates._type_breakdown_bar(Decimal("1000"), Decimal("-500"), Decimal("0"))
+    bars = email_templates._category_bars(breakdown)
+    assert "width=\"-" not in bars and "height:6px" not in bars  # 환불뿐인 카테고리는 막대 없이
+    type_bar = email_templates._type_breakdown_bar(Decimal("1000"), Decimal("-500"), Decimal("0"))
+    assert 'width="100%" style="background-color' in type_bar  # 음수 칸이 분모를 줄여 폭이 넘치지 않게
     assert budget_service.budget_vs_actual(db, "2026-08") is not None
 
 

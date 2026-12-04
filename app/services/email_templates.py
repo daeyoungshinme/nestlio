@@ -115,8 +115,9 @@ def _stat_row(income: Decimal, expense: Decimal, savings: Decimal) -> str:
 
 
 def _type_breakdown_bar(fixed: Decimal, variable: Decimal, irregular: Decimal) -> str:
-    total = fixed + variable + irregular
     segments = [("fixed", fixed), ("variable", variable), ("irregular", irregular)]
+    # 환불이 더 많은 칸은 음수다 — 막대는 양수 칸만 그리므로 분모도 양수 칸의 합(음수가 섞이면 폭 합이 100%를 넘는다).
+    total = sum((amount for _, amount in segments if amount > 0), Decimal("0"))
     if total <= 0:
         bar_cells = f'<td style="background-color:{_BORDER}; height:10px; font-size:0;">&nbsp;</td>'
     else:
@@ -155,8 +156,17 @@ def _category_bars(breakdown: list[dict]) -> str:
     max_amount = max(*(row["amount"] for row in breakdown), Decimal("1"))
     rows_html = []
     for row in breakdown:
-        pct = max(int(row["amount"] / max_amount * 100), 4)
         color = _safe_color(row.get("color"))
+        # 환불이 더 많은 카테고리(0 이하)는 막대를 그리지 않는다 — 아주 작은 양수만 4%로 보이게 한다
+        bar = ""
+        if row["amount"] > 0:
+            pct = max(int(row["amount"] / max_amount * 100), 4)
+            bar = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:5px;">
+<tr>
+<td width="{pct}%" style="background-color:{color}; height:6px; border-radius:3px; font-size:0;">&nbsp;</td>
+<td style="height:6px; font-size:0;">&nbsp;</td>
+</tr>
+</table>"""
         rows_html.append(f"""<tr>
 <td style="padding:7px 0;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -168,12 +178,7 @@ def _category_bars(breakdown: list[dict]) -> str:
 <td align="right" style="font-size:13px; font-weight:600; color:{_TEXT}; white-space:nowrap;">{format_won(row['amount'])}</td>
 </tr>
 </table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:5px;">
-<tr>
-<td width="{pct}%" style="background-color:{color}; height:6px; border-radius:3px; font-size:0;">&nbsp;</td>
-<td style="height:6px; font-size:0;">&nbsp;</td>
-</tr>
-</table>
+{bar}
 </td>
 </tr>""")
     return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(rows_html)}</table>'

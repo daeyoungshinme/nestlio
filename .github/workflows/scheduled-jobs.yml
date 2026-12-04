@@ -1,7 +1,8 @@
 name: nestlio scheduled jobs
 
 # Render 무료 웹서비스는 15분 미사용 시 슬립하고, 인프로세스 스케줄러를 유지할 수 없다.
-# 대신 이 워크플로가 앱을 깨워 POST /internal/jobs/tick을 부른다. 어떤 작업이 밀렸는지는 앱이 예정 시각(KST)과 마지막
+# 주 트리거는 Supabase pg_cron이고(scripts/sql/setup_pg_cron.sql), 이 워크플로는 예비로 앱을 깨워
+# POST /internal/jobs/tick을 부른다(growlio 깨우기 겸용). 어떤 작업이 밀렸는지는 앱이 예정 시각(KST)과 마지막
 # 성공을 비교해 정한다(app/scheduler/due.py) — GitHub cron은 실측 7~19시간씩 밀리거나 건너뛰므로 여기서 요일·날짜를
 # 보지 않는다. 언제 돌든 밀린 작업이 한 번씩 돈다.
 on:

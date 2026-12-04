@@ -128,7 +128,7 @@ class Settings(BaseSettings):
 
     max_upload_size_mb: int = 5
 
-    # /internal/jobs/* 엔드포인트 인증용 공유 시크릿 (GitHub Actions 예약 워크플로가 호출)
+    # /internal/jobs/* 엔드포인트 인증용 공유 시크릿 (주 트리거 Supabase pg_cron·예비 GitHub Actions가 함께 쓴다)
     internal_job_secret: str = ""
 
     # Google OAuth (Gmail 알림 메일 발송 전용, scripts/google_auth_setup.py에서 사용)

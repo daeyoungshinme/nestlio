@@ -2,6 +2,8 @@
 paths:
   - "app/services/*coaching*.py"
   - "app/services/spending_review_service.py"
+  - "app/services/card_deduction_service.py"
+  - "app/constants/card_deduction.py"
   - "app/services/insurance*_service.py"
   - "app/services/user_setting_service.py"
   - "app/services/dashboard_service.py"
@@ -26,3 +28,7 @@ paths:
   - `savings_pace_basis`가 (실적, 목표)를 고른다: 그 달 상품 계획이 있으면 계획 대비 실제 납입액(저축상품 연결 거래), 없는 가구만 목표들의 `monthly_saving_amount` 합 대비 수입−지출로 폴백.
   - 목표의 월 계획액도 같은 원본(`goal_progress_service.planned_monthly_for_goal`)이고, 목표 저장은 연동 상품의 계획액을 건드리지 않는다.
 - **"남은 돈 중 실제 저축"**(`savings_execution` 인사이트, `investable_surplus`)의 실적은 그 달 납입액(`savings_product_plan_service.deposits_total_for_month`)이다. 순자산 스냅샷 차이는 쓰지 않는다 — 스냅샷은 매월 1일에 찍혀 한 달 밀리고 평가액 변동도 섞인다. 인사이트는 끝난 달에만 낸다(달 초에는 납입 전이라 "0원뿐" 경고가 된다).
+
+## 연말정산 카드 공제 (card_deduction_service)
+
+- 사람 축은 쓴 사람이 아니라 **카드 명의자**(`Card.owner_user_id`, 카드 없는 거래만 owner). 귀속연도별 세법 표·제외 카테고리 이름은 `app/constants/card_deduction.py` — **표에 없는 해는 "기준 미등록"**이라 해마다 법 본문을 확인하고 한 줄 추가한다. 제외 항목은 카테고리 이름으로 추정하므로 화면에 "추정"과 뺀 금액을 함께 보인다.
