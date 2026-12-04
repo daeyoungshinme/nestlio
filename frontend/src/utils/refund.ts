@@ -1,4 +1,21 @@
+import { formatKrw } from "@/utils/format";
 import type { TransactionOut } from "@/types";
+
+/** 이 지출에 환불이 기록돼 있는지. */
+export function hasRefunds(tx: { refunded_amount: string }): boolean {
+  return Number(tx.refunded_amount) > 0;
+}
+
+/** 원 거래가 남아 있는 환불 — 카테고리·쓴 사람·결제수단·지출 묶음은 원 거래를 따라가 따로 바꿀 수 없다(서버 409). */
+export function isLinkedRefund(tx: { type: string; amount: string; refund_of_id: number | null }): boolean {
+  return isRefund(tx) && tx.refund_of_id !== null;
+}
+
+/** 환불을 뺀 지출 순액(카테고리·묶음 항목·하루 합계 등) — 환불이 더 많아 음수면 "환불 N원"으로, 아니면 그대로. */
+export function netExpenseLabel(amount: string | number): string {
+  const n = Number(amount);
+  return n < 0 ? `환불 ${formatKrw(-n)}` : formatKrw(n);
+}
 
 /** 환불·취소 — 금액이 음수인 지출(CSV로 들어온 환불은 `refund_of_id`가 없어 부호로 판단한다). */
 export function isRefund(tx: { type: string; amount: string }): boolean {

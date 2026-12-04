@@ -22,7 +22,9 @@ paths:
 - 거래 폼은 `TransactionForm`(배치) + `useTransactionForm`(상태) + `transactionPayment.ts`(결제 칸 값·선택지·카드↔계좌 규칙, 비활성 카드 판정, 저장 성공 뒤 마지막 결제 기억 — 순수 함수) + `TransactionFormFields`(선택 칸).
 - '누가 썼나'(`OwnerSegment` [나 | 배우자 | 공통])는 '상세 입력' 밖에 있고, 새 지출의 결제·계좌는 사람별로 마지막 값을 기억한다(`utils/lastPayment.ts`, localStorage — **쓴 사람**(owner, 공통이면 기록한 사람) 키로 **저장 성공 뒤에만**(`onSubmit`이 `mutateAsync` Promise를 돌려줌), 프리필이 있으면 프리필 우선, 비활성 카드·계좌는 저장 시 뺌. '누가 썼나'를 바꾸면 결제·계좌를 직접 고르지 않은 한 그 사람의 마지막 값으로 바뀐다 — `changeOwner`).
 - 가계부·계획 "가계부에 추가"의 '나'는 `/me`가 아니라 `useAuthStore`의 `userId`(서버가 깨어나는 동안 연 폼이 공통으로 저장되지 않게), 계획 항목에서 열면 그 항목의 사람(없으면 지출=나·수입=공통).
-- 환불은 금액이 음수인 지출이라 부호 판단·표시는 `utils/refund.ts`(`isRefund`/`amountSign`/`absAmount`/`refundableAmount`)만 쓴다 — 목록은 "환불" 배지와 `+`, 입력은 항상 양수(서버가 부호를 붙인다), 기록은 수정 폼의 "환불 기록" → `RefundModal`.
+- 환불은 금액이 음수인 지출이라 부호 판단·표시는 `utils/refund.ts`(`isRefund`/`isLinkedRefund`/`hasRefunds`/`amountSign`/`absAmount`/`refundableAmount`)만 쓴다 — 목록은 "환불" 배지와 `+`, 입력은 항상 양수(서버가 부호를 붙인다), 기록은 수정 폼의 "환불 기록" → `RefundModal`.
+  - 환불을 뺀 순액(카테고리 그룹·묶음 항목·하루 합계·CSV 병합)은 음수일 수 있다 — `netExpenseLabel`("환불 N원")로 그리고 `-` 부호를 직접 붙이지 않는다.
+  - 원 거래가 남은 환불(`isLinkedRefund`)의 수정 폼(`editingRefund="linked"`)은 카테고리·쓴 사람·결제/계좌·지출 묶음 칸을 숨기고 지금 값을 그대로 보낸다(서버가 다른 값이면 409). 환불이 기록된 지출의 수정 폼은 금액 아래에 환불 합을 미리 알린다(`refundedAmount`).
 - 메모를 먼저 쓰고 카테고리가 비었으면 `GET /transactions/category-suggestion`(CSV 가져오기와 같은 추론)으로 제안 칩만 띄운다(자동 선택 안 함, 쿼리 키는 `recentTransactionsAll` 하위).
 - 반복 거래 관리는 `RecurringManageSheet`.
 - `?date=YYYY-MM-DD`로 그 날 선택(다른 달이면 그 달을 받을 때까지 상세는 스켈레톤), 검색어가 걸린 채 날짜를 고르면 상세 위에 검색창(`LedgerSearchInput`)을 남긴다.

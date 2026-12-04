@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { absAmount, amountSign, isRefund, refundableAmount } from "@/utils/refund";
+import {
+  absAmount,
+  amountSign,
+  hasRefunds,
+  isLinkedRefund,
+  isRefund,
+  netExpenseLabel,
+  refundableAmount,
+} from "@/utils/refund";
 import type { TransactionOut } from "@/types";
 
 function tx(overrides: object = {}): TransactionOut {
@@ -29,5 +37,19 @@ describe("refund", () => {
     expect(refundableAmount(tx({ type: "income" }))).toBe(0);
     expect(refundableAmount(tx({ savings_product_id: 1 }))).toBe(0);
     expect(refundableAmount(tx({ category: { is_savings: true } }))).toBe(0);
+  });
+
+  it("환불 기록 여부와 원 거래 연결을 가린다", () => {
+    expect(hasRefunds(tx({ refunded_amount: "10000.00" }))).toBe(true);
+    expect(hasRefunds(tx())).toBe(false);
+    expect(isLinkedRefund({ type: "expense", amount: "-1000.00", refund_of_id: 3 })).toBe(true);
+    expect(isLinkedRefund({ type: "expense", amount: "-1000.00", refund_of_id: null })).toBe(false); // CSV·원 거래 삭제
+    expect(isLinkedRefund({ type: "expense", amount: "1000.00", refund_of_id: null })).toBe(false);
+  });
+
+  it("환불이 더 많은 순액은 음수 대신 '환불 N원'", () => {
+    expect(netExpenseLabel("-5000.00")).toBe("환불 5,000원");
+    expect(netExpenseLabel(12000)).toBe("12,000원");
+    expect(netExpenseLabel("0")).toBe("0원");
   });
 });

@@ -7,6 +7,7 @@ import { formatKrw, formatKrwAxis, formatKrwCompact } from "@/utils/format";
 import { LEDGER_DAY_CELL_MIN_HEIGHT } from "@/constants/uiSizes";
 import type { EventOut, RecurringOut, TransactionOut } from "@/types";
 import { dayCashflow } from "@/utils/dayCashflow";
+import { netExpenseLabel } from "@/utils/refund";
 import { eventPreviewLines, txPreviewLines } from "@/components/transactions/ledgerCellPreview";
 import type { CellPreview } from "@/components/transactions/ledgerCellPreview";
 
@@ -108,7 +109,7 @@ function LedgerDayCell({
               (net !== 0 ? (
                 <span
                   className={`text-[11px] font-semibold tabular-nums tracking-tight truncate w-full ${transactionAmountTextColor(net > 0 ? "income" : "expense")}`}
-                  title={`수입 ${formatKrw(income)} · 지출 ${formatKrw(expense)}`}
+                  title={`수입 ${formatKrw(income)} · ${expense < 0 ? netExpenseLabel(expense) : `지출 ${formatKrw(expense)}`}`}
                 >
                   {/* 셀 폭이 ~36px라 "원"을 뺀 축 표기("-123만")로 줄인다. */}
                   {net > 0 ? "+" : "-"}
@@ -138,7 +139,7 @@ function LedgerDayCell({
           {expense !== 0 && (
             <span
               className={`hidden sm:block text-xs font-medium truncate w-full ${transactionAmountTextColor(expense > 0 ? "expense" : "income")}`}
-              title={expense > 0 ? formatKrw(expense) : `환불 ${formatKrw(-expense)}`}
+              title={netExpenseLabel(expense)}
             >
               {expense > 0 ? "-" : "+"}
               {formatKrwCompact(Math.abs(expense))}

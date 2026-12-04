@@ -1,7 +1,7 @@
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { neutralBadgeClass, transactionAmountTextColor } from "@/utils/colors";
 import { formatDate, formatKrw, resolveOwnerLabel } from "@/utils/format";
-import { absAmount, amountSign, isRefund } from "@/utils/refund";
+import { absAmount, amountSign, hasRefunds, isRefund } from "@/utils/refund";
 import type { TransactionOut, UserOut } from "@/types";
 
 interface Props {
@@ -22,7 +22,7 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
   const refund = isRefund(tx);
   const title = tx.description || tx.category.name;
   const meta = [
-    Number(tx.refunded_amount) > 0 ? `환불 ${formatKrw(tx.refunded_amount)}` : null,
+    hasRefunds(tx) ? `환불 ${formatKrw(tx.refunded_amount)}` : null,
     !hideCategoryBadge && tx.description ? tx.category.name : null,
     tx.savings_product ? `→ ${tx.savings_product.name}` : null,
     // 카드로 결제했으면 결제수단 라벨 대신 카드 이름 (영속 캐시의 예전 응답엔 card가 없을 수 있다)

@@ -32,6 +32,13 @@ describe("MonthOutlook", () => {
     expect(screen.getByText("−700,000원")).toBeInTheDocument();
   });
 
+  it("shows refunds larger than spending as money back, not a double minus", async () => {
+    renderOutlook({ spent: "-5000" });
+    await screen.findByText("2,800,000원");
+    expect(screen.getByText("+5,000원")).toBeInTheDocument();
+    expect(screen.queryByText(/−-/)).toBeNull();
+  });
+
   it("shows the shortfall instead of a daily amount", async () => {
     renderOutlook({ available: "-300000", daily: null });
     await screen.findByText("이번 달 이대로면 부족한 돈");

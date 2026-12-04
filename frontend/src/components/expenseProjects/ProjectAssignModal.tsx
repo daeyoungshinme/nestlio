@@ -15,7 +15,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { sumAmounts } from "@/utils/amount";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
-import { isRefund } from "@/utils/refund";
+import { absAmount, isLinkedRefund, isRefund } from "@/utils/refund";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { ExpenseProjectOut } from "@/types";
@@ -47,8 +47,9 @@ export default function ProjectAssignModal({ project, onClose }: { project: Expe
     placeholderData: keepPreviousData,
   });
 
+  // 원 거래가 남아 있는 환불은 원 거래를 따라 옮겨지므로(따로 옮기면 서버가 409) 후보에서 뺀다.
   const matches = (candidatesQuery.data?.items ?? []).filter(
-    (tx) => !tx.category.is_savings && (showLinked || !tx.expense_project_item),
+    (tx) => !tx.category.is_savings && !isLinkedRefund(tx) && (showLinked || !tx.expense_project_item),
   );
   const visible = matches.slice(0, MAX_VISIBLE);
   const chosen = visible.filter((tx) => selected.has(tx.id));
@@ -104,6 +105,8 @@ export default function ProjectAssignModal({ project, onClose }: { project: Expe
           )}
         </div>
 
+        <p className="text-xs text-gray-500 dark:text-gray-400">지출에 기록한 환불은 그 지출을 따라 함께 옮겨져요.</p>
+
         <QueryBoundary
           query={candidatesQuery}
           compact
@@ -144,7 +147,8 @@ export default function ProjectAssignModal({ project, onClose }: { project: Expe
                         </span>
                       </span>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">
-                        {formatKrw(tx.amount)}
+                        {isRefund(tx) && "+"}
+                        {formatKrw(absAmount(tx.amount))}
                       </span>
                     </label>
                   </li>
