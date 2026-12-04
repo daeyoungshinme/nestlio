@@ -56,7 +56,7 @@ describe("DataSafetySection", () => {
     restoreDeletedTransaction.mockResolvedValue({ transaction: { id: 7 }, warnings: [] });
     renderSection();
 
-    expect(await screen.findByText("점심 · 12,000원")).toBeInTheDocument();
+    expect(await screen.findByText("점심 · -12,000원")).toBeInTheDocument(); // 가계부 목록과 같은 부호
     expect(screen.getByText(/2026\.08\.10 배우자님이 삭제/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "점심 되돌리기" }));
 

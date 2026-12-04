@@ -53,6 +53,11 @@ export default function MonthOutlook({ today }: { today: string }) {
   );
 }
 
+function deductSign(amount: string): string {
+  const n = Number(amount);
+  return n > 0 ? "−" : n < 0 ? "+" : "";
+}
+
 function OutlookDetail({ data }: { data: MonthOutlookOut }) {
   const rows = [
     ["예상 수입", data.expected_income, false],
@@ -69,8 +74,9 @@ function OutlookDetail({ data }: { data: MonthOutlookOut }) {
           <div key={label} className="flex justify-between gap-2">
             <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
             <dd className="tabular-nums text-gray-700 dark:text-gray-300">
-              {minus && Number(amount) !== 0 ? "−" : ""}
-              {formatKrw(amount)}
+              {/* 지난달 구매분 환불이 더 많으면 쓴 돈이 음수 — 돌아온 돈이라 "+" */}
+              {minus ? deductSign(amount) : ""}
+              {formatKrw(Math.abs(Number(amount)))}
             </dd>
           </div>
         ))}

@@ -21,6 +21,7 @@ import { useTransactionForm, type TransactionFormValues } from "@/components/tra
 import { LABEL_SM } from "@/constants/inputStyles";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
+import { formatKrw } from "@/utils/format";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useExpenseProjects } from "@/hooks/useReferenceData";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -56,8 +57,11 @@ interface Props {
   onDelete?: () => void;
   /** 수정 중인 거래에 환불을 더 기록할 수 있을 때만 — "환불 기록" 버튼. */
   onRefund?: () => void;
-  /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). */
-  isRefund?: boolean;
+  /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). `linked`(원 거래가 남아 있음)면
+   * 카테고리·쓴 사람·결제수단·지출 묶음이 원 거래를 따라가므로 그 칸을 숨긴다(지금 값을 그대로 보낸다). */
+  editingRefund?: "linked" | "unlinked";
+  /** 수정 중인 지출에 기록된 환불 합 — 그보다 작게 줄이거나 수입·저축으로 바꿀 수 없다고 미리 알린다. */
+  refundedAmount?: string;
   /** 수정 중인 거래의 카드 — 비활성화된 카드여도 선택지에 남겨 그대로 저장할 수 있게. */
   editingCard?: CardOut | null;
   /** 수정 중인 거래의 지출 묶음 항목 — 보관한 묶음이어도 선택지에 남긴다. */
@@ -79,11 +83,13 @@ export default function TransactionForm({
   showQuickPicks = isNew,
   onDelete,
   onRefund,
-  isRefund = false,
+  editingRefund,
+  refundedAmount,
   editingCard,
   editingProjectItem,
 }: Props) {
   const fieldId = useId();
+  const followsOriginal = editingRefund === "linked";
   const form = useTransactionForm({ categories, initialValues, isNew, currentUserId, editingCard, onSubmit, accounts });
   const { values, setField, uiType, payment } = form;
   const { data: expenseProjects } = useExpenseProjects();
@@ -137,8 +143,11 @@ export default function TransactionForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 max-w-sm">
-      {isRefund ? (
-        <p className="text-sm text-gray-600 dark:text-gray-300">돌려받은 돈이에요. 이 날짜가 있는 달의 지출에서 빠져요.</p>
+      {editingRefund ? (
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          돌려받은 돈이에요. 이 날짜가 있는 달의 지출에서 빠져요.
+          {followsOriginal && " 카테고리·쓴 사람·결제수단·지출 묶음은 원래 지출을 따라가요."}
+        </p>
       ) : (
         <TransactionTypeToggle
           value={uiType}
@@ -160,15 +169,20 @@ export default function TransactionForm({
       )}
 
       <AmountInput
-        label={isRefund ? "환불 금액" : "금액"}
+        label={editingRefund ? "환불 금액" : "금액"}
         value={values.amount}
         onChange={(amount) => setField("amount", amount)}
         required
         className="w-full"
         inputSize="md"
       />
+      {refundedAmount && (
+        <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+          환불 {formatKrw(refundedAmount)}이 기록돼 있어 그보다 작게 줄이거나 수입·저축으로 바꿀 수 없어요.
+        </p>
+      )}
 
-      {uiType !== "savings" && (
+      {uiType !== "savings" && !followsOriginal && (
         <CategoryChipPicker
           categories={form.kindCategories}
           value={values.category_id}
@@ -202,7 +216,7 @@ export default function TransactionForm({
         />
       )}
 
-      {users.length > 1 && (
+      {users.length > 1 && !followsOriginal && (
         <OwnerSegment
           users={users}
           currentUserId={currentUserId}
@@ -211,7 +225,7 @@ export default function TransactionForm({
         />
       )}
 
-      {uiType === "expense" && (
+      {uiType === "expense" && !followsOriginal && (
         <ProjectItemSelect
           id={`${fieldId}-5`}
           value={values.expense_project_item_id}
@@ -221,7 +235,7 @@ export default function TransactionForm({
         />
       )}
 
-      <div className="w-full">
+      <div className="w-full" hidden={followsOriginal}>
         <button
           type="button"
           onClick={() => setShowDetails((s) => !s)}

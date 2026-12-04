@@ -7,7 +7,7 @@ import Modal from "@/components/common/Modal";
 import { createRefund } from "@/api/transactions";
 import { currentDateIso } from "@/utils/date";
 import { formatKrw, toAmountInputValue } from "@/utils/format";
-import { refundableAmount } from "@/utils/refund";
+import { hasRefunds, refundableAmount } from "@/utils/refund";
 import type { TransactionOut } from "@/types";
 
 interface Props {
@@ -39,7 +39,7 @@ export default function RefundModal({ original, onClose, onCreated }: Props) {
       >
         <p className="text-sm text-gray-600 dark:text-gray-300">
           {original.description || original.category.name} {formatKrw(original.amount)}
-          {Number(original.refunded_amount) > 0 && ` · 이미 환불 ${formatKrw(original.refunded_amount)}`}
+          {hasRefunds(original) && ` · 이미 환불 ${formatKrw(original.refunded_amount)}`}
         </p>
         <AmountInput
           label="환불 금액"

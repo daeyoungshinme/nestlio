@@ -1,7 +1,7 @@
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import type { AutoCategorySource, ImportResultOut } from "@/types";
 import { cautionTextClass, errorMessageTextClass } from "@/utils/colors";
-import { formatKrw } from "@/utils/format";
+import { netExpenseLabel } from "@/utils/refund";
 
 /** 건너뛴 행 목록은 이만큼만 — 형식이 틀린 CSV면 수백 줄이 화면을 덮는다. */
 const SKIPPED_ROWS_LIMIT = 20;
@@ -77,7 +77,7 @@ export default function ImportResultCard({ result, projectItemChosen = false, on
           <ul className="text-xs text-gray-500 dark:text-gray-400 space-y-1">
             {shownMerged.map((group) => (
               <li key={group.lines[0]}>
-                {group.lines.join("·")}행 {group.description} → {formatKrw(group.amount)}
+                {group.lines.join("·")}행 {group.description} → {netExpenseLabel(group.amount)}
               </li>
             ))}
             {hiddenMerged > 0 && <li>외 {hiddenMerged}묶음</li>}

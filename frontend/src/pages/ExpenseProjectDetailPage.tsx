@@ -31,6 +31,7 @@ import { getHttpStatus } from "@/utils/error";
 import { projectOwnerRows } from "@/utils/expenseProjects";
 import { formatKrw } from "@/utils/format";
 import { invalidateKeys } from "@/utils/queryClient";
+import { netExpenseLabel } from "@/utils/refund";
 import { toast } from "@/utils/toast";
 import type { ExpenseProjectDetailOut, ExpenseProjectIn } from "@/types";
 
@@ -164,7 +165,7 @@ export default function ExpenseProjectDetailPage() {
                       <div key={row.key} className="flex justify-between gap-3">
                         <dt className="min-w-0 truncate text-gray-700 dark:text-gray-300">{row.label}</dt>
                         <dd className="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-gray-50">
-                          {formatKrw(row.amount)}
+                          {netExpenseLabel(row.amount)}
                         </dd>
                       </div>
                     ))}
@@ -184,7 +185,7 @@ export default function ExpenseProjectDetailPage() {
                           <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{item.transaction_count}건</span>
                         </>
                       }
-                      amount={formatKrw(item.spent)}
+                      amount={netExpenseLabel(item.spent)}
                       summary={<ProjectBudgetBar spent={item.spent} budget={item.budget_amount} />}
                     >
                       {transactions.map((tx) => (

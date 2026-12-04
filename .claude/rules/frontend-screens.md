@@ -54,7 +54,7 @@ paths:
 
 ## 지출 묶음 (`/expense-projects`)
 
-지출 묶음(결혼 준비 등 여러 달에 걸친 지출). 주 메뉴에 없고 가계부 상단 "지출 묶음" 버튼으로 진입. 상세는 총액·예산(`ProjectBudgetBar`)·사람별 합계·항목별 거래, "거래 묶기"(`ProjectAssignModal` — 지난 지출을 검색해 일괄 묶기·옮기기·풀기, **보이는** 선택만 적용). 컴포넌트는 `components/expenseProjects/`. 거래 폼은 지출일 때 `ProjectItemSelect`로 항목을 고른다(진행 중 묶음이 있을 때만 보임, "자주 쓰는 항목" 즉시 등록에는 싣지 않음). 저장·일괄 묶기는 `EXPENSE_PROJECT_RELATED_KEYS`
+지출 묶음(결혼 준비 등 여러 달에 걸친 지출). 주 메뉴에 없고 가계부 상단 "지출 묶음" 버튼으로 진입. 상세는 총액·예산(`ProjectBudgetBar`)·사람별 합계·항목별 거래, "거래 묶기"(`ProjectAssignModal` — 지난 지출을 검색해 일괄 묶기·옮기기·풀기, **보이는** 선택만 적용. 원 거래가 남은 환불은 원 거래를 따라 옮겨지므로 후보에서 뺀다). 컴포넌트는 `components/expenseProjects/`. 거래 폼은 지출일 때 `ProjectItemSelect`로 항목을 고른다(진행 중 묶음이 있을 때만 보임, "자주 쓰는 항목" 즉시 등록에는 싣지 않음). 저장·일괄 묶기는 `EXPENSE_PROJECT_RELATED_KEYS`
 
 ## 설정 (`/settings`)
 

@@ -381,3 +381,45 @@ describe("TransactionForm expense project", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ expense_project_item_id: 20 }));
   });
 });
+
+// 원 거래가 남아 있는 환불은 카테고리·쓴 사람·결제수단·지출 묶음이 원 거래를 따라간다 — 칸을 숨기고 지금 값을 그대로 보낸다.
+describe("TransactionForm refund", () => {
+  function renderRefund(editingRefund: "linked" | "unlinked", onSubmit = vi.fn()) {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TransactionForm
+          categories={categories}
+          accounts={accounts}
+          savingsProducts={[]}
+          users={users}
+          currentUserId="me"
+          submitLabel="저장"
+          onSubmit={onSubmit}
+          isNew={false}
+          editingRefund={editingRefund}
+          initialValues={{ amount: "5000", type: "expense", category_id: "1", owner_user_id: "spouse", account_id: "3" }}
+        />
+      </QueryClientProvider>,
+    );
+    return onSubmit;
+  }
+
+  it("hides the fields that follow the original and keeps their values", () => {
+    const onSubmit = renderRefund("linked");
+    expect(screen.getByText(/원래 지출을 따라가요/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "식비" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "지은" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /상세 입력/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ category_id: 1, owner_user_id: "spouse", account_id: 3, amount: "5000" }),
+    );
+  });
+
+  it("lets an unlinked refund change its category", () => {
+    renderRefund("unlinked");
+    expect(screen.queryByText(/원래 지출을 따라가요/)).toBeNull();
+    expect(screen.getByRole("button", { name: "식비" })).toBeInTheDocument();
+  });
+});

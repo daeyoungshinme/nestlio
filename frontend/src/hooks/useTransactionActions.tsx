@@ -13,7 +13,7 @@ import {
   useRestoreDeletedTransaction,
 } from "@/hooks/useInvalidateTransactionRelated";
 import { formatKrw } from "@/utils/format";
-import { absAmount, isRefund, refundableAmount } from "@/utils/refund";
+import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
 import { toast } from "@/utils/toast";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
@@ -74,8 +74,8 @@ export function useTransactionActions({
   const { openDelete, deleteNow, modal: deleteModal } = useConfirmDelete<TransactionOut>({
     remove: deleteTransaction,
     message: (tx) =>
-      (Number(tx.refunded_amount) > 0
-        ? `이 지출에 기록한 환불 ${formatKrw(tx.refunded_amount)}은 남아서 지출 합계에서 계속 빠져요. `
+      (hasRefunds(tx)
+        ? `이 지출에 기록한 환불 ${formatKrw(tx.refunded_amount)}은 남아서 지출 합계에서 계속 빠져요(되돌리면 다시 이어져요). `
         : "") + "이 내역을 삭제할까요? 30일 안에는 설정 › 데이터 지키기에서 되돌릴 수 있어요.",
     onDeleted: (deletedId) => {
       invalidateAll();
@@ -103,7 +103,8 @@ export function useTransactionActions({
       isNew={target === "new"}
       onDelete={target === "new" ? undefined : () => openDelete(target)}
       onRefund={target !== "new" && refundableAmount(target) > 0 ? () => setRefundTarget(target) : undefined}
-      isRefund={target !== "new" && isRefund(target)}
+      editingRefund={target === "new" || !isRefund(target) ? undefined : isLinkedRefund(target) ? "linked" : "unlinked"}
+      refundedAmount={target !== "new" && hasRefunds(target) ? target.refunded_amount : undefined}
       submitLabel={target === "new" ? "추가" : "저장"}
       submitting={createMutation.isPending || updateMutation.isPending}
       // 묶음에서 연 폼 — "자주 쓰는 항목" 즉시 등록은 묶음을 싣지 않으므로 숨긴다.
