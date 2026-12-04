@@ -36,7 +36,8 @@ paths:
   - 합계(`SUM(amount)`)는 손대지 않아도 돌아온 날의 달에서 빠진다.
   - 화면·CSV는 양수로 주고받고 서버가 부호를 붙인다(CSV 구분 라벨 `CSV_REFUND_LABEL`).
   - 저축 아닌 지출에만, 원 거래를 잠근 뒤 환불 합 ≤ 원 금액(생성·수정·복원 모두, 초과 409).
-  - 원 거래의 카테고리·쓴 사람·묶음 항목을 바꾸면 같은 값이던 환불도 따라간다(`FOLLOWED_FIELDS`).
+  - 원 거래의 카테고리·쓴 사람·계좌·카드·결제수단·묶음 항목(`FOLLOWED_FIELDS`)을 바꾸면 같은 값이던 환불도 따라간다(`follow_original` — 거래 수정과 지출 묶음 일괄 묶기 `assign_transactions` 공용). 거꾸로 연결된 환불은 그 칸을 원 거래와 다른 새 값으로 바꿀 수 없다(`ensure_follows_original` 409, 지금 값을 그대로 보내는 것은 허용). 연결이 없는 환불은 자유롭게 고친다.
+  - 원 거래를 지우면 FK가 환불의 연결을 비운다. 스냅샷에 환불 id(`refund_ids`)를 남겨, 원 거래를 되살리면 아직 연결이 비어 있는 환불을 작은 금액부터 원 금액 안에서 다시 잇는다(넘치는 것은 경고 — `transaction_trash_service._relink_refunds`).
   - **지출을 건수·평균·최댓값·비중으로 세는 코드를 새로 쓰면 음수 행을 어떻게 할지 정한다**(자주 쓰는 항목·메모 추론·소액 반복·정기결제는 제외, 예산 알림은 건너뜀, 하루 요약은 따로 표시).
 - **지운 거래 되돌리기**(`transaction_trash_service`): 단건 삭제(`transaction_service._stage_delete`)는 삭제와 같은 커밋으로 `DeletedTransaction`(id = 거래 id, 컬럼 값 JSON 스냅샷 — `Transaction` 테이블 칸 전체를 순회하므로 새 칸도 자동 포함)을 남긴다(`stage_snapshot`).
   - 복원 잠금은 id만 고른다(`deleted_by`가 `lazy="joined"`라 엔티티째 FOR UPDATE면 Postgres가 거부 — 잠금 일반 규칙은 tests/CLAUDE.md의 FOR UPDATE 가드).
