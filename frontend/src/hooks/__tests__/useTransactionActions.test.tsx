@@ -20,14 +20,30 @@ vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) 
 // 폼 자체는 TransactionForm 테스트가 본다 — 여기선 훅이 넘기는 초기값만 확인한다.
 const formProps = vi.fn();
 vi.mock("@/components/transactions/TransactionForm", () => ({
-  default: (props: { initialValues: unknown; onSubmit: (payload: unknown) => void }) => {
+  default: (props: { initialValues: unknown; onSubmit: (payload: unknown) => void; onRefund?: () => void }) => {
     formProps(props.initialValues);
     return (
-      <button type="button" onClick={() => props.onSubmit({ amount: "1000" })}>
-        제출
-      </button>
+      <>
+        <button type="button" onClick={() => props.onSubmit({ amount: "1000" })}>
+          제출
+        </button>
+        {props.onRefund && (
+          <button type="button" onClick={props.onRefund}>
+            환불 열기
+          </button>
+        )}
+      </>
     );
   },
+}));
+
+// 환불 폼 자체는 RefundModal 테스트가 본다 — 여기선 기록한 뒤의 흐름만.
+vi.mock("@/components/transactions/RefundModal", () => ({
+  default: (props: { onCreated: (refund: { id: number }) => void }) => (
+    <button type="button" onClick={() => props.onCreated({ id: 99 })}>
+      환불 저장
+    </button>
+  ),
 }));
 
 const { useTransactionActions } = await import("@/hooks/useTransactionActions");
@@ -43,6 +59,44 @@ beforeEach(() => {
 });
 
 describe("useTransactionActions", () => {
+  it("수정 폼에서 환불을 기록하면 두 모달을 닫고, 토스트의 '취소'는 그 환불을 지운다", async () => {
+    deleteTransaction.mockResolvedValue(undefined);
+    const original = {
+      id: 7,
+      type: "expense",
+      amount: "30000.00",
+      refunded_amount: "0.00",
+      refund_of_id: null,
+      transaction_date: "2026-07-10",
+      description: "신발",
+      savings_product_id: null,
+      category: { id: 1, name: "쇼핑", is_savings: false },
+    } as unknown as TransactionOut;
+    function Harness() {
+      const actions = useTransactionActions(args);
+      return (
+        <>
+          <button type="button" onClick={() => actions.openEdit(original)}>
+            수정 열기
+          </button>
+          {actions.modals}
+        </>
+      );
+    }
+    render(<Harness />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "수정 열기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "환불 열기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "환불 저장" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("환불을 기록했습니다.", "success", expect.anything()));
+    expect(screen.queryByRole("button", { name: "환불 저장" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "제출" })).not.toBeInTheDocument();
+    const action = toast.mock.calls[0][2] as { label: string; onClick: () => void };
+    act(() => action.onClick());
+    await waitFor(() => expect(deleteTransaction.mock.calls[0]?.[0]).toBe(99));
+  });
+
   it("추가 후 토스트의 '취소'는 방금 만든 거래를 실제로 지운다", async () => {
     createTransaction.mockResolvedValue({ id: 42 });
     deleteTransaction.mockResolvedValue(undefined);

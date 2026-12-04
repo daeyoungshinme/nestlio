@@ -20,13 +20,18 @@ interface Props {
 export default function RefundModal({ original, onClose, onCreated }: Props) {
   const remaining = refundableAmount(original);
   const [amount, setAmount] = useState(toAmountInputValue(remaining));
-  const [date, setDate] = useState(currentDateIso);
+  // 원래 지출보다 앞선 날짜는 서버가 거부한다 — 미래 날짜로 적어 둔 지출이면 그날을 기본값으로.
+  const [date, setDate] = useState(() => {
+    const today = currentDateIso();
+    return today < original.transaction_date ? original.transaction_date : today;
+  });
   const [description, setDescription] = useState(original.description ?? "");
   const mutation = useMutation({
     mutationFn: () => createRefund(original.id, { amount, transaction_date: date, description: description || null }),
     onSuccess: onCreated,
   });
-  const invalid = Number(amount) <= 0 || Number(amount) > remaining;
+  const dateTooEarly = date !== "" && date < original.transaction_date;
+  const invalid = Number(amount) <= 0 || Number(amount) > remaining || dateTooEarly;
 
   return (
     <Modal onClose={onClose} title="환불 기록">
@@ -45,7 +50,7 @@ export default function RefundModal({ original, onClose, onCreated }: Props) {
           label="환불 금액"
           value={amount}
           onChange={setAmount}
-          error={amount !== "" && invalid ? `1원부터 ${formatKrw(remaining)}까지 적을 수 있어요.` : undefined}
+          error={amount !== "" && (Number(amount) <= 0 || Number(amount) > remaining) ? `1원부터 ${formatKrw(remaining)}까지 적을 수 있어요.` : undefined}
           required
           className="w-full"
           inputSize="md"
@@ -55,7 +60,9 @@ export default function RefundModal({ original, onClose, onCreated }: Props) {
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
+          min={original.transaction_date}
           hint="이 날짜가 있는 달의 지출에서 빠져요."
+          error={dateTooEarly ? `원래 지출 날짜(${original.transaction_date})부터 고를 수 있어요.` : undefined}
           required
           className="w-full"
         />
