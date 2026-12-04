@@ -61,5 +61,7 @@ def test_bulk_delete_endpoint_leaves_no_restore_snapshots(client, seeded_db):
     tx = transaction_service.create_transaction(
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 7, 5)
     )
-    assert client.post("/api/v1/transactions/bulk-delete", json={"ids": [tx.id]}).json() == {"deleted": 1, "failed": []}
+    assert client.post("/api/v1/transactions/bulk-delete", json={"ids": [tx.id]}).json() == {
+        "deleted": 1, "failed": [], "refunds_deleted": 0
+    }
     assert client.get("/api/v1/transactions/deleted").json() == []

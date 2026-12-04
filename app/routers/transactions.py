@@ -175,10 +175,11 @@ def bulk_delete_transactions(
     bearer_token: str = Depends(get_bearer_token),
 ):
     # 일괄 삭제는 CSV 가져오기 되돌리기 전용 — 되돌리기 스냅샷은 남기지 않는다(같은 파일을 다시 올리면 돌아온다).
-    deleted, failed = transaction_service.bulk_delete_transactions(
+    # 지운 거래에 연결된 환불은 함께 지우되 스냅샷을 남긴다(`refunds_deleted`).
+    result = transaction_service.bulk_delete_transactions(
         db, payload.ids, bearer_token=bearer_token, caller_id=current_user.id, keep_snapshots=False
     )
-    return {"deleted": deleted, "failed": failed}
+    return result._asdict()
 
 
 @router.get("/deleted", response_model=list[DeletedTransactionOut])

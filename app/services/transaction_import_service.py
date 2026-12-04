@@ -103,32 +103,35 @@ def _take_existing(same_day: list[Transaction], amount: Decimal, memos: list[str
     return tx
 
 
-def _backfill(tx: Transaction, lines: list[_ImportLine], default_item: ExpenseProjectItem | None) -> bool:
+def _backfill(
+    db: Session, tx: Transaction, lines: list[_ImportLine], default_item: ExpenseProjectItem | None
+) -> bool:
     """기존 거래의 비어 있는 카드·계좌·결제수단·소유자·지출 묶음 항목만 CSV 값(항목은 없으면 업로드 때 고른 기본
     항목)으로 채운다. 이미 있는 값은 건드리지 않는다(소유자 None은 '공통'과 구분되지 않아, CSV가 사람을 지정했을
-    때만 채운다). 바뀐 게 있으면 True."""
-    changed = False
+    때만 채운다). 바뀐 게 있으면 True.
+    환불 규칙과 같이 — 원 거래에 연결된 환불은 이 칸들이 원 거래를 따르므로 채우지 않고, 원 거래를 채우면 같은
+    칸이 비어 있던 연결된 환불도 따라 채운다(`transaction_refund_service.follow_original`)."""
+    if tx.refund_of_id is not None:
+        return False
     card = _first_filled(lines, "card")
-    if tx.card_id is None and card is not None:
-        tx.card_id = card.id
-        changed = True
     account = _first_filled(lines, "account")
-    if tx.account_id is None and account is not None:
-        tx.account_id = account.id
-        changed = True
-    payment_method = _first_filled(lines, "payment_method")
-    if tx.payment_method is None and payment_method is not None:
-        tx.payment_method = payment_method
-        changed = True
-    owner = _first_filled(lines, "owner")
-    if tx.owner_user_id is None and owner is not None:
-        tx.owner_user_id = owner.id
-        changed = True
     item = _first_filled(lines, "project_item") or default_item
-    # 겹친 기존 거래의 카테고리는 CSV 행과 다를 수 있다 — 저축이면 묶지 않는다.
-    if tx.expense_project_item_id is None and item is not None and project_item_allowed(tx.category, tx.type):
-        tx.expense_project_item_id = item.id
-        changed = True
+    candidates = {
+        "card_id": card.id if card is not None else None,
+        "account_id": account.id if account is not None else None,
+        "payment_method": _first_filled(lines, "payment_method"),
+        "owner_user_id": owner.id if (owner := _first_filled(lines, "owner")) is not None else None,
+        # 겹친 기존 거래의 카테고리는 CSV 행과 다를 수 있다 — 저축이면 묶지 않는다.
+        "expense_project_item_id": (
+            item.id if item is not None and project_item_allowed(tx.category, tx.type) else None
+        ),
+    }
+    changed = False
+    for column, value in candidates.items():
+        if getattr(tx, column) is None and value is not None:
+            setattr(tx, column, value)
+            transaction_refund_service.follow_original(db, tx.id, column, None, value)
+            changed = True
     return changed
 
 
@@ -454,7 +457,7 @@ def import_rows(
         matched = _match_existing(group, existing.get((group.transaction_date, group.tx_type), []))
         if matched:
             for lines, tx in matched:
-                if _backfill(tx, lines, ctx.default_item):
+                if _backfill(db, tx, lines, ctx.default_item):
                     updated_ids.append(tx.id)
                 else:
                     _skip_lines(skipped, lines, DUPLICATE_REASON)

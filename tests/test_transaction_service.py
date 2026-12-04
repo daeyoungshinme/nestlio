@@ -679,7 +679,7 @@ def test_bulk_delete_stops_sending_after_first_growlio_failure(seeded_db):
     with patch.object(
         growlio_client, "push_transaction", side_effect=growlio_client.GrowlioRequestError("down")
     ) as mock_push:
-        deleted, missing = transaction_service.bulk_delete_transactions(db, ids, bearer_token="token-abc")
+        deleted, missing, _ = transaction_service.bulk_delete_transactions(db, ids, bearer_token="token-abc")
 
     assert (deleted, missing) == (3, [])
     assert mock_push.call_count == 1
@@ -1074,7 +1074,7 @@ def test_bulk_delete_snapshots_every_row_and_redelete_overwrites(seeded_db):
     a = transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 8, 1))
     b = transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("2000"), transaction_date=date(2026, 8, 2))
 
-    deleted, failed = transaction_service.bulk_delete_transactions(db, [a.id, b.id], caller_id=user.id)
+    deleted, failed, _ = transaction_service.bulk_delete_transactions(db, [a.id, b.id], caller_id=user.id)
     assert (deleted, failed) == (2, [])
     assert {r.id for r in transaction_trash_service.list_deleted(db, now=_NOW)} == {a.id, b.id}
 
@@ -1154,5 +1154,5 @@ def test_bulk_delete_can_skip_snapshots(seeded_db):
     """CSV 가져오기 되돌리기는 스냅샷을 남기지 않는다 — 수백 건이 지운 거래 목록을 덮지 않게."""
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
     a = transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 8, 1))
-    assert transaction_service.bulk_delete_transactions(db, [a.id], keep_snapshots=False) == (1, [])
+    assert transaction_service.bulk_delete_transactions(db, [a.id], keep_snapshots=False) == (1, [], 0)
     assert transaction_trash_service.list_deleted(db, now=_NOW) == []

@@ -80,7 +80,7 @@ describe("TransactionImportPage", () => {
 
   it("undoes the imported rows after confirmation", async () => {
     importTransactionsCsv.mockResolvedValue(RESULT);
-    bulkDeleteTransactions.mockResolvedValue({ deleted: 2, failed: [] });
+    bulkDeleteTransactions.mockResolvedValue({ deleted: 2, failed: [], refunds_deleted: 0 });
     const container = renderPage();
     upload(container);
 

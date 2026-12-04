@@ -20,7 +20,7 @@ paths:
 - **CSV 가져오기·내보내기**: `transaction_import_service`(흐름) + `transaction_import_parsing`(`parsing` — 칸 해석·이름 매칭, 순수 함수) + `transaction_import_inference`(`inference` — 메모 이력·가맹점 키워드 카테고리 추론, 거래 폼 제안과 공유). **칸별 해석 규칙과 처리 단계의 정본은 `import_rows` docstring**과 각 `parsing`·`inference` 함수의 docstring이다 — 규칙을 바꾸면 거기를 고치고 여기에 옮겨 적지 않는다. 고칠 때 지킬 것:
   - 진입점은 `import_rows`다. `import_csv`는 CSV 문자열을 행으로 나눠 위임만 하므로 매칭·건너뛰기 로직은 `import_rows` 쪽만 고친다.
   - 칸을 추가하거나 이름을 바꾸면 `CSV_HEADER`(라벨이면 `CSV_TYPE_LABELS`/`CSV_TYPE_BY_LABEL`)·`export_csv`·헤더 없는 파일용 `parsing.POSITIONAL_COLUMNS`·헤더 별칭 `parsing.COLUMN_ALIASES`를 함께 바꾼다. 결제수단 값·라벨의 정본은 `app/constants/payment_methods.py`.
-  - 재업로드는 멱등이어야 한다: 이미 있는 거래는 **비어 있는** 칸만 채우고(`_backfill`) 기존 값·카테고리는 덮어쓰지 않는다. **카드·계좌·결제수단·소유자·묶음 항목은 병합 기준에 넣지 않는다** — 넣으면 칸을 채워 다시 올릴 때 묶음이 갈라져 중복 생성된다(`_ImportGroup`).
+  - 재업로드는 멱등이어야 한다: 이미 있는 거래는 **비어 있는** 칸만 채우고(`_backfill`) 기존 값·카테고리는 덮어쓰지 않는다. 채울 때도 환불 규칙을 지킨다 — 원 거래를 채우면 연결된 환불이 따라가고, 연결된 환불 행은 채우지 않는다. **카드·계좌·결제수단·소유자·묶음 항목은 병합 기준에 넣지 않는다** — 넣으면 칸을 채워 다시 올릴 때 묶음이 갈라져 중복 생성된다(`_ImportGroup`).
   - 카드가 있어도 계좌 칸에 적힌 계좌가 우선이다 — 화면 입력(카드 우선)과 반대인 것은 의도다(`_parse_line` 주석).
   - 조회는 `_ImportContext`·`_existing_by_day`에서 한 번에 한다. 행마다 DB·학습 메모·이름 목록을 훑지 않는다.
 - **결제카드(`Card`)**: 거래에 카드가 있으면 `account_id`·`payment_method`는 저장 시 카드의 결제계좌·종류로 **복사**한다(조회 때 카드에서 꺼내지 않음 — 잔액·순자산·목표 집계는 `account_id`만 본다).
@@ -37,7 +37,9 @@ paths:
   - 화면·CSV는 양수로 주고받고 서버가 부호를 붙인다(CSV 구분 라벨 `CSV_REFUND_LABEL`).
   - 저축 아닌 지출에만, 원 거래를 잠근 뒤 환불 합 ≤ 원 금액(생성·수정·복원 모두, 초과 409).
   - 원 거래의 카테고리·쓴 사람·계좌·카드·결제수단·묶음 항목(`FOLLOWED_FIELDS`)을 바꾸면 같은 값이던 환불도 따라간다(`follow_original` — 거래 수정과 지출 묶음 일괄 묶기 `assign_transactions` 공용). 거꾸로 연결된 환불은 그 칸을 원 거래와 다른 새 값으로 바꿀 수 없다(`ensure_follows_original` 409, 지금 값을 그대로 보내는 것은 허용). 연결이 없는 환불은 자유롭게 고친다.
-  - 원 거래를 지우면 FK가 환불의 연결을 비운다. 스냅샷에 환불 id(`refund_ids`)를 남겨, 원 거래를 되살리면 아직 연결이 비어 있는 환불을 작은 금액부터 원 금액 안에서 다시 잇는다(넘치는 것은 경고 — `transaction_trash_service._relink_refunds`).
+  - 날짜는 원 거래 날짜와 같거나 뒤(`ensure_not_before_original` 400 — 생성과 연결된 환불의 날짜 수정).
+  - 원 거래를 지우면 FK가 환불의 연결을 비운다. 스냅샷에 환불 id(`refund_ids`)를 남겨, 원 거래를 되살리면 아직 연결이 비어 있는 환불을 작은 금액부터 원 금액 안에서 다시 잇고(넘치는 것은 경고 — `transaction_trash_service._relink_refunds`) 되살리며 비운 칸(비활성 계좌·카드 등)도 따라 비운다. 둘 다 휴지통에 있으면 상대 스냅샷을 고쳐 두어(`_patch_deleted_snapshot`) 어느 순서로 되살려도 다시 이어진다.
+  - 가져오기 되돌리기(`bulk_delete_transactions(keep_snapshots=False)`)는 지울 거래에 연결된 환불도 함께 지우되 환불은 스냅샷을 남긴다(`refunds_deleted`) — 남기면 원 거래 없이 지출만 줄고, 같은 파일을 다시 올리면 같은 지출을 또 환불할 수 있다.
   - **지출을 건수·평균·최댓값·비중으로 세는 코드를 새로 쓰면 음수 행을 어떻게 할지 정한다**(자주 쓰는 항목·메모 추론·소액 반복·정기결제는 제외, 예산 알림은 건너뜀, 하루 요약은 따로 표시).
 - **지운 거래 되돌리기**(`transaction_trash_service`): 단건 삭제(`transaction_service._stage_delete`)는 삭제와 같은 커밋으로 `DeletedTransaction`(id = 거래 id, 컬럼 값 JSON 스냅샷 — `Transaction` 테이블 칸 전체를 순회하므로 새 칸도 자동 포함)을 남긴다(`stage_snapshot`).
   - 복원 잠금은 id만 고른다(`deleted_by`가 `lazy="joined"`라 엔티티째 FOR UPDATE면 Postgres가 거부 — 잠금 일반 규칙은 tests/CLAUDE.md의 FOR UPDATE 가드).

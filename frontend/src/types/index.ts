@@ -405,6 +405,8 @@ export interface ImportResultOut {
 export interface BulkDeleteResultOut {
   deleted: number;
   failed: number[];
+  /** 지운 거래에 연결돼 함께 지운 환불 수 — 지운 거래 목록에서 되살릴 수 있다 */
+  refunds_deleted: number;
 }
 
 /** 되돌릴 수 있는 지운 거래(최근 30일, `GET /transactions/deleted`). id = 지운 거래 id(되돌리면 같은 id로 다시 생긴다). */
