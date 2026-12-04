@@ -149,7 +149,31 @@ def _restorable_ref(db: Session, model, ref_id: int | None, label: str, warnings
     return ref_id
 
 
-def _restorable_refund_of(db: Session, s: dict, category: Category, warnings: list[str]) -> int | None:
+def _patch_deleted_snapshot(db: Session, tx_id: int, change) -> bool:
+    """아직 휴지통에 있는 다른 거래의 스냅샷을 고친다(환불 연결 보존용). 없으면 False. JSON 칸이라 dict를 새로 만들어
+    대입하고, 그 사이 되살려져 행이 없어도 오류 없이 0건이 되게 문장 단위 UPDATE로 쓴다."""
+    row = db.get(DeletedTransaction, tx_id)
+    if row is None:
+        return False
+    db.query(DeletedTransaction).filter(DeletedTransaction.id == tx_id).update(
+        {DeletedTransaction.snapshot: change(dict(row.snapshot))}, synchronize_session=False
+    )
+    return True
+
+
+def _with_refund_id(snap: dict, refund_id: int) -> dict:
+    snap["refund_ids"] = sorted({*snap.get("refund_ids", []), refund_id})
+    return snap
+
+
+def _with_refund_of(snap: dict, original_id: int) -> dict:
+    snap["refund_of_id"] = original_id
+    return snap
+
+
+def _restorable_refund_of(
+    db: Session, tx_id: int, s: dict, category: Category, warnings: list[str]
+) -> int | None:
     """지운 환불을 되살릴 때의 원 거래 연결. 원 거래가 없어졌으면 연결만 비운다. 그 사이 다른 환불을 적어 원 금액을
     넘게 되거나 카테고리가 저축으로 바뀌었으면 409 — 되살리면 쓴 돈이 실제보다 줄어든다."""
     amount = Decimal(s["amount"])
@@ -163,37 +187,51 @@ def _restorable_refund_of(db: Session, s: dict, category: Category, warnings: li
     lock_transactions(db, [refund_of_id])
     original = db.get(Transaction, refund_of_id)
     if original is None:
-        warnings.append("원래 지출이 없어져서 연결 없이 환불만 되돌렸어요.")
+        if _patch_deleted_snapshot(db, refund_of_id, lambda snap: _with_refund_id(snap, tx_id)):
+            # 원 거래도 지운 거래 목록에 있다 — 그것을 되살리면 이 환불을 다시 잇는다(`_relink_refunds`).
+            warnings.append("원래 지출도 지워져 있어요. 그 지출을 되돌리면 이 환불이 다시 이어져요.")
+        else:
+            warnings.append("원래 지출이 없어져서 연결 없이 환불만 되돌렸어요.")
         return None
     transaction_refund_service.ensure_within_original(db, original, -amount)
     return refund_of_id
 
 
 def _relink_refunds(
-    db: Session, original: Transaction, category: Category, refund_ids: list[int], warnings: list[str]
+    db: Session, original: Transaction, category: Category, s: dict, warnings: list[str]
 ) -> None:
     """되살린 원 거래에 지울 때 달려 있던 환불을 다시 잇는다 — 안 이으면 환불 합이 0으로 보여 같은 지출을 또 환불할
-    수 있다. 그 사이 지운 환불은 건너뛰고, 연결이 비어 있는 환불만 작은 금액부터 원 금액 안에서 잇는다(넘치는 것은
-    경고). 원 거래가 더 이상 환불을 받을 수 없는 지출(저축 등)이면 잇지 않고 경고한다."""
-    if not refund_ids:
-        return
+    수 있다. 연결이 비어 있는 환불만 작은 금액부터 원 금액 안에서 잇는다(넘치는 것은 경고). 원 거래가 더 이상 환불을
+    받을 수 없는 지출(저축 등)이면 잇지 않고 경고한다. 이은 환불의 따라가는 칸은 원 거래를 되살리며 비운 칸(비활성
+    계좌·카드 등)을 같이 따라간다. 그 사이 지운 환불은 아직 휴지통에 있으면 그 스냅샷을 원 거래에 이어 두어, 나중에
+    되살릴 때 한도를 보고 다시 잇게 한다(`_restorable_refund_of`)."""
+    refund_ids = s["refund_ids"]
     lock_transactions(db, refund_ids)
-    refunds = (
-        db.query(Transaction)
-        .filter(Transaction.id.in_(refund_ids), Transaction.refund_of_id.is_(None))
-        .populate_existing()
-        .all()
+    live = {
+        r.id: r
+        for r in db.query(Transaction).filter(Transaction.id.in_(refund_ids)).populate_existing().all()
+    }
+    linkable = original.type == "expense" and original.amount > 0 and not category.is_savings
+    if linkable:
+        for refund_id in refund_ids:
+            if refund_id not in live:
+                _patch_deleted_snapshot(db, refund_id, lambda snap: _with_refund_of(snap, original.id))
+    refunds = sorted(
+        (r for r in live.values() if r.refund_of_id is None and transaction_refund_service.is_refund(r)),
+        key=lambda r: (-r.amount, r.id),
     )
-    refunds = sorted((r for r in refunds if transaction_refund_service.is_refund(r)), key=lambda r: (-r.amount, r.id))
     if not refunds:
         return
-    linkable = original.type == "expense" and original.amount > 0 and not category.is_savings
     available = original.amount if linkable else Decimal("0")
     skipped = 0
     for refund in refunds:
         if -refund.amount <= available:
             refund.refund_of_id = original.id
             available += refund.amount
+            for field in transaction_refund_service.FOLLOWED_FIELDS:
+                was = _from_json(Transaction.__table__.columns[field], s.get(field))
+                if getattr(refund, field) == was and getattr(original, field) != was:
+                    setattr(refund, field, getattr(original, field))
         else:
             skipped += 1
     if skipped:
@@ -237,7 +275,7 @@ def restore_deleted(
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
-    refund_of_id = _restorable_refund_of(db, s, category, warnings)
+    refund_of_id = _restorable_refund_of(db, tx_id, s, category, warnings)
     columns = {c.key: c for c in _snapshot_columns()}
     # 빈 값이 NOT NULL 칸이면 넣지 않는다 — 모델 기본값(예: created_at=now_kst)이 채운다.
     values = {
@@ -261,7 +299,7 @@ def restore_deleted(
     db.delete(snap_row)
     if s.get("refund_ids"):
         db.flush()  # 환불이 FK로 가리키려면 원 거래 행이 있어야 한다
-        _relink_refunds(db, tx, category, s["refund_ids"], warnings)
+        _relink_refunds(db, tx, category, s, warnings)
     pushes = []
     if savings_product_id is not None:
         db.flush()

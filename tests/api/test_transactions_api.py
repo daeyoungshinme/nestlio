@@ -161,6 +161,7 @@ def test_bulk_delete_transactions(client, seeded_db):
     body = resp.json()
     assert body["deleted"] == 2
     assert body["failed"] == [999999]
+    assert body["refunds_deleted"] == 0
     assert db.get(Transaction, tx1.id) is None
     assert db.get(Transaction, tx2.id) is None
 

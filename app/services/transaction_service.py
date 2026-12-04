@@ -1,7 +1,9 @@
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import NamedTuple
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants.payment_methods import PAYMENT_METHOD_BY_CARD_TYPE
@@ -153,6 +155,8 @@ def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
         original = db.get(Transaction, tx.refund_of_id) if tx.refund_of_id is not None else None
         if original is not None:
             transaction_refund_service.ensure_follows_original(tx, original, fields)
+            if fields.get("transaction_date", tx.transaction_date) != tx.transaction_date:
+                transaction_refund_service.ensure_not_before_original(original, fields["transaction_date"])
         if "amount" not in fields:
             return
         amount = abs(fields["amount"])
@@ -285,6 +289,12 @@ def delete_transaction(
     return True
 
 
+class BulkDeleteResult(NamedTuple):
+    deleted: int
+    failed: list[int]
+    refunds_deleted: int = 0
+
+
 def bulk_delete_transactions(
     db: Session,
     tx_ids: list[int],
@@ -292,18 +302,40 @@ def bulk_delete_transactions(
     caller_id: uuid.UUID | None = None,
     *,
     keep_snapshots: bool = True,
-) -> tuple[int, list[int]]:
+) -> BulkDeleteResult:
     """가져오기 되돌리기 등에서 여러 건을 한 번에 지울 때 쓴다. `keep_snapshots=False`면 되돌리기 스냅샷을 남기지
-    않는다(가져오기 되돌리기 — 방금 올린 파일을 다시 올리면 돌아오고, 남기면 수백 건이 지운 거래 목록을 덮는다). 단건 삭제와 같은 저축잔액 롤백·growlio 큐 행을
+    않는다(가져오기 되돌리기 — 방금 올린 파일을 다시 올리면 돌아오고, 남기면 수백 건이 지운 거래 목록을 덮는다).
+    그때 지울 거래에 연결된 환불(목록에 없는 것)도 함께 지운다 — 남기면 원 거래 없이 지출 합계만 줄이고, 같은
+    파일을 다시 올리면 같은 지출을 또 환불할 수 있다. 환불은 손으로 적은 것이라 스냅샷을 남겨 되살릴 수 있게
+    한다(`refunds_deleted`). 단건 삭제와 같은 저축잔액 롤백·growlio 큐 행을
     전부 세션에 올린 뒤 **한 번에 커밋**한다 — 중간에 DB 오류가 나면 아무것도 지워지지 않는다(행마다
     커밋하던 시절엔 앞쪽 일부만 지워진 채 남았다). 존재하지 않는 id만 실패 목록으로 돌려주고 나머지는
     지운다(그 경우의 부분 성공은 의도된 동작). growlio 출금은 커밋 후 best-effort로 보내고, 한 건이라도 실패하면
     나머지는 큐에 남긴다."""
     unique_ids = list(dict.fromkeys(tx_ids))
-    lock_transactions(db, unique_ids)
+    refund_ids: list[int] = []
+    if not keep_snapshots and unique_ids:
+        targets = set(unique_ids)
+        refund_ids = [
+            rid
+            for rid in db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(unique_ids)))
+            if rid not in targets
+        ]
+    lock_transactions(db, unique_ids + refund_ids)
     found = {tx.id: tx for tx in db.query(Transaction).filter(Transaction.id.in_(unique_ids))} if unique_ids else {}
     deleted = [found[tx_id] for tx_id in unique_ids if tx_id in found]
+    refunds = (
+        db.query(Transaction)
+        .filter(Transaction.id.in_(refund_ids), Transaction.refund_of_id.in_(unique_ids))
+        .populate_existing()
+        .all()
+        if refund_ids
+        else []
+    )
     try:
+        # 환불을 먼저 — 스냅샷에 원 거래 연결이 남아야 되살릴 때 "원래 지출이 없어졌다"고 알린다.
+        for refund in refunds:
+            _stage_delete(db, refund, caller_id)
         pushes = [(tx, _stage_delete(db, tx, caller_id, keep_snapshot=keep_snapshots)) for tx in deleted]
         db.commit()
     except Exception:
@@ -319,7 +351,7 @@ def bulk_delete_transactions(
             tx.growlio_sync_failed = bool(bearer_token)
             continue
         gave_up = growlio_push_service.send_staged_for(db, tx, [row], bearer_token, caller_id)
-    return len(deleted), [tx_id for tx_id in unique_ids if tx_id not in found]
+    return BulkDeleteResult(len(deleted), [tx_id for tx_id in unique_ids if tx_id not in found], len(refunds))
 
 
 def period_or_this_month(date_from: date | None, date_to: date | None, today: date) -> tuple[date, date]:

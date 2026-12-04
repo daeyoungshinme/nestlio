@@ -26,7 +26,7 @@ _ZERO = Decimal("0")
 
 @dataclass(frozen=True)
 class Upcoming:
-    """오늘부터 말일까지 아직 기록되지 않은 반복거래 합. 저축은 저축·투자 계획에 드는 것과 그 밖(비상금 등)을 나눈다."""
+    """이번 달(1일~말일) 반복거래 중 아직 기록되지 않은 회차의 합 — 오늘 이전에 밀린 회차도 곧 나갈 돈이라 포함한다. 저축은 저축·투자 계획에 드는 것과 그 밖(비상금 등)을 나눈다."""
 
     income: Decimal = _ZERO
     fixed: Decimal = _ZERO

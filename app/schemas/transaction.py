@@ -159,6 +159,8 @@ class BulkDeleteIn(BaseModel):
 class BulkDeleteResultOut(BaseModel):
     deleted: int
     failed: list[int]
+    # 지운 거래에 연결돼 함께 지운 환불 수 — 이것들은 지운 거래 목록에서 되살릴 수 있다
+    refunds_deleted: int
 
 
 class DeletedTransactionOut(BaseModel):

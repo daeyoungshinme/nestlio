@@ -29,6 +29,10 @@ class InvalidRefundAmountError(InvalidInputError):
     pass
 
 
+class InvalidRefundDateError(InvalidInputError):
+    pass
+
+
 # 환불 때 원 거래에서 그대로 가져오는 칸. 비활성 계좌·카드·보관한 묶음이어도 원 거래와 같은 곳에서 빠져야 해서 다시
 # 검사하지 않는다. 반복거래 연결은 가져오지 않는다(그 회차가 또 생긴 것으로 보인다).
 _COPIED_FIELDS = (
@@ -67,6 +71,14 @@ def ensure_follows_original(refund: Transaction, original: Transaction, fields: 
             raise RefundNotAllowedError(_FOLLOWED_LABEL)
 
 
+def ensure_not_before_original(original: Transaction, refund_date: date) -> None:
+    """환불 날짜는 원 거래 날짜와 같거나 뒤여야 한다(400) — 앞이면 쓰기 전에 돌려받은 것이 되어 그 달 지출이 줄어든다."""
+    if refund_date < original.transaction_date:
+        raise InvalidRefundDateError(
+            f"환불 날짜는 원래 지출 날짜({original.transaction_date.isoformat()})보다 앞일 수 없습니다."
+        )
+
+
 def refunded_total(db: Session, original_id: int, *, exclude_id: int | None = None) -> Decimal:
     """원 거래의 환불 합(양수)."""
     query = db.query(func.sum(Transaction.amount)).filter(Transaction.refund_of_id == original_id)
@@ -96,6 +108,7 @@ def create_refund(
         raise RefundNotAllowedError("지출 내역에만 환불을 기록할 수 있습니다.")
     if original.category.is_savings or original.savings_product_id is not None:
         raise RefundNotAllowedError("저축·투자 내역에는 환불을 기록할 수 없습니다.")
+    ensure_not_before_original(original, transaction_date)
     ensure_within_original(db, original, amount)
     refund = Transaction(
         **{field: getattr(original, field) for field in _COPIED_FIELDS},

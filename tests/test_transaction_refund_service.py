@@ -347,3 +347,116 @@ def test_csv_rejects_zero_savings_and_bare_negative_refunds(seeded_db):
         user.id,
     )
     assert (result["created"], len(result["skipped"])) == (0, 3)
+
+
+def test_refund_date_cannot_be_before_original(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000", date(2026, 8, 10))
+    with pytest.raises(transaction_refund_service.InvalidRefundDateError, match="2026-08-10"):
+        _refund(db, tx, user, "1000", day=date(2026, 8, 9))
+    refund = _refund(db, tx, user, "1000", day=date(2026, 8, 10))  # 같은 날 취소는 된다
+    with pytest.raises(transaction_refund_service.InvalidRefundDateError):
+        transaction_service.update_transaction(db, refund.id, transaction_date=date(2026, 8, 1))
+    db.rollback()
+    # 원 거래를 지워 연결이 풀린 환불은 날짜도 자유롭게 고친다
+    transaction_service.delete_transaction(db, tx.id)
+    assert transaction_service.update_transaction(
+        db, refund.id, transaction_date=date(2026, 8, 1)
+    ).transaction_date == date(2026, 8, 1)
+
+
+@pytest.mark.parametrize("restore_refund_first", [False, True])
+@pytest.mark.parametrize("delete_refund_first", [False, True])
+def test_refund_relinks_whatever_order_it_is_deleted_and_restored(seeded_db, delete_refund_first, restore_refund_first):
+    """원 거래와 환불을 둘 다 지웠다 되살려도 어떤 순서든 다시 이어진다 — 안 이어지면 같은 지출을 또 환불할 수 있다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    refund_id = _refund(db, tx, user, "20000").id
+    make_transaction(db, user, food, "1000")  # SQLite가 지운 id를 다시 쓰지 않게
+    for tx_id in ([refund_id, tx.id] if delete_refund_first else [tx.id, refund_id]):
+        transaction_service.delete_transaction(db, tx_id)
+
+    for tx_id in ([refund_id, tx.id] if restore_refund_first else [tx.id, refund_id]):
+        transaction_trash_service.restore_deleted(db, tx_id)
+    db.commit()
+
+    db.expire_all()
+    assert db.get(Transaction, refund_id).refund_of_id == tx.id
+    assert db.get(Transaction, tx.id).refunded_amount == 20000
+    with pytest.raises(transaction_refund_service.RefundExceedsOriginalError):
+        _refund(db, db.get(Transaction, tx.id), user, "10001")
+
+
+def test_restoring_refund_before_its_original_says_it_will_relink(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    refund_id = _refund(db, tx, user, "20000").id
+    make_transaction(db, user, food, "1000")
+    transaction_service.delete_transaction(db, refund_id)  # 환불 스냅샷에 원 거래 연결이 남는 순서
+    transaction_service.delete_transaction(db, tx.id)
+
+    _, warnings = transaction_trash_service.restore_deleted(db, refund_id)
+
+    assert warnings == ["원래 지출도 지워져 있어요. 그 지출을 되돌리면 이 환불이 다시 이어져요."]
+
+
+def test_relinked_refund_follows_fields_cleared_on_restore(seeded_db):
+    """원 거래를 되살리며 비활성 카드를 비우면 다시 이은 환불도 비운다 — 안 그러면 이후 원 거래를 고쳐도 따라가지 않는다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    account = account_service.create_account(db, "생활비", "bank", Decimal("0"))
+    card = card_service.create_card(db, "내 카드", "credit", account.id, owner_user_id=user.id)
+    other = card_service.create_card(db, "새 카드", "debit", account.id, owner_user_id=user.id)
+    tx = make_transaction(db, user, food, "30000", card_id=card.id)
+    refund = _refund(db, tx, user, "10000")
+    make_transaction(db, user, food, "1000")
+    transaction_service.delete_transaction(db, tx.id)
+    card_service.deactivate_card(db, card.id)
+
+    restored, _ = transaction_trash_service.restore_deleted(db, tx.id)
+    db.commit()
+
+    db.expire_all()
+    assert (restored.card_id, refund.card_id, refund.account_id) == (None, None, account.id)
+    transaction_service.update_transaction(db, tx.id, card_id=other.id)
+    db.expire_all()
+    assert refund.card_id == other.id
+
+
+def test_import_undo_deletes_linked_refunds_but_keeps_them_restorable(seeded_db):
+    """가져온 거래를 되돌리면 그 거래의 환불도 지운다 — 남기면 원 거래 없이 지출만 줄이고, 같은 파일을 다시 올리면
+    같은 지출을 또 환불할 수 있다. 손으로 적은 환불이라 지운 거래 목록에 남긴다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    imported = transaction_import_service.import_csv(db, "날짜,구분,카테고리,금액,메모\n2026-08-10,지출,식비,30000,마트\n", user.id)
+    tx_id = imported["created_ids"][0]
+    refund = _refund(db, db.get(Transaction, tx_id), user, "10000")
+    kept = make_transaction(db, user, food, "5000")
+
+    result = transaction_service.bulk_delete_transactions(db, [tx_id], keep_snapshots=False)
+
+    assert result == (1, [], 1)
+    assert db.query(Transaction).all() == [kept]
+    assert [r.id for r in transaction_trash_service.list_deleted(db, now=datetime(2026, 8, 11))] == [refund.id]
+    _, warnings = transaction_trash_service.restore_deleted(db, refund.id, now=datetime(2026, 8, 11))
+    assert warnings == ["원래 지출이 없어져서 연결 없이 환불만 되돌렸어요."]
+
+
+def test_csv_backfill_fills_refunds_with_their_original(seeded_db):
+    """칸을 채운 CSV를 다시 올리면 원 거래와 같이 비어 있던 연결된 환불도 채운다. 연결된 환불 행 자체는 원 거래를
+    따르므로 CSV로 채우지 않는다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    account = account_service.create_account(db, "생활비", "bank", Decimal("0"))
+    card_service.create_card(db, "내 카드", "credit", account.id, owner_user_id=user.id)
+    tx = make_transaction(db, user, food, "30000", date(2026, 8, 10), description="마트")
+    refund = _refund(db, tx, user, "10000", day=date(2026, 8, 12))
+    text = (
+        "날짜,구분,카테고리,금액,메모,카드\n"
+        "2026-08-10,지출,식비,30000,마트,내 카드\n"
+        "2026-08-12,환불,식비,10000,마트,\n"
+    )
+
+    result = transaction_import_service.import_csv(db, text, user.id)
+
+    assert result["created"] == 0
+    db.expire_all()
+    assert tx.card_id is not None
+    assert (refund.card_id, refund.account_id, refund.payment_method) == (tx.card_id, account.id, "credit_card")

@@ -14,9 +14,11 @@ describe("bulkDeleteTransactions", () => {
   const ids = Array.from({ length: 501 }, (_, i) => i + 1);
 
   it("splits ids by the server limit and adds up the results", async () => {
-    apiPost.mockResolvedValueOnce({ deleted: 499, failed: [3] }).mockResolvedValueOnce({ deleted: 0, failed: [501] });
+    apiPost
+      .mockResolvedValueOnce({ deleted: 499, failed: [3], refunds_deleted: 2 })
+      .mockResolvedValueOnce({ deleted: 0, failed: [501], refunds_deleted: 1 });
 
-    expect(await bulkDeleteTransactions(ids)).toEqual({ deleted: 499, failed: [3, 501] });
+    expect(await bulkDeleteTransactions(ids)).toEqual({ deleted: 499, failed: [3, 501], refunds_deleted: 3 });
     expect(apiPost.mock.calls.map(([, body]) => body.ids.length)).toEqual([500, 1]);
   });
 

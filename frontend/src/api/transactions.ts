@@ -51,7 +51,7 @@ const BULK_TIMEOUT_MS = 90_000;
 /** 상한만큼 나눠 차례로 지운다. 중간에 실패하면 앞 묶음은 이미 지워진 채 거부한다 — 같은 ids로 다시 부르면 지운 id는
  * `failed`로 돌아온다. */
 export async function bulkDeleteTransactions(ids: number[]): Promise<BulkDeleteResultOut> {
-  const total: BulkDeleteResultOut = { deleted: 0, failed: [] };
+  const total: BulkDeleteResultOut = { deleted: 0, failed: [], refunds_deleted: 0 };
   for (let start = 0; start < ids.length; start += BULK_DELETE_MAX) {
     const result = await apiPost<BulkDeleteResultOut>(
       "/transactions/bulk-delete",
@@ -60,6 +60,7 @@ export async function bulkDeleteTransactions(ids: number[]): Promise<BulkDeleteR
     );
     total.deleted += result.deleted;
     total.failed.push(...result.failed);
+    total.refunds_deleted += result.refunds_deleted;
   }
   return total;
 }

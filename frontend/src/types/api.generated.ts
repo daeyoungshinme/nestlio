@@ -2489,6 +2489,8 @@ export interface components {
             deleted: number;
             /** Failed */
             failed: number[];
+            /** Refunds Deleted */
+            refunds_deleted: number;
         };
         /** CardCreateIn */
         CardCreateIn: {
