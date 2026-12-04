@@ -34,12 +34,37 @@ class InvalidRefundAmountError(InvalidInputError):
 _COPIED_FIELDS = (
     "category_id", "owner_user_id", "account_id", "card_id", "payment_method", "expense_project_item_id",
 )
-# 원 거래를 고치면 같은 값이던 환불도 따라가는 칸 — 안 그러면 옛 카테고리에 환불만 남아 마이너스가 된다.
-FOLLOWED_FIELDS = ("category_id", "owner_user_id", "expense_project_item_id")
+# 원 거래를 고치면(수정·일괄 묶기) 같은 값이던 환불도 따라가는 칸 — 안 그러면 옛 카테고리·묶음 항목에 환불만 남아
+# 마이너스가 되고, 옛 계좌·카드에서 돈이 돌아온 것으로 남는다. 연결된 환불은 이 칸을 원 거래와 다르게 바꿀 수 없다.
+FOLLOWED_FIELDS = (
+    "category_id", "owner_user_id", "account_id", "card_id", "payment_method", "expense_project_item_id",
+)
+_FOLLOWED_LABEL = "환불의 카테고리·쓴 사람·결제수단·지출 묶음은 원래 지출을 따라가요. 원래 지출을 고쳐 주세요."
 
 
 def is_refund(tx: Transaction) -> bool:
     return tx.type == "expense" and tx.amount < 0
+
+
+def follow_original(db: Session, original_id: int, field: str, old, new) -> None:
+    """원 거래의 `field`가 `old` → `new`로 바뀔 때, 같은 값이던 연결된 환불도 옮긴다(따로 바꿔 둔 환불은 그대로)."""
+    if new == old:
+        return
+    column = getattr(Transaction, field)
+    db.query(Transaction).filter(
+        Transaction.refund_of_id == original_id, column.is_(None) if old is None else column == old
+    ).update({column: new}, synchronize_session=False)
+
+
+def ensure_follows_original(refund: Transaction, original: Transaction, fields: dict) -> None:
+    """연결된 환불의 따라가는 칸을 원 거래와 다른 새 값으로 바꾸려 하면 409. 지금 값을 그대로 보내는 것은 허용한다 —
+    수정 화면은 모든 칸을 보내고, 이 규칙 전에 따로 바꿔 둔 환불도 메모는 고칠 수 있어야 한다."""
+    for field in FOLLOWED_FIELDS:
+        if field not in fields:
+            continue
+        new = fields[field]
+        if new != getattr(refund, field) and new != getattr(original, field):
+            raise RefundNotAllowedError(_FOLLOWED_LABEL)
 
 
 def refunded_total(db: Session, original_id: int, *, exclude_id: int | None = None) -> Decimal:

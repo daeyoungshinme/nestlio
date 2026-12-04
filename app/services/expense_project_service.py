@@ -6,7 +6,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from sqlalchemy import func, not_, select
+from sqlalchemy import case, func, not_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.errors import ConflictError, InvalidInputError
@@ -14,7 +14,7 @@ from app.models.expense_project import ExpenseProject, ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.expense_project import ExpenseProjectItemIn
-from app.services import transaction_service
+from app.services import transaction_refund_service, transaction_service
 from app.services.transaction_report_service import is_savings_transaction
 from app.services.transaction_validation import validate_project_item
 
@@ -32,11 +32,16 @@ class AssignTransactionNotFoundError(InvalidInputError):
 
 
 def _usage(db: Session, item_ids: Sequence[int]) -> dict[int, tuple[Decimal, int]]:
-    """항목 id → (사용액, 건수). 거래가 없는 항목은 키가 없다."""
+    """항목 id → (사용액, 건수). 거래가 없는 항목은 키가 없다. 사용액은 환불을 뺀 순액이고, 건수는 지출만 센다(환불은
+    따로 한 건이 아니다)."""
     if not item_ids:
         return {}
     rows = (
-        db.query(Transaction.expense_project_item_id, func.sum(Transaction.amount), func.count(Transaction.id))
+        db.query(
+            Transaction.expense_project_item_id,
+            func.sum(Transaction.amount),
+            func.count(case((Transaction.amount > 0, Transaction.id))),
+        )
         .filter(Transaction.expense_project_item_id.in_(item_ids), not_(is_savings_transaction()))
         .group_by(Transaction.expense_project_item_id)
         .all()
@@ -205,14 +210,25 @@ def delete_project(db: Session, project_id: int) -> bool:
 
 def assign_transactions(db: Session, transaction_ids: list[int], item_id: int | None) -> int:
     """거래 여러 건을 항목에 묶는다(이미 묶인 거래는 옮긴다, `item_id=None`이면 푼다). 하나라도 없거나 묶을 수 없으면
-    아무것도 바꾸지 않는다."""
+    아무것도 바꾸지 않는다. 원 거래를 옮기면 같은 항목이던 연결된 환불도 따라간다(거래 수정과 같은 규칙) — 그래서
+    연결된 환불만 원 거래와 다른 항목으로 옮기는 것은 409."""
     unique_ids = list(dict.fromkeys(transaction_ids))
-    transaction_service.lock_transactions(db, unique_ids)
+    # 따라 옮길 환불도 같은 잠금 문장으로 잡는다(id 순 — 잠금 순서 규칙)
+    refund_ids = list(db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(unique_ids))))
+    transaction_service.lock_transactions(db, unique_ids + refund_ids)
     transactions = db.query(Transaction).filter(Transaction.id.in_(unique_ids)).populate_existing().all()
     if len(transactions) != len(unique_ids):
         raise AssignTransactionNotFoundError("거래 중 일부를 찾을 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.")
+    moving = {tx.id for tx in transactions}
     for tx in transactions:
         validate_project_item(db, tx.category_id, tx.type, item_id, new_item=item_id != tx.expense_project_item_id)
+        if tx.refund_of_id is not None and tx.refund_of_id not in moving:
+            original = db.get(Transaction, tx.refund_of_id)
+            transaction_refund_service.ensure_follows_original(tx, original, {"expense_project_item_id": item_id})
+    for tx in transactions:
+        transaction_refund_service.follow_original(
+            db, tx.id, "expense_project_item_id", tx.expense_project_item_id, item_id
+        )
     for tx in transactions:
         tx.expense_project_item_id = item_id
     db.commit()

@@ -116,7 +116,8 @@ def test_changing_original_category_moves_its_refunds(seeded_db):
     db, user, food, events, rent = (seeded_db[k] for k in ("db", "user", "food", "events", "rent"))
     tx = make_transaction(db, user, food, "30000")
     same, moved = _refund(db, tx, user, "1000"), _refund(db, tx, user, "2000")
-    transaction_service.update_transaction(db, moved.id, category_id=rent.id)
+    moved.category_id = rent.id  # 연결된 환불은 이제 따로 못 바꾸지만, 그 규칙 전에 바꿔 둔 데이터
+    db.commit()
 
     transaction_service.update_transaction(db, tx.id, category_id=events.id, owner_user_id=user.id)
 
@@ -134,6 +135,75 @@ def test_deleting_original_keeps_refund_unlinked(seeded_db):
     assert db.get(Transaction, refund.id).refund_of_id is None
     # 연결이 풀린 환불도 환불로 다룬다(부호 유지)
     assert transaction_service.update_transaction(db, refund.id, amount=Decimal("5000")).amount == -5000
+
+
+def test_restoring_original_relinks_its_refunds(seeded_db):
+    """안 이으면 되살린 지출의 환불 합이 0으로 보여 같은 지출을 또 환불할 수 있다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    small, large = _refund(db, tx, user, "5000"), _refund(db, tx, user, "20000")
+    make_transaction(db, user, food, "1000")  # SQLite가 지운 id를 다시 쓰지 않게
+    transaction_service.delete_transaction(db, tx.id)
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, tx.id)
+
+    db.expire_all()
+    assert (restored.refunded_amount, warnings) == (25000, [])
+    assert {small.refund_of_id, large.refund_of_id} == {tx.id}
+    with pytest.raises(transaction_refund_service.RefundExceedsOriginalError):
+        _refund(db, restored, user, "5001")
+
+
+def test_restoring_original_skips_refunds_that_no_longer_fit(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    small, large = _refund(db, tx, user, "5000"), _refund(db, tx, user, "20000")
+    gone = _refund(db, tx, user, "1000")
+    make_transaction(db, user, food, "1000")
+    transaction_service.delete_transaction(db, tx.id)
+    transaction_service.update_transaction(db, large.id, amount=Decimal("28000"))  # 연결 없이 고친 환불
+    transaction_service.delete_transaction(db, gone.id)  # 그 사이 지운 환불은 조용히 건너뛴다
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, tx.id)
+
+    db.expire_all()
+    assert (small.refund_of_id, large.refund_of_id) == (tx.id, None)  # 작은 것부터 원 금액 안에서
+    assert restored.refunded_amount == 5000
+    assert warnings == ["환불 1건은 원래 지출과 다시 잇지 못했어요."]
+
+
+def test_changing_original_card_moves_its_refunds(seeded_db):
+    """환불은 원 거래의 계좌·카드로 돌아온다 — 안 따라가면 옛 계좌 잔액이 부풀고 카드 공제 누계가 엇갈린다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    old_account = account_service.create_account(db, "A", "bank", Decimal("0"))
+    new_account = account_service.create_account(db, "B", "bank", Decimal("0"))
+    old_card = card_service.create_card(db, "A 카드", "credit", old_account.id, owner_user_id=user.id)
+    new_card = card_service.create_card(db, "B 카드", "debit", new_account.id, owner_user_id=user.id)
+    tx = make_transaction(db, user, food, "30000", card_id=old_card.id)
+    refund = _refund(db, tx, user, "10000")
+
+    transaction_service.update_transaction(db, tx.id, card_id=new_card.id)
+
+    db.expire_all()
+    assert (refund.card_id, refund.account_id, refund.payment_method) == (new_card.id, new_account.id, "debit_card")
+    assert account_service.current_balance(db, old_account) == 0
+    assert account_service.current_balance(db, new_account) == -20000
+
+
+def test_linked_refund_cannot_move_away_from_original(seeded_db):
+    db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
+    tx = make_transaction(db, user, food, "30000")
+    refund = _refund(db, tx, user, "10000")
+    with pytest.raises(transaction_refund_service.RefundNotAllowedError, match="원래 지출을 따라가요"):
+        transaction_service.update_transaction(db, refund.id, category_id=rent.id)
+    db.rollback()
+    # 지금 값을 그대로 보내는 수정 화면은 통과한다
+    assert transaction_service.update_transaction(
+        db, refund.id, category_id=food.id, owner_user_id=None, description="부분 환불"
+    ).description == "부분 환불"
+    # 원 거래를 지워 연결이 풀린 환불은 자유롭게 고친다
+    transaction_service.delete_transaction(db, tx.id)
+    assert transaction_service.update_transaction(db, refund.id, category_id=rent.id).category_id == rent.id
 
 
 def test_restoring_refund(seeded_db):
@@ -216,7 +286,38 @@ def test_expense_project_total_is_reduced(seeded_db):
     db.commit()
     tx = make_transaction(db, user, food, "30000", expense_project_item_id=project.items[0].id)
     _refund(db, tx, user, "10000")
-    assert expense_project_service.detail(db, project.id)["total_spent"] == 20000
+    out = expense_project_service.detail(db, project.id)
+    assert (out["total_spent"], out["transaction_count"]) == (20000, 1)  # 환불은 따로 한 건으로 세지 않는다
+
+
+def test_assigning_original_moves_its_refunds(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    from app.models.expense_project import ExpenseProject, ExpenseProjectItem
+
+    project = ExpenseProject(
+        name="결혼",
+        items=[ExpenseProjectItem(name="식장", budget_amount=Decimal("0")),
+               ExpenseProjectItem(name="스드메", budget_amount=Decimal("0"))],
+    )
+    db.add(project)
+    db.commit()
+    a, b = project.items
+    tx = make_transaction(db, user, food, "100000", expense_project_item_id=a.id)
+    follows, kept = _refund(db, tx, user, "40000"), _refund(db, tx, user, "1000")
+    kept.expense_project_item_id = None  # 이 규칙 전에 따로 풀어 둔 환불은 그대로
+    db.commit()
+
+    with pytest.raises(transaction_refund_service.RefundNotAllowedError):  # 환불만 다른 항목으로는 못 옮긴다
+        expense_project_service.assign_transactions(db, [follows.id], b.id)
+    db.rollback()
+    assert expense_project_service.assign_transactions(db, [tx.id], b.id) == 1
+
+    db.expire_all()
+    assert (follows.expense_project_item_id, kept.expense_project_item_id) == (b.id, None)
+    spent = {i["name"]: i["spent"] for i in expense_project_service.detail(db, project.id)["items"]}
+    assert spent == {"식장": 0, "스드메": 60000}
+    # 원 거래와 함께 고르면 환불도 같은 곳으로 간다
+    assert expense_project_service.assign_transactions(db, [tx.id, follows.id], None) == 2
 
 
 def test_csv_round_trip_is_idempotent_and_keeps_refund_apart(seeded_db):

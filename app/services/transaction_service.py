@@ -136,7 +136,8 @@ def create_transaction(
 def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
     """수정에서 환불이 지켜야 할 것. 환불을 고칠 때: 화면은 금액을 양수로 보내므로 부호를 여기서 붙이고, 지출(저축 제외)로
     남아야 하며 원 거래 금액을 넘을 수 없다. 환불이 달린 원 거래를 고칠 때: 환불 합보다 작게 줄이거나 수입·저축으로
-    바꿀 수 없고, 카테고리·쓴 사람·묶음은 같은 값이던 환불도 함께 옮긴다."""
+    바꿀 수 없고, 따라가는 칸(`FOLLOWED_FIELDS`)은 같은 값이던 환불도 함께 옮긴다. 연결된 환불은 그 칸을 원 거래와
+    다르게 바꿀 수 없다."""
     refund = transaction_refund_service.is_refund(tx)
     refunded = Decimal("0") if refund else transaction_refund_service.refunded_total(db, tx.id)
     if not refund and refunded == 0:
@@ -149,13 +150,15 @@ def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
             else "환불이 기록된 지출은 수입이나 저축으로 바꿀 수 없습니다. 환불을 먼저 지워 주세요."
         )
     if refund:
+        original = db.get(Transaction, tx.refund_of_id) if tx.refund_of_id is not None else None
+        if original is not None:
+            transaction_refund_service.ensure_follows_original(tx, original, fields)
         if "amount" not in fields:
             return
         amount = abs(fields["amount"])
         if amount == 0:
             raise transaction_refund_service.InvalidRefundAmountError("환불 금액은 0원보다 커야 합니다.")
         fields["amount"] = -amount
-        original = db.get(Transaction, tx.refund_of_id) if tx.refund_of_id is not None else None
         if original is not None:
             transaction_refund_service.ensure_within_original(db, original, amount, exclude_id=tx.id)
         return
@@ -164,12 +167,9 @@ def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
             f"이미 {format_won(refunded)}을 환불로 기록해서 그보다 작게 바꿀 수 없습니다."
         )
     for field in transaction_refund_service.FOLLOWED_FIELDS:
-        old, new = getattr(tx, field), fields.get(field, getattr(tx, field))
-        if new != old:
-            column = getattr(Transaction, field)
-            db.query(Transaction).filter(
-                Transaction.refund_of_id == tx.id, column.is_(None) if old is None else column == old
-            ).update({column: new}, synchronize_session=False)
+        transaction_refund_service.follow_original(
+            db, tx.id, field, getattr(tx, field), fields.get(field, getattr(tx, field))
+        )
 
 
 def update_transaction(

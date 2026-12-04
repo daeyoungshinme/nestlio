@@ -1001,8 +1001,8 @@ def test_snapshot_covers_every_transaction_column(seeded_db):
         db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"),
         transaction_date=date(2026, 8, 3), payment_method="cash",
     )
-    expected = {c.key for c in Transaction.__table__.columns} - {"id", "updated_at"} | {"category_name"}
-    assert set(transaction_trash_service.snapshot_of(tx)) == expected
+    expected = {c.key for c in Transaction.__table__.columns} - {"id", "updated_at"} | {"category_name", "refund_ids"}
+    assert set(transaction_trash_service.snapshot_of(db, tx)) == expected
 
     transaction_service.delete_transaction(db, tx.id, caller_id=user.id)
     restored, _ = transaction_trash_service.restore_deleted(db, tx.id, caller_id=user.id)
