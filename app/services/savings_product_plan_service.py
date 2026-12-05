@@ -53,6 +53,23 @@ def deposits_total_for_month(db: Session, year_month: str) -> Decimal:
     return sum(actuals_for_month(db, year_month).values(), Decimal("0"))
 
 
+def outside_plan_deposits_for_month(db: Session, year_month: str) -> Decimal:
+    """그 달 계획 대상이 아닌 유형(비상금·부동산) 상품에 납입한 합계 — 활성 여부와 무관하게 **유형**으로 가른다.
+    "모든 납입 − 활성 계획 상품 납입"으로 구하면 이번 달 납입한 적금을 비활성화했을 때 그 납입이 계획 밖으로 잡힌다."""
+    start, end = month_bounds(parse_year_month(year_month))
+    total = (
+        db.query(func.sum(Transaction.amount))
+        .join(SavingsProduct, Transaction.savings_product_id == SavingsProduct.id)
+        .filter(
+            SavingsProduct.product_type.notin_(PLAN_PRODUCT_TYPES),
+            Transaction.transaction_date >= start,
+            Transaction.transaction_date <= end,
+        )
+        .scalar()
+    )
+    return total or Decimal("0")
+
+
 def trailing_average_actuals(db: Session, year_month: str, months: int = 3) -> dict[int, Decimal]:
     """`year_month` 직전 `months`개월 동안 상품별 실제 납입액 평균 — 부진한 상품의 다음 달 계획
     제안값으로 쓰인다. 직전 N개월치를 달마다 조회하지 않고 한 번의 범위 쿼리로 집계한다."""

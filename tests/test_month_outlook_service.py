@@ -11,6 +11,7 @@ from app.services import (
     month_outlook_service,
     recurring_service,
     savings_product_service,
+    transaction_service,
 )
 from app.services.month_outlook_service import Upcoming
 from tests.factories import make_transaction
@@ -140,3 +141,34 @@ def test_build_combines_plan_actuals_and_recurring(seeded_db):
 def test_build_on_last_day_of_month_divides_by_one(seeded_db):
     result = month_outlook_service.build(seeded_db["db"], date(2026, 8, 31))
     assert (result["days_left"], result["expected_income"], result["daily"]) == (1, 0, 0)
+
+
+def test_build_counts_deactivated_plan_product_deposits_as_plan(seeded_db):
+    """이번 달 납입한 적금을 비활성화해도 그 납입은 계획 밖(비상금·부동산)이 아니다 — 상품 없이 적은 저축처럼 남은
+    계획(다른 적금)을 채운 것으로 본다. 계획 밖으로 빼면 이미 넣은 돈만큼 남은 저축이 부풀어 쓸 수 있는 돈이 준다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    saving = Category(name="저축", type="fixed", is_savings=True)
+    db.add(saving)
+    db.commit()
+    savings_product_service.create_product(db, "적금", Decimal("0"), Decimal("500"))
+    closed = savings_product_service.create_product(db, "해지한 적금", Decimal("0"), Decimal("300"))
+    make_transaction(db, user, saving, "200", date(2026, 8, 5), savings_product_id=closed.id)
+    savings_product_service.deactivate_product(db, closed.id)
+
+    result = month_outlook_service.build(db, TODAY)
+
+    assert result["saved"] == 200
+    assert result["remaining_savings"] == 300  # 계획 500(남은 적금) - 채운 200
+
+
+def test_pending_occurrences_not_double_counted_after_moving_generated_transaction(seeded_db):
+    """자동 기록된 회차의 날짜를 고쳐도 그 회차를 남은 돈에서 또 빼지 않는다(남은 회차는 다음 기한부터 센다)."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    weekly = _recurring(db, user, food, "10", date(2026, 8, 3), frequency="weekly")
+    [tx] = recurring_service.generate_due_transactions(db, today=date(2026, 8, 3))
+    transaction_service.update_transaction(db, tx.id, transaction_date=date(2026, 8, 12))
+
+    [(recurring, dates)] = recurring_service.pending_occurrences(db, date(2026, 8, 1), date(2026, 8, 31))
+
+    assert recurring.id == weekly.id
+    assert dates == [date(2026, 8, d) for d in (10, 17, 24, 31)]
