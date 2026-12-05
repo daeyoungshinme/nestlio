@@ -233,6 +233,31 @@ def test_event_reminder_check_logs_in_app_without_google(seeded_db, monkeypatch)
     assert db.query(NotificationLog).filter(NotificationLog.notif_type == "event_reminder").count() == 1
 
 
+def test_event_reminder_check_sends_at_most_10_minutes_early_but_catches_late_ticks(seeded_db, monkeypatch):
+    """창은 pg_cron 트리거 창(리마인더 10분 전)과 같다 — 다른 잡 때문에 깨어난 틱이 30분 일찍 보내지 않게. 밀린 틱은
+    리마인더 시각이 지났어도 일정 전이면 보낸다(GitHub 예비 tick)."""
+    from datetime import datetime
+
+    from app.services import event_service
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    event_service.create_event(
+        db, created_by=user.id, title="병원", start_at=datetime(2026, 7, 15, 10, 0), reminder_minutes_before=60
+    )
+
+    def reminders_after(now):
+        monkeypatch.setattr(jobs, "now_kst", lambda: now)
+        jobs.event_reminder_check()
+        db.expire_all()
+        return db.query(NotificationLog).filter(NotificationLog.notif_type == "event_reminder").count()
+
+    assert reminders_after(datetime(2026, 7, 15, 8, 45)) == 0  # 리마인더 9:00의 15분 전
+    assert reminders_after(datetime(2026, 7, 15, 8, 50)) == 1  # 10분 전부터
+    db.query(NotificationLog).delete()
+    db.commit()
+    assert reminders_after(datetime(2026, 7, 15, 9, 55)) == 1  # 한참 밀린 틱도 일정 전이면 보낸다
+
+
 @pytest.mark.parametrize(
     "job_name,today,notif_type",
     [

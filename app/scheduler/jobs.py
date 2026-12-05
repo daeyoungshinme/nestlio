@@ -117,9 +117,11 @@ def monthly_net_worth_snapshot(db) -> None:
 def event_reminder_check(db) -> None:
     """Sends reminder emails for shared events whose reminder time has arrived (트리거가 부를 때마다 실행).
 
-    리마인더 시각을 30분 앞까지 당겨 본다 — 트리거(pg_cron `household.tick_due`)는 리마인더 10분 전부터 부르므로 실제로는 0~10분 일찍 나간다. 중복 발송은 send_due_reminders의 NotificationLog dedup이 막는다. Google 미연결이어도
-    돌린다 — 인앱 리마인더는 남고 메일만 건너뛴다(다른 잡과 같은 규칙)."""
-    event_reminder_service.send_due_reminders(db, now=now_kst(), window_minutes=30)
+    리마인더 시각을 10분 앞까지 당겨 본다 — 트리거(pg_cron `household.tick_due`)가 리마인더 10분 전부터 부르는 창과
+    맞춰, 다른 잡 때문에 깨어난 틱에서도 최대 10분만 일찍 나간다. 밀린 틱(GitHub 예비 6시간 등)은 창과 무관하게 잡는다 —
+    리마인더 시각이 지났어도 일정이 아직 미래면 보낸다(`_due_occurrences`). 중복 발송은 NotificationLog dedup이 막는다.
+    Google 미연결이어도 돌린다 — 인앱 리마인더는 남고 메일만 건너뛴다(다른 잡과 같은 규칙)."""
+    event_reminder_service.send_due_reminders(db, now=now_kst(), window_minutes=10)
 
 
 @_job("주간 백업 실패")
