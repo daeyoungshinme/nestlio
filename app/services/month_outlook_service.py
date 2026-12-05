@@ -116,10 +116,11 @@ def build(db: Session, today: date) -> dict:
     year_month = year_month_str(today)
     totals = transaction_report_service.period_totals(db, start, end)
     plan = cashflow_plan_service.compute_summary(cashflow_plan_service.list_items(db, year_month))
-    savings_plan, plan_product_deposits = savings_product_plan_service.plan_totals_for_month(db, year_month)
+    savings_plan, _ = savings_product_plan_service.plan_totals_for_month(db, year_month)
     saved = _saved_total(db, start, end)
-    # 계획 밖 상품(비상금·부동산) 납입은 계획을 채운 게 아니고, 상품 없이 적은 저축은 채운 것으로 본다.
-    outside_plan = savings_product_plan_service.deposits_total_for_month(db, year_month) - plan_product_deposits
+    # 계획 밖 상품(비상금·부동산) 납입은 계획을 채운 게 아니고, 상품 없이 적은 저축·비활성화한 적금의 납입은 채운
+    # 것으로 본다.
+    outside_plan = savings_product_plan_service.outside_plan_deposits_for_month(db, year_month)
     outlook = compute(
         income_plan=plan["income"]["planned"],
         income_actual=totals["income"],
