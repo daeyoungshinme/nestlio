@@ -81,7 +81,7 @@ def snapshot_of(db: Session, tx: Transaction) -> dict:
 
 def _lock_snapshot_stmt(tx_id: int, cutoff: datetime):
     """복원할 스냅샷 행 잠금 — **id만** 고른다. `DeletedTransaction.deleted_by`가 `lazy="joined"`(nullable FK)라
-    엔티티째 FOR UPDATE를 걸면 OUTER JOIN에 잠금이 붙어 Postgres가 거부한다(`transaction_service.lock_transactions`와
+    엔티티째 FOR UPDATE를 걸면 OUTER JOIN에 잠금이 붙어 Postgres가 거부한다(`transaction_validation.lock_transactions`와
     같은 이유). SQLite 테스트는 FOR UPDATE를 무시하므로 conftest의 가드(`_guard_for_update_outer_join`)가 잡는다.
     보관 기간(`cutoff`)이 지난 스냅샷은 고르지 않는다 — 목록(`list_deleted`)엔 없는데 정리 잡이 실패해 남은 행을
     API로 되살리지 못하게."""
@@ -173,28 +173,34 @@ def _with_refund_of(snap: dict, original_id: int) -> dict:
 
 def _restorable_refund_of(
     db: Session, tx_id: int, s: dict, category: Category, warnings: list[str]
-) -> int | None:
-    """지운 환불을 되살릴 때의 원 거래 연결. 원 거래가 없어졌으면 연결만 비운다. 그 사이 다른 환불을 적어 원 금액을
-    넘게 되거나 카테고리가 저축으로 바뀌었으면 409 — 되살리면 쓴 돈이 실제보다 줄어든다."""
+) -> Transaction | None:
+    """지운 환불을 되살릴 때 다시 이을 원 거래(잠근 뒤 돌려준다). 원 거래가 없어졌거나, 그 사이 바뀌어 더 이상 이을
+    수 없으면(수입·저축으로 바뀜, 날짜가 환불 뒤로 감) 연결 없이 되살리고 경고한다 — 원 거래를 되살릴 때
+    `_relink_refunds`와 같은 기준. 이을 때 그 사이 다른 환불을 적어 원 금액을 넘게 되면 409. 잇지 못한 환불의 카테고리가
+    저축으로 바뀌었어도 409 — 되살리면 쓴 돈이 실제보다 줄어든다."""
     amount = Decimal(s["amount"])
     if amount >= 0 or s["type"] != "expense":
         return None
+    refund_of_id = s.get("refund_of_id")
+    if refund_of_id is not None:
+        lock_transactions(db, [refund_of_id])
+        original = db.get(Transaction, refund_of_id)
+        if original is None:
+            if _patch_deleted_snapshot(db, refund_of_id, lambda snap: _with_refund_id(snap, tx_id)):
+                # 원 거래도 지운 거래 목록에 있다 — 그것을 되살리면 이 환불을 다시 잇는다(`_relink_refunds`).
+                warnings.append("원래 지출도 지워져 있어요. 그 지출을 되돌리면 이 환불이 다시 이어져요.")
+            else:
+                warnings.append("원래 지출이 없어져서 연결 없이 환불만 되돌렸어요.")
+        elif not transaction_refund_service.accepts_refunds(original, original.category) or (
+            date.fromisoformat(s["transaction_date"]) < original.transaction_date
+        ):
+            warnings.append("원래 지출이 바뀌어서 이 환불은 원래 지출과 다시 잇지 못했어요.")
+        else:
+            transaction_refund_service.ensure_within_original(db, original, -amount)
+            return original
     if category.is_savings:
         raise TransactionNotRestorableError("카테고리가 저축으로 바뀌어서 환불을 되돌릴 수 없습니다.")
-    refund_of_id = s.get("refund_of_id")
-    if refund_of_id is None:
-        return None
-    lock_transactions(db, [refund_of_id])
-    original = db.get(Transaction, refund_of_id)
-    if original is None:
-        if _patch_deleted_snapshot(db, refund_of_id, lambda snap: _with_refund_id(snap, tx_id)):
-            # 원 거래도 지운 거래 목록에 있다 — 그것을 되살리면 이 환불을 다시 잇는다(`_relink_refunds`).
-            warnings.append("원래 지출도 지워져 있어요. 그 지출을 되돌리면 이 환불이 다시 이어져요.")
-        else:
-            warnings.append("원래 지출이 없어져서 연결 없이 환불만 되돌렸어요.")
-        return None
-    transaction_refund_service.ensure_within_original(db, original, -amount)
-    return refund_of_id
+    return None
 
 
 def _relink_refunds(
@@ -211,7 +217,7 @@ def _relink_refunds(
         r.id: r
         for r in db.query(Transaction).filter(Transaction.id.in_(refund_ids)).populate_existing().all()
     }
-    linkable = original.type == "expense" and original.amount > 0 and not category.is_savings
+    linkable = transaction_refund_service.accepts_refunds(original, category)
     if linkable:
         for refund_id in refund_ids:
             if refund_id not in live:
@@ -260,14 +266,25 @@ def restore_deleted(
     if category is None or category.kind != s["type"]:
         raise TransactionNotRestorableError("카테고리가 없어져서 되돌릴 수 없습니다.")
     warnings: list[str] = []
-    account_id = _restorable_ref(db, Account, s.get("account_id"), "계좌", warnings)
+    original = _restorable_refund_of(db, tx_id, s, category, warnings)
+    # 다시 잇는 환불은 따라가는 칸을 원 거래의 지금 값으로 — 환불을 만들 때처럼 활성 여부를 다시 보지 않는다.
+    followed = (
+        {field: getattr(original, field) for field in transaction_refund_service.FOLLOWED_FIELDS}
+        if original is not None
+        else {}
+    )
+    if original is not None:
+        category = original.category
+    account_id = followed["account_id"] if followed else _restorable_ref(db, Account, s.get("account_id"), "계좌", warnings)
     savings_product_id = _restorable_ref(db, SavingsProduct, s.get("savings_product_id"), "저축상품", warnings)
     if savings_product_id is not None and not savings_link_allowed(category, s["type"]):
         warnings.append("카테고리가 더 이상 저축 카테고리가 아니라 저축상품 연결을 비워 두고 되돌렸어요.")
         savings_product_id = None
-    card_id = _restorable_ref(db, Card, s.get("card_id"), "결제카드", warnings)
+    card_id = followed["card_id"] if followed else _restorable_ref(db, Card, s.get("card_id"), "결제카드", warnings)
     expense_project_item_id = s.get("expense_project_item_id")
-    if expense_project_item_id is not None:
+    if followed:
+        expense_project_item_id = followed["expense_project_item_id"]
+    elif expense_project_item_id is not None:
         item = db.get(ExpenseProjectItem, expense_project_item_id)
         if item is None or not item.project.is_active or not project_item_allowed(category, s["type"]):
             warnings.append("지출 묶음에 더 이상 넣을 수 없어 묶음 없이 되돌렸어요.")
@@ -275,7 +292,6 @@ def restore_deleted(
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
-    refund_of_id = _restorable_refund_of(db, tx_id, s, category, warnings)
     columns = {c.key: c for c in _snapshot_columns()}
     # 빈 값이 NOT NULL 칸이면 넣지 않는다 — 모델 기본값(예: created_at=now_kst)이 채운다.
     values = {
@@ -290,9 +306,10 @@ def restore_deleted(
         savings_product_id=savings_product_id,
         card_id=card_id,
         expense_project_item_id=expense_project_item_id,
-        refund_of_id=refund_of_id,
+        refund_of_id=original.id if original is not None else None,
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
+    values.update(followed)
     tx = Transaction(id=tx_id, **values)
     amount, transaction_date = tx.amount, tx.transaction_date
     db.add(tx)

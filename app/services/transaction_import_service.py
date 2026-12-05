@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -23,7 +24,7 @@ from app.models.user import User
 from app.services import card_service, transaction_refund_service, user_service
 from app.services import transaction_import_inference as inference
 from app.services import transaction_import_parsing as parsing
-from app.services.transaction_validation import project_item_allowed
+from app.services.transaction_validation import lock_transactions, project_item_allowed
 from app.utils.money import format_won
 
 logger = logging.getLogger(__name__)
@@ -126,6 +127,13 @@ def _backfill(
             item.id if item is not None and project_item_allowed(tx.category, tx.type) else None
         ),
     }
+    if not any(getattr(tx, column) is None and value is not None for column, value in candidates.items()):
+        return False
+    # 채울 거래와 따라 채울 환불을 잠그고 다시 읽는다 — 그 사이 다른 사람이 고친 값을 덮지 않게.
+    lock_transactions(db, [tx.id, *db.scalars(select(Transaction.id).where(Transaction.refund_of_id == tx.id))])
+    db.refresh(tx)
+    if tx.refund_of_id is not None:
+        return False
     changed = False
     for column, value in candidates.items():
         if getattr(tx, column) is None and value is not None:

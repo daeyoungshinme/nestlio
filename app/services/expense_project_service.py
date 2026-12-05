@@ -14,9 +14,9 @@ from app.models.expense_project import ExpenseProject, ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.expense_project import ExpenseProjectItemIn
-from app.services import transaction_refund_service, transaction_service
+from app.services import transaction_refund_service
 from app.services.transaction_report_service import is_savings_transaction
-from app.services.transaction_validation import validate_project_item
+from app.services.transaction_validation import lock_transactions, validate_project_item
 
 
 class ExpenseProjectInUseError(ConflictError):
@@ -213,9 +213,17 @@ def assign_transactions(db: Session, transaction_ids: list[int], item_id: int | 
     아무것도 바꾸지 않는다. 원 거래를 옮기면 같은 항목이던 연결된 환불도 따라간다(거래 수정과 같은 규칙) — 그래서
     연결된 환불만 원 거래와 다른 항목으로 옮기는 것은 409."""
     unique_ids = list(dict.fromkeys(transaction_ids))
-    # 따라 옮길 환불도 같은 잠금 문장으로 잡는다(id 순 — 잠금 순서 규칙)
+    # 따라 옮길 환불도 같은 잠금 문장으로 잡는다(id 순 — 잠금 순서 규칙). 조회와 잠금 사이에 새로 적힌 환불은 원 거래를
+    # 잠근 뒤 다시 조회해 따로 잠근다(환불 기록은 원 거래부터 잠그므로 그 뒤로는 생기지 않는다).
     refund_ids = list(db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(unique_ids))))
-    transaction_service.lock_transactions(db, unique_ids + refund_ids)
+    lock_transactions(db, unique_ids + refund_ids)
+    late = [
+        rid
+        for rid in db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(unique_ids)))
+        if rid not in refund_ids
+    ]
+    if late:
+        lock_transactions(db, late)
     transactions = db.query(Transaction).filter(Transaction.id.in_(unique_ids)).populate_existing().all()
     if len(transactions) != len(unique_ids):
         raise AssignTransactionNotFoundError("거래 중 일부를 찾을 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.")
