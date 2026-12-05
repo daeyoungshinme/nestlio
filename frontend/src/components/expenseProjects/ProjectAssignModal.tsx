@@ -15,7 +15,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { sumAmounts } from "@/utils/amount";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
-import { absAmount, isLinkedRefund, isRefund } from "@/utils/refund";
+import { absAmount, isLinkedRefund, isRefund, netExpenseLabel } from "@/utils/refund";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { ExpenseProjectOut } from "@/types";
@@ -165,7 +165,7 @@ export default function ProjectAssignModal({ project, onClose }: { project: Expe
 
         <div className="sticky bottom-0 -mx-6 px-6 py-3 space-y-2 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
           <label htmlFor={`${fieldId}-target`} className={`block font-medium ${LABEL_SM}`}>
-            고른 {chosen.length}건 · {formatKrw(sumAmounts(chosen, (tx) => tx.amount))}
+            고른 {chosen.length}건 · {netExpenseLabel(sumAmounts(chosen, (tx) => tx.amount))}
           </label>
           <div className="flex gap-2">
             <select

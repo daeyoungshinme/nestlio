@@ -137,7 +137,7 @@ export default function Header() {
               {notificationsLoading && (
                 <p className="px-3 py-6 text-center text-sm text-gray-400 dark:text-gray-500">불러오는 중…</p>
               )}
-              {notificationsError && (
+              {notificationsError && data === undefined && (
                 <p className="px-3 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
                   알림을 불러오지 못했습니다.
                 </p>

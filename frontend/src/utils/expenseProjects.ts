@@ -3,7 +3,7 @@ import type { PlanStatus } from "@/utils/colors";
 import type { ExpenseProjectOwnerOut } from "@/types";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 
-/** 예산 대비 사용액 — 예산을 안 정했으면(0원) null. 예산을 넘겼을 때만 critical. */
+/** 예산 대비 사용액 — 예산을 안 정했으면(0원) null. 예산을 넘겼을 때만 critical. 환불이 더 많아 순액이 음수면 비율은 0. */
 export function projectBudgetView(
   spent: string,
   budget: string,
@@ -12,7 +12,7 @@ export function projectBudgetView(
   if (!(budgetAmount > 0)) return null;
   const remaining = diffAmounts(budget, spent);
   const over = remaining < 0;
-  return { pct: (Number(spent) / budgetAmount) * 100, remaining, over, status: over ? "critical" : "ok" };
+  return { pct: Math.max((Number(spent) / budgetAmount) * 100, 0), remaining, over, status: over ? "critical" : "ok" };
 }
 
 /** 사람별 합계 — 나 → 배우자 → 공통 순(서버가 공통을 맨 뒤로 준다). */

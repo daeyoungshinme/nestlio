@@ -33,6 +33,15 @@ describe("AllowanceCard", () => {
     expect(screen.getByText(/3만원 넘었어요/)).toBeInTheDocument();
   });
 
+  it("월초에 환불만 들어와 순액이 음수면 '-'가 아니라 환불로, 비율은 0%로", async () => {
+    renderCard([
+      { user_id: "me", display_name: "대영", allowance: "300000", spent: "-30000", remaining: "330000", pct: -10, status: "ok" },
+    ]);
+    expect(await screen.findByText(/환불 3만원 \/ 30만원/)).toBeInTheDocument();
+    expect(screen.getByText("0% 사용")).toBeInTheDocument();
+    expect(screen.queryByText(/-3만원|-10%/)).not.toBeInTheDocument();
+  });
+
   it("아무도 용돈을 안 정했으면 그리지 않는다", async () => {
     const { container } = renderCard([]);
     await vi.waitFor(() => expect(fetchAllowanceStatus).toHaveBeenCalled());

@@ -27,6 +27,7 @@ import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { currentDateIso, currentYearMonth, shiftYearMonth } from "@/utils/date";
 import { formatKrwCompact } from "@/utils/format";
+import { netExpenseCompactLabel } from "@/utils/refund";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 import { useAuthStore } from "@/stores/authStore";
 import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
@@ -151,7 +152,7 @@ export default function TransactionsPage() {
             columns={3}
             items={[
               { label: "수입", value: formatKrwCompact(Number(month.totals.income)), tone: "positive" },
-              { label: "지출", value: formatKrwCompact(Number(month.totals.expense)), tone: "negative" },
+              { label: "지출", value: netExpenseCompactLabel(month.totals.expense), tone: "negative" },
               { label: "저축", value: formatKrwCompact(Number(month.savingsTotal)) },
             ]}
           />

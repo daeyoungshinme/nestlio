@@ -29,7 +29,6 @@ import { useAuthStore } from "@/stores/authStore";
 import { currentDateIso } from "@/utils/date";
 import { getHttpStatus } from "@/utils/error";
 import { projectOwnerRows } from "@/utils/expenseProjects";
-import { formatKrw } from "@/utils/format";
 import { invalidateKeys } from "@/utils/queryClient";
 import { netExpenseLabel } from "@/utils/refund";
 import { toast } from "@/utils/toast";
@@ -129,7 +128,7 @@ export default function ExpenseProjectDetailPage() {
                       {project.name}
                       {!project.is_active && " (보관됨)"}
                     </p>
-                    <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">{formatKrw(project.total_spent)}</p>
+                    <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">{netExpenseLabel(project.total_spent)}</p>
                   </div>
                   <RowActionButtons
                     onEdit={() => setModal("edit")}

@@ -7,6 +7,7 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import { SAVINGS_INVESTMENT_LABEL, SECTIONS } from "@/constants/planSections";
 import { planViewLink } from "@/constants/routes";
 import { formatKrwCompact, formatPercent, pctOf } from "@/utils/format";
+import { netExpenseCompactLabel, netExpensePct } from "@/utils/refund";
 import { savingsInvestmentActual, savingsInvestmentPlanned } from "@/utils/planTotals";
 import { planStatusBarClass, planStatusTextClass, worseStatus, type PlanStatus } from "@/utils/colors";
 import type { CashflowPlanListOut, SavingsProductPlanListOut } from "@/types";
@@ -97,13 +98,13 @@ function FlowRows({ plan, savingsPlan }: { plan: CashflowPlanListOut; savingsPla
                 <span className="text-gray-600 dark:text-gray-300">{row.label}</span>
                 <span className="flex items-center gap-2">
                   <span className="tabular-nums text-gray-600 dark:text-gray-300">
-                    {row.actual !== null ? `${formatKrwCompact(row.actual)} / ` : ""}
+                    {row.actual !== null ? `${netExpenseCompactLabel(row.actual)} / ` : ""}
                     {formatKrwCompact(row.planned)}
                   </span>
                   <span
                     className={`w-10 text-right font-semibold ${row.status ? planStatusTextClass(row.status) : "text-gray-400 dark:text-gray-500"}`}
                   >
-                    {row.pct !== null ? formatPercent(row.pct) : "–"}
+                    {row.pct !== null ? formatPercent(netExpensePct(row.pct)) : "–"}
                   </span>
                 </span>
               </div>
