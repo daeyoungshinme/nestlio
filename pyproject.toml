@@ -28,6 +28,9 @@ filterwarnings = [
     # (starlette.exceptions.StarletteDeprecationWarning)을 직접 참조하면 상류에서
     # 그 심볼이 옮겨지거나 사라질 때 pytest가 필터 파싱 단계에서 죽으므로 메시지로 매칭한다.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
+    # fastapi.telemetry가 opentelemetry 1.46에서 deprecated된 opentelemetry._logs를 import하며 던지는 경고.
+    # fastapi가 opentelemetry.logs로 옮길 때까지 무시한다(같은 이유로 메시지로 매칭).
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
 ]
 
 [tool.ruff.lint.per-file-ignores]
