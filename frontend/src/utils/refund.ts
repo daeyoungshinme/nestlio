@@ -1,4 +1,4 @@
-import { formatKrw } from "@/utils/format";
+import { formatKrw, formatKrwCompact } from "@/utils/format";
 import type { TransactionOut } from "@/types";
 
 /** 이 지출에 환불이 기록돼 있는지. */
@@ -15,6 +15,17 @@ export function isLinkedRefund(tx: { type: string; amount: string; refund_of_id:
 export function netExpenseLabel(amount: string | number): string {
   const n = Number(amount);
   return n < 0 ? `환불 ${formatKrw(-n)}` : formatKrw(n);
+}
+
+/** `netExpenseLabel`의 축약판(만원·억원) — 홈 카드·가계부 요약처럼 좁은 자리. */
+export function netExpenseCompactLabel(amount: string | number): string {
+  const n = Number(amount);
+  return n < 0 ? `환불 ${formatKrwCompact(-n)}` : formatKrwCompact(n);
+}
+
+/** 순액으로 낸 사용 비율 — 환불이 더 많아 음수면 0(쓴 게 없다). */
+export function netExpensePct(pct: number): number {
+  return Math.max(pct, 0);
 }
 
 /** 환불·취소 — 금액이 음수인 지출(CSV로 들어온 환불은 `refund_of_id`가 없어 부호로 판단한다). */

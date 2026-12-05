@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import ProgressBar from "@/components/common/ProgressBar";
 import { formatKrwCompact, formatPercent } from "@/utils/format";
+import { netExpenseCompactLabel, netExpensePct } from "@/utils/refund";
 import { planStatusBarClass, planStatusTextClass, type PlanStatus } from "@/utils/colors";
 
 export interface PlanSection {
@@ -61,7 +62,7 @@ export default function PlanSectionAccordion({ sections, defaultOpenLabel }: Pro
                 </span>
                 <span className="flex items-center gap-2 shrink-0">
                   <span className="text-xs text-gray-500 dark:text-gray-400">
-                    {section.actual !== null ? `${formatKrwCompact(section.actual)} / ` : "계획 "}
+                    {section.actual !== null ? `${netExpenseCompactLabel(section.actual)} / ` : "계획 "}
                     {formatKrwCompact(section.planned)}
                   </span>
                   <span
@@ -69,7 +70,7 @@ export default function PlanSectionAccordion({ sections, defaultOpenLabel }: Pro
                       section.status ? planStatusTextClass(section.status) : "text-gray-400 dark:text-gray-500"
                     }`}
                   >
-                    {section.pct !== null ? formatPercent(section.pct) : "–"}
+                    {section.pct !== null ? formatPercent(netExpensePct(section.pct)) : "–"}
                   </span>
                   <ChevronDown
                     size={16}

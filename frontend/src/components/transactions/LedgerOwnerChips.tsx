@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { selectedChipClass } from "@/utils/colors";
-import { formatKrwCompact } from "@/utils/format";
 import { ownerSpending } from "@/utils/ownerSpending";
+import { netExpenseCompactLabel } from "@/utils/refund";
 import type { TransactionOut, UserOut } from "@/types";
 
 /** 이번 달 지출을 쓴 사람별로(공통 · 나 · 배우자) — 누르면 가계부 사람 필터가 그 사람(또는 공통)으로 걸리고, 다시 누르면 전체. */
@@ -36,7 +36,7 @@ export default function LedgerOwnerChips({
                 : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
             }`}
           >
-            {o.label} {formatKrwCompact(o.amount)}
+            {o.label} {netExpenseCompactLabel(o.amount)}
           </button>
         );
       })}

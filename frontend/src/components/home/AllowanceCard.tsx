@@ -6,6 +6,7 @@ import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ROUTES } from "@/constants/routes";
 import { planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import { formatKrwCompact, formatPercent } from "@/utils/format";
+import { netExpenseCompactLabel, netExpensePct } from "@/utils/refund";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 
 /** 홈 "각자 용돈" — 설정에서 용돈을 정한 사람만, 이번 달 그 사람이 쓴 변동·비정기 지출(공통·고정비·저축 제외) 대비.
@@ -36,10 +37,10 @@ export default function AllowanceCard({ meId, yearMonth }: { meId?: string; year
           <div key={row.user_id}>
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-700 dark:text-gray-300">{personLabel(row, meId)}</span>
-              <span className={`text-xs font-semibold ${planStatusTextClass(row.status)}`}>{formatPercent(row.pct)} 사용</span>
+              <span className={`text-xs font-semibold ${planStatusTextClass(row.status)}`}>{formatPercent(netExpensePct(row.pct))} 사용</span>
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {formatKrwCompact(Number(row.spent))} / {formatKrwCompact(Number(row.allowance))} ·{" "}
+              {netExpenseCompactLabel(row.spent)} / {formatKrwCompact(Number(row.allowance))} ·{" "}
               {over
                 ? `${formatKrwCompact(-Number(row.remaining))} 넘었어요`
                 : `${formatKrwCompact(Number(row.remaining))} 남았어요`}

@@ -13,7 +13,7 @@ import { expenseProjectLink, ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { useExpenseProjects } from "@/hooks/useReferenceData";
-import { formatKrw } from "@/utils/format";
+import { netExpenseLabel } from "@/utils/refund";
 import type { ExpenseProjectIn, ExpenseProjectOut } from "@/types";
 
 function ProjectCard({ project }: { project: ExpenseProjectOut }) {
@@ -25,7 +25,7 @@ function ProjectCard({ project }: { project: ExpenseProjectOut }) {
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate text-sm font-medium text-gray-900 dark:text-gray-50">{project.name}</span>
         <span className="shrink-0 text-base font-semibold tabular-nums text-gray-900 dark:text-gray-50">
-          {formatKrw(project.total_spent)}
+          {netExpenseLabel(project.total_spent)}
         </span>
       </div>
       <ProjectBudgetBar spent={project.total_spent} budget={project.total_budget} />

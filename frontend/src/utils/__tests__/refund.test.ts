@@ -5,7 +5,9 @@ import {
   hasRefunds,
   isLinkedRefund,
   isRefund,
+  netExpenseCompactLabel,
   netExpenseLabel,
+  netExpensePct,
   refundableAmount,
 } from "@/utils/refund";
 import type { TransactionOut } from "@/types";
@@ -51,5 +53,13 @@ describe("refund", () => {
     expect(netExpenseLabel("-5000.00")).toBe("환불 5,000원");
     expect(netExpenseLabel(12000)).toBe("12,000원");
     expect(netExpenseLabel("0")).toBe("0원");
+  });
+
+  it("좁은 자리의 순액은 만원 단위로, 음수면 '환불'로 적고 비율은 0에서 자른다", () => {
+    expect(netExpenseCompactLabel("-30000.00")).toBe("환불 3만원");
+    expect(netExpenseCompactLabel(1_200_000)).toBe("120만원");
+    expect(netExpenseCompactLabel("0")).toBe("0원");
+    expect(netExpensePct(-10)).toBe(0);
+    expect(netExpensePct(42.5)).toBe(42.5);
   });
 });

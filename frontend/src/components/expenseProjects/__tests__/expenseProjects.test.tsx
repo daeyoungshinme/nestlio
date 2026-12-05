@@ -73,6 +73,7 @@ describe("지출 묶음 계산", () => {
     expect(projectBudgetView("100", "0")).toBeNull();
     expect(projectBudgetView("100", "100")).toMatchObject({ over: false, remaining: 0, pct: 100 });
     expect(projectBudgetView("150", "100")).toMatchObject({ over: true, remaining: -50, status: "critical" });
+    expect(projectBudgetView("-20", "100")).toMatchObject({ over: false, pct: 0 }); // 환불만 있으면 0%
   });
 
   it("사람별 합계는 나 → 배우자 → 공통 순", () => {
