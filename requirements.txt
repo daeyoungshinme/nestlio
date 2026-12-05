@@ -7,7 +7,7 @@ anyio==4.16.0
 # fastapi가 telemetry로 import하는 전이 의존성. 1.46이 import 시점에 DeprecationWarning을 던져 pytest가
 # conftest 단계에서 죽은 적이 있어(2026-12, pyproject.toml filterwarnings 참고) 같은 이유로 핀한다.
 opentelemetry-api==1.46.1
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
 sqlalchemy==2.1.9
 alembic==1.20.1
 psycopg2-binary==2.9.13
@@ -22,7 +22,7 @@ google-api-python-client==2.202.0
 # app/services/google_auth.py가 google.auth.transport.requests로 직접 쓴다 — 지금은 google-api-core가
 # 전이 의존성으로 끌어오지만 직접 import하는 패키지라 명시적으로 핀한다.
 requests==2.34.2
-httpx==0.28.1
+httpx==0.29.0
 # zoneinfo("Asia/Seoul")용 IANA 데이터. Linux(Render·CI)는 시스템 tz DB를 쓰지만 Windows엔 없어서
 # 새로 만든 로컬 venv에선 ZoneInfoNotFoundError가 난다(예전 venv는 남아 있던 tzlocal이 끌어와서 가려졌음).
 tzdata==2026.6; sys_platform == "win32"
