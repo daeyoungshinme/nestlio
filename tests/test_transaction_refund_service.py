@@ -460,3 +460,108 @@ def test_csv_backfill_fills_refunds_with_their_original(seeded_db):
     db.expire_all()
     assert tx.card_id is not None
     assert (refund.card_id, refund.account_id, refund.payment_method) == (tx.card_id, account.id, "credit_card")
+
+
+@pytest.mark.parametrize("change", ["income", "savings"])
+def test_restoring_refund_after_original_stopped_taking_refunds_restores_unlinked(seeded_db, change):
+    """원 거래가 그 사이 수입·저축이 됐으면 잇지 않는다 — 이으면 수입·저축에 음수 환불이 달린다."""
+    db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
+    tx = make_transaction(db, user, food, "30000")
+    refund_id = _refund(db, tx, user, "10000").id
+    transaction_service.delete_transaction(db, refund_id)
+    fields = (
+        {"type": "income", "category_id": salary.id}
+        if change == "income"
+        else {"category_id": _saving_category(db).id}
+    )
+    transaction_service.update_transaction(db, tx.id, **fields)
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, refund_id)
+
+    assert (restored.refund_of_id, restored.category_id, restored.amount) == (None, food.id, Decimal("-10000"))
+    assert len(warnings) == 1 and "다시 잇지 못했어요" in warnings[0]
+
+
+def test_restoring_refund_dated_before_moved_original_restores_unlinked(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    refund_id = _refund(db, tx, user, "10000", day=date(2026, 8, 10)).id
+    transaction_service.delete_transaction(db, refund_id)
+    transaction_service.update_transaction(db, tx.id, transaction_date=date(2026, 8, 20))
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, refund_id)
+
+    assert restored.refund_of_id is None
+    assert len(warnings) == 1 and "다시 잇지 못했어요" in warnings[0]
+
+
+def test_restoring_refund_follows_original_current_fields(seeded_db):
+    """지운 사이 원 거래의 카테고리·카드를 바꿨으면 되살린 환불도 지금 값을 따른다(옛 카테고리에 마이너스가 남지 않게).
+    원 거래의 카드가 비활성이어도 환불을 만들 때처럼 그대로 쓴다."""
+    db, user, food, events = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["events"]
+    account = account_service.create_account(db, "생활비", "bank", Decimal("100000"))
+    old_card = card_service.create_card(db, "옛 카드", "credit", account.id, owner_user_id=user.id)
+    new_card = card_service.create_card(db, "새 카드", "debit", account.id, owner_user_id=user.id)
+    tx = make_transaction(db, user, food, "30000", card_id=old_card.id)
+    refund_id = _refund(db, tx, user, "10000").id
+    transaction_service.delete_transaction(db, refund_id)
+    transaction_service.update_transaction(db, tx.id, category_id=events.id, card_id=new_card.id)
+    card_service.deactivate_card(db, new_card.id)
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, refund_id)
+
+    assert (restored.refund_of_id, restored.category_id, restored.card_id) == (tx.id, events.id, new_card.id)
+    assert (restored.account_id, restored.payment_method, warnings) == (account.id, "debit_card", [])
+
+
+def test_original_date_cannot_move_after_its_refunds(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000", date(2026, 8, 1))
+    _refund(db, tx, user, "1000", day=date(2026, 8, 12))
+    _refund(db, tx, user, "1000", day=date(2026, 8, 10))
+    with pytest.raises(transaction_refund_service.InvalidRefundDateError, match="2026-08-10"):
+        transaction_service.update_transaction(db, tx.id, transaction_date=date(2026, 8, 11))
+    db.rollback()
+    moved = transaction_service.update_transaction(db, tx.id, transaction_date=date(2026, 8, 10))  # 같은 날까지는 된다
+    assert moved.transaction_date == date(2026, 8, 10)
+
+
+def test_follow_original_moves_only_refunds_with_the_old_value(seeded_db):
+    db, user, food, events, rent = (seeded_db[k] for k in ("db", "user", "food", "events", "rent"))
+    tx = make_transaction(db, user, food, "30000")
+    same, other = _refund(db, tx, user, "1000"), _refund(db, tx, user, "2000")
+    other.category_id = rent.id
+    db.commit()
+
+    transaction_refund_service.follow_original(db, tx.id, "category_id", food.id, events.id)
+    transaction_refund_service.follow_original(db, tx.id, "category_id", events.id, events.id)  # 같으면 아무것도 안 함
+    db.commit()
+
+    db.expire_all()
+    assert (same.category_id, other.category_id, tx.category_id) == (events.id, rent.id, food.id)
+
+
+def test_ensure_follows_original_allows_current_or_original_value_only(seeded_db):
+    db, user, food, events, rent = (seeded_db[k] for k in ("db", "user", "food", "events", "rent"))
+    tx = make_transaction(db, user, food, "30000")
+    refund = _refund(db, tx, user, "1000")
+    refund.category_id = rent.id  # 규칙 전에 따로 바꿔 둔 환불
+    check = transaction_refund_service.ensure_follows_original
+
+    check(refund, tx, {"category_id": rent.id, "description": "메모만"})  # 지금 값 그대로
+    check(refund, tx, {"category_id": food.id})  # 원 거래 값으로 되돌림
+    with pytest.raises(transaction_refund_service.RefundNotAllowedError):
+        check(refund, tx, {"category_id": events.id})
+
+
+def test_card_deduction_usage_is_never_negative(seeded_db):
+    """지난해 카드로 쓴 것을 올해 환불하면 올해 누계가 음수다 — 화면에는 0으로."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    account = account_service.create_account(db, "생활비", "bank", Decimal("100000"))
+    card = card_service.create_card(db, "내 카드", "credit", account.id, owner_user_id=user.id)
+    tx = make_transaction(db, user, food, "30000", date(2025, 12, 20), card_id=card.id)
+    _refund(db, tx, user, "30000", day=date(2026, 1, 5))
+
+    usage = card_deduction_service.build(db, 2026, date(2026, 12, 3))["people"][0]["usage"]
+
+    assert (usage["credit"], usage["debit"], usage["cash"], usage["excluded_total"]) == (0, 0, 0, 0)

@@ -487,3 +487,15 @@ def test_refund_endpoint(client, seeded_db):
     assert client.post(url, json={**body, "amount": "0"}).status_code == 400
     assert client.post(url, json={**body, "amount": "-1"}).status_code == 422
     assert client.post("/api/v1/transactions/99999/refund", json=body).status_code == 404
+
+
+def test_moving_original_after_its_refund_is_400(client, seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    client.post(f"/api/v1/transactions/{tx.id}/refund", json={"amount": "1000", "transaction_date": "2026-08-10"})
+    body = {"amount": "30000", "type": "expense", "category_id": food.id, "transaction_date": "2026-08-11"}
+
+    resp = client.put(f"/api/v1/transactions/{tx.id}", json=body)
+
+    assert resp.status_code == 400
+    assert "2026-08-10" in resp.json()["detail"]

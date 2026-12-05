@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError
+from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services.transaction_validation import lock_transactions
 from app.utils.money import format_won
@@ -33,13 +34,10 @@ class InvalidRefundDateError(InvalidInputError):
     pass
 
 
-# 환불 때 원 거래에서 그대로 가져오는 칸. 비활성 계좌·카드·보관한 묶음이어도 원 거래와 같은 곳에서 빠져야 해서 다시
-# 검사하지 않는다. 반복거래 연결은 가져오지 않는다(그 회차가 또 생긴 것으로 보인다).
-_COPIED_FIELDS = (
-    "category_id", "owner_user_id", "account_id", "card_id", "payment_method", "expense_project_item_id",
-)
-# 원 거래를 고치면(수정·일괄 묶기) 같은 값이던 환불도 따라가는 칸 — 안 그러면 옛 카테고리·묶음 항목에 환불만 남아
-# 마이너스가 되고, 옛 계좌·카드에서 돈이 돌아온 것으로 남는다. 연결된 환불은 이 칸을 원 거래와 다르게 바꿀 수 없다.
+# 원 거래와 같아야 하는 칸 — 환불을 만들 때 그대로 가져오고(비활성 계좌·카드·보관한 묶음이어도 원 거래와 같은 곳에서
+# 빠져야 해서 다시 검사하지 않는다), 원 거래를 고치면(수정·일괄 묶기) 같은 값이던 환불도 따라간다 — 안 그러면 옛
+# 카테고리·묶음 항목에 환불만 남아 마이너스가 되고, 옛 계좌·카드에서 돈이 돌아온 것으로 남는다. 연결된 환불은 이 칸을
+# 원 거래와 다르게 바꿀 수 없다. 반복거래 연결은 넣지 않는다(그 회차가 또 생긴 것으로 보인다).
 FOLLOWED_FIELDS = (
     "category_id", "owner_user_id", "account_id", "card_id", "payment_method", "expense_project_item_id",
 )
@@ -48,6 +46,12 @@ _FOLLOWED_LABEL = "환불의 카테고리·쓴 사람·결제수단·지출 묶�
 
 def is_refund(tx: Transaction) -> bool:
     return tx.type == "expense" and tx.amount < 0
+
+
+def accepts_refunds(original: Transaction, category: Category) -> bool:
+    """환불을 이을 수 있는 원 거래인지 — 금액이 양수인 저축 아닌 지출(`category`는 원 거래의 카테고리. 되살리는 중이면
+    관계가 아직 안 채워져 있어 따로 받는다)."""
+    return original.type == "expense" and original.amount > 0 and not category.is_savings
 
 
 def follow_original(db: Session, original_id: int, field: str, old, new) -> None:
@@ -76,6 +80,15 @@ def ensure_not_before_original(original: Transaction, refund_date: date) -> None
     if refund_date < original.transaction_date:
         raise InvalidRefundDateError(
             f"환불 날짜는 원래 지출 날짜({original.transaction_date.isoformat()})보다 앞일 수 없습니다."
+        )
+
+
+def ensure_not_after_refunds(db: Session, original_id: int, new_date: date) -> None:
+    """원 거래 날짜는 연결된 환불 중 가장 이른 날짜보다 뒤로 갈 수 없다(400) — `ensure_not_before_original`의 짝."""
+    earliest = db.query(func.min(Transaction.transaction_date)).filter(Transaction.refund_of_id == original_id).scalar()
+    if earliest is not None and new_date > earliest:
+        raise InvalidRefundDateError(
+            f"이 지출의 환불 날짜({earliest.isoformat()})보다 뒤로 옮길 수 없습니다. 환불 날짜를 먼저 바꿔 주세요."
         )
 
 
@@ -111,7 +124,7 @@ def create_refund(
     ensure_not_before_original(original, transaction_date)
     ensure_within_original(db, original, amount)
     refund = Transaction(
-        **{field: getattr(original, field) for field in _COPIED_FIELDS},
+        **{field: getattr(original, field) for field in FOLLOWED_FIELDS},
         user_id=user_id,
         type="expense",
         amount=-amount,

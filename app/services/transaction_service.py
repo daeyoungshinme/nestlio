@@ -138,8 +138,8 @@ def create_transaction(
 def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
     """수정에서 환불이 지켜야 할 것. 환불을 고칠 때: 화면은 금액을 양수로 보내므로 부호를 여기서 붙이고, 지출(저축 제외)로
     남아야 하며 원 거래 금액을 넘을 수 없다. 환불이 달린 원 거래를 고칠 때: 환불 합보다 작게 줄이거나 수입·저축으로
-    바꿀 수 없고, 따라가는 칸(`FOLLOWED_FIELDS`)은 같은 값이던 환불도 함께 옮긴다. 연결된 환불은 그 칸을 원 거래와
-    다르게 바꿀 수 없다."""
+    바꿀 수 없고, 날짜는 가장 이른 환불 뒤로 옮길 수 없으며, 따라가는 칸(`FOLLOWED_FIELDS`)은 같은 값이던 환불도
+    함께 옮긴다. 연결된 환불은 그 칸을 원 거래와 다르게 바꿀 수 없다."""
     refund = transaction_refund_service.is_refund(tx)
     refunded = Decimal("0") if refund else transaction_refund_service.refunded_total(db, tx.id)
     if not refund and refunded == 0:
@@ -170,6 +170,8 @@ def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
         raise transaction_refund_service.RefundExceedsOriginalError(
             f"이미 {format_won(refunded)}을 환불로 기록해서 그보다 작게 바꿀 수 없습니다."
         )
+    if fields.get("transaction_date", tx.transaction_date) != tx.transaction_date:
+        transaction_refund_service.ensure_not_after_refunds(db, tx.id, fields["transaction_date"])
     for field in transaction_refund_service.FOLLOWED_FIELDS:
         transaction_refund_service.follow_original(
             db, tx.id, field, getattr(tx, field), fields.get(field, getattr(tx, field))
@@ -322,6 +324,16 @@ def bulk_delete_transactions(
             if rid not in targets
         ]
     lock_transactions(db, unique_ids + refund_ids)
+    if not keep_snapshots and unique_ids:
+        # 조회와 잠금 사이에 새로 적힌 환불 — 원 거래를 잠근 뒤라 더 생기지 않는다(환불 기록은 원 거래부터 잠근다).
+        late = [
+            rid
+            for rid in db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(unique_ids)))
+            if rid not in targets and rid not in refund_ids
+        ]
+        if late:
+            lock_transactions(db, late)
+            refund_ids += late
     found = {tx.id: tx for tx in db.query(Transaction).filter(Transaction.id.in_(unique_ids))} if unique_ids else {}
     deleted = [found[tx_id] for tx_id in unique_ids if tx_id in found]
     refunds = (

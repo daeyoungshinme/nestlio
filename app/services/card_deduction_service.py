@@ -94,12 +94,14 @@ class Usage:
     excluded: dict[str, Decimal] = field(default_factory=lambda: defaultdict(lambda: _ZERO))
 
     def as_dict(self) -> dict:
-        ranked = sorted(self.excluded.items(), key=lambda kv: (-kv[1], kv[0]))
+        """화면용 — 지난해 쓴 것을 올해 환불하면 누계가 음수일 수 있어 0에서 자른다(`estimate`와 같은 기준)."""
+        excluded = {name: amount for name, amount in self.excluded.items() if amount > 0}
+        ranked = sorted(excluded.items(), key=lambda kv: (-kv[1], kv[0]))
         return {
-            "credit": self.credit,
-            "debit": self.debit,
-            "cash": self.cash,
-            "excluded_total": sum(self.excluded.values(), _ZERO),
+            "credit": max(self.credit, _ZERO),
+            "debit": max(self.debit, _ZERO),
+            "cash": max(self.cash, _ZERO),
+            "excluded_total": sum(excluded.values(), _ZERO),
             "excluded": [{"category_name": name, "amount": amount} for name, amount in ranked],
         }
 
