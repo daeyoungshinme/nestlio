@@ -80,7 +80,7 @@ if [ ! -f ".env" ] && [ -f ".env.example" ]; then
 fi
 
 echo "[dev.sh] installing dependencies (runtime + dev/test)..."
-"$PYTHON" -m pip install -q -r requirements.txt -r requirements-dev.txt
+"$PYTHON" -m pip install -q -r requirements.txt -r requirements-dev.txt -c constraints.txt
 
 # DATABASE_URL은 대개 운영과 공유하는 Supabase Postgres라, 마이그레이션/시드는 명시적으로
 # "migrate" 인자를 줄 때만 돌린다 — 머지 안 된 로컬 마이그레이션이 운영 DB에 적용되는 사고 방지.

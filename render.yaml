@@ -3,7 +3,7 @@ services:
     name: nestlio
     runtime: python
     plan: free
-    buildCommand: "pip install -r requirements.txt && cd frontend && npm ci && npm run build"
+    buildCommand: "pip install -r requirements.txt -c constraints.txt && cd frontend && npm ci && npm run build"
     # 마이그레이션 체인은 2026-09-01에 단일 베이스라인(bdba3c3b3277)으로 스쿼시됐고 운영 DB도
     # 같은 날 stamp 완료 — 상세는 migrations/versions/bdba3c3b3277_squashed_baseline.py 상단 주석.
     startCommand: "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"

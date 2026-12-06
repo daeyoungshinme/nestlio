@@ -44,7 +44,7 @@ if not exist ".env" (
 )
 
 echo [dev.bat] installing dependencies (runtime + dev/test)...
-"%PYTHON%" -m pip install -q -r requirements.txt -r requirements-dev.txt
+"%PYTHON%" -m pip install -q -r requirements.txt -r requirements-dev.txt -c constraints.txt
 
 rem DATABASE_URL is usually the Supabase Postgres shared with production, so migrations/seed only run
 rem with the explicit "migrate" argument - prevents unmerged local migrations from hitting prod.

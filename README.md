@@ -28,7 +28,7 @@ cp frontend/.env.example frontend/.env  # VITE_SUPABASE_* — 빠지면 빌드�
 ## 테스트 / 린트
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt
 pre-commit install   # 커밋 시 ruff/oxlint/기본 위생 훅 (.pre-commit-config.yaml)
 ruff check . && pytest
 cd frontend && npm run lint && npm run test && npm run build
