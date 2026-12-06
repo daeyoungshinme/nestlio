@@ -11,6 +11,7 @@ from app.services import (
     month_outlook_service,
     recurring_service,
     savings_product_service,
+    transaction_refund_service,
     transaction_service,
 )
 from app.services.month_outlook_service import Upcoming
@@ -136,6 +137,23 @@ def test_build_combines_plan_actuals_and_recurring(seeded_db):
     assert result["available"] == 5000 - 450 - 370 - 1000 - 20 - 230
     assert result["days_left"] == 10
     assert result["daily"] == 293
+
+
+def test_build_fixed_refund_adds_back_to_available(seeded_db):
+    """고정비 환불(보험료 환급 등)은 쓸 수 있는 돈을 늘린다 — 고정비 실적을 순액으로 보면 환불만큼 "아직 낼 고정비"가
+    다시 생겨 효과가 0이 된다."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    for section, name, amount in (("income", "급여", "5000"), ("fixed", "보험", "1000")):
+        cashflow_plan_service.upsert_item(db, None, section, None, name, Decimal(amount), 0, "2026-08", user.id)
+    paid = make_transaction(db, user, rent, "1000", date(2026, 8, 3))
+    transaction_refund_service.create_refund(
+        db, paid.id, user_id=user.id, amount=Decimal("300"), transaction_date=date(2026, 8, 10)
+    )
+
+    result = month_outlook_service.build(db, TODAY)
+
+    assert (result["spent"], result["remaining_fixed"]) == (700, 0)
+    assert result["available"] == 5000 - 700
 
 
 def test_build_on_last_day_of_month_divides_by_one(seeded_db):

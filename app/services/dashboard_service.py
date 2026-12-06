@@ -112,7 +112,8 @@ def build_retrospective(db: Session, today: date) -> dict:
         "start": start,
         "end": end,
         **snapshot,
-        "top_categories": breakdown[:3],
+        # 환불만 있던 카테고리는 순액이 음수라 "많이 쓴 카테고리"에 끼지 않게 뺀다.
+        "top_categories": [row for row in breakdown if row["amount"] > 0][:3],
         "insights": insights,
         "plan_summary": plan_summary,
         "overspent_categories": overspent,

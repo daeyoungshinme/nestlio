@@ -180,6 +180,22 @@ def test_items_in_use_cannot_be_removed(seeded_db):
     assert service.list_projects(db) == []
 
 
+def test_refund_only_item_reports_zero_count_but_has_transactions(seeded_db):
+    """연결 없는 환불만 묶인 항목은 건수가 0이어도 거래가 있다 — 화면이 삭제 버튼을 켰다가 409를 받지 않게."""
+    db = seeded_db["db"]
+    project = _wedding(db)
+    item_id = project["items"][0]["id"]
+    make_transaction(db, seeded_db["user"], seeded_db["food"], "-5000", expense_project_item_id=item_id)
+
+    listed = service.list_projects(db)[0]
+
+    assert (listed["items"][0]["transaction_count"], listed["items"][0]["has_transactions"]) == (0, True)
+    assert (listed["items"][1]["transaction_count"], listed["items"][1]["has_transactions"]) == (0, False)
+    assert (listed["transaction_count"], listed["has_transactions"]) == (0, True)
+    with pytest.raises(service.ExpenseProjectInUseError):
+        service.delete_project(db, project["id"])
+
+
 def test_transaction_that_became_savings_is_hidden_and_does_not_block_delete(seeded_db):
     db = seeded_db["db"]
     project = _wedding(db)

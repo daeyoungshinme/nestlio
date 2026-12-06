@@ -3332,6 +3332,8 @@ export interface components {
             total_spent: string;
             /** Transaction Count */
             transaction_count: number;
+            /** Has Transactions */
+            has_transactions: boolean;
             /** Items */
             items: components["schemas"]["ExpenseProjectItemOut"][];
             /** Owners */
@@ -3373,6 +3375,8 @@ export interface components {
             spent: string;
             /** Transaction Count */
             transaction_count: number;
+            /** Has Transactions */
+            has_transactions: boolean;
         };
         /** ExpenseProjectOut */
         ExpenseProjectOut: {
@@ -3388,6 +3392,8 @@ export interface components {
             total_spent: string;
             /** Transaction Count */
             transaction_count: number;
+            /** Has Transactions */
+            has_transactions: boolean;
             /** Items */
             items: components["schemas"]["ExpenseProjectItemOut"][];
         };

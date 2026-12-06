@@ -323,6 +323,8 @@ export interface ExpenseProjectItemOut {
   budget_amount: string;
   spent: string;
   transaction_count: number;
+  /** 환불만 묶여 건수가 0이어도 true — 이 항목·묶음 삭제는 서버가 409로 막는다 */
+  has_transactions: boolean;
 }
 
 export interface ExpenseProjectOut {
@@ -332,6 +334,7 @@ export interface ExpenseProjectOut {
   total_budget: string;
   total_spent: string;
   transaction_count: number;
+  has_transactions: boolean;
   items: ExpenseProjectItemOut[];
 }
 
