@@ -32,8 +32,8 @@ class AssignTransactionNotFoundError(InvalidInputError):
 
 
 def _usage(db: Session, item_ids: Sequence[int]) -> dict[int, tuple[Decimal, int]]:
-    """항목 id → (사용액, 건수). 거래가 없는 항목은 키가 없다. 사용액은 환불을 뺀 순액이고, 건수는 지출만 센다(환불은
-    따로 한 건이 아니다)."""
+    """항목 id → (사용액, 건수). 거래가 없는 항목은 키가 없다 — 환불만 묶인 항목도 키가 있다(삭제 가드 `_release_items`와
+    화면의 `has_transactions`가 이걸로 본다). 사용액은 환불을 뺀 순액이고, 건수는 지출만 센다(환불은 따로 한 건이 아니다)."""
     if not item_ids:
         return {}
     rows = (
@@ -60,6 +60,7 @@ def _to_out(project: ExpenseProject, usage: dict[int, tuple[Decimal, int]]) -> d
                 "budget_amount": item.budget_amount,
                 "spent": spent,
                 "transaction_count": count,
+                "has_transactions": item.id in usage,
             }
         )
     return {
@@ -69,6 +70,7 @@ def _to_out(project: ExpenseProject, usage: dict[int, tuple[Decimal, int]]) -> d
         "total_budget": sum((i["budget_amount"] for i in items), Decimal("0")),
         "total_spent": sum((i["spent"] for i in items), Decimal("0")),
         "transaction_count": sum(i["transaction_count"] for i in items),
+        "has_transactions": any(i["has_transactions"] for i in items),
         "items": items,
     }
 

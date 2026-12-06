@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services import (
     cashflow_plan_service,
@@ -110,6 +111,23 @@ def _saved_total(db: Session, start: date, end: date) -> Decimal:
     return total or _ZERO
 
 
+def _fixed_paid(db: Session, start: date, end: date) -> Decimal:
+    """계획을 채운 고정비 — 환불을 빼지 않은 낸 돈. 순액으로 보면 고정비 환불(보험료 환급 등)이 `spent`에서 빠지는
+    만큼 "아직 낼 고정비"로 다시 잡혀, 돌려받은 돈이 쓸 수 있는 돈에 반영되지 않는다."""
+    total = (
+        db.query(func.sum(Transaction.amount))
+        .join(Category, Transaction.category_id == Category.id)
+        .filter(
+            *transaction_report_service.period_expense_filters(start, end),
+            Transaction.type == "expense",
+            Category.type == "fixed",
+            Transaction.amount > 0,
+        )
+        .scalar()
+    )
+    return total or _ZERO
+
+
 def build(db: Session, today: date) -> dict:
     """이번 달 전망. 수입 계획도 기록도 없으면 expected_income이 0이라 화면이 숨긴다."""
     start, end = month_bounds(today)
@@ -126,7 +144,7 @@ def build(db: Session, today: date) -> dict:
         income_actual=totals["income"],
         spent=totals["expense"],
         fixed_plan=plan["fixed"]["planned"],
-        fixed_actual=totals["fixed"],
+        fixed_actual=_fixed_paid(db, start, end),
         savings_plan=savings_plan,
         savings_plan_actual=saved - outside_plan,
         saved=saved,

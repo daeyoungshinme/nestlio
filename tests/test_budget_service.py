@@ -177,3 +177,16 @@ def test_budget_vs_actual_suggested_amount_ignores_months_before_recording_start
     food_row = next(r for r in rows if r["category_id"] == food.id)
 
     assert food_row["suggested_amount"] == Decimal("150000")
+
+
+def test_build_category_rows_refund_only_month_is_not_negative_or_warning(seeded_db):
+    """환불만 들어온 달은 실적이 음수다 — 비율을 "-10%"로 내거나, 예산 없는 카테고리를 "주의"로 보지 않는다."""
+    db, food, rent = seeded_db["db"], seeded_db["food"], seeded_db["rent"]
+
+    rows = budget_service.build_category_rows(
+        db, actuals={food.id: Decimal("-30000"), rent.id: Decimal("-10000")}, budgets={food.id: Decimal("300000")}
+    )
+
+    by_id = {row["category_id"]: row for row in rows}
+    assert (by_id[food.id]["pct"], by_id[food.id]["status"]) == (0.0, "ok")
+    assert (by_id[rent.id]["pct"], by_id[rent.id]["status"]) == (0.0, "ok")  # 예산 없음 + 환불만

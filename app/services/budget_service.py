@@ -89,7 +89,8 @@ def build_category_rows(
     for cat in categories:
         budget_amount = budgets.get(cat.id, Decimal("0"))
         actual = actuals.get(cat.id, Decimal("0"))
-        pct = pct_of(actual, budget_amount)
+        # 환불만 있는 달은 실적이 음수다 — 비율은 0에서 자르고, 예산 없는 카테고리도 실제로 쓴 돈이 있을 때만 주의로.
+        pct = pct_of(max(actual, Decimal("0")), budget_amount)
         row = {
             "category_id": cat.id,
             "name": cat.name,
@@ -98,7 +99,7 @@ def build_category_rows(
             "budget": budget_amount,
             "actual": actual,
             "pct": pct,
-            "status": plan_targets.budget_status(cat.type, pct, warn_pct, critical_pct) if budget_amount else ("warn" if actual else "ok"),
+            "status": plan_targets.budget_status(cat.type, pct, warn_pct, critical_pct) if budget_amount else ("warn" if actual > 0 else "ok"),
         }
         if suggested is not None:
             row["suggested_amount"] = suggested.get(cat.id)

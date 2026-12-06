@@ -28,7 +28,7 @@ import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAuthStore } from "@/stores/authStore";
 import { currentDateIso } from "@/utils/date";
 import { getHttpStatus } from "@/utils/error";
-import { projectOwnerRows } from "@/utils/expenseProjects";
+import { itemCountLabel, projectOwnerRows } from "@/utils/expenseProjects";
 import { invalidateKeys } from "@/utils/queryClient";
 import { netExpenseLabel } from "@/utils/refund";
 import { toast } from "@/utils/toast";
@@ -136,7 +136,7 @@ export default function ExpenseProjectDetailPage() {
                     editLabel="묶음 수정"
                     deleteLabel="묶음 삭제"
                     // 거래가 있으면 서버가 거절한다 — 남기고 싶은 묶음은 보관한다.
-                    deleteDisabled={project.transaction_count > 0}
+                    deleteDisabled={project.has_transactions}
                   />
                 </div>
                 <ProjectBudgetBar spent={project.total_spent} budget={project.total_budget} />
@@ -181,7 +181,7 @@ export default function ExpenseProjectDetailPage() {
                       header={
                         <>
                           <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-50">{item.name}</span>
-                          <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{item.transaction_count}건</span>
+                          <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{itemCountLabel(item)}</span>
                         </>
                       }
                       amount={netExpenseLabel(item.spent)}
