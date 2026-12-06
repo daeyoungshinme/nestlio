@@ -12,6 +12,7 @@ import {
   useInvalidateTransactionRelated,
   useRestoreDeletedTransaction,
 } from "@/hooks/useInvalidateTransactionRelated";
+import { diffAmounts } from "@/utils/amount";
 import { formatKrw } from "@/utils/format";
 import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
 import { toast } from "@/utils/toast";
@@ -142,7 +143,12 @@ export function useTransactionActions({
           onCreated={(refund) => {
             invalidateAll();
             setRefundTarget(null);
-            setFormTarget(null);
+            // 수정 폼은 닫지 않는다 — 저장하지 않은 수정이 사라진다. 폼이 보는 환불 합만 늘려 안내·"환불 기록" 한도를 맞춘다.
+            setFormTarget((current) =>
+              current !== null && current !== "new" && current.id === refund.refund_of_id
+                ? { ...current, refunded_amount: String(diffAmounts(current.refunded_amount, refund.amount)) }
+                : current,
+            );
             toast("환불을 기록했습니다.", "success", { label: "취소", onClick: () => deleteNow(refund.id) });
           }}
         />

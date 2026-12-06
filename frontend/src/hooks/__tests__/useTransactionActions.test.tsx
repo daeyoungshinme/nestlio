@@ -39,8 +39,8 @@ vi.mock("@/components/transactions/TransactionForm", () => ({
 
 // 환불 폼 자체는 RefundModal 테스트가 본다 — 여기선 기록한 뒤의 흐름만.
 vi.mock("@/components/transactions/RefundModal", () => ({
-  default: (props: { onCreated: (refund: { id: number }) => void }) => (
-    <button type="button" onClick={() => props.onCreated({ id: 99 })}>
+  default: (props: { onCreated: (refund: { id: number; refund_of_id: number; amount: string }) => void }) => (
+    <button type="button" onClick={() => props.onCreated({ id: 99, refund_of_id: 7, amount: "-30000.00" })}>
       환불 저장
     </button>
   ),
@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 describe("useTransactionActions", () => {
-  it("수정 폼에서 환불을 기록하면 두 모달을 닫고, 토스트의 '취소'는 그 환불을 지운다", async () => {
+  it("수정 폼에서 환불을 기록하면 환불 모달만 닫고(수정 중인 내용 유지) 환불 한도를 갱신하며, 토스트의 '취소'는 그 환불을 지운다", async () => {
     deleteTransaction.mockResolvedValue(undefined);
     const original = {
       id: 7,
@@ -91,7 +91,9 @@ describe("useTransactionActions", () => {
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith("환불을 기록했습니다.", "success", expect.anything()));
     expect(screen.queryByRole("button", { name: "환불 저장" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "제출" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "제출" })).toBeInTheDocument();
+    // 3만원을 다 환불했으니 더 기록할 수 없다
+    expect(screen.queryByRole("button", { name: "환불 열기" })).not.toBeInTheDocument();
     const action = toast.mock.calls[0][2] as { label: string; onClick: () => void };
     act(() => action.onClick());
     await waitFor(() => expect(deleteTransaction.mock.calls[0]?.[0]).toBe(99));

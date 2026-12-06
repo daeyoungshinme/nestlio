@@ -10,6 +10,7 @@ import { accentOutlineClass, cautionTextClass } from "@/utils/colors";
 import { diffAmounts } from "@/utils/amount";
 import { coupleContribution } from "@/utils/contribution";
 import { formatKrw, formatKrwCompact, formatYearMonth } from "@/utils/format";
+import { netExpenseLabel } from "@/utils/refund";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import type { CashflowPlanSummaryOut } from "@/types";
 
@@ -129,7 +130,7 @@ function MonthlyRetrospectiveCard({ yearMonth }: { yearMonth: string }) {
                       />
                       <span className="text-gray-700 dark:text-gray-300 truncate">{c.name}</span>
                     </span>
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">{formatKrw(c.amount)}</span>
+                    <span className="text-gray-500 dark:text-gray-400 shrink-0">{netExpenseLabel(c.amount)}</span>
                   </div>
                 ))}
               </div>
