@@ -146,7 +146,8 @@ export interface paths {
          * Dashboard Bootstrap
          * @description 대시보드 첫 화면 묶음 조회(dashboard_service.bootstrap) — GET /net-worth와 같은 기회주의적 growlio 후크도 건다.
          *     마지막으로 밀린 예약 작업을 따라잡는다 — 운영에서만. 로컬 개발 서버는 운영 DB를 공유해 머지 안 된 코드로 메일·거래를
-         *     만들 수 있다.
+         *     만들 수 있다. 따라잡을 잡이 있으면 `catch_up_scheduled`로 알려 화면이 잠시 뒤 다시 받게 한다(응답 뒤에 만든 반복거래가
+         *     남은 돈·월 흐름에 바로 안 보인다).
          */
         get: operations["dashboard_bootstrap_api_v1_dashboard_bootstrap_get"];
         put?: never;
@@ -3125,6 +3126,11 @@ export interface components {
              * @default false
              */
             jobs_stale: boolean;
+            /**
+             * Catch Up Scheduled
+             * @default false
+             */
+            catch_up_scheduled: boolean;
         };
         /** DashboardOut */
         DashboardOut: {

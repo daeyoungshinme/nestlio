@@ -43,11 +43,13 @@ def dashboard_bootstrap(
 ):
     """대시보드 첫 화면 묶음 조회(dashboard_service.bootstrap) — GET /net-worth와 같은 기회주의적 growlio 후크도 건다.
     마지막으로 밀린 예약 작업을 따라잡는다 — 운영에서만. 로컬 개발 서버는 운영 DB를 공유해 머지 안 된 코드로 메일·거래를
-    만들 수 있다."""
+    만들 수 있다. 따라잡을 잡이 있으면 `catch_up_scheduled`로 알려 화면이 잠시 뒤 다시 받게 한다(응답 뒤에 만든 반복거래가
+    남은 돈·월 흐름에 바로 안 보인다)."""
     net_worth_service.schedule_background_refresh(background_tasks, bearer_token, user.id, now=now_kst())
-    if is_production(settings):
+    catch_up = is_production(settings) and runner.catch_up_pending()
+    if catch_up:
         background_tasks.add_task(runner.catch_up_best_effort)
-    return dashboard_service.bootstrap(db, today_kst(), user.id, now=now_kst())
+    return dashboard_service.bootstrap(db, today_kst(), user.id, now=now_kst(), catch_up_scheduled=catch_up)
 
 
 @router.get("/allowance-status", response_model=list[AllowanceStatusOut])
