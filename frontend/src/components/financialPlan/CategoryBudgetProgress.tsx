@@ -2,6 +2,7 @@ import ProgressBar from "@/components/common/ProgressBar";
 import SuggestionHint from "@/components/financialPlan/SuggestionHint";
 import { formatKrw, formatPercent } from "@/utils/format";
 import { planStatusBarClass, planStatusTextClass } from "@/utils/colors";
+import { netExpenseLabel, netExpensePct } from "@/utils/refund";
 import type { BudgetRowOut } from "@/types";
 
 interface Props {
@@ -26,14 +27,14 @@ export default function CategoryBudgetProgress({ row, nextYearMonthLabel, onAppl
           <span className="truncate">{row.name}</span>
         </span>
         <span className={`shrink-0 font-semibold ${planStatusTextClass(row.status)}`}>
-          {formatPercent(row.pct)} 사용
+          {formatPercent(netExpensePct(row.pct))} 사용
         </span>
       </div>
       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-        실제 {formatKrw(row.actual)} / 예산 {formatKrw(row.budget)}
+        실제 {netExpenseLabel(row.actual)} / 예산 {formatKrw(row.budget)}
       </p>
       <div className="mt-1">
-        <ProgressBar pct={row.pct} barClassName={planStatusBarClass(row.status)} />
+        <ProgressBar pct={netExpensePct(row.pct)} barClassName={planStatusBarClass(row.status)} />
       </div>
       {showSuggestion && (
         <SuggestionHint

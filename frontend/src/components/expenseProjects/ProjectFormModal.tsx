@@ -25,8 +25,8 @@ interface ItemDraft {
   id: number | null;
   name: string;
   budget_amount: string;
-  /** 묶인 거래 수 — 거래가 있는 항목은 서버가 삭제를 거절한다(409). */
-  transactionCount: number;
+  /** 묶인 거래가 있는지(환불만 있어도) — 있으면 서버가 삭제를 거절한다(409). */
+  hasTransactions: boolean;
 }
 
 let nextKey = 0;
@@ -35,7 +35,7 @@ const newItem = (name = ""): ItemDraft => ({
   id: null,
   name,
   budget_amount: "",
-  transactionCount: 0,
+  hasTransactions: false,
 });
 
 interface Props {
@@ -56,7 +56,7 @@ export default function ProjectFormModal({ project, submitting, onSubmit, onClos
           ...newItem(item.name),
           id: item.id,
           budget_amount: toAmountInputValue(item.budget_amount),
-          transactionCount: item.transaction_count,
+          hasTransactions: item.has_transactions,
         }))
       : [newItem()],
   );
@@ -130,8 +130,8 @@ export default function ProjectFormModal({ project, submitting, onSubmit, onClos
               <button
                 type="button"
                 aria-label={`항목 ${index + 1} 삭제`}
-                title={item.transactionCount > 0 ? "거래가 묶여 있어 지울 수 없어요" : undefined}
-                disabled={items.length === 1 || item.transactionCount > 0}
+                title={item.hasTransactions ? "거래가 묶여 있어 지울 수 없어요" : undefined}
+                disabled={items.length === 1 || item.hasTransactions}
                 onClick={() => setItems((prev) => prev.filter((other) => other.key !== item.key))}
                 className={`${TOUCH_TARGET_MIN} shrink-0 rounded-md text-gray-500 dark:text-gray-400 disabled:opacity-30 ${dangerActionClass("hover")}`}
               >
@@ -153,7 +153,7 @@ export default function ProjectFormModal({ project, submitting, onSubmit, onClos
               총예산 {formatKrw(sumAmounts(items, (item) => item.budget_amount))}
             </span>
           </div>
-          {items.some((item) => item.transactionCount > 0) && (
+          {items.some((item) => item.hasTransactions) && (
             <p className="text-xs text-gray-500 dark:text-gray-400">
               거래가 묶인 항목은 지울 수 없어요. 먼저 "거래 묶기"에서 다른 항목으로 옮기거나 풀어 주세요.
             </p>

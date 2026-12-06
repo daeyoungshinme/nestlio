@@ -99,3 +99,14 @@ def test_retrospective_without_plan_has_no_plan_summary(seeded_db):
 
     assert r["plan_summary"] is None
     assert r["overspent_categories"] == []
+
+
+def test_retrospective_top_categories_skip_refund_only_category(seeded_db):
+    """양수 카테고리가 3개보다 적어도 환불만 있던 카테고리(순액 음수)를 "많이 쓴 카테고리"에 넣지 않는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    transaction_service.create_transaction(db, user_id=user.id, category_id=seeded_db["food"].id, type_="expense", amount=Decimal("5000"), transaction_date=date(2026, 9, 5))
+    transaction_service.create_transaction(db, user_id=user.id, category_id=seeded_db["events"].id, type_="expense", amount=Decimal("-3000"), transaction_date=date(2026, 9, 6))
+
+    r = dashboard_service.build_retrospective(db, date(2026, 10, 6))
+
+    assert [row["amount"] for row in r["top_categories"]] == [Decimal("5000")]

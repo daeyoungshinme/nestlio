@@ -66,6 +66,8 @@ class DashboardBootstrapOut(BaseModel):
     users: list[UserOut]
     # 예약 작업(일정 리마인더)이 하루 넘게 성공하지 않았다 — 홈이 "자동 작업이 멈췄어요" 배너를 띄운다
     jobs_stale: bool = False
+    # 응답 뒤 밀린 예약 작업(반복거래 기록 등)을 돌린다 — 홈이 잠시 뒤 거래·대시보드를 한 번 다시 받는다
+    catch_up_scheduled: bool = False
 
 
 class MonthlyRetrospectiveOut(BaseModel):

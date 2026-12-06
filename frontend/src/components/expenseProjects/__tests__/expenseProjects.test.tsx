@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseProjectDetailOut, TransactionOut } from "@/types";
-import { projectBudgetView, projectOwnerRows } from "@/utils/expenseProjects";
+import { itemCountLabel, projectBudgetView, projectOwnerRows } from "@/utils/expenseProjects";
 
 const api = vi.hoisted(() => ({
   fetchExpenseProject: vi.fn(),
@@ -54,9 +54,10 @@ const project: ExpenseProjectDetailOut = {
   total_budget: "3000",
   total_spent: "5000",
   transaction_count: 1,
+  has_transactions: true,
   items: [
-    { id: 10, name: "예식장", budget_amount: "3000", spent: "5000", transaction_count: 1 },
-    { id: 11, name: "신혼여행", budget_amount: "0", spent: "0", transaction_count: 0 },
+    { id: 10, name: "예식장", budget_amount: "3000", spent: "5000", transaction_count: 1, has_transactions: true },
+    { id: 11, name: "신혼여행", budget_amount: "0", spent: "0", transaction_count: 0, has_transactions: false },
   ],
   owners: [{ owner_user_id: null, display_name: "공통", amount: "5000" }],
   transactions: [tx(1, { amount: "5000", expense_project_item: hallRef })],
@@ -222,5 +223,13 @@ describe("ProjectFormModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(screen.getByRole("alert")).toHaveTextContent("같은 이름");
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("itemCountLabel", () => {
+  it("환불만 묶인 항목은 0건 대신 환불만", () => {
+    expect(itemCountLabel({ transaction_count: 0, has_transactions: true })).toBe("환불만");
+    expect(itemCountLabel({ transaction_count: 0, has_transactions: false })).toBe("0건");
+    expect(itemCountLabel({ transaction_count: 2, has_transactions: true })).toBe("2건");
   });
 });

@@ -495,6 +495,56 @@ def test_restoring_refund_dated_before_moved_original_restores_unlinked(seeded_d
     assert len(warnings) == 1 and "다시 잇지 못했어요" in warnings[0]
 
 
+def test_restoring_original_skips_refund_moved_before_it(seeded_db):
+    """연결이 빈 사이 환불 날짜를 원 거래보다 앞으로 고쳤으면 다시 잇지 않는다 — 이으면 환불이 쓰기 전 날(달)의 지출을
+    줄이고, 원 거래 날짜를 고칠 때 엉뚱한 400이 난다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000", date(2026, 8, 10))
+    refund = _refund(db, tx, user, "10000", day=date(2026, 8, 15))
+    make_transaction(db, user, food, "1000")
+    transaction_service.delete_transaction(db, tx.id)
+    transaction_service.update_transaction(db, refund.id, transaction_date=date(2026, 7, 28))
+
+    restored, warnings = transaction_trash_service.restore_deleted(db, tx.id)
+
+    db.expire_all()
+    assert db.get(Transaction, refund.id).refund_of_id is None
+    assert restored.refunded_amount == 0
+    assert warnings == ["환불 1건은 원래 지출과 다시 잇지 못했어요."]
+
+
+def test_restore_locks_related_snapshots_in_id_order_first(seeded_db):
+    """원 거래와 환불을 동시에 되살리면 서로 자기 스냅샷을 잡고 상대 스냅샷을 고치러 가 교착된다 — 되살리기 전에
+    관련 스냅샷을 id 순으로 한꺼번에 잠근다. 상대 스냅샷을 고칠 때도 잠근 뒤 읽는다(동시 복원이 `refund_ids`를 덮어쓰지 않게)."""
+    from sqlalchemy import event
+    from sqlalchemy.dialects import postgresql
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "30000")
+    refund_id = _refund(db, tx, user, "20000").id
+    make_transaction(db, user, food, "1000")
+    transaction_service.delete_transaction(db, refund_id)
+    transaction_service.delete_transaction(db, tx.id)
+    locks: list[str] = []
+
+    def _record(conn, clauseelement, *_args):
+        if getattr(clauseelement, "_for_update_arg", None) is not None:
+            sql = clauseelement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+            locks.append(str(sql))
+
+    engine = db.get_bind()
+    event.listen(engine, "before_execute", _record)
+    try:
+        transaction_trash_service.restore_deleted(db, refund_id)
+    finally:
+        event.remove(engine, "before_execute", _record)
+
+    snapshot_locks = [sql for sql in locks if "deleted_transactions" in sql]
+    assert snapshot_locks, locks
+    assert f"IN ({tx.id}, {refund_id})" in snapshot_locks[0]  # 둘 다, 작은 id부터
+    assert all("FOR UPDATE" in sql for sql in snapshot_locks)
+
+
 def test_restoring_refund_follows_original_current_fields(seeded_db):
     """지운 사이 원 거래의 카테고리·카드를 바꿨으면 되살린 환불도 지금 값을 따른다(옛 카테고리에 마이너스가 남지 않게).
     원 거래의 카드가 비활성이어도 환불을 만들 때처럼 그대로 쓴다."""

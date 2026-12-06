@@ -228,11 +228,21 @@ def test_bootstrap_catches_up_only_in_production(client, monkeypatch):
     ran: list[int] = []
     monkeypatch.setattr(runner, "catch_up_best_effort", lambda: ran.append(1))
     monkeypatch.setattr("app.routers.dashboard.is_production", lambda _s: False)
-    assert client.get("/api/v1/dashboard/bootstrap").status_code == 200
-    assert ran == []
+    res = client.get("/api/v1/dashboard/bootstrap")
+    assert (res.status_code, res.json()["catch_up_scheduled"], ran) == (200, False, [])
     monkeypatch.setattr("app.routers.dashboard.is_production", lambda _s: True)
-    assert client.get("/api/v1/dashboard/bootstrap").status_code == 200
-    assert ran == [1]
+    res = client.get("/api/v1/dashboard/bootstrap")
+    assert (res.status_code, res.json()["catch_up_scheduled"], ran) == (200, True, [1])
+
+
+def test_bootstrap_does_not_schedule_catch_up_when_nothing_is_due(client, monkeypatch):
+    """따라잡을 잡이 없으면 돌리지도, 화면에 다시 받으라고 알리지도 않는다(잠든 서버를 또 깨우지 않게)."""
+    ran: list[int] = []
+    monkeypatch.setattr(runner, "catch_up_best_effort", lambda: ran.append(1))
+    monkeypatch.setattr(runner, "_catch_up_jobs", lambda _now: [])
+    monkeypatch.setattr("app.routers.dashboard.is_production", lambda _s: True)
+    res = client.get("/api/v1/dashboard/bootstrap")
+    assert (res.status_code, res.json()["catch_up_scheduled"], ran) == (200, False, [])
 
 
 def test_stale_start_left_by_failed_start_record_does_not_rerun_the_job(client, seeded_db, monkeypatch):

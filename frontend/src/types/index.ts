@@ -217,6 +217,8 @@ export interface DashboardBootstrapOut {
   users: UserOut[];
   /** 일정 리마인더 예약 작업이 하루 넘게 성공하지 않음 — 홈 "자동 작업이 멈췄어요" 배너. 옛 영속 캐시엔 없다(undefined). */
   jobs_stale?: boolean;
+  /** 응답 뒤 서버가 밀린 예약 작업(반복거래 기록 등)을 돌린다 — 홈이 잠시 뒤 거래 관련 캐시를 다시 받는다(`useCatchUpRefresh`). 옛 영속 캐시엔 없다. */
+  catch_up_scheduled?: boolean;
 }
 
 export interface MonthlyRetrospectiveOut {
@@ -323,6 +325,8 @@ export interface ExpenseProjectItemOut {
   budget_amount: string;
   spent: string;
   transaction_count: number;
+  /** 환불만 묶여 건수가 0이어도 true — 이 항목·묶음 삭제는 서버가 409로 막는다 */
+  has_transactions: boolean;
 }
 
 export interface ExpenseProjectOut {
@@ -332,6 +336,7 @@ export interface ExpenseProjectOut {
   total_budget: string;
   total_spent: string;
   transaction_count: number;
+  has_transactions: boolean;
   items: ExpenseProjectItemOut[];
 }
 

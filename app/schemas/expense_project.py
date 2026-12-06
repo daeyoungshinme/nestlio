@@ -54,6 +54,7 @@ class ExpenseProjectItemOut(BaseModel):
     budget_amount: Decimal
     spent: Decimal
     transaction_count: int
+    has_transactions: bool  # 환불만 묶여 건수가 0이어도 true — 이 항목·묶음 삭제는 409
 
 
 class ExpenseProjectOut(BaseModel):
@@ -63,6 +64,7 @@ class ExpenseProjectOut(BaseModel):
     total_budget: Decimal
     total_spent: Decimal
     transaction_count: int
+    has_transactions: bool
     items: list[ExpenseProjectItemOut]
 
 

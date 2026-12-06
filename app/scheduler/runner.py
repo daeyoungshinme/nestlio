@@ -79,15 +79,30 @@ def catch_up_best_effort() -> None:
     부를 때마다 도는 잡(일정 리마인더)은 뺀다: 돌리면 트리거가 멈춰도 마지막 성공이 갱신돼 "자동 작업이 멈췄어요"
     배너(`job_run_service.is_stale`)가 뜨지 않는다."""
     try:
-        now = now_kst()
-        rows = _rows()
-        failures = {row["job_name"]: row["last_failed_at"] for row in rows}
-        for name in due.due_jobs(now, _last_success(rows)):
-            if due.SCHEDULE[name] is None or _failed_recently(failures.get(name), now):
-                continue
+        for name in _catch_up_jobs(now_kst()):
             run(name, only_if_due=True)
     except Exception:
         logger.exception("밀린 예약 작업 따라잡기 실패")
+
+
+def catch_up_pending() -> bool:
+    """`catch_up_best_effort`가 돌릴 잡이 있는지 — 홈이 따라잡기 뒤 화면을 한 번 다시 받을지 정한다(bootstrap
+    `catch_up_scheduled`). 매번 다시 받으면 잠든 서버를 또 깨운다. 실패하면 False(raise 안 함)."""
+    try:
+        return bool(_catch_up_jobs(now_kst()))
+    except Exception:
+        logger.exception("밀린 예약 작업 확인 실패")
+        return False
+
+
+def _catch_up_jobs(now: datetime) -> list[str]:
+    rows = _rows()
+    failures = {row["job_name"]: row["last_failed_at"] for row in rows}
+    return [
+        name
+        for name in due.due_jobs(now, _last_success(rows))
+        if due.SCHEDULE[name] is not None and not _failed_recently(failures.get(name), now)
+    ]
 
 
 def _failed_recently(last_failed_at: datetime | None, now: datetime) -> bool:

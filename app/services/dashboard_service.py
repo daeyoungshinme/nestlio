@@ -112,7 +112,8 @@ def build_retrospective(db: Session, today: date) -> dict:
         "start": start,
         "end": end,
         **snapshot,
-        "top_categories": breakdown[:3],
+        # 환불만 있던 카테고리는 순액이 음수라 "많이 쓴 카테고리"에 끼지 않게 뺀다.
+        "top_categories": [row for row in breakdown if row["amount"] > 0][:3],
         "insights": insights,
         "plan_summary": plan_summary,
         "overspent_categories": overspent,
@@ -137,7 +138,9 @@ def _retrospective_plan(db: Session, year_month: str, today: date) -> tuple[dict
     return summary, overspent[:RETROSPECTIVE_OVERSPENT_LIMIT]
 
 
-def bootstrap(db: Session, today: date, user_id: uuid.UUID, *, now: datetime) -> dict:
+def bootstrap(
+    db: Session, today: date, user_id: uuid.UUID, *, now: datetime, catch_up_scheduled: bool = False
+) -> dict:
     """대시보드 첫 화면에 필요한 settings/net-worth/financial-goals/savings-products/users를 한 번에 — 모바일 등
     고지연 환경에서 마운트 시 병렬 요청 수를 줄이기 위함. 각 리소스의 개별 엔드포인트(GET /settings 등)는
     대시보드 밖 화면들이 계속 쓰므로 그대로 둔다(응답 모양도 그 엔드포인트들과 같다)."""
@@ -148,6 +151,7 @@ def bootstrap(db: Session, today: date, user_id: uuid.UUID, *, now: datetime) ->
         "savings_products": savings_product_service.list_products(db),
         "users": user_service.list_users(db),
         "jobs_stale": job_run_service.is_stale(db, now=now),
+        "catch_up_scheduled": catch_up_scheduled,
     }
 
 

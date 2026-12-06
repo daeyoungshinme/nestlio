@@ -21,6 +21,7 @@ import { fetchDashboard } from "@/api/dashboard";
 import { useAuthStore } from "@/stores/authStore";
 import { useCreateTransaction } from "@/hooks/useInvalidateTransactionRelated";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useCatchUpRefresh } from "@/hooks/useCatchUpRefresh";
 import { useAccounts, useCategories, useDashboardBootstrap, useMe } from "@/hooks/useReferenceData";
 import { useCashflowPlan, useSavingsProductsPlan } from "@/hooks/usePlanQueries";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -80,6 +81,7 @@ export default function DashboardPage() {
   const { data: me } = useMe();
   // settings/net-worth/financial-goals/savings-products/users를 한 요청으로 묶어서 가져온다.
   const bootstrap = useDashboardBootstrap();
+  useCatchUpRefresh(bootstrap.data?.catch_up_scheduled);
   const goals = bootstrap.data?.goals;
   const savingsProducts = bootstrap.data?.savings_products;
   const users = bootstrap.data?.users;

@@ -152,7 +152,12 @@ export default function TransactionsPage() {
             columns={3}
             items={[
               { label: "수입", value: formatKrwCompact(Number(month.totals.income)), tone: "positive" },
-              { label: "지출", value: netExpenseCompactLabel(month.totals.expense), tone: "negative" },
+              {
+                label: "지출",
+                value: netExpenseCompactLabel(month.totals.expense),
+                // 환불만 있는 달("환불 3만원")을 지출 빨간색으로 그리지 않는다.
+                tone: Number(month.totals.expense) < 0 ? "default" : "negative",
+              },
               { label: "저축", value: formatKrwCompact(Number(month.savingsTotal)) },
             ]}
           />
