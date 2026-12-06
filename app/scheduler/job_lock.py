@@ -5,9 +5,9 @@ GitHub Actions curl이 `--retry 2 --retry-all-errors --max-time 170`이라, 느�
 "확인 → 발송 → 기록" 사이 창이 있어 두 실행이 겹치면 둘 다 확인을 통과해 메일이 두 번 나가거나
 반복지출 거래가 두 번 생긴다. 잡 단위로 직렬화하면 그 창이 사라진다.
 
-NotificationLog에 유니크 인덱스를 거는 대신 이 방식을 쓰는 이유: 설정 화면의 "테스트 발송"
-(`force=True`)은 같은 기간 키로 의도적으로 다시 기록하고, `goal_cheer`는 dedup 키가 없고,
-요약 알림은 `related_id`가 NULL이라 Postgres 기본 유니크 인덱스로는 막히지도 않는다.
+NotificationLog에 유니크 인덱스를 거는 대신 이 방식을 쓰는 이유: `goal_cheer`는 dedup 키가 없고,
+요약 알림은 `related_id`가 NULL이라 Postgres 기본 유니크 인덱스로는 막히지도 않는다(설정 화면의 테스트 메일은
+`log_sent`를 남기지 않으므로 여기와 무관하다 — notifications.md).
 """
 
 import logging
