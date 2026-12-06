@@ -149,10 +149,33 @@ def _restorable_ref(db: Session, model, ref_id: int | None, label: str, warnings
     return ref_id
 
 
+def _related_snapshot_ids(s: dict) -> set[int]:
+    """되살리면서 고칠 수 있는 다른 스냅샷 — 원 거래(`refund_of_id`)와 환불(`refund_ids`)."""
+    related = set(s.get("refund_ids") or [])
+    if s.get("refund_of_id") is not None:
+        related.add(s["refund_of_id"])
+    return related
+
+
+def _lock_snapshots(db: Session, ids: set[int]) -> None:
+    """스냅샷 행 여러 개를 id 순으로 잠근다(id만 — `_lock_snapshot_stmt`와 같은 이유). 원 거래와 환불을 동시에
+    되살리면 서로 자기 스냅샷을 먼저 잡고 상대 스냅샷을 고치러 가 교착되므로, 되살리기 전에 관련 스냅샷을 한꺼번에
+    잠근다."""
+    if ids:
+        db.execute(
+            select(DeletedTransaction.id)
+            .where(DeletedTransaction.id.in_(sorted(ids)))
+            .order_by(DeletedTransaction.id)
+            .with_for_update()
+        ).all()
+
+
 def _patch_deleted_snapshot(db: Session, tx_id: int, change) -> bool:
-    """아직 휴지통에 있는 다른 거래의 스냅샷을 고친다(환불 연결 보존용). 없으면 False. JSON 칸이라 dict를 새로 만들어
-    대입하고, 그 사이 되살려져 행이 없어도 오류 없이 0건이 되게 문장 단위 UPDATE로 쓴다."""
-    row = db.get(DeletedTransaction, tx_id)
+    """아직 휴지통에 있는 다른 거래의 스냅샷을 고친다(환불 연결 보존용). 없으면 False. 잠근 뒤 읽는다 — 환불 둘을
+    동시에 되살리면 둘 다 같은 원 거래 스냅샷의 `refund_ids`를 고치므로, 잠그지 않으면 나중에 쓴 쪽이 앞의 것을
+    지운다. JSON 칸이라 dict를 새로 만들어 문장 단위 UPDATE로 쓴다."""
+    _lock_snapshots(db, {tx_id})
+    row = db.get(DeletedTransaction, tx_id, populate_existing=True)
     if row is None:
         return False
     db.query(DeletedTransaction).filter(DeletedTransaction.id == tx_id).update(
@@ -231,7 +254,9 @@ def _relink_refunds(
     available = original.amount if linkable else Decimal("0")
     skipped = 0
     for refund in refunds:
-        if -refund.amount <= available:
+        # 연결이 빈 사이 환불 날짜를 원 거래보다 앞으로 고쳤을 수 있다 — 이으면 환불이 쓰기 전 날(달)의 지출을 줄인다
+        # (`ensure_not_before_original`). 지운 환불을 되살릴 때(`_restorable_refund_of`)와 같은 기준.
+        if -refund.amount <= available and refund.transaction_date >= original.transaction_date:
             refund.refund_of_id = original.id
             available += refund.amount
             for field in transaction_refund_service.FOLLOWED_FIELDS:
@@ -258,6 +283,11 @@ def restore_deleted(
     연결만 비운다(상품 잔액에 다시 더하지 않는다). 카테고리가 없어졌거나 구분이 어긋나면 409.
     스냅샷이 없으면(보관 기간이 지났거나 이미 되돌림) None → 404. 예산·용돈 알림은 라우터가 생성과 같이 부른다."""
     cutoff = (now or now_kst()) - timedelta(days=DELETED_RETENTION_DAYS)
+    peek = db.get(DeletedTransaction, tx_id)
+    if peek is not None:
+        # 고칠 수 있는 상대 스냅샷까지 id 순으로 먼저 잠근다(교착 방지 — `_lock_snapshots`). 잠그기 전에 읽은 값이라
+        # 그 사이 늘어난 상대는 `_patch_deleted_snapshot`이 따로 잠근다.
+        _lock_snapshots(db, {tx_id, *_related_snapshot_ids(peek.snapshot)})
     if db.execute(_lock_snapshot_stmt(tx_id, cutoff)).scalar_one_or_none() is None:
         return None
     snap_row = db.get(DeletedTransaction, tx_id, populate_existing=True)
