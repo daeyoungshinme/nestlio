@@ -43,6 +43,7 @@ jobs:
               - "scripts/**"
               - "tests/**"
               - "requirements*.txt"
+              - "constraints.txt"
               - "pyproject.toml"
               - "alembic.ini"
               - ".python-version"
@@ -65,6 +66,7 @@ jobs:
               - "scripts/check_migration_drift.py"
               - "scripts/sql/**"
               - "requirements*.txt"
+              - "constraints.txt"
             frontend:
               - "frontend/**"
               - ".nvmrc"
@@ -80,6 +82,7 @@ jobs:
               - "app/constants/**"
               - "app/utils/**"
               - "requirements.txt"
+              - "constraints.txt"
               - "frontend/src/types/**"
               - "frontend/scripts/**"
               - "frontend/package*.json"
@@ -94,9 +97,10 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
       - run: ruff check .
       - run: pip check
-      # 런타임 의존성(requirements.txt)만 취약점 스캔 — dev 전용(pytest/ruff 등)은 배포에 안 들어간다.
+      # 런타임 의존성(requirements.txt + 고정한 전이 의존성 constraints.txt)만 취약점 스캔 — dev 전용(pytest/ruff 등)은
+      # 배포에 안 들어간다. 전이 의존성은 dependabot이 올리지 않으므로 여기서 걸리면 scripts/update_constraints.py로 올린다.
       # 무해하다고 판단한 취약점은 `--ignore-vuln GHSA-xxxx`(사유 주석)로 화이트리스트.
-      - run: PYTHONUTF8=1 pip-audit -r requirements.txt --progress-spinner off
+      - run: PYTHONUTF8=1 pip-audit -r requirements.txt -r constraints.txt --progress-spinner off
       - run: pytest -v
 
   # 모델 ↔ 마이그레이션 드리프트 가드. test_migrations.py는 체인 무결성만 보므로,

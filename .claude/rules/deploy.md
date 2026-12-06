@@ -36,6 +36,7 @@ paths:
 백엔드: `ruff check` · `pip check` · `pip-audit` · `pytest`. `migration-drift`: `scripts/check_migration_drift.py`(임베디드 Postgres)로 모델 == 마이그레이션 head, pg_cron 조건 함수 `household.tick_due`. `api-types-drift`: 스키마 ↔ `api.generated.ts`. 프론트: `npm audit --omit=dev --audit-level=high`(게이트), raw `emerald-`/`indigo-`/`red-`/`rose-` 색상 grep 가드, `npm run lint`/`test`/`build`/`check:bundle-size`.
 
 - PR은 `changes` job(dorny/paths-filter)이 바뀐 경로의 job만 돌린다(main push·CI 설정 변경은 전부).
-- `migration-drift`는 모델·마이그레이션·`scripts/sql` 경로만, `api-types-drift`는 OpenAPI에 들어가는 경로(`app/schemas`·`routers`·`main.py`·`dependencies.py`·`config.py`·`constants`·`utils`)와 생성 도구 쪽(`requirements.txt`·`frontend/src/types`·`frontend/scripts`·`frontend/package*.json`)만 본다.
+- `migration-drift`는 모델·마이그레이션·`scripts/sql` 경로만, `api-types-drift`는 OpenAPI에 들어가는 경로(`app/schemas`·`routers`·`main.py`·`dependencies.py`·`config.py`·`constants`·`utils`)와 생성 도구 쪽(`requirements.txt`·`constraints.txt`·`frontend/src/types`·`frontend/scripts`·`frontend/package*.json`)만 본다.
 - 공통 setup은 `.github/actions/setup-python-deps`·`setup-frontend-deps` composite action.
+- 파이썬 설치는 어디서나 `-c constraints.txt`(전이 의존성 고정 — `setup-python-deps`가 항상 붙이고, `render.yaml`·`dev.sh`/`dev.bat`도). dependabot은 `requirements*.txt`만 올리므로 `constraints.txt`엔 requirements.txt에 적힌 패키지(와 `pydantic-core`처럼 그 패키지가 정확히 정하는 것)를 넣지 않는다. 분기마다, 그리고 dependabot PR 설치가 constraints와 충돌하거나 `pip-audit`이 전이 의존성을 잡으면 `python scripts/update_constraints.py`(uv 필요)로 재생성해 같은 PR에 커밋한다. 직접 import하는 패키지는 constraints가 아니라 requirements.txt에 핀한다.
 - `render.yaml`의 `PYTHON_VERSION`/`NODE_VERSION`은 `.python-version`/`.nvmrc`와 같아야 하고, 예약 워크플로의 수동 실행 선택지는 `JOB_REGISTRY`와, `.env.example` 키는 `Settings` 필드(문자열 설정은 전부 문서화)와 맞아야 한다(`tests/test_dev_tooling.py`).

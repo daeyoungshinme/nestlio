@@ -1,8 +1,8 @@
 name: setup-python-deps
-description: .python-version 파이썬 + pip 캐시(키는 requirements 두 파일로 통일) + 의존성 설치
+description: .python-version 파이썬 + pip 캐시(키는 requirements 두 파일 + constraints.txt) + 의존성 설치
 inputs:
   install-args:
-    description: pip install 인자
+    description: pip install 인자(-c constraints.txt는 항상 붙는다)
     default: "-r requirements.txt -r requirements-dev.txt"
 runs:
   using: composite
@@ -14,5 +14,6 @@ runs:
         cache-dependency-path: |
           requirements.txt
           requirements-dev.txt
-    - run: pip install ${{ inputs.install-args }}
+          constraints.txt
+    - run: pip install ${{ inputs.install-args }} -c constraints.txt
       shell: bash

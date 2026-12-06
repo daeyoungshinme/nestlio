@@ -175,3 +175,37 @@ def test_static_site_proxies_api_and_media_before_spa_fallback():
     assert api_host.startswith("https://") and routes[1][2] == f"{api_host}/media/*"
     assert routes[2][2] == f"{api_host}/healthz"
     assert routes[3][2] == "/index.html"
+
+
+def _req_name(line: str) -> str:
+    return re.split(r"[\s\[=<>!~;]", line.strip(), maxsplit=1)[0].lower().replace("_", "-")
+
+
+def _requirement_lines(path: Path) -> list[str]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def test_constraints_pin_only_transitive_dependencies():
+    """constraints.txt에 requirements.txt 패키지가 있으면 dependabot이 그 핀을 올리는 PR마다 설치가 충돌한다."""
+    from scripts.update_constraints import LOCKSTEP, direct_names
+
+    pins = _requirement_lines(ROOT / "constraints.txt")
+    assert pins
+    for line in pins:
+        assert re.match(r"^[A-Za-z0-9._-]+==\S+( ; .+)?$", line), f"constraints.txt 핀 형식이 아니다: {line}"
+    names = {_req_name(line) for line in pins}
+    assert not names & (direct_names() | LOCKSTEP), "requirements.txt 패키지는 constraints.txt에 넣지 않는다"
+
+
+def test_python_installs_use_constraints():
+    """설치 경로 하나라도 -c constraints.txt가 빠지면 그 환경만 전이 의존성이 최신으로 풀린다(#307 같은 CI 붕괴)."""
+    action = (ROOT / ".github" / "actions" / "setup-python-deps" / "action.yml").read_text(encoding="utf-8")
+    assert "pip install ${{ inputs.install-args }} -c constraints.txt" in action
+    backend_build = re.search(r'buildCommand: "([^"]+)"', _render_services()["nestlio"])
+    assert backend_build and "pip install -r requirements.txt -c constraints.txt" in backend_build.group(1)
+    for script in ("dev.sh", "dev.bat"):
+        installs = re.findall(r"pip install[^\n]*", (ROOT / script).read_text(encoding="utf-8"))
+        assert installs and all("-c constraints.txt" in cmd for cmd in installs), script
+    for workflow in (ROOT / ".github" / "workflows").glob("*.yml"):
+        assert "pip install" not in workflow.read_text(encoding="utf-8"), f"{workflow.name}는 setup-python-deps를 쓴다"
