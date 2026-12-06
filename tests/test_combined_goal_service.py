@@ -9,7 +9,13 @@ import pytest
 from app.models.combined_goal_member import CombinedGoalMember
 from app.models.growlio_goal_snapshot import GrowlioGoalSnapshot
 from app.models.savings_product import SavingsProduct
-from app.services import combined_goal_service, goal_progress_service, goal_service, notification_service
+from app.services import (
+    account_service,
+    combined_goal_service,
+    goal_progress_service,
+    goal_service,
+    notification_service,
+)
 from app.services import growlio_goal_snapshot_service as snapshot_service
 from tests.factories import make_user
 
@@ -114,6 +120,30 @@ def test_overlap_subtracts_growlio_linked_investment(household):
     assert out["overlap_amount"] == Decimal("20000000")
     # 구성 목표 3700만 + 내 growlio 1.2억 − 겹침 2천
     assert out["current_amount"] == Decimal("37000000") + Decimal("120000000") - Decimal("20000000")
+
+
+def test_overlap_subtracts_growlio_linked_account(household):
+    """계좌 자금원도 상품과 같다 — growlio에서 가져온 계좌의 잔액은 그 소유자의 growlio 투자자산에 이미 있다."""
+    db, me, _spouse = household
+    _snapshot(db, me)
+    linked = account_service.create_account(db, "증권 예수금", "bank", Decimal("5000000"), owner_user_id=me.id)
+    plain = account_service.create_account(db, "생활비", "bank", Decimal("1000000"), owner_user_id=me.id)
+    linked.growlio_account_id = "g-cash"
+    db.commit()
+    house = goal_service.create_goal(
+        db,
+        priority=1,
+        name="내집마련",
+        target_age=None,
+        required_amount=Decimal("1000000000"),
+        monthly_saving_amount=Decimal("0"),
+        funding_sources=[{"type": "account", "id": linked.id}, {"type": "account", "id": plain.id}],
+    )
+    combined = _combined(db, [house], [me])
+
+    out = goal_progress_service.to_out(db, combined, TODAY)
+    assert out["overlap_amount"] == Decimal("5000000")
+    assert out["current_amount"] == Decimal("6000000") + Decimal("120000000") - Decimal("5000000")
 
 
 def test_unsynced_or_unconfigured_growlio_member_is_left_out(household):
