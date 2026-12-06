@@ -14,12 +14,10 @@ import AccountActionsMenu from "@/components/common/AccountActionsMenu";
 import CollapsibleHint from "@/components/common/CollapsibleHint";
 import { useCategories, useUsers } from "@/hooks/useReferenceData";
 import { useSwipeMonth } from "@/hooks/useSwipeMonth";
-import { SECTIONS, SAVINGS_INVESTMENT_LABEL } from "@/constants/planSections";
 import { ROUTES } from "@/constants/routes";
 import { shiftYearMonth } from "@/utils/date";
-import { formatYearMonth, pctOf } from "@/utils/format";
-import { savingsInvestmentActual, savingsInvestmentPlanned } from "@/utils/planTotals";
-import { worseStatus } from "@/utils/colors";
+import { formatYearMonth } from "@/utils/format";
+import { monthFlowRows, savingsInvestmentPlanned } from "@/utils/planTotals";
 import type { CashflowPlanListOut, SavingsProductPlanListOut } from "@/types";
 
 /** 이번 달 계획 본문 — 그 달 계획을 받은 뒤에만 그린다(로딩·실패는 CashflowPlanTab의 QueryBoundary). 상태·뮤테이션은
@@ -45,20 +43,16 @@ export default function CashflowPlanMonthView({
   const { data: allCategories } = useCategories();
 
   const summary = data.summary;
-  const plannedSavingsInvestmentTotal = savingsInvestmentPlanned(savingsPlanData);
-  const savingsInvestmentActualTotal = savingsInvestmentActual(savingsPlanData);
   const budgetRowByCategory = new Map(data.category_budgets.map((row) => [row.category_id, row]));
-  const sections: PlanSection[] = [
-    ...SECTIONS.map(({ key, label }) => ({
-      label,
-      planned: Number(summary[key].planned),
-      actual: summary[key].actual !== null ? Number(summary[key].actual) : null,
-      pct: summary[key].pct,
-      status: summary[key].status,
-      content: (
+  const sections: PlanSection[] = monthFlowRows(summary, savingsPlanData).map(({ key, ...row }) => ({
+    ...row,
+    content:
+      key === "savings_investment" ? (
+        <SavingsInvestmentPlanPanel yearMonth={yearMonth} showViewToggle={false} />
+      ) : (
         <CashflowPlanSectionPanel
           sectionKey={key}
-          label={label}
+          label={row.label}
           items={data.items.filter((i) => i.section === key)}
           sectionSummary={summary[key]}
           users={users}
@@ -77,16 +71,7 @@ export default function CashflowPlanMonthView({
           applyingIncomeSuggestion={actions.applyingIncomeSuggestion}
         />
       ),
-    })),
-    {
-      label: SAVINGS_INVESTMENT_LABEL,
-      planned: plannedSavingsInvestmentTotal,
-      actual: savingsInvestmentActualTotal,
-      pct: pctOf(savingsInvestmentActualTotal, plannedSavingsInvestmentTotal),
-      status: savingsPlanData ? worseStatus(savingsPlanData.savings.status, savingsPlanData.investment.status) : null,
-      content: <SavingsInvestmentPlanPanel yearMonth={yearMonth} showViewToggle={false} />,
-    },
-  ];
+  }));
 
   return (
     <div ref={swipeRef} className="space-y-4">
@@ -116,7 +101,7 @@ export default function CashflowPlanMonthView({
         periodLabel={formatYearMonth(yearMonth)}
         income={Number(summary.income.planned)}
         expense={Number(summary.expense_total)}
-        savingsPlanned={savingsPlanData ? plannedSavingsInvestmentTotal : null}
+        savingsPlanned={savingsPlanData ? savingsInvestmentPlanned(savingsPlanData) : null}
       />
 
       <PlanSectionAccordion sections={sections} />

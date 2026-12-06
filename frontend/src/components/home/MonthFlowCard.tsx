@@ -4,22 +4,13 @@ import { ChevronRight } from "lucide-react";
 import ErrorState from "@/components/common/ErrorState";
 import ProgressBar from "@/components/common/ProgressBar";
 import SkeletonCard from "@/components/common/SkeletonCard";
-import { SAVINGS_INVESTMENT_LABEL, SECTIONS } from "@/constants/planSections";
 import { planViewLink } from "@/constants/routes";
-import { formatKrwCompact, formatPercent, pctOf } from "@/utils/format";
+import { formatKrwCompact, formatPercent } from "@/utils/format";
 import { netExpenseCompactLabel, netExpensePct } from "@/utils/refund";
-import { savingsInvestmentActual, savingsInvestmentPlanned } from "@/utils/planTotals";
-import { planStatusBarClass, planStatusTextClass, worseStatus, type PlanStatus } from "@/utils/colors";
+import { monthFlowRows } from "@/utils/planTotals";
+import { planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import type { CashflowPlanListOut, SavingsProductPlanListOut } from "@/types";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
-
-interface Row {
-  label: string;
-  planned: number;
-  actual: number | null;
-  pct: number | null;
-  status: PlanStatus | null;
-}
 
 interface Props {
   plan: CashflowPlanListOut | undefined;
@@ -65,25 +56,7 @@ export default function MonthFlowCard({ plan, planError, onRetryPlan, savingsPla
 }
 
 function FlowRows({ plan, savingsPlan }: { plan: CashflowPlanListOut; savingsPlan: SavingsProductPlanListOut }) {
-  const summary = plan.summary;
-  const savingsPlanned = savingsInvestmentPlanned(savingsPlan);
-  const savingsActual = savingsInvestmentActual(savingsPlan);
-  const rows: Row[] = [
-    ...SECTIONS.map(({ key, label }) => ({
-      label,
-      planned: Number(summary[key].planned),
-      actual: summary[key].actual !== null ? Number(summary[key].actual) : null,
-      pct: summary[key].pct,
-      status: summary[key].status,
-    })),
-    {
-      label: SAVINGS_INVESTMENT_LABEL,
-      planned: savingsPlanned,
-      actual: savingsActual,
-      pct: pctOf(savingsActual, savingsPlanned),
-      status: worseStatus(savingsPlan.savings.status, savingsPlan.investment.status),
-    },
-  ];
+  const rows = monthFlowRows(plan.summary, savingsPlan);
   const hasAnyPlan = rows.some((row) => row.planned > 0);
 
   return !hasAnyPlan ? (
@@ -93,7 +66,7 @@ function FlowRows({ plan, savingsPlan }: { plan: CashflowPlanListOut; savingsPla
       ) : (
         <div className="space-y-2.5">
           {rows.map((row) => (
-            <div key={row.label}>
+            <div key={row.key}>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-gray-600 dark:text-gray-300">{row.label}</span>
                 <span className="flex items-center gap-2">
