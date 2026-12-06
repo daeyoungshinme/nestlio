@@ -37,6 +37,8 @@ JOB_REGISTRY: dict[str, Callable[[], None]] = {
 
 # 화면을 열 때마다 방금 실패한 작업을 다시 돌리지 않게 — 트리거(tick)는 이 간격과 무관하게 다시 시도한다.
 CATCH_UP_RETRY_AFTER = timedelta(hours=1)
+# 한 번의 실행이 이보다 오래 걸리지 않는다(트리거 curl은 170초에 끊는다) — `_last_success`가 남은 옛 시작 시각을 가려낸다.
+MAX_RUN_DURATION = timedelta(hours=1)
 
 
 @dataclass
@@ -104,9 +106,14 @@ def _rows() -> list[dict]:
 
 def _last_success(rows: list[dict]) -> dict[str, datetime | None]:
     """잡별 마지막으로 성공한 실행의 기준 시각. 시작 시각이 더 이르면 그것을 쓴다 — 19:59에 시작해 20:01에 끝난 실행이
-    20:00 예정분을 한 것으로 치지 않게(마지막 실행이 실패했으면 시작이 더 늦으므로 성공 시각이 남는다)."""
+    20:00 예정분을 한 것으로 치지 않게(마지막 실행이 실패했으면 시작이 더 늦으므로 성공 시각이 남는다). 단 성공보다
+    `MAX_RUN_DURATION` 넘게 이른 시작은 그 실행의 것이 아니다 — 시작 기록(best-effort)이 실패해 지난 회차 값이 남은
+    것이라, 그대로 쓰면 방금 성공한 잡이 tick마다 다시 돈다."""
     out: dict[str, datetime | None] = {}
     for row in rows:
         started, succeeded = row["last_started_at"], row["last_succeeded_at"]
-        out[row["job_name"]] = min(started, succeeded) if started and succeeded else succeeded
+        if started and succeeded and started <= succeeded and succeeded - started <= MAX_RUN_DURATION:
+            out[row["job_name"]] = started
+        else:
+            out[row["job_name"]] = succeeded
     return out

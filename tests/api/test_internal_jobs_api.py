@@ -233,3 +233,24 @@ def test_bootstrap_catches_up_only_in_production(client, monkeypatch):
     monkeypatch.setattr("app.routers.dashboard.is_production", lambda _s: True)
     assert client.get("/api/v1/dashboard/bootstrap").status_code == 200
     assert ran == [1]
+
+
+def test_stale_start_left_by_failed_start_record_does_not_rerun_the_job(client, seeded_db, monkeypatch):
+    """시작 기록(best-effort)이 실패해 어제 시작 시각이 남아도, 오늘 성공한 잡을 tick마다 다시 돌리지 않는다."""
+    from datetime import datetime
+
+    from app.models.job_run import JobRun
+
+    db = seeded_db["db"]
+    calls = _stub_jobs(monkeypatch)
+    db.add(
+        JobRun(
+            job_name="daily-due-date-check",
+            last_started_at=datetime(2026, 12, 1, 7, 10),  # 어제 실행의 시작
+            last_succeeded_at=datetime(2026, 12, 2, 7, 11),  # 오늘 07:00 예정분 성공(시작 기록은 실패)
+        )
+    )
+    db.commit()
+    monkeypatch.setattr(runner, "now_kst", lambda: datetime(2026, 12, 2, 7, 40))
+    client.post("/internal/jobs/tick", headers=_SECRET)
+    assert "daily-due-date-check" not in calls
