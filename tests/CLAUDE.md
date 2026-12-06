@@ -35,7 +35,7 @@
 
 - 원칙은 서비스 모듈 1:1(`test_<module>.py`). 새 서비스 모듈을 만들면 전용 테스트 파일도 만든다.
 - 예외 — 모듈을 분할하면서 테스트 파일은 나누지 않은 곳:
-  - `test_transaction_service.py`: `transaction_service` + `transaction_report_service` + `transaction_trend_service` + `transaction_trash_service`(지운 거래 되돌리기) + `transaction_validation`(입력 규칙 — 구분 불일치는 `test_csv_import_validation.py`, 저축 연결은 `test_savings_classification.py`에도)
+  - `test_transaction_service.py`: `transaction_service` + `transaction_report_service` + `transaction_trend_service` + `transaction_trash_service`(지운 거래 되돌리기) + `transaction_validation`(입력 규칙 — 구분 불일치는 `test_csv_import_validation.py`, 저축 연결은 `test_savings_classification.py`에도). 기존 테스트는 여기 그대로 두고, 여기서 단언하지 않던 분기는 전용 파일 `test_transaction_report_service.py`·`test_transaction_trash_service.py`·`test_transaction_import_service.py`에 더한다(환불 규칙은 `test_transaction_refund_service.py`)
   - `test_csv_and_accounts.py`: `transaction_import_service`·`transaction_import_parsing`·`transaction_import_inference`(CSV 가져오기·내보내기 — 추론 분기·폼 제안 `suggest_category`는 전용 `test_transaction_import_inference.py` — 계좌 매칭 때문에 계좌도 만든다) + 연간 집계(`transaction_trend_service`). 계좌 CRUD·growlio 동기화는 전용 `test_account_service.py`
   - `test_event_service.py`: `event_service` + `event_reminder_service`
   - `test_savings_product_service.py`: `savings_product_*` 세 모듈
