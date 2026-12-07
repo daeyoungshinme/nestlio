@@ -83,6 +83,12 @@ def test_list_events_includes_recurring_due_in_range(client, seeded_db):
     assert len(body["recurring_due"]) == 1
     assert body["recurring_due"][0]["name"] == "월세"
     assert body["recurring_due"][0]["next_due_date"] == "2026-07-05"
+    assert body["recurring_occurrences"] == [{"recurring_id": body["recurring_due"][0]["id"], "date": "2026-07-05"}]
+
+    # 다음 달 캘린더에도 그 달 회차가 보인다(다음 기한은 아직 7월)
+    august = client.get("/api/v1/events", params={"date_from": "2026-08-01", "date_to": "2026-08-31"}).json()
+    assert [r["next_due_date"] for r in august["recurring_due"]] == ["2026-07-05"]
+    assert [o["date"] for o in august["recurring_occurrences"]] == ["2026-08-05"]
 
 
 def test_create_event_with_assignee_and_complete_toggle(client, seeded_db):

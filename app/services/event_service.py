@@ -217,12 +217,16 @@ def _set_occurrence_completed(db: Session, event: Event, occurrence_date: date, 
 
 
 def list_view(db: Session, date_from: date | None, date_to: date | None, today: date) -> dict:
-    """일정 화면 응답(`EventListOut`) — 기간 안의 일정(반복 전개 포함)과 그 기간에 예정된 반복 거래. 기간을 비우면
-    이번 달."""
+    """일정 화면 응답(`EventListOut`) — 기간 안의 일정(반복 전개 포함)과 그 기간에 회차가 있는 반복 거래·그 회차들.
+    기간을 비우면 이번 달."""
     default_from, default_to = month_bounds(today)
     df = date_from or default_from
     dt = date_to or default_to
+    occurrences = recurring_service.occurrences_in_range(db, df, dt)
     return {
         "items": list_events(db, df, dt),
-        "recurring_due": recurring_service.due_in_range(db, df, dt),
+        "recurring_due": [recurring for recurring, _ in occurrences],
+        "recurring_occurrences": [
+            {"recurring_id": recurring.id, "date": day} for recurring, dates in occurrences for day in dates
+        ],
     }

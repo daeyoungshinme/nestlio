@@ -138,24 +138,30 @@ def upcoming(db: Session, within_days: int = 14, today: date | None = None) -> l
     )
 
 
-def due_in_range(db: Session, range_start: date, range_end: date) -> list[RecurringExpense]:
-    """Active recurring expenses whose next scheduled due date falls within [range_start, range_end].
-    Used to surface upcoming fixed-cost due dates on the shared calendar."""
-    return (
+def occurrences_in_range(db: Session, range_start: date, range_end: date) -> list[tuple[RecurringExpense, list[date]]]:
+    """기간 안에 회차가 있는 활성 반복거래와 그 회차들(다음 기한부터, 종료일까지) — 캘린더가 다음 달 이후의 회차와
+    한 달에 여러 번 나가는 회차도 보이게. 다음 기한 전 회차는 이미 거래로
+    만들어졌거나 건너뛴 것이라 넣지 않는다."""
+    candidates = (
         db.query(RecurringExpense)
         .filter(
             RecurringExpense.is_active.is_(True),
-            RecurringExpense.next_due_date >= range_start,
             RecurringExpense.next_due_date <= range_end,
             _not_past_end(),
         )
-        .order_by(RecurringExpense.next_due_date)
+        .order_by(RecurringExpense.next_due_date, RecurringExpense.id)
         .all()
     )
+    out = []
+    for recurring in candidates:
+        dates = [d for d in occurrences_until(recurring, range_end) if d >= range_start]
+        if dates:
+            out.append((recurring, dates))
+    return out
 
 
 def occurrences_until(recurring: RecurringExpense, end: date) -> list[date]:
-    """다음 기한부터 `end`(종료일이 더 이르면 종료일)까지 모든 회차 — `due_in_range`는 다음 한 번만 본다."""
+    """다음 기한부터 `end`(종료일이 더 이르면 종료일)까지 모든 회차."""
     if recurring.end_date is not None:
         end = min(end, recurring.end_date)
     dates = []

@@ -44,6 +44,25 @@ describe("useLedgerMonth", () => {
     expect(result.current.savingsTotal).toBe(300000);
   });
 
+  it("반복 거래를 회차 날짜마다 묶는다 — 다음 기한이 지난달이어도 이번 달 회차에 보인다", async () => {
+    fetchTransactions.mockResolvedValue({ items: [], totals: null });
+    fetchEvents.mockResolvedValue({
+      items: [],
+      recurring_due: [{ id: 20, next_due_date: "2026-06-25" }],
+      recurring_occurrences: [
+        { recurring_id: 20, date: "2026-07-03" },
+        { recurring_id: 20, date: "2026-07-10" },
+      ],
+    });
+
+    const { result } = renderHook(() => useLedgerMonth("2026-07", ""), { wrapper });
+    await waitFor(() => expect(result.current.eventsQuery.isSuccess).toBe(true));
+
+    expect(result.current.recurringDueByDate.get("2026-07-03")?.map((r) => r.id)).toEqual([20]);
+    expect(result.current.recurringDueByDate.get("2026-07-10")?.map((r) => r.id)).toEqual([20]);
+    expect(result.current.recurringDueByDate.has("2026-06-25")).toBe(false);
+  });
+
   it("omits an empty search query from the request", async () => {
     fetchTransactions.mockResolvedValue({ items: [], totals: null });
     fetchEvents.mockResolvedValue({ items: [], recurring_due: [] });
