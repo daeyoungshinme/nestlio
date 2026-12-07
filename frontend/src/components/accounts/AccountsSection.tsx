@@ -13,7 +13,7 @@ import GrowlioImportModal from "@/components/common/GrowlioImportModal";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
 import { growlioAssetTypeLabel } from "@/constants/growlio";
-import { GROUP_THRESHOLD } from "@/constants/accounts";
+import { ACCOUNT_ROLE_LABELS, GROUP_THRESHOLD } from "@/constants/accounts";
 import {
   createAccount,
   deactivateAccount,
@@ -43,7 +43,12 @@ export default function AccountsSection({ users }: Props) {
 
   // 생성은 "초기 잔액", 수정은 "현재 잔액"(서버가 initial_balance를 역산) — 같은 입력칸이 페이로드에선 다른 필드다.
   const handleSubmit = (draft: AccountDraft) => {
-    const base = { name: draft.name, account_type: draft.account_type, owner_user_id: draft.owner_user_id || null };
+    const base = {
+      name: draft.name,
+      account_type: draft.account_type,
+      owner_user_id: draft.owner_user_id || null,
+      role: draft.role || null,
+    };
     section.submit({ ...base, initial_balance: draft.amount }, { ...base, current_balance: draft.amount });
   };
 
@@ -186,6 +191,7 @@ function AccountRow({
       meta={
         <p className="text-xs text-gray-500 dark:text-gray-400">
           {ACCOUNT_TYPE_LABEL[account.account_type]} · {ownerLabel}
+          {account.role && ` · ${ACCOUNT_ROLE_LABELS[account.role]}`}
         </p>
       }
       amount={<p className="mt-1 text-base font-bold text-gray-900 dark:text-gray-50">{formatKrw(balance)}</p>}

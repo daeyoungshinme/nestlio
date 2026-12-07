@@ -28,7 +28,8 @@ paths:
 
 ## 자산 (`/accounts`)
 
-- 계좌(결제카드 `CardsSection` 포함)/저축·투자/부동산/대출 4개 `CollapsibleGroup`(접힌 섹션은 마운트·쿼리 안 함).
+- 통장 구성/계좌(결제카드 `CardsSection` 포함)/저축·투자/부동산/대출 5개 `CollapsibleGroup`(접힌 섹션은 마운트·쿼리 안 함). 통장 구성은 기본으로 접혀 있다(`?section=통장 구성`으로만 펼쳐 진입).
+- 통장 구성(`AccountStructureSection`, `GET /account-structure`): 추천 구성 칸(각자 월급·용돈, 공동 고정비·생활비) 상태와 그 달 사람별 배분표. 빈 칸의 "통장 지정하기"(`AssignSlotModal`)는 기존 계좌의 용도를 바꾸거나(월급·용돈 칸이면 소유자도 그 사람으로) 새 계좌를 만든다. 쿼리 키 `accountStructureAll`은 자산·계획·거래·이름 묶음과 용돈 저장이 무효화한다. 계좌 폼의 "용도"는 월급·용돈이면 소유자 없이 저장 못 한다.
 - `?section=`.
 - 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기).
 - 상단 `AccountsSnapshotCard`의 "전체 동기화"가 **growlio 잔액 동기화의 유일한 수동 진입점**.

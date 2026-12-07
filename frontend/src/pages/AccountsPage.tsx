@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import AccountsSection from "@/components/accounts/AccountsSection";
+import AccountStructureSection from "@/components/accounts/AccountStructureSection";
 import CardsSection from "@/components/accounts/CardsSection";
 import AccountsSnapshotCard from "@/components/accounts/AccountsSnapshotCard";
 import GrowlioPushFailuresBanner from "@/components/accounts/GrowlioPushFailuresBanner";
@@ -17,7 +18,7 @@ const SECTIONS = ACCOUNTS_SECTIONS;
 type Section = AccountsSectionName;
 
 function sectionId(name: Section): string {
-  return `section-${name.replace(/·/g, "")}`;
+  return `section-${name.replace(/[·\s]/g, "")}`;
 }
 
 /** 자산 화면 — 순자산 스냅샷 + 계좌/저축·투자/부동산/대출을 한 화면에 세로로 쌓는다(구 4개
@@ -57,6 +58,15 @@ export default function AccountsPage() {
     <div className="space-y-6">
       <GrowlioPushFailuresBanner />
       <AccountsSnapshotCard />
+
+      <div id={sectionId("통장 구성")} className="scroll-mt-4">
+        <CollapsibleGroup
+          header={<span className="text-base font-semibold text-gray-800 dark:text-gray-100">통장 구성</span>}
+          defaultOpen={openSection === "통장 구성"}
+        >
+          <AccountStructureSection />
+        </CollapsibleGroup>
+      </div>
 
       <div id={sectionId("계좌")} className="scroll-mt-4">
         <CollapsibleGroup

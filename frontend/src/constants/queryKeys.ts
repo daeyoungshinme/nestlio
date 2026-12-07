@@ -39,6 +39,9 @@ export const QUERY_KEYS = {
   /** Prefix for invalidating both todo status lists at once. */
   todosAll: ["todos"] as const,
   accounts: ["accounts"] as const,
+  accountStructure: (yearMonth: string) => ["account-structure", yearMonth] as const,
+  /** Prefix for invalidating every account-structure month variant at once. */
+  accountStructureAll: ["account-structure"] as const,
   cards: ["cards"] as const,
   yearlyReport: (year: number, owner?: string) => ["yearly-report", year, owner ?? "all"] as const,
   /** Prefix for invalidating every yearly-report year/owner variant at once. */
@@ -128,6 +131,8 @@ export const ASSET_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.financialGoals,
   QUERY_KEYS.dashboardAll,
   QUERY_KEYS.cardDeductionAll,
+  // 통장 구성 — 계좌 용도·카드 결제계좌·비상금 잔액을 읽는다
+  QUERY_KEYS.accountStructureAll,
 ];
 
 /** 카테고리 이름·색·활성 여부를 응답에 박아 두는 캐시 묶음 — 카테고리를 추가/수정/비활성화하면
@@ -169,6 +174,7 @@ export const USER_RELATED_KEYS: QueryKey[] = [
   // 설정 › 각자 용돈 목록 — 사람별 행·이름이라 제거된 배우자 줄이 남지 않게
   QUERY_KEYS.allowances,
   QUERY_KEYS.cardDeductionAll,
+  QUERY_KEYS.accountStructureAll,
 ];
 
 /** 거래 추가/수정/삭제/가져오기가 바꾸는 캐시 묶음 — 거래 목록, 대시보드, 카테고리 분해, 저축·투자 상품,
@@ -192,6 +198,8 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.categoryTrendAll,
   QUERY_KEYS.monthlyRetrospectiveAll,
   QUERY_KEYS.cardDeductionAll,
+  // 통장 구성 — 계획이 없을 때 최근 3개월 사람별 수입 평균, 비상금 판단의 평균 고정지출
+  QUERY_KEYS.accountStructureAll,
 ];
 
 /** 지출 묶음 저장·보관·일괄 묶기 — 거래 행도 묶음 항목 이름을 싣는다. 월 집계는 묶음과 무관해 무효화하지 않는다. */
@@ -204,4 +212,6 @@ export const PLAN_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.cashflowPlanAll,
   QUERY_KEYS.annualPlanAll,
   QUERY_KEYS.dashboardAll,
+  // 통장 구성 배분표는 그 달 계획(수입·고정비·생활비)으로 계산한다
+  QUERY_KEYS.accountStructureAll,
 ];
