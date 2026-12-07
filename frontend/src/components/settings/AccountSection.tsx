@@ -1,18 +1,27 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
-import { SettingsSectionCard, ToggleRow } from "@/components/settings/shared";
+import SegmentedControl from "@/components/common/SegmentedControl";
+import { SettingsSectionCard } from "@/components/settings/shared";
 import { updateMe, updateUser } from "@/api/users";
 import { useMe, useSpouse } from "@/hooks/useReferenceData";
 import { USER_RELATED_KEYS } from "@/constants/queryKeys";
 import { invalidateKeys } from "@/utils/queryClient";
-import { useThemeStore } from "@/stores/themeStore";
+import { useThemeStore, type ThemeMode } from "@/stores/themeStore";
 import { toast } from "@/utils/toast";
+
+const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
+  { value: "system", label: "시스템 설정" },
+  { value: "light", label: "밝게" },
+  { value: "dark", label: "어둡게" },
+];
 
 export default function AccountSection() {
   const queryClient = useQueryClient();
-  const { isDark, toggle: toggleTheme } = useThemeStore();
+  const themeMode = useThemeStore((s) => s.mode);
+  const setThemeMode = useThemeStore((s) => s.setMode);
+  const themeLabelId = useId();
   const meQuery = useMe();
   const spouse = useSpouse();
 
@@ -93,9 +102,18 @@ export default function AccountSection() {
           </Button>
         </div>
       )}
-      {/* 예전 버튼은 "다음 상태"를 라벨로 보여줘 지금 어떤 모드인지 헷갈렸다 — 현재 상태를 보여주는 스위치로. */}
-      <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
-        <ToggleRow label="다크 모드" checked={isDark} onChange={() => toggleTheme()} />
+      {/* 현재 모드를 보여주는 세그먼트 — "시스템 설정"이면 기기의 다크모드 전환을 바로 따른다. */}
+      <div className="border-t border-gray-100 dark:border-gray-800 pt-3 space-y-2">
+        <p id={themeLabelId} className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          화면 모드
+        </p>
+        <SegmentedControl
+          size="sm"
+          ariaLabelledBy={themeLabelId}
+          options={THEME_OPTIONS}
+          value={themeMode}
+          onChange={setThemeMode}
+        />
       </div>
     </SettingsSectionCard>
   );

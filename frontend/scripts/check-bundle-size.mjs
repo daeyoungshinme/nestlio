@@ -17,7 +17,7 @@ const LIMITS_KB = {
   "react-vendor": 70,
   "query-vendor": 13,
   "supabase-vendor": 65,
-  "icons-vendor": 10,
+  "icons-vendor": 12, // 2026-12 오프라인 배너 WifiOff로 10.1KB
   "http-vendor": 25,
 };
 
@@ -49,10 +49,14 @@ function checkVendorSizes(files) {
 // 대시보드가 매번 recharts(gzip 121KB)를 불필요하게 받아오는 회귀가 있었다(2026-09).
 // recharts는 css 클래스 접두사("recharts-wrapper" 등)로 인해 미니파이 후에도 문자열이
 // 살아남으므로, 산출물 청크 이름이 recharts 버전에 따라 바뀌어도 이 검사는 흔들리지 않는다.
-function checkDashboardHasNoRecharts(files) {
-  const entry = findChunk(files, "DashboardPage");
+// 계획 화면(PlanPage)도 같다 — 기본 "이번 달" 보기는 차트가 없고, 연간 보기의 실적 분석만 lazy()로 recharts를 받는다
+// (2026-12 이전엔 AnnualPlanPanel의 정적 import로 이번 달 보기도 recharts를 받았다).
+const NO_RECHARTS_ENTRIES = ["DashboardPage", "PlanPage"];
+
+function checkEntryHasNoRecharts(files, entryName) {
+  const entry = findChunk(files, entryName);
   if (!entry) {
-    console.error("[bundle-size] DashboardPage 청크를 찾지 못했습니다.");
+    console.error(`[bundle-size] ${entryName} 청크를 찾지 못했습니다.`);
     return true;
   }
 
@@ -72,18 +76,18 @@ function checkDashboardHasNoRecharts(files) {
   for (const file of visited) {
     const content = readFileSync(join(assetsDir, file), "utf8");
     if (/recharts/i.test(content)) {
-      console.error(`[bundle-size] FAIL: 대시보드 청크(${entry})가 recharts를 포함한 ${file}을(를) 불러옵니다.`);
+      console.error(`[bundle-size] FAIL: ${entryName} 청크(${entry})가 recharts를 포함한 ${file}을(를) 불러옵니다.`);
       failed = true;
     }
   }
-  if (!failed) console.log(`[bundle-size] dashboard-no-recharts: ok (${visited.size}개 청크 확인)`);
+  if (!failed) console.log(`[bundle-size] ${entryName}-no-recharts: ok (${visited.size}개 청크 확인)`);
   return failed;
 }
 
 function main() {
   const files = readdirSync(assetsDir);
   const sizeFailed = checkVendorSizes(files);
-  const rechartsLeaked = checkDashboardHasNoRecharts(files);
+  const rechartsLeaked = NO_RECHARTS_ENTRIES.map((name) => checkEntryHasNoRecharts(files, name)).some(Boolean);
 
   if (sizeFailed || rechartsLeaked) {
     console.error("\n번들 크기/구성이 임계값을 벗어났습니다. 새 의존성이 의도한 것이라면 scripts/check-bundle-size.mjs를 조정하세요.");

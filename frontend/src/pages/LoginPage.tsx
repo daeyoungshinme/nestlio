@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import { extractErrorMessage } from "@/utils/error";
 import { currentYearMonth } from "@/utils/date";
 import { fetchDashboard } from "@/api/dashboard";
 import { fetchAccounts } from "@/api/accounts";
+import { prewarmServer } from "@/api/client";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { errorMessageTextClass } from "@/utils/colors";
 import { clearClientCaches } from "@/utils/session";
@@ -24,6 +25,10 @@ export default function LoginPage() {
   const login = useAuthStore((s) => s.login);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    prewarmServer();
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
