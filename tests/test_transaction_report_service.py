@@ -75,3 +75,32 @@ def test_search_without_period_caps_items_but_totals_count_everything(seeded_db,
     # 기간을 주면 상한 없이 그 기간 전부
     month = transaction_service.list_with_totals(db, date(2026, 8, 15), date(2025, 3, 1), date(2025, 3, 31), q="커피")
     assert month["truncated"] is False and len(month["items"]) == 3
+
+
+def test_search_without_period_filters_savings_and_category_type_before_cap(seeded_db, monkeypatch):
+    """전체 기간 검색은 최근 N건으로 자르기 **전에** 저축 구분·카테고리 유형을 걸러야 한다 — 화면이 자른 뒤 거르면
+    최근 저축 거래가 상한을 채워 오래된 지출이 사라졌다."""
+    from app.models.category import Category
+
+    db, me, food, rent = (seeded_db[k] for k in ("db", "user", "food", "rent"))
+    savings_cat = Category(name="적금 커피", type="fixed", color="#000", sort_order=0, is_savings=True)
+    db.add(savings_cat)
+    db.commit()
+    monkeypatch.setattr(transaction_service, "SEARCH_ALL_LIMIT", 2)
+    make_transaction(db, me, food, "1000", date(2025, 1, 5), description="커피")
+    make_transaction(db, me, rent, "2000", date(2025, 1, 6), description="커피")
+    for day in (1, 2, 3):
+        make_transaction(db, me, savings_cat, "5000", date(2026, 3, day), description="커피")
+    today = date(2026, 8, 15)
+
+    expense = transaction_service.list_with_totals(db, today, q="커피", type_="expense", savings=False)
+    assert [t.amount for t in expense["items"]] == [Decimal("2000"), Decimal("1000")]
+    assert expense["truncated"] is False
+
+    variable = transaction_service.list_with_totals(db, today, q="커피", type_="expense", category_type="variable")
+    assert [t.amount for t in variable["items"]] == [Decimal("1000")]
+    assert variable["totals"]["expense"] == Decimal("1000")
+
+    savings = transaction_service.list_with_totals(db, today, q="커피", savings=True)
+    assert {t.category_id for t in savings["items"]} == {savings_cat.id}
+    assert savings["truncated"] is True

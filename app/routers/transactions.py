@@ -12,6 +12,7 @@ from app.models.transaction import TRANSACTION_SOURCES
 from app.models.user import User
 from app.schemas.common import (
     CategoryAmountOut,
+    CategoryType,
     DbIntPath,
     OptionalDbIntForm,
     OptionalDbIntQuery,
@@ -63,6 +64,8 @@ def list_transactions(
     min_amount: OptionalKrwAmountQuery = None,
     max_amount: OptionalKrwAmountQuery = None,
     source: Literal[TRANSACTION_SOURCES] | None = None,
+    savings: bool | None = Query(default=None, description="true면 저축·투자 거래만, false면 저축·투자를 뺀다"),
+    category_type: CategoryType | None = None,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
@@ -82,6 +85,8 @@ def list_transactions(
         min_amount=min_amount,
         max_amount=max_amount,
         source=source,
+        savings=savings,
+        category_type=category_type,
     )
 
 

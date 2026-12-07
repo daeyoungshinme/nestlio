@@ -515,5 +515,16 @@ def test_list_transactions_new_filters_and_validation(client, seeded_db):
     assert [item["amount"] for item in body["items"]] == ["50000.00"]
     assert body["truncated"] is False and float(body["totals"]["expense"]) == 50000
 
-    for bad in ({"owner": "someone"}, {"source": "csv"}, {"min_amount": "-1"}, {"card_id": str(2**31)}):
+    rent_only = client.get("/api/v1/transactions", params=params | {"category_type": "fixed", "savings": "false"}).json()
+    assert rent_only["items"] == []
+    assert len(client.get("/api/v1/transactions", params=params | {"category_type": "variable"}).json()["items"]) == 2
+
+    for bad in (
+        {"owner": "someone"},
+        {"source": "csv"},
+        {"min_amount": "-1"},
+        {"card_id": str(2**31)},
+        {"category_type": "monthly"},
+        {"savings": "maybe"},
+    ):
         assert client.get("/api/v1/transactions", params=params | bad).status_code == 422, bad

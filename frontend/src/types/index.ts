@@ -387,6 +387,10 @@ export interface TransactionFilters {
   min_amount?: string;
   max_amount?: string;
   source?: TransactionSource;
+  /** true면 저축·투자 거래만, false면 뺀다(가계부의 "저축"/"지출" 구분) */
+  savings?: boolean;
+  /** 카테고리 유형(고정·변동·비정기) */
+  category_type?: CategoryType;
 }
 
 export interface SkippedRowOut {
