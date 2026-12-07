@@ -13,10 +13,10 @@ import pytest
 from app.services import account_service, cashflow_plan_service, recurring_service, savings_product_service
 from tests.factories import make_transaction, make_user
 
-# 2026-12-07 측정값(PR H). 요청 단위 월 컨텍스트(PR I)에서 낮춘다.
+# 2026-12-07 측정값. PR H 30·20 → 요청 단위 캐시(`request_cache`)로 21·13.
 BUDGETS = {
-    "/api/v1/dashboard": 30,
-    "/api/v1/dashboard/bootstrap": 20,
+    "/api/v1/dashboard": 21,
+    "/api/v1/dashboard/bootstrap": 13,
 }
 
 

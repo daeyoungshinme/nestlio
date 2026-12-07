@@ -58,6 +58,19 @@ def test_retrospective_covers_previous_month_across_year_boundary(seeded_db):
     assert [row["amount"] for row in r["top_categories"]] == [Decimal("800000"), Decimal("30000")]
 
 
+def test_retrospective_insights_talk_about_last_month(seeded_db):
+    """회고는 지난달을 본다 — 문구가 "이번달"이면 메일·회고 카드가 엉뚱한 달을 말한다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    transaction_service.create_transaction(db, user_id=user.id, category_id=seeded_db["salary"].id, type_="income", amount=Decimal("1000000"), transaction_date=date(2026, 6, 10))
+    transaction_service.create_transaction(db, user_id=user.id, category_id=seeded_db["food"].id, type_="expense", amount=Decimal("950000"), transaction_date=date(2026, 6, 12))
+
+    r = dashboard_service.build_retrospective(db, date(2026, 7, 2))
+
+    rate = next(i for i in r["insights"] if i.rule_code == "savings_rate")
+    assert rate.message.startswith("지난달 저축률")
+    assert rate.year_month == "2026-06"
+
+
 def test_retrospective_limits_top_categories_to_three(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     for key, amount in (("food", "1000"), ("rent", "2000"), ("events", "3000")):

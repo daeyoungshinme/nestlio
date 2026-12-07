@@ -18,6 +18,7 @@ paths:
 ## coaching_engine / savings_coaching_service
 
 - DB 쓰기 없음. 대부분 순수 계산 함수(집계값 → `Insight`)라 파라미터화 테스트로 경계값을 촘촘히 검증한다(`tests/test_coaching_engine.py`). 새 룰도 같은 방식으로.
+- `compute_insights` = 값 모으기(`build_context` → `CoachingContext`) + 규칙 실행(`run_rules`가 `RULES`를 차례로). 새 규칙은 순수 함수를 만들고, 필요한 값을 컨텍스트에 더한 뒤 `RULES`에 한 줄(순서 = 같은 심각도 안에서 보이는 순서). 달을 말하는 문구는 "이번달"을 박지 말고 `ctx.label`(`month_label` — 이번달/지난달/N월)을 넘긴다 — 회고·월간 메일은 지난달을 본다.
 - 예외: `compute_insights`, `emergency_fund_context`, `compute_surplus_allocation`, `savings_pace_history`는 `db`를 받아 직접 조회까지 하는 DB-aware 래퍼다 — 순수 함수로 착각하지 않는다.
 - 부부가 바꿀 수 있는 설정값(코칭 임계값 `coaching_settings_service`, 보험 적정 기준 `insurance_target_service`)은 `user_setting_service.get_overrides`/`set_overrides`(키 prefix + `settings` 기본값 폴백, 손상 값도 폴백)로 읽고 쓴다 — 새 설정 묶음도 같은 헬퍼로. `user_settings`는 가구 공유라 key당 한 행(`uq_user_settings_key`)이고 `user_id`는 마지막으로 저장한 사람이다. 심각도 정렬은 `app/constants/severity.severity_rank`, 문구의 금액 표기는 `app/utils/money.format_won`.
 - 그룹 기반 규칙(벤치마크 인사이트·절감 점검 벤치마크·정기결제 후보 제외)은 `Category.benchmark_group`에 기댄다. 흔한 이름 → 그룹 표는 `app/constants/benchmark_groups.DEFAULT_CATEGORY_BENCHMARKS`(시드와 백필 마이그레이션 `d3a7e1c5b9f2`가 공유)이고, 그룹을 안 붙인 가구를 위해 보험·주거는 이름으로도 본다(`spending_review_service.is_insurance_category`/`is_housing_category`). 카테고리 단위 인사이트는 `Insight.category_id`를, 모든 인사이트는 `year_month`를 실어 화면이 그 카테고리·그 달로 링크한다.

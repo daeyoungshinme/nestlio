@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.category import Category
 from app.models.transaction import Transaction
-from app.models.user import User
+from app.services import user_service
 from app.utils.dates import recent_month_starts, span_bounds
 from app.utils.money import whole_won
 
@@ -193,7 +193,7 @@ def totals_by_owner(db: Session, date_from: date, date_to: date) -> list[dict]:
     )
 
     # 제거된 배우자도 과거 거래의 소유자로 남아 있으므로 이름 맵은 전체 사용자로, 기본 행(0원)은 현재 구성원만.
-    all_users = db.query(User).all()
+    all_users = user_service.all_users(db)
     all_display_names = {u.id: u.display_name for u in all_users}
 
     def _blank_entry(owner_id: uuid.UUID | None) -> dict:

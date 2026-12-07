@@ -12,10 +12,11 @@ from app.errors import InvalidInputError
 from app.models.account import Account
 from app.models.card import Card
 from app.models.transaction import Transaction
-from app.services import growlio_client, user_service
+from app.services import growlio_client, request_cache, user_service
 from app.services.growlio_client import GrowlioSyncError
 
 
+@request_cache.memoized
 def list_accounts(db: Session, active_only: bool = True) -> list[Account]:
     query = db.query(Account)
     if active_only:
@@ -230,7 +231,13 @@ def balances_for(db: Session, account_ids: list[int]) -> dict[int, Decimal]:
     current_balance()를 반복 호출하는 N+1을 피하기 위한 배치 버전."""
     if not account_ids:
         return {}
-    accounts = db.query(Account).filter(Account.id.in_(account_ids)).all()
+    return _balances_of(db, db.query(Account).filter(Account.id.in_(account_ids)).all())
+
+
+def _balances_of(db: Session, accounts: list[Account]) -> dict[int, Decimal]:
+    if not accounts:
+        return {}
+    account_ids = [account.id for account in accounts]
     rows = (
         db.query(Transaction.account_id, Transaction.type, func.sum(Transaction.amount))
         .filter(Transaction.account_id.in_(account_ids))
@@ -246,5 +253,5 @@ def balances_for(db: Session, account_ids: list[int]) -> dict[int, Decimal]:
 
 def list_with_balances(db: Session) -> list[dict]:
     accounts = list_accounts(db)
-    balances = balances_for(db, [account.id for account in accounts])
+    balances = _balances_of(db, accounts)
     return [{"account": account, "balance": balances[account.id]} for account in accounts]

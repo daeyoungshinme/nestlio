@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user_setting import UserSetting
+from app.services import request_cache
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +14,8 @@ logger = logging.getLogger(__name__)
 def get_shared_setting(db: Session, key: str, default: str | None = None) -> str | None:
     """Settings like the emergency-fund balance are shared household state, not
     per-spouse — key는 가구 전체에서 unique(uq_user_settings_key)라 행은 많아야 하나다."""
+    if request_cache.active():
+        return _all_shared_settings(db).get(key, default)
     row = db.query(UserSetting).filter(UserSetting.key == key).first()
     return row.value if row else default
 
@@ -20,8 +23,18 @@ def get_shared_setting(db: Session, key: str, default: str | None = None) -> str
 def get_shared_settings(db: Session, keys: list[str]) -> dict[str, str]:
     """Batched get_shared_setting() for multiple keys in a single query. Keys with no
     saved row are simply absent from the result."""
+    if request_cache.active():
+        saved = _all_shared_settings(db)
+        return {key: saved[key] for key in keys if key in saved}
     rows = db.query(UserSetting).filter(UserSetting.key.in_(keys)).all()
     return {row.key: row.value for row in rows}
+
+
+@request_cache.memoized
+def _all_shared_settings(db: Session) -> dict[str, str]:
+    """화면 응답 하나를 만드는 동안(`request_cache.scope()`)엔 설정 행 전체를 한 번만 읽는다 — 홈 bootstrap이 알림
+    수신자·코칭 임계값·알림 종류·보험 기준을 각자 다른 키로 읽어 같은 표를 네 번 조회했다. 가구 공유 키-값이라 행이 적다."""
+    return {row.key: row.value for row in db.query(UserSetting).all()}
 
 
 def set_shared_setting(db: Session, key: str, value: str, user_id: uuid.UUID) -> None:
@@ -36,12 +49,14 @@ def set_shared_settings(db: Session, values: dict[str, str], user_id: uuid.UUID)
     try:
         _apply_shared_settings(db, values, user_id)
         db.commit()
+        request_cache.clear()
     except IntegrityError:
         # 두 사람이 같은 키를 처음 저장하는 순간이 겹치면 둘 다 INSERT해 uq_user_settings_key 위반(500)이 난다 —
         # 되돌리고 이번엔 상대가 만든 행을 갱신한다(나중 저장이 이긴다, 평소와 같은 규칙).
         db.rollback()
         _apply_shared_settings(db, values, user_id)
         db.commit()
+        request_cache.clear()
 
 
 def _apply_shared_settings(db: Session, values: dict[str, str], user_id: uuid.UUID) -> None:

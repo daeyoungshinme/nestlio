@@ -22,6 +22,7 @@ from app.services.coaching_engine import (
     emergency_fund_insight,
     fixed_cost_ratio_insight,
     goal_pace_insight,
+    month_label,
     savings_execution_insight,
     savings_rate_insight,
     variable_spend_trend_insights,
@@ -241,6 +242,25 @@ def test_goal_pace_in_progress_month_without_deposit_yet_is_silent():
     """진행 중인 달에 아직 납입이 없으면(월급날 자동이체 전) 판정하지 않는다 — 끝난 달의 0원은 그대로 critical."""
     assert goal_pace_insight(Decimal("0"), Decimal("900000"), Decimal(20) / Decimal(30)) is None
     assert goal_pace_insight(Decimal("0"), Decimal("900000")).severity == "critical"
+
+
+@pytest.mark.parametrize(
+    ("year_month", "today", "expected"),
+    [
+        ("2026-07", date(2026, 7, 15), "이번달"),
+        ("2026-06", date(2026, 7, 1), "지난달"),
+        ("2025-12", date(2026, 1, 1), "지난달"),
+        ("2026-03", date(2026, 7, 15), "3월"),
+        ("2025-11", date(2026, 7, 15), "2025년 11월"),
+    ],
+)
+def test_month_label_names_the_month_the_advice_is_about(year_month, today, expected):
+    assert month_label(year_month, today) == expected
+
+
+def test_month_rules_use_the_given_month_label():
+    assert savings_rate_insight(_totals(1000, 900, 0, 900), label="지난달").message.startswith("지난달 저축률")
+    assert goal_pace_insight(Decimal("0"), Decimal("900000"), label="3월").message.startswith("3월 저축·투자가")
 
 
 @pytest.mark.parametrize(

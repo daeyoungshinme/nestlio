@@ -1,5 +1,6 @@
 """Rule-based (non-AI) financial coaching. Every function here is a pure calculation
 over already-fetched numbers, so the thresholds can be exhaustively unit tested."""
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -20,7 +21,7 @@ from app.services import (
     transaction_report_service,
     transaction_trend_service,
 )
-from app.utils.dates import month_bounds, parse_year_month, today_kst, year_month_str
+from app.utils.dates import month_bounds, parse_year_month, shift_month, today_kst, year_month_str
 from app.utils.money import format_won
 
 # 코칭 임계값은 app/config.py의 settings에 있다 (.claude/rules/coaching.md). 뜻:
@@ -42,13 +43,31 @@ class Insight:
     year_month: str | None = None
 
 
+CURRENT_MONTH_LABEL = "이번달"
+
+
+def month_label(year_month: str, today: date) -> str:
+    """문구가 가리키는 달 — 오늘이 속한 달은 "이번달", 바로 전 달은 "지난달", 그 밖은 "11월"(다른 해면 "2025년 11월").
+    월간 회고·메일은 지난달을 보는데 문구가 "이번달"이라 엉뚱한 달을 말했다."""
+    month_start = parse_year_month(year_month)
+    if year_month == year_month_str(today):
+        return CURRENT_MONTH_LABEL
+    if year_month == year_month_str(shift_month(today, -1)):
+        return "지난달"
+    if month_start.year == today.year:
+        return f"{month_start.month}월"
+    return f"{month_start.year}년 {month_start.month}월"
+
+
 def _pct(numerator: Decimal, denominator: Decimal) -> float:
     if not denominator:
         return 0.0
     return float(numerator / denominator * 100)
 
 
-def savings_rate_insight(totals: dict, warn_pct: float | None = None, critical_pct: float | None = None) -> Insight | None:
+def savings_rate_insight(
+    totals: dict, warn_pct: float | None = None, critical_pct: float | None = None, *, label: str = CURRENT_MONTH_LABEL
+) -> Insight | None:
     income = totals["income"]
     if income <= 0:
         return None
@@ -56,10 +75,10 @@ def savings_rate_insight(totals: dict, warn_pct: float | None = None, critical_p
     critical_pct = settings.savings_rate_critical if critical_pct is None else critical_pct
     rate = _pct(totals["savings"], income)
     if rate < critical_pct:
-        return Insight("savings_rate", "critical", f"이번달 저축률이 {rate:.0f}%로 매우 낮습니다. 지출을 점검해보세요.")
+        return Insight("savings_rate", "critical", f"{label} 저축률이 {rate:.0f}%로 매우 낮습니다. 지출을 점검해보세요.")
     if rate < warn_pct:
-        return Insight("savings_rate", "warning", f"이번달 저축률이 {rate:.0f}%입니다. 목표({warn_pct:.0f}%)보다 낮아요.")
-    return Insight("savings_rate", "info", f"이번달 저축률 {rate:.0f}% — 두 분 다 잘하고 계세요!")
+        return Insight("savings_rate", "warning", f"{label} 저축률이 {rate:.0f}%입니다. 목표({warn_pct:.0f}%)보다 낮아요.")
+    return Insight("savings_rate", "info", f"{label} 저축률 {rate:.0f}% — 두 분 다 잘하고 계세요!")
 
 
 def fixed_cost_ratio_insight(
@@ -206,7 +225,13 @@ def category_benchmark_insights(rows: list[dict]) -> list[Insight]:
     ]
 
 
-def goal_pace_insight(actual: Decimal, target_monthly: Decimal, elapsed_ratio: Decimal | None = None) -> Insight | None:
+def goal_pace_insight(
+    actual: Decimal,
+    target_monthly: Decimal,
+    elapsed_ratio: Decimal | None = None,
+    *,
+    label: str = CURRENT_MONTH_LABEL,
+) -> Insight | None:
     """`elapsed_ratio`(진행 중인 달의 경과일/말일)가 있으면 월 계획 × 비율, 즉 "오늘까지 모았어야 할 몫" 대비로 판정한다
     — 달 초 납입 전에 "계획의 0%" critical이 뜨던 문제. 끝난 달은 None(월 계획 전체 대비). 진행 중인 달에 아직 납입이
     없으면 판정하지 않는다 — 월급날 자동이체 가구는 그날까지 0원이라 비율과 무관하게 0%가 된다."""
@@ -221,12 +246,12 @@ def goal_pace_insight(actual: Decimal, target_monthly: Decimal, elapsed_ratio: D
         return Insight(
             "goal_pace",
             "critical",
-            f"이번달 저축·투자가 {basis}의 {pct:.0f}%예요. 목표 페이스에 많이 못 미쳤어요. 이번 달엔 같이 지출을 점검해볼까요?",
+            f"{label} 저축·투자가 {basis}의 {pct:.0f}%예요. 목표 페이스에 많이 못 미쳤어요. 이번 달엔 같이 지출을 점검해볼까요?",
         )
     if pct < settings.goal_pace_info_pct:
-        return Insight("goal_pace", "warning", f"이번달 저축·투자가 {basis}의 {pct:.0f}%예요. 우리 조금만 더 힘내볼까요?")
+        return Insight("goal_pace", "warning", f"{label} 저축·투자가 {basis}의 {pct:.0f}%예요. 우리 조금만 더 힘내볼까요?")
     return Insight(
-        "goal_pace", "info", f"이번달 저축·투자가 {basis}의 {pct:.0f}% — 두 분 다 목표 페이스를 잘 지키고 있어요!"
+        "goal_pace", "info", f"{label} 저축·투자가 {basis}의 {pct:.0f}% — 두 분 다 목표 페이스를 잘 지키고 있어요!"
     )
 
 
@@ -311,7 +336,96 @@ def account_structure_insight(structure: dict) -> Insight | None:
     return None
 
 
-def compute_insights(
+@dataclass
+class CoachingContext:
+    """한 달 코칭에 필요한 값 묶음 — `compute_insights`가 한 번 모으고 규칙(`RULES`)은 여기서 읽기만 한다."""
+
+    year_month: str
+    label: str  # 문구의 달 이름(month_label)
+    start: date
+    end: date
+    today: date
+    thresholds: dict[str, float]
+    totals: dict
+    breakdown: list[dict]
+    trailing_avg: dict[int, Decimal]
+    budget_rows: list[dict]
+    pace_actual: Decimal
+    pace_target: Decimal
+    actual_saved: Decimal
+    benchmark_rows: list[dict]
+    fund_context: tuple[Decimal | None, Decimal | None]
+    structure: dict
+
+
+def _savings_rate(ctx: CoachingContext) -> Iterable[Insight | None]:
+    t = ctx.thresholds
+    yield savings_rate_insight(ctx.totals, t["savings_rate_warn"], t["savings_rate_critical"], label=ctx.label)
+
+
+def _fixed_cost_ratio(ctx: CoachingContext) -> Iterable[Insight | None]:
+    t = ctx.thresholds
+    yield fixed_cost_ratio_insight(ctx.totals, t["fixed_cost_ratio_warn"], t["fixed_cost_ratio_critical"])
+
+
+def _discretionary_ratio(ctx: CoachingContext) -> Iterable[Insight | None]:
+    yield discretionary_ratio_insight(ctx.totals, ctx.breakdown, ctx.thresholds["discretionary_ratio_warn"])
+
+
+def _debt_ratio(ctx: CoachingContext) -> Iterable[Insight | None]:
+    yield debt_ratio_insight(ctx.totals, ctx.breakdown, ctx.thresholds["debt_ratio_warn"])
+
+
+def _goal_pace(ctx: CoachingContext) -> Iterable[Insight | None]:
+    elapsed = month_elapsed_ratio(ctx.start, ctx.end, ctx.today)
+    yield goal_pace_insight(ctx.pace_actual, ctx.pace_target, elapsed, label=ctx.label)
+
+
+def _savings_execution(ctx: CoachingContext) -> Iterable[Insight | None]:
+    # 납입 전인 달 초에 "0원뿐" 경고가 되지 않도록 끝난 달만 본다.
+    if ctx.end < ctx.today:
+        yield savings_execution_insight(ctx.totals["savings"], ctx.actual_saved)
+
+
+def _budget_overrun(ctx: CoachingContext) -> Iterable[Insight | None]:
+    return budget_overrun_insights(ctx.budget_rows)
+
+
+def _variable_spend_trend(ctx: CoachingContext) -> Iterable[Insight | None]:
+    return variable_spend_trend_insights(ctx.breakdown, ctx.trailing_avg)
+
+
+def _category_benchmark(ctx: CoachingContext) -> Iterable[Insight | None]:
+    return category_benchmark_insights(ctx.benchmark_rows)[: settings.category_benchmark_top_n]
+
+
+def _emergency_fund(ctx: CoachingContext) -> Iterable[Insight | None]:
+    current_balance, avg_fixed = ctx.fund_context
+    if current_balance is not None:
+        yield emergency_fund_insight(current_balance, avg_fixed)
+
+
+def _account_structure(ctx: CoachingContext) -> Iterable[Insight | None]:
+    yield account_structure_insight(ctx.structure)
+
+
+# 규칙 순서 = 같은 심각도 안에서 보이는 순서(정렬이 안정적이다). 새 규칙은 컨텍스트에 값을 더하고 여기에 한 줄.
+RULES: tuple[Callable[[CoachingContext], Iterable[Insight | None]], ...] = (
+    _savings_rate,
+    _fixed_cost_ratio,
+    _discretionary_ratio,
+    _debt_ratio,
+    _goal_pace,
+    _savings_execution,
+    _budget_overrun,
+    _variable_spend_trend,
+    _category_benchmark,
+    _emergency_fund,
+    _account_structure,
+)
+
+
+def build_context(
     db: Session,
     year_month: str | None = None,
     *,
@@ -324,7 +438,7 @@ def compute_insights(
     benchmark_rows: list[dict] | None = None,
     structure: dict | None = None,
     today: date | None = None,
-) -> list[Insight]:
+) -> CoachingContext:
     """호출부가 이미 같은 기간의 totals/breakdown/goals/thresholds/benchmark_rows를 조회·계산해둔
     경우, 넘겨받아 재조회·재계산을 피한다."""
     today = today or today_kst()
@@ -351,49 +465,43 @@ def compute_insights(
     pace_actual, pace_target = savings_coaching_service.savings_pace_basis(
         planned_savings, deposits, savings_coaching_service.goals_monthly_total(db, goal_rows), totals["savings"]
     )
-
-    insights: list[Insight] = []
-    actual_saved = (
-        actual_saved if actual_saved is not None else savings_product_plan_service.deposits_total_for_month(db, year_month)
-    )
-    for candidate in (
-        savings_rate_insight(totals, thresholds["savings_rate_warn"], thresholds["savings_rate_critical"]),
-        fixed_cost_ratio_insight(
-            totals, thresholds["fixed_cost_ratio_warn"], thresholds["fixed_cost_ratio_critical"]
-        ),
-        discretionary_ratio_insight(totals, breakdown, thresholds["discretionary_ratio_warn"]),
-        debt_ratio_insight(totals, breakdown, thresholds["debt_ratio_warn"]),
-        goal_pace_insight(pace_actual, pace_target, month_elapsed_ratio(start, end, today)),
-        # 납입 전인 달 초에 "0원뿐" 경고가 되지 않도록 끝난 달만 본다.
-        savings_execution_insight(totals["savings"], actual_saved) if end < today else None,
-    ):
-        if candidate:
-            insights.append(candidate)
-    insights.extend(budget_overrun_insights(budget_rows))
-    insights.extend(variable_spend_trend_insights(breakdown, trailing_avg))
-
-    benchmark_rows = (
-        benchmark_rows
-        if benchmark_rows is not None
-        else category_benchmark_rows(totals, breakdown, benchmark_pcts_from_thresholds(thresholds))
-    )
-    insights.extend(category_benchmark_insights(benchmark_rows)[:settings.category_benchmark_top_n])
-
+    if actual_saved is None:
+        actual_saved = savings_product_plan_service.deposits_total_for_month(db, year_month)
+    if benchmark_rows is None:
+        benchmark_rows = category_benchmark_rows(totals, breakdown, benchmark_pcts_from_thresholds(thresholds))
     if fund_context is None:
         fund_context = savings_coaching_service.emergency_fund_context(db, month_start)
-    current_balance, avg_fixed = fund_context
-    if current_balance is not None:
-        ef_insight = emergency_fund_insight(current_balance, avg_fixed)
-        if ef_insight:
-            insights.append(ef_insight)
-
     if structure is None:
         structure = account_structure_service.build(db, year_month, fund_context=fund_context)
-    structure_insight = account_structure_insight(structure)
-    if structure_insight:
-        insights.append(structure_insight)
+    return CoachingContext(
+        year_month=year_month,
+        label=month_label(year_month, today),
+        start=start,
+        end=end,
+        today=today,
+        thresholds=thresholds,
+        totals=totals,
+        breakdown=breakdown,
+        trailing_avg=trailing_avg,
+        budget_rows=budget_rows,
+        pace_actual=pace_actual,
+        pace_target=pace_target,
+        actual_saved=actual_saved,
+        benchmark_rows=benchmark_rows,
+        fund_context=fund_context,
+        structure=structure,
+    )
 
+
+def run_rules(ctx: CoachingContext) -> list[Insight]:
+    """`RULES`를 차례로 돌려 나온 인사이트에 그 달을 싣고 심각도순으로 정렬한다."""
+    insights = [insight for rule in RULES for insight in rule(ctx) if insight]
     for insight in insights:
-        insight.year_month = year_month
+        insight.year_month = ctx.year_month
     insights.sort(key=lambda i: severity_rank(i.severity))
     return insights
+
+
+def compute_insights(db: Session, year_month: str | None = None, **inputs) -> list[Insight]:
+    """그 달(기본: 이번 달) 코칭 인사이트 — 값 모으기(`build_context`, 인자는 같다) + 규칙 실행(`run_rules`)."""
+    return run_rules(build_context(db, year_month, **inputs))
