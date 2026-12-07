@@ -141,6 +141,7 @@ import type {
   RecurringCreateIn,
   RecurringListOut,
   RecurringOut,
+  RecurringSkipIn,
   RecurringUpdateIn,
   CategoryUpdateIn,
   TransactionUpdateIn,
@@ -286,6 +287,7 @@ export type HandWrittenApiTypeChecks = [
   Expect<SameKeys<RecurringListOut, Schemas["RecurringListOut"]>>,
   Expect<SameKeys<RecurringCreateIn, Schemas["RecurringCreateIn"]>>,
   Expect<SameKeys<RecurringUpdateIn, Schemas["RecurringUpdateIn"]>>,
+  Expect<SameKeys<RecurringSkipIn, Schemas["RecurringSkipIn"]>>,
   // 생성 스키마 별칭으로 둔 수정·설정 입력 — 백엔드가 둘을 갈라도(필드 추가·제거) 여기서 잡힌다.
   Expect<SameKeys<CategoryUpdateIn, Schemas["CategoryUpdateIn"]>>,
   Expect<SameKeys<TransactionUpdateIn, Schemas["TransactionUpdateIn"]>>,

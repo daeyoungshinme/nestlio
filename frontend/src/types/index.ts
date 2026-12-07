@@ -489,6 +489,11 @@ export interface RecurringCreateIn {
   payment_method?: PaymentMethod | null;
 }
 
+/** 다음 회차 건너뛰기 — 화면이 본 회차(서버의 다음 기한과 다르면 409) */
+export interface RecurringSkipIn {
+  due_date: string;
+}
+
 export interface RecurringUpdateIn {
   name?: string;
   category_id?: number;

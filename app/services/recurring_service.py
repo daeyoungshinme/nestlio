@@ -3,7 +3,7 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError, PartialFailureError
@@ -39,6 +39,10 @@ def _validate_savings_product(db: Session, category_id: int, type_: str, savings
 
 class RecurringEndedError(ConflictError):
     """종료일이 지나 더 이상 기한이 없는 고정지출 — 재활성화해도 다음 생성 때 바로 다시 꺼진다."""
+
+
+class RecurringSkipConflictError(ConflictError):
+    """건너뛰려던 회차가 이미 다음 기한이 아니다(그 사이 자동 생성됐거나 다른 화면에서 건너뜀·일정 변경)."""
 
 
 def _payment_fields_for_new(
@@ -276,6 +280,30 @@ def deactivate_recurring(db: Session, recurring_id: int) -> bool:
     recurring.is_active = False
     db.commit()
     return True
+
+
+def skip_next(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
+    """다음 회차(`due_date`) 하나를 거래 없이 건너뛴다 — 다음 기한만 한 회차 앞당긴다. 화면이 본 회차와 지금 다음 기한이
+    다르면 409(낡은 화면·자동 생성과 겹쳐 두 회차를 건너뛰지 않게). 앞당긴 기한이 종료일을 넘으면 마지막 회차를 건너뛴
+    것이라 끈다(generate_due_transactions와 같은 기준). 없는 반복거래면 None(404)."""
+    # 자동 생성 잡과 겹치면 같은 기한을 두 번 앞당긴다 — 행을 잠그고 본다(lazy="joined" 관계가 있어 id만 잠근다).
+    locked = db.execute(
+        select(RecurringExpense.id).where(RecurringExpense.id == recurring_id).with_for_update()
+    ).scalar_one_or_none()
+    if locked is None:
+        return None
+    recurring = db.get(RecurringExpense, recurring_id, populate_existing=True)
+    if not recurring.is_active or recurring.next_due_date != due_date:
+        db.rollback()
+        raise RecurringSkipConflictError("이미 지나갔거나 바뀐 회차예요. 새로고침한 뒤 다시 시도해 주세요.")
+    recurring.next_due_date = advance_recurring_date(
+        due_date, recurring.frequency, recurring.day_of_month, recurring.days_of_month
+    )
+    if recurring.end_date and recurring.next_due_date > recurring.end_date:
+        recurring.is_active = False
+    db.commit()
+    db.refresh(recurring)
+    return recurring
 
 
 def reactivate_recurring(db: Session, recurring_id: int, today: date | None = None) -> RecurringExpense | None:

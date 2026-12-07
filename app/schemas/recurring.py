@@ -72,6 +72,11 @@ class RecurringCreateIn(BaseModel):
     _validate_days_of_month = field_validator("days_of_month")(_validate_days_of_month)
 
 
+class RecurringSkipIn(BaseModel):
+    # 화면이 본 다음 회차 — 서버의 다음 기한과 다르면 409(두 회차를 건너뛰지 않게)
+    due_date: date
+
+
 class RecurringUpdateIn(BaseModel):
     name: bounded_str(150) | None = None
     category_id: DbInt | None = None

@@ -131,6 +131,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
               submitLabel={formTarget === "new" ? "추가" : "저장"}
               submitting={createMutation.isPending || updateMutation.isPending}
               onSubmit={handleSubmit}
+              editing={formTarget !== "new"}
             />
           </div>
         ) : (

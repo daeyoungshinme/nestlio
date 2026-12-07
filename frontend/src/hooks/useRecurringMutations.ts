@@ -1,6 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import { createRecurring, deactivateRecurring, reactivateRecurring, updateRecurring } from "@/api/recurring";
+import {
+  createRecurring,
+  deactivateRecurring,
+  reactivateRecurring,
+  skipNextRecurring,
+  updateRecurring,
+} from "@/api/recurring";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { toast } from "@/utils/toast";
@@ -22,9 +28,10 @@ interface Options {
   onUpdateSuccess?: (item: RecurringOut) => void;
   onRemoveSuccess?: () => void;
   onReactivateSuccess?: (item: RecurringOut) => void;
+  onSkipSuccess?: (item: RecurringOut) => void;
 }
 
-/** 반복 내역(RecurringExpense) 생성/수정/비활성화/재활성화 mutation 4종을 캡슐화한다.
+/** 반복 내역(RecurringExpense) 생성/수정/비활성화/재활성화/회차 건너뛰기 mutation을 캡슐화한다.
  * "반복 내역 관리" 시트와 현금흐름계획의 "반복내역으로 등록" 흐름이 각자 페이로드 변환과
  * invalidate/toast 로직을 따로 구현하던 것을 하나로 모았다 — 페이로드 변환 자체는
  * `RecurringForm`의 `buildRecurringPayload`를 함께 쓴다. 재활성화는 useCrudMutations의
@@ -35,6 +42,7 @@ export function useRecurringMutations({
   onUpdateSuccess,
   onRemoveSuccess,
   onReactivateSuccess,
+  onSkipSuccess,
 }: Options = {}) {
   const { createMutation, updateMutation, removeMutation, invalidate } = useCrudMutations<
     RecurringCreateIn,
@@ -58,5 +66,13 @@ export function useRecurringMutations({
     },
   });
 
-  return { createMutation, updateMutation, removeMutation, reactivateMutation };
+  const skipMutation = useMutation({
+    mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) => skipNextRecurring(id, { due_date: dueDate }),
+    onSuccess: (item) => {
+      invalidate();
+      onSkipSuccess?.(item);
+    },
+  });
+
+  return { createMutation, updateMutation, removeMutation, reactivateMutation, skipMutation };
 }
