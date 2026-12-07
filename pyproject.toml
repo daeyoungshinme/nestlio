@@ -14,9 +14,20 @@ ignore = [
     "B008",  # FastAPI: Depends()/Query()를 기본 인자로 쓰는 관용 패턴
 ]
 
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+skip_covered = true
+skip_empty = true
+
+[tool.coverage.html]
+directory = "htmlcov"
+
 [tool.pytest.ini_options]
 # 오타 마커를 에러로, deprecation 경고도 에러로 승격해 회귀를 조기에 잡는다.
-# 커버리지 게이트/랜덤 순서는 아직 도입하지 않는다(tests/CLAUDE.md 참고).
+# 커버리지는 리포트만(CI가 `--cov`로 돌려 아티팩트로 올린다), 게이트/랜덤 순서는 도입하지 않는다(tests/CLAUDE.md 참고).
 addopts = "--strict-markers --durations=10"
 filterwarnings = [
     "error",
