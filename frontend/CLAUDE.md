@@ -93,4 +93,7 @@ npm run generate:icons      # public/favicon.svg → PNG/ICO
 
 ## 테스트
 
-Vitest + Testing Library, `src/test/setup.ts`(jsdom `matchMedia` 폴리필). `utils/`·공용 컴포넌트·store 위주이고, 일부 화면은 `__tests__`에 컴포넌트·페이지 테스트가 있다(API 모듈은 `vi.mock("@/api/...")`, 클릭은 `fireEvent` — `@testing-library/user-event`는 설치돼 있지 않다). 커버리지 임계값은 아직 없다.
+Vitest + Testing Library, `src/test/setup.ts`(jsdom에 없는 `matchMedia`·`ResizeObserver`·`scrollIntoView` 스텁). `utils/`·공용 컴포넌트·store와 주요 화면의 페이지 테스트(`pages/__tests__`)가 있다.
+- **페이지 테스트**는 API 모듈을 하나씩 목하지 않고 `@/api/client`를 URL로 목한다 — `vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock)` 뒤 `mockApi({ "GET /settings": SETTINGS, ... })`(값이 함수면 `params`로 응답을 만들고, `httpError(status, detail)`이면 실패). 등록하지 않은 GET은 404라 그 카드만 에러로 그려진다. 쓰기 호출은 `apiWrites`. 그리기는 `test/renderPage`(새 QueryClient·재시도 없음·`path`로 `:id`), 공용 데이터는 `test/fixtures`(`ME`·`PARTNER`·`SETTINGS`·`goal()`·`account()`·`savingsProduct()`·`NET_WORTH`).
+- 기존 컴포넌트 테스트는 `vi.mock("@/api/...")` + `fireEvent`도 그대로 쓴다. 키보드·포커스(Tab 순환·Esc)나 입력 흐름은 `@testing-library/user-event`(`userEvent.setup()`)로.
+- 커버리지는 게이트 없이 리포트만(`npm run test:coverage` — CI가 HTML을 `frontend-coverage` 아티팩트로 올린다).

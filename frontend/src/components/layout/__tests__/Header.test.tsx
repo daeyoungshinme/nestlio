@@ -1,0 +1,71 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
+import { REFERENCE_ROUTES } from "@/test/fixtures";
+import { renderPage } from "@/test/renderPage";
+import type { NotificationOut } from "@/types";
+
+vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
+
+const { default: Header } = await import("@/components/layout/Header");
+
+function notification(overrides: Partial<NotificationOut>): NotificationOut {
+  return {
+    id: 1,
+    notif_type: "threshold_alert",
+    related_type: null,
+    related_id: null,
+    year_month: null,
+    sent_at: "2026-07-14T09:00:00",
+    detail: "식비 예산의 90%를 썼어요.",
+    is_read: false,
+    reactions: [],
+    ...overrides,
+  };
+}
+
+describe("Header 알림함", () => {
+  beforeEach(() => {
+    resetApiMock();
+    mockApi({
+      ...REFERENCE_ROUTES,
+      "GET /notifications": {
+        items: [notification({}), notification({ id: 2, notif_type: "email_weekly", detail: null, is_read: true })],
+        unread_count: 1,
+      },
+    });
+  });
+
+  it("페이지 제목과 읽지 않은 알림 수를 보여 준다", async () => {
+    renderPage(<Header />, { route: "/plan" });
+
+    expect(screen.getByRole("heading", { level: 1, name: "계획" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" })).toBeInTheDocument();
+  });
+
+  it("알림함을 열어 하나를 읽음 처리하고 모두 읽음을 보낸다", async () => {
+    const user = userEvent.setup();
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    const inbox = screen.getByRole("dialog", { name: "알림" });
+    expect(within(inbox).getByText("예산 초과 경고")).toBeInTheDocument();
+    expect(within(inbox).getByText("주간 요약")).toBeInTheDocument();
+
+    await user.click(within(inbox).getByText("식비 예산의 90%를 썼어요."));
+    expect(apiWrites).toContainEqual(expect.objectContaining({ method: "POST", url: "/notifications/1/read" }));
+
+    await user.click(within(inbox).getByRole("button", { name: "모두 읽음" }));
+    expect(apiWrites).toContainEqual(expect.objectContaining({ method: "POST", url: "/notifications/read-all" }));
+  });
+
+  it("알림이 없으면 빈 상태를 보인다", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /notifications": { items: [], unread_count: 0 } });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림" }));
+    expect(screen.getByText("알림이 없습니다")).toBeInTheDocument();
+  });
+});
