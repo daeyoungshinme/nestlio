@@ -674,6 +674,66 @@ export interface MonthOutlookOut {
   daily: string | null;
 }
 
+/** 통장 구성 추천의 칸 하나(각자 월급·용돈 통장, 공동 고정비·생활비 통장). */
+export type AccountStructureSlotStatus = "ok" | "missing" | "optional" | "duplicate";
+
+export interface AccountRefOut {
+  id: number;
+  name: string;
+}
+
+export interface AccountStructureSlotOut {
+  role: AccountRole;
+  label: string;
+  owner_user_id: string | null;
+  owner_name: string | null;
+  accounts: AccountRefOut[];
+  status: AccountStructureSlotStatus;
+  hint: string | null;
+}
+
+/** 공동 수입으로 먼저 채우고 남아 두 사람이 나눠 낼 몫. */
+export interface AccountStructureSharedOut {
+  fixed: string;
+  living: string;
+  savings: string;
+  shared_income: string;
+}
+
+/** 한 사람이 그 달 각 통장으로 보낼 금액 — remaining이 음수면 부족. */
+export interface AccountStructureMemberOut {
+  user_id: string;
+  display_name: string;
+  income: string;
+  ratio_pct: number;
+  fixed: string;
+  living: string;
+  savings: string;
+  allowance: string;
+  shared_total: string;
+  remaining: string;
+}
+
+export interface EmergencyFundGapOut {
+  balance: string;
+  target: string;
+  target_months: number;
+  shortfall: string;
+}
+
+/** 수입 비율의 근거 — 그 달 수입 계획 / 직전 3개월 실제 수입 평균 / 똑같이. */
+export type IncomeBasis = "plan" | "recent_average" | "equal";
+
+export interface AccountStructureOut {
+  year_month: string;
+  basis: IncomeBasis;
+  shared: AccountStructureSharedOut;
+  members: AccountStructureMemberOut[];
+  slots: AccountStructureSlotOut[];
+  emergency_fund: EmergencyFundGapOut | null;
+  notes: string[];
+}
+
 /** 연말정산 점검용 사람별 총급여("0" = 미입력)·자녀 수. */
 export interface CardDeductionProfileOut {
   user_id: string;

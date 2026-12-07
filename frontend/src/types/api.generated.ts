@@ -744,6 +744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account-structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Account Structure
+         * @description 부부 통장 구성 점검(계좌 용도)과 그 달 통장별 배분표. 생략하면 이번 달.
+         */
+        get: operations["get_account_structure_api_v1_account_structure_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cards": {
         parameters: {
             query?: never;
@@ -2195,6 +2215,104 @@ export interface components {
             /** Role */
             role?: ("salary" | "fixed" | "living" | "allowance" | "other") | null;
         };
+        /** AccountRefOut */
+        AccountRefOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * AccountStructureMemberOut
+         * @description 한 사람이 그 달 각 통장으로 보낼 금액. `remaining`이 음수면 수입보다 보낼 돈이 많다.
+         */
+        AccountStructureMemberOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Income */
+            income: string;
+            /** Ratio Pct */
+            ratio_pct: number;
+            /** Fixed */
+            fixed: string;
+            /** Living */
+            living: string;
+            /** Savings */
+            savings: string;
+            /** Allowance */
+            allowance: string;
+            /** Shared Total */
+            shared_total: string;
+            /** Remaining */
+            remaining: string;
+        };
+        /**
+         * AccountStructureOut
+         * @description 통장 구성 점검과 월 배분표. `basis`는 수입 비율의 근거 — 그 달 수입 계획, 직전 3개월 실제 수입 평균, 똑같이.
+         */
+        AccountStructureOut: {
+            /** Year Month */
+            year_month: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "plan" | "recent_average" | "equal";
+            shared: components["schemas"]["AccountStructureSharedOut"];
+            /** Members */
+            members: components["schemas"]["AccountStructureMemberOut"][];
+            /** Slots */
+            slots: components["schemas"]["AccountStructureSlotOut"][];
+            emergency_fund: components["schemas"]["EmergencyFundGapOut"] | null;
+            /** Notes */
+            notes: string[];
+        };
+        /**
+         * AccountStructureSharedOut
+         * @description 공동 수입으로 먼저 채우고 남아 두 사람이 나눠 낼 몫.
+         */
+        AccountStructureSharedOut: {
+            /** Fixed */
+            fixed: string;
+            /** Living */
+            living: string;
+            /** Savings */
+            savings: string;
+            /** Shared Income */
+            shared_income: string;
+        };
+        /**
+         * AccountStructureSlotOut
+         * @description 추천 구성의 칸 하나 — 각자 월급·용돈 통장, 공동 고정비·생활비 통장. `optional`은 용돈을 정하지 않은 사람의
+         *     용돈 통장, `duplicate`는 같은 칸에 통장이 둘 이상(월급통장은 여럿이어도 ok).
+         */
+        AccountStructureSlotOut: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "salary" | "fixed" | "living" | "allowance" | "other";
+            /** Label */
+            label: string;
+            /** Owner User Id */
+            owner_user_id: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Accounts */
+            accounts: components["schemas"]["AccountRefOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "missing" | "optional" | "duplicate";
+            /** Hint */
+            hint: string | null;
+        };
         /** AccountUpdateIn */
         AccountUpdateIn: {
             /** Name */
@@ -3199,6 +3317,17 @@ export interface components {
             description: string | null;
             /** Category Name */
             category_name: string | null;
+        };
+        /** EmergencyFundGapOut */
+        EmergencyFundGapOut: {
+            /** Balance */
+            balance: string;
+            /** Target */
+            target: string;
+            /** Target Months */
+            target_months: number;
+            /** Shortfall */
+            shortfall: string;
         };
         /** EventCompleteIn */
         EventCompleteIn: {
@@ -7208,6 +7337,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_structure_api_v1_account_structure_get: {
+        parameters: {
+            query?: {
+                year_month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountStructureOut"];
+                };
             };
             /** @description Validation Error */
             422: {
