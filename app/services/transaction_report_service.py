@@ -83,12 +83,17 @@ def list_filter_conditions(
     min_amount: Decimal | None = None,
     max_amount: Decimal | None = None,
     source: str | None = None,
+    savings: bool | None = None,
+    category_type: str | None = None,
 ) -> list:
     """가계부 목록·합계 공용 필터 조건 — 목록(transaction_service.list_transactions)과 그 아래 합계(period_totals)가
     같은 집합을 보게 한 곳에서 만든다. `q`가 있으면 호출자가 Category를 조인해 둔다.
     - `user_id`는 기록한 사람, `owner`는 실제로 쓴 사람(사용자 id 또는 "shared" = 공통) — 부부별 집계와 같은 축.
     - `account_id`는 거래가 빠져나간 계좌라 그 계좌를 결제계좌로 둔 카드 거래도 포함한다.
-    - 금액 범위는 절댓값 기준(환불 2,000원도 "1,000~3,000원"에 걸린다 — 화면도 환불을 양수로 보여 준다)."""
+    - 금액 범위는 절댓값 기준(환불 2,000원도 "1,000~3,000원"에 걸린다 — 화면도 환불을 양수로 보여 준다).
+    - `savings`는 True면 저축·투자 거래만, False면 뺀다(`is_savings_transaction` — 가계부의 "저축"/"지출" 구분과 같다).
+      `category_type`은 카테고리 유형(고정·변동·비정기). 둘 다 서브쿼리라 Category 조인과 무관하다 — 전체 기간 검색이
+      최근 500건으로 자르기 **전에** 걸러야 해서 서버에 둔다(화면에서 거르면 오래된 결과가 빠진다)."""
     conditions = []
     if category_id is not None:
         conditions.append(Transaction.category_id == category_id)
@@ -112,6 +117,12 @@ def list_filter_conditions(
         conditions.append(func.abs(Transaction.amount) <= max_amount)
     if source is not None:
         conditions.append(Transaction.source == source)
+    if savings is True:
+        conditions.append(is_savings_transaction())
+    elif savings is False:
+        conditions.append(not_(is_savings_transaction()))
+    if category_type is not None:
+        conditions.append(Transaction.category_id.in_(select(Category.id).where(Category.type == category_type)))
     return conditions
 
 

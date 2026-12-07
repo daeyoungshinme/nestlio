@@ -13,7 +13,7 @@ export const QUERY_KEYS = {
   categories: (kind?: "income" | "expense") => ["categories", kind ?? "all"] as const,
   /** Prefix for invalidating every categories kind variant at once. */
   categoriesAll: ["categories"] as const,
-  transactions: (filters: Record<string, string | number | undefined>) =>
+  transactions: (filters: Record<string, string | number | boolean | undefined>) =>
     ["transactions", filters] as const,
   /** Prefix for invalidating every transactions filter variant at once. */
   transactionsAll: ["transactions"] as const,

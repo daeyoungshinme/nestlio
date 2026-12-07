@@ -135,21 +135,34 @@ describe("ledgerServerFilters", () => {
     expect(Object.values(ledgerServerFilters(base)).every((v) => v === undefined)).toBe(true);
   });
 
-  it("서버가 아는 축만 보낸다 — 저축/투자 구분은 화면이 거른다", () => {
+  it("화면 필터의 모든 축을 보낸다 — 서버가 500건으로 자르기 전에 거르게", () => {
     expect(
       ledgerServerFilters({
         ...base,
         topFilter: "expense",
         categoryFilter: 4,
+        expenseTypeFilter: "fixed",
         userFilter: "shared",
         amountMin: "1000",
         paymentFilter: "card:7",
         sourceFilter: "recurring",
       }),
-    ).toMatchObject({ type: "expense", category_id: 4, owner: "shared", min_amount: "1000", card_id: 7, source: "recurring" });
+    ).toMatchObject({
+      type: "expense",
+      savings: false,
+      category_type: "fixed",
+      category_id: 4,
+      owner: "shared",
+      min_amount: "1000",
+      card_id: 7,
+      source: "recurring",
+    });
     expect(ledgerServerFilters({ ...base, topFilter: "savings", paymentFilter: "account:3" })).toMatchObject({
       type: undefined,
+      savings: true,
+      category_type: undefined,
       account_id: 3,
     });
+    expect(ledgerServerFilters({ ...base, topFilter: "income" })).toMatchObject({ type: "income", savings: undefined });
   });
 });

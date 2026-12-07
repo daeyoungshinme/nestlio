@@ -75,8 +75,8 @@ function matchesFilter(tx: TransactionOut, f: LedgerFilterValues): boolean {
   return true;
 }
 
-/** 전체 기간 검색에 함께 보낼 서버 필터 — 서버가 최근 500건으로 자르기 **전에** 거르도록. 서버에 없는 축(저축/투자 구분,
- * 지출 유형)은 받은 뒤 화면이 거른다. */
+/** 전체 기간 검색에 함께 보낼 서버 필터 — 서버가 최근 500건으로 자르기 **전에** 거르도록 화면 필터의 모든 축을 보낸다
+ * (화면도 받은 목록을 같은 조건으로 한 번 더 거른다 — 한 달 보기와 같은 코드). */
 export function ledgerServerFilters(f: LedgerFilterValues): TransactionFilters {
   const typed = f.topFilter === "income" || f.topFilter === "expense";
   const card = f.paymentFilter.startsWith(CARD_FILTER_PREFIX) ? Number(f.paymentFilter.slice(CARD_FILTER_PREFIX.length)) : undefined;
@@ -92,6 +92,9 @@ export function ledgerServerFilters(f: LedgerFilterValues): TransactionFilters {
     min_amount: f.amountMin || undefined,
     max_amount: f.amountMax || undefined,
     source: f.sourceFilter === "all" ? undefined : f.sourceFilter,
+    // "저축"은 저축·투자만, "지출"은 저축·투자를 뺀 지출만(화면의 구분과 같은 기준)
+    savings: f.topFilter === "savings" ? true : f.topFilter === "expense" ? false : undefined,
+    category_type: f.topFilter === "expense" && f.expenseTypeFilter !== "all" ? f.expenseTypeFilter : undefined,
   };
 }
 

@@ -6281,6 +6281,9 @@ export interface operations {
                 min_amount?: number | string | null;
                 max_amount?: number | string | null;
                 source?: ("manual" | "import" | "recurring") | null;
+                /** @description true면 저축·투자 거래만, false면 저축·투자를 뺀다 */
+                savings?: boolean | null;
+                category_type?: ("fixed" | "variable" | "irregular") | null;
             };
             header?: {
                 authorization?: string | null;
