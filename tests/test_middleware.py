@@ -106,3 +106,31 @@ def test_access_log_uses_route_template_and_skips_health(caplog):
     messages = [r.getMessage() for r in caplog.records if r.name == "app.access"]
     assert len(messages) == 1
     assert messages[0].startswith("method=GET path=/api/v1/things/{thing_id} status=200 ms=")
+
+
+def test_server_timing_counts_queries_of_this_request_only():
+    """sync 라우트는 스레드풀에서 돈다 — 그래도 그 요청의 쿼리만 세어 `Server-Timing`에 싣는다."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.pool import StaticPool
+
+    from app.utils import query_stats
+
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    app = FastAPI()
+
+    @app.get("/api/v1/two")
+    def two():
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+            conn.execute(text("SELECT 2"))
+        return {"ok": True}
+
+    register_middleware(app)
+    client = TestClient(app)
+
+    with engine.connect() as conn:  # 요청 밖 쿼리는 세지 않는다
+        conn.execute(text("SELECT 0"))
+    assert query_stats.current() is None
+    for _ in range(2):  # 요청마다 새로 센다
+        timing = client.get("/api/v1/two").headers["Server-Timing"]
+        assert timing.startswith("db;dur=") and timing.endswith('desc="2 queries"')
