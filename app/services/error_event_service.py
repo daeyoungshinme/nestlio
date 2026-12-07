@@ -13,6 +13,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.error_event import ErrorEvent
@@ -65,7 +66,7 @@ def _record(db: Session, source: str, error: BaseException, *, now: datetime, re
     request_id = request_id[:REQUEST_ID_MAX_LENGTH] if request_id else None
     key = fingerprint(source, error_type)
 
-    row = db.query(ErrorEvent).filter(ErrorEvent.fingerprint == key).first()
+    row = _find(db, key)
     if row is None:
         row = ErrorEvent(
             fingerprint=key,
@@ -78,12 +79,17 @@ def _record(db: Session, source: str, error: BaseException, *, now: datetime, re
             last_seen_at=now,
         )
         db.add(row)
+        try:
+            db.flush()
+        except IntegrityError:
+            # 같은 오류가 동시에 처음 나 다른 요청이 방금 첫 행을 만들었다 — 버리지 않고 그 행에 더한다
+            db.rollback()
+            row = _find(db, key)
+            if row is None:
+                raise
+            _count_up(row, message, request_id, now)
     else:
-        # 동시에 같은 오류가 나도 횟수를 잃지 않게 SQL에서 더한다
-        row.count = ErrorEvent.count + 1
-        row.last_message = message
-        row.last_request_id = request_id
-        row.last_seen_at = now
+        _count_up(row, message, request_id, now)
     db.query(ErrorEvent).filter(ErrorEvent.last_seen_at < now - RETENTION).delete(synchronize_session=False)
     db.commit()
     db.refresh(row)
@@ -98,6 +104,18 @@ def _record(db: Session, source: str, error: BaseException, *, now: datetime, re
         db, NOTIF_TYPE, period_key, related_id=row.id, related_type=RELATED_TYPE, detail=body
     )
     return ErrorNotice(subject, body)
+
+
+def _find(db: Session, key: str) -> ErrorEvent | None:
+    return db.query(ErrorEvent).filter(ErrorEvent.fingerprint == key).first()
+
+
+def _count_up(row: ErrorEvent, message: str, request_id: str | None, now: datetime) -> None:
+    # 동시에 같은 오류가 나도 횟수를 잃지 않게 SQL에서 더한다
+    row.count = ErrorEvent.count + 1
+    row.last_message = message
+    row.last_request_id = request_id
+    row.last_seen_at = now
 
 
 def send_notice_best_effort(notice: ErrorNotice) -> None:
