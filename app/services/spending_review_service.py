@@ -480,7 +480,7 @@ def build_spending_review(
             cat_id: whole_won(total / len(active_history)) for cat_id, total in _sum_by_category(history_rows).items()
         }
         candidates += trend_up_opportunities(
-            current, trailing_avg, non_insurance_meta, settings.variable_trend_flag_pct, len(active_history)
+            current, trailing_avg, non_insurance_meta, thresholds["variable_trend_flag_pct"], len(active_history)
         )
 
     benchmark_months = [*active_history, year_month]

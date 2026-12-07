@@ -115,7 +115,10 @@ def budget_overrun_insights(budget_rows: list[dict]) -> list[Insight]:
     return insights
 
 
-def variable_spend_trend_insights(current_breakdown: list[dict], trailing_avg: dict[int, Decimal]) -> list[Insight]:
+def variable_spend_trend_insights(
+    current_breakdown: list[dict], trailing_avg: dict[int, Decimal], flag_pct: float | None = None
+) -> list[Insight]:
+    flag_pct = settings.variable_trend_flag_pct if flag_pct is None else flag_pct
     insights = []
     for row in current_breakdown:
         if row["type"] != "variable":
@@ -124,7 +127,7 @@ def variable_spend_trend_insights(current_breakdown: list[dict], trailing_avg: d
         if not avg:
             continue
         change_pct = _pct(row["amount"] - avg, avg)
-        if change_pct >= settings.variable_trend_flag_pct:
+        if change_pct >= flag_pct:
             insights.append(
                 Insight(
                     "variable_spend_trend",
@@ -231,6 +234,8 @@ def goal_pace_insight(
     elapsed_ratio: Decimal | None = None,
     *,
     label: str = CURRENT_MONTH_LABEL,
+    info_pct: float | None = None,
+    critical_pct: float | None = None,
 ) -> Insight | None:
     """`elapsed_ratio`(진행 중인 달의 경과일/말일)가 있으면 월 계획 × 비율, 즉 "오늘까지 모았어야 할 몫" 대비로 판정한다
     — 달 초 납입 전에 "계획의 0%" critical이 뜨던 문제. 끝난 달은 None(월 계획 전체 대비). 진행 중인 달에 아직 납입이
@@ -240,15 +245,17 @@ def goal_pace_insight(
     in_progress = elapsed_ratio is not None
     if in_progress and actual <= 0:
         return None
+    info_pct = settings.goal_pace_info_pct if info_pct is None else info_pct
+    critical_pct = settings.goal_pace_critical_pct if critical_pct is None else critical_pct
     pct = _pct(actual, target_monthly * elapsed_ratio if in_progress else target_monthly)
     basis = "오늘까지의 계획 페이스" if in_progress else "계획한 월 저축액"
-    if pct < settings.goal_pace_critical_pct:
+    if pct < critical_pct:
         return Insight(
             "goal_pace",
             "critical",
             f"{label} 저축·투자가 {basis}의 {pct:.0f}%예요. 목표 페이스에 많이 못 미쳤어요. 이번 달엔 같이 지출을 점검해볼까요?",
         )
-    if pct < settings.goal_pace_info_pct:
+    if pct < info_pct:
         return Insight("goal_pace", "warning", f"{label} 저축·투자가 {basis}의 {pct:.0f}%예요. 우리 조금만 더 힘내볼까요?")
     return Insight(
         "goal_pace", "info", f"{label} 저축·투자가 {basis}의 {pct:.0f}% — 두 분 다 목표 페이스를 잘 지키고 있어요!"
@@ -262,21 +269,25 @@ def month_elapsed_ratio(start: date, end: date, today: date) -> Decimal | None:
     return Decimal(today.day) / Decimal(end.day)
 
 
-def savings_execution_insight(surplus: Decimal, actual_saved: Decimal) -> Insight | None:
+def savings_execution_insight(
+    surplus: Decimal, actual_saved: Decimal, warn_pct: float | None = None, critical_pct: float | None = None
+) -> Insight | None:
     """Compares a finished month's theoretical surplus (income - expense) against what was actually
     deposited into savings/investment products that month, to check whether leftover money was
     actually put away rather than left sitting in checking."""
     if surplus <= 0:
         return None
+    warn_pct = settings.savings_execution_warn_pct if warn_pct is None else warn_pct
+    critical_pct = settings.savings_execution_critical_pct if critical_pct is None else critical_pct
     pct = _pct(actual_saved, surplus)
-    if pct < settings.savings_execution_critical_pct:
+    if pct < critical_pct:
         return Insight(
             "savings_execution",
             "critical",
             f"남은 돈 {format_won(surplus)} 중 실제로 저축·투자한 금액은 "
             f"{format_won(actual_saved)}({pct:.0f}%)뿐이에요. 나머지는 계좌에 머물러 있어요.",
         )
-    if pct < settings.savings_execution_warn_pct:
+    if pct < warn_pct:
         return Insight(
             "savings_execution",
             "warning",
@@ -289,21 +300,28 @@ def savings_execution_insight(surplus: Decimal, actual_saved: Decimal) -> Insigh
     )
 
 
-def emergency_fund_insight(current_balance: Decimal | None, avg_monthly_fixed: Decimal) -> Insight | None:
+def emergency_fund_insight(
+    current_balance: Decimal | None,
+    avg_monthly_fixed: Decimal,
+    min_months: int | None = None,
+    target_months: int | None = None,
+) -> Insight | None:
     if current_balance is None or avg_monthly_fixed <= 0:
         return None
+    min_months = settings.emergency_fund_min_months if min_months is None else min_months
+    target_months = settings.emergency_fund_target_months if target_months is None else target_months
     months_covered = float(current_balance / avg_monthly_fixed)
-    if months_covered < settings.emergency_fund_min_months:
+    if months_covered < min_months:
         return Insight(
             "emergency_fund",
             "warning",
-            f"비상금이 고정지출의 {months_covered:.1f}개월치입니다. 최소 {settings.emergency_fund_min_months}개월치를 목표로 해보세요.",
+            f"비상금이 고정지출의 {months_covered:.1f}개월치입니다. 최소 {min_months}개월치를 목표로 해보세요.",
         )
-    if months_covered < settings.emergency_fund_target_months:
+    if months_covered < target_months:
         return Insight(
             "emergency_fund",
             "info",
-            f"비상금이 고정지출의 {months_covered:.1f}개월치입니다. {settings.emergency_fund_target_months}개월치가 이상적이에요. 함께 조금씩 채워가요.",
+            f"비상금이 고정지출의 {months_covered:.1f}개월치입니다. {target_months}개월치가 이상적이에요. 함께 조금씩 채워가요.",
         )
     return Insight(
         "emergency_fund", "info", f"비상금이 고정지출의 {months_covered:.1f}개월치로 충분합니다. 든든하게 잘 대비하고 있어요!"
@@ -378,13 +396,24 @@ def _debt_ratio(ctx: CoachingContext) -> Iterable[Insight | None]:
 
 def _goal_pace(ctx: CoachingContext) -> Iterable[Insight | None]:
     elapsed = month_elapsed_ratio(ctx.start, ctx.end, ctx.today)
-    yield goal_pace_insight(ctx.pace_actual, ctx.pace_target, elapsed, label=ctx.label)
+    t = ctx.thresholds
+    yield goal_pace_insight(
+        ctx.pace_actual,
+        ctx.pace_target,
+        elapsed,
+        label=ctx.label,
+        info_pct=t["goal_pace_info_pct"],
+        critical_pct=t["goal_pace_critical_pct"],
+    )
 
 
 def _savings_execution(ctx: CoachingContext) -> Iterable[Insight | None]:
     # 납입 전인 달 초에 "0원뿐" 경고가 되지 않도록 끝난 달만 본다.
     if ctx.end < ctx.today:
-        yield savings_execution_insight(ctx.totals["savings"], ctx.actual_saved)
+        t = ctx.thresholds
+        yield savings_execution_insight(
+            ctx.totals["savings"], ctx.actual_saved, t["savings_execution_warn_pct"], t["savings_execution_critical_pct"]
+        )
 
 
 def _budget_overrun(ctx: CoachingContext) -> Iterable[Insight | None]:
@@ -392,7 +421,7 @@ def _budget_overrun(ctx: CoachingContext) -> Iterable[Insight | None]:
 
 
 def _variable_spend_trend(ctx: CoachingContext) -> Iterable[Insight | None]:
-    return variable_spend_trend_insights(ctx.breakdown, ctx.trailing_avg)
+    return variable_spend_trend_insights(ctx.breakdown, ctx.trailing_avg, ctx.thresholds["variable_trend_flag_pct"])
 
 
 def _category_benchmark(ctx: CoachingContext) -> Iterable[Insight | None]:
@@ -402,7 +431,10 @@ def _category_benchmark(ctx: CoachingContext) -> Iterable[Insight | None]:
 def _emergency_fund(ctx: CoachingContext) -> Iterable[Insight | None]:
     current_balance, avg_fixed = ctx.fund_context
     if current_balance is not None:
-        yield emergency_fund_insight(current_balance, avg_fixed)
+        t = ctx.thresholds
+        yield emergency_fund_insight(
+            current_balance, avg_fixed, t["emergency_fund_min_months"], t["emergency_fund_target_months"]
+        )
 
 
 def _account_structure(ctx: CoachingContext) -> Iterable[Insight | None]:

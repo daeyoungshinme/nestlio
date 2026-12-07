@@ -19,6 +19,8 @@ _HIGHER_IS_WORSE_PAIRS = (
     ("fixed_cost_ratio_warn", "fixed_cost_ratio_critical", "고정비율"),
     ("budget_warn_pct", "budget_critical_pct", "예산"),
 )
+# (최소, 목표, 표시 이름) — 최소가 목표보다 작아야 한다.
+_MIN_BELOW_TARGET_PAIRS = (("emergency_fund_min_months", "emergency_fund_target_months", "비상금 개월"),)
 
 
 def threshold_order_errors(values: Mapping[str, float]) -> list[str]:
@@ -31,6 +33,9 @@ def threshold_order_errors(values: Mapping[str, float]) -> list[str]:
     for warn, crit, label in _HIGHER_IS_WORSE_PAIRS:
         if warn in values and crit in values and not values[warn] < values[crit]:
             errors.append(f"{label}은(는) 경고 값이 위험 값보다 작아야 합니다.")
+    for low, target, label in _MIN_BELOW_TARGET_PAIRS:
+        if low in values and target in values and not values[low] < values[target]:
+            errors.append(f"{label}은(는) 최소 값이 목표 값보다 작아야 합니다.")
     return errors
 
 

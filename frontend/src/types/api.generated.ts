@@ -3192,6 +3192,20 @@ export interface components {
             benchmark_education_warn_pct: number;
             /** Benchmark Insurance Warn Pct */
             benchmark_insurance_warn_pct: number;
+            /** Variable Trend Flag Pct */
+            variable_trend_flag_pct?: number | null;
+            /** Goal Pace Info Pct */
+            goal_pace_info_pct?: number | null;
+            /** Goal Pace Critical Pct */
+            goal_pace_critical_pct?: number | null;
+            /** Savings Execution Warn Pct */
+            savings_execution_warn_pct?: number | null;
+            /** Savings Execution Critical Pct */
+            savings_execution_critical_pct?: number | null;
+            /** Emergency Fund Min Months */
+            emergency_fund_min_months?: number | null;
+            /** Emergency Fund Target Months */
+            emergency_fund_target_months?: number | null;
         };
         /** CoachingThresholdsOut */
         CoachingThresholdsOut: {
@@ -3227,6 +3241,20 @@ export interface components {
             benchmark_education_warn_pct: number;
             /** Benchmark Insurance Warn Pct */
             benchmark_insurance_warn_pct: number;
+            /** Variable Trend Flag Pct */
+            variable_trend_flag_pct: number;
+            /** Goal Pace Info Pct */
+            goal_pace_info_pct: number;
+            /** Goal Pace Critical Pct */
+            goal_pace_critical_pct: number;
+            /** Savings Execution Warn Pct */
+            savings_execution_warn_pct: number;
+            /** Savings Execution Critical Pct */
+            savings_execution_critical_pct: number;
+            /** Emergency Fund Min Months */
+            emergency_fund_min_months: number;
+            /** Emergency Fund Target Months */
+            emergency_fund_target_months: number;
         };
         /**
          * CombinedMemberOut

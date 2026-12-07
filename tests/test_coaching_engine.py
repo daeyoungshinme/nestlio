@@ -4,8 +4,10 @@ from decimal import Decimal
 import pytest
 
 from app.services import (
+    account_structure_service,
     cashflow_plan_service,
     coaching_engine,
+    coaching_settings_service,
     goal_service,
     net_worth_service,
     savings_coaching_service,
@@ -571,6 +573,53 @@ def test_compute_insights_includes_emergency_fund_when_balance_set(seeded_db):
     insights = coaching_engine.compute_insights(db, "2026-07", today=_AFTER_JULY)
 
     assert any(i.rule_code == "emergency_fund" for i in insights)
+
+
+def test_household_thresholds_drive_the_remaining_rules(seeded_db):
+    """설정 화면에서 바꾼 비상금 개월·목표 페이스 기준이 코칭·여유자금 배분·통장 구성에 똑같이 쓰인다."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    transaction_service.create_transaction(db, user_id=user.id, category_id=rent.id, type_="expense", amount=Decimal("1000000"), transaction_date=date(2026, 6, 1))
+    savings_product_service.create_product(db, "비상금", Decimal("2500000"), Decimal("0"), product_type="emergency_fund")
+    defaults = coaching_settings_service.get_thresholds(db)
+    coaching_settings_service.set_thresholds(
+        db, {**defaults, "emergency_fund_min_months": 1, "emergency_fund_target_months": 2}, user.id
+    )
+
+    insights = coaching_engine.compute_insights(db, "2026-07", today=_AFTER_JULY)
+    allocation = savings_coaching_service.compute_surplus_allocation(db, date(2026, 7, 1), Decimal("500000"))
+    structure = account_structure_service.build(db, "2026-07")
+
+    fund = next(i for i in insights if i.rule_code == "emergency_fund")
+    assert "충분합니다" in fund.message  # 2.5개월치 ≥ 목표 2개월 (기본 6개월이면 "최소 3개월치")
+    assert allocation == {"emergency_fund_portion": Decimal("0"), "investable_portion": Decimal("500000")}
+    assert structure["emergency_fund"]["target_months"] == 2
+
+
+def test_month_count_thresholds_are_whole_numbers(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    defaults = coaching_settings_service.get_thresholds(db)
+    coaching_settings_service.set_thresholds(db, {**defaults, "emergency_fund_target_months": 4}, user.id)
+    saved = coaching_settings_service.get_thresholds(db)
+    assert saved["emergency_fund_target_months"] == 4 and isinstance(saved["emergency_fund_target_months"], int)
+
+
+@pytest.mark.parametrize(
+    ("rule", "default_severity", "custom_severity"),
+    [
+        (lambda **kw: goal_pace_insight(Decimal("80"), Decimal("100"), **kw), "warning", "info"),
+        (lambda **kw: savings_execution_insight(Decimal("100"), Decimal("60"), **kw), "warning", "info"),
+    ],
+)
+def test_pace_rules_accept_household_thresholds(rule, default_severity, custom_severity):
+    assert rule().severity == default_severity
+    custom = {"info_pct": 75, "critical_pct": 50} if rule().rule_code == "goal_pace" else {"warn_pct": 55, "critical_pct": 30}
+    assert rule(**custom).severity == custom_severity
+
+
+def test_variable_trend_accepts_household_flag_pct():
+    breakdown = [{"category_id": 1, "name": "식비", "type": "variable", "amount": Decimal("115")}]
+    assert variable_spend_trend_insights(breakdown, {1: Decimal("100")}) == []  # 기본 20%
+    assert len(variable_spend_trend_insights(breakdown, {1: Decimal("100")}, flag_pct=10)) == 1
 
 
 def test_emergency_fund_context_treats_zero_balance_as_empty_fund_not_missing(seeded_db):

@@ -63,6 +63,13 @@ def test_set_coaching_thresholds_overrides_and_persists(client, gmail_disconnect
         "benchmark_healthcare_warn_pct": 7,
         "benchmark_education_warn_pct": 11,
         "benchmark_insurance_warn_pct": 9,
+        "variable_trend_flag_pct": 30,
+        "goal_pace_info_pct": 90,
+        "goal_pace_critical_pct": 60,
+        "savings_execution_warn_pct": 70,
+        "savings_execution_critical_pct": 40,
+        "emergency_fund_min_months": 2,
+        "emergency_fund_target_months": 4,
     }
     resp = client.put("/api/v1/settings/coaching-thresholds", json=payload)
     assert resp.status_code == 200
@@ -85,6 +92,10 @@ def _thresholds(**overrides):
         ({"savings_rate_warn": 10, "savings_rate_critical": 20}, "저축률"),  # 낮을수록 나쁨: warn > critical
         ({"budget_warn_pct": 100, "budget_critical_pct": 90}, "예산"),  # 높을수록 나쁨: warn < critical
         ({"fixed_cost_ratio_warn": 50, "fixed_cost_ratio_critical": 50}, "고정비율"),
+        ({"goal_pace_info_pct": 60, "goal_pace_critical_pct": 70}, "목표 페이스"),
+        ({"savings_execution_warn_pct": 40, "savings_execution_critical_pct": 50}, "저축 실행률"),
+        ({"emergency_fund_min_months": 6, "emergency_fund_target_months": 6}, "비상금 개월"),
+        ({"emergency_fund_target_months": 0}, None),  # 1~24개월
     ],
 )
 def test_set_coaching_thresholds_rejects_out_of_range_or_inverted_pairs(client, overrides, message, gmail_disconnected):
@@ -92,6 +103,21 @@ def test_set_coaching_thresholds_rejects_out_of_range_or_inverted_pairs(client, 
     assert resp.status_code == 422
     if message:
         assert message in str(resp.json()["detail"])
+
+
+def test_set_coaching_thresholds_without_newer_fields_keeps_their_saved_values(client, gmail_disconnected):
+    """배포 직후 옛 화면은 처음 16칸만 보낸다 — 422가 아니라 저장하고, 보내지 않은 칸은 그대로 둔다."""
+    client.put("/api/v1/settings/coaching-thresholds", json=_thresholds(goal_pace_info_pct=90))
+    old_screen = {k: v for k, v in _thresholds(savings_rate_warn=25).items() if k in _ORIGINAL_FIELDS}
+
+    resp = client.put("/api/v1/settings/coaching-thresholds", json=old_screen)
+
+    assert resp.status_code == 200
+    saved = resp.json()["coaching_thresholds"]
+    assert (saved["savings_rate_warn"], saved["goal_pace_info_pct"]) == (25, 90)
+
+
+_ORIGINAL_FIELDS = coaching_settings_service.THRESHOLD_FIELDS[:16]
 
 
 def test_test_weekly_email_without_google_returns_409(client, gmail_disconnected):
