@@ -29,3 +29,49 @@ def test_period_totals_filters_match_transaction_list(seeded_db):
         listed = transaction_service.list_transactions(db, *AUG, **filters)
         assert (totals["expense"], totals["income"]) == (Decimal(expense), Decimal(income)), filters
         assert sum(t.amount for t in listed) == Decimal(expense) + Decimal(income), filters
+
+
+def test_new_list_filters_match_between_list_and_totals(seeded_db):
+    """쓴 사람·계좌·카드·금액(절댓값)·출처 필터도 목록과 합계가 같은 집합을 본다."""
+    from app.services import account_service, card_service, transaction_refund_service
+
+    db, me, food, rent = (seeded_db[k] for k in ("db", "user", "food", "rent"))
+    spouse = make_user(db)
+    account = account_service.create_account(db, name="생활비", account_type="checking", initial_balance=Decimal("0"))
+    card = card_service.create_card(db, name="체크", card_type="debit", payment_account_id=account.id)
+    by_card = make_transaction(db, me, food, "12000", card_id=card.id, owner_user_id=me.id)
+    make_transaction(db, me, food, "3000", account_id=account.id)  # 공통, 계좌 직접
+    make_transaction(db, spouse, rent, "500000", owner_user_id=spouse.id)
+    transaction_refund_service.create_refund(
+        db, by_card.id, user_id=me.id, amount=Decimal("2000"), transaction_date=date(2026, 8, 3)
+    )
+
+    for filters, expense in (
+        ({"owner": spouse.id}, "500000"),
+        ({"owner": "shared"}, "3000"),  # 환불은 원 거래의 쓴 사람(me)을 따라간다
+        ({"account_id": account.id}, "13000"),  # 카드 결제계좌로 빠진 거래·환불 포함
+        ({"card_id": card.id}, "10000"),
+        ({"min_amount": Decimal("2000"), "max_amount": Decimal("12000")}, "13000"),  # 환불 2,000도 절댓값으로 걸림
+        ({"source": "recurring"}, "0"),
+        ({"source": "manual", "owner": me.id}, "10000"),
+    ):
+        totals = transaction_report_service.period_totals(db, *AUG, **filters)
+        listed = transaction_service.list_transactions(db, *AUG, **filters)
+        assert totals["expense"] == Decimal(expense), filters
+        assert sum(t.amount for t in listed) == Decimal(expense), filters
+
+
+def test_search_without_period_caps_items_but_totals_count_everything(seeded_db, monkeypatch):
+    db, me, food = (seeded_db[k] for k in ("db", "user", "food"))
+    monkeypatch.setattr(transaction_service, "SEARCH_ALL_LIMIT", 2)
+    for day in (1, 2, 3):
+        make_transaction(db, me, food, "1000", date(2025, 3, day), description="커피")
+
+    result = transaction_service.list_with_totals(db, date(2026, 8, 15), q="커피")
+    assert result["truncated"] is True
+    assert [t.transaction_date.day for t in result["items"]] == [3, 2]  # 최근 것부터
+    assert result["totals"]["expense"] == Decimal("3000")
+
+    # 기간을 주면 상한 없이 그 기간 전부
+    month = transaction_service.list_with_totals(db, date(2026, 8, 15), date(2025, 3, 1), date(2025, 3, 31), q="커피")
+    assert month["truncated"] is False and len(month["items"]) == 3

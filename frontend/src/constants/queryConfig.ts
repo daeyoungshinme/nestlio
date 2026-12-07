@@ -31,3 +31,12 @@ export const PERSIST_QUERY_KEYS = new Set<string>([
   QUERY_KEYS.annualPlanAll[0],
   QUERY_KEYS.savingsProducts[0],
 ]);
+
+/** 영속 캐시에 남길 쿼리인지 — `PERSIST_QUERY_KEYS` 중에서도 검색어가 걸린 거래 목록은 뺀다(검색어마다 키가 늘어
+ * localStorage를 채우고, 지나간 검색 결과를 재방문 때 그릴 이유도 없다). */
+export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
+  if (!PERSIST_QUERY_KEYS.has(queryKey[0] as string)) return false;
+  if (queryKey[0] !== QUERY_KEYS.transactionsAll[0]) return true;
+  const filters = queryKey[1] as { q?: unknown } | undefined;
+  return !filters?.q;
+}

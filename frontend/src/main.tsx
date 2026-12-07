@@ -9,7 +9,7 @@ import {
   DEFAULT_GC_TIME,
   PERSIST_CACHE_KEY,
   PERSIST_MAX_AGE,
-  PERSIST_QUERY_KEYS,
+  shouldPersistQueryKey,
   STALE_TIME,
 } from "./constants/queryConfig";
 import { installChunkReload } from "./utils/chunkReload";
@@ -45,12 +45,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       client={queryClient}
       persistOptions={{
         persister,
-        buster: "v9",
+        buster: "v10",
         maxAge: PERSIST_MAX_AGE,
         dehydrateOptions: {
           // 기본 판정(성공한 쿼리만)을 대체하지 않고 좁힌다 — 로딩 중·에러 상태가 저장되면 재방문 시 그대로 복원된다.
           shouldDehydrateQuery: (query) =>
-            defaultShouldDehydrateQuery(query) && PERSIST_QUERY_KEYS.has(query.queryKey[0] as string),
+            defaultShouldDehydrateQuery(query) && shouldPersistQueryKey(query.queryKey),
         },
       }}
     >

@@ -31,4 +31,5 @@ paths:
 - `?date=YYYY-MM-DD`로 그 날 선택(다른 달이면 그 달을 받을 때까지 상세는 스켈레톤), 검색어가 걸린 채 날짜를 고르면 상세 위에 검색창(`LedgerSearchInput`)을 남긴다.
 - `?category=<id>&month=YYYY-MM`(`ledgerCategoryLink` — 코칭·절감 점검의 "이 카테고리 지출 보기")은 그 달 지출을 그 카테고리로 거른다(`?date=`·`?category=&month=`·`?recurring=manage`는 `hooks/useLedgerDeepLinks`가 한 번의 replace로 함께 소비 — 소비 훅을 파라미터마다 두면 같은 틱의 replace가 서로 덮어쓴다).
 - 월 합계 아래 '누가 썼나 합계' 칩(`LedgerOwnerChips` — 합계는 `utils/ownerSpending.ts`, "나" 먼저 순서·라벨은 같은 파일의 `meFirst`/`personLabel` — 공통·나·배우자 지출, 누르면 사람 필터)이 있다.
+- 목록 필터(`LedgerListControls`의 시트 — 구분·지출유형·카테고리·사람·금액 범위·결제(카드/계좌)·출처)는 상태 `useLedgerFilterState`와 파생 목록 `useFilteredLedger`로 나뉘어 있다(`hooks/useLedgerFilters.ts`). 한 달 보기는 받은 한 달치를 화면이 거르고, 검색어가 있을 때 "전체 기간에서"를 고르면 기간 없이 검색어 + 서버가 아는 필터(`ledgerServerFilters`)를 보내 서버가 최근 500건까지 준다(`truncated`면 안내, 합계는 전체 기준 — 달력·월 합계는 그대로 그 달). 금액 범위는 절댓값(환불도 양수로), 계좌 필터는 그 계좌를 결제계좌로 둔 카드 거래도 포함 — 서버 `transaction_report_service.list_filter_conditions`와 같은 기준. 검색어가 걸린 거래 목록은 영속 캐시에 남기지 않는다(`shouldPersistQueryKey`).
 - 사람 필터(전체/나/배우자/공통)는 **기록한 사람이 아니라 실제로 쓴 사람**(`owner_user_id`, 공통=null) 기준이고 카테고리 분해도 `owner=`로 같은 축을 쓴다

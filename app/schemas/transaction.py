@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.constants.payment_methods import PAYMENT_METHODS, PaymentMethod
+from app.models.transaction import TRANSACTION_SOURCES
 from app.schemas.account import AccountOut
 from app.schemas.card import CardOut
 from app.schemas.category import CategoryOut
@@ -61,6 +62,8 @@ class TransactionOut(BaseModel):
     refund_of_id: int | None = None
     # 이 거래에 기록된 환불 합(양수)
     refunded_amount: Decimal = Decimal("0")
+    # 어디서 생겼나 — manual(화면 입력)·import(CSV)·recurring(반복거래 자동 생성). 가계부 "출처" 필터
+    source: Literal[TRANSACTION_SOURCES] = "manual"
     created_at: datetime
     updated_at: datetime
 
@@ -96,6 +99,8 @@ class RefundCreateIn(BaseModel):
 class TransactionListOut(BaseModel):
     items: list[TransactionOut]
     totals: TotalsOut
+    # 기간 없이 검색해 최근 일부만 보냈다(transaction_service.SEARCH_ALL_LIMIT) — 합계는 전체 기준
+    truncated: bool = False
 
 
 class SkippedRowOut(BaseModel):

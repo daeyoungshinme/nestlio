@@ -12,16 +12,16 @@ import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import QuickAddFab from "@/components/common/QuickAddFab";
 import LedgerCalendar from "@/components/transactions/LedgerCalendar";
-import LedgerListControls from "@/components/transactions/LedgerListControls";
+import LedgerListControls, { type SearchScope } from "@/components/transactions/LedgerListControls";
 import LedgerResults from "@/components/transactions/LedgerResults";
 import LedgerSearchInput from "@/components/transactions/LedgerSearchInput";
 import LedgerDayDetail from "@/components/transactions/LedgerDayDetail";
 import RecurringManageSheet from "@/components/transactions/RecurringManageSheet";
 import { useSwipeMonth } from "@/hooks/useSwipeMonth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLedgerFilters } from "@/hooks/useLedgerFilters";
+import { ledgerServerFilters, useFilteredLedger, useLedgerFilterState } from "@/hooks/useLedgerFilters";
 import { SHARED_OWNER_FILTER } from "@/types/ledgerFilters";
-import { useLedgerMonth } from "@/hooks/useLedgerMonth";
+import { useLedgerMonth, useLedgerSearchAll } from "@/hooks/useLedgerMonth";
 import { initialLedgerMonth, useLedgerDeepLinks } from "@/hooks/useLedgerDeepLinks";
 import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
@@ -31,7 +31,10 @@ import { netExpenseCompactLabel } from "@/utils/refund";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 import { useAuthStore } from "@/stores/authStore";
 import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
+import type { TransactionOut } from "@/types";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+
+const EMPTY_ITEMS: TransactionOut[] = [];
 
 function defaultDateHint(yearMonth: string): string {
   return yearMonth === currentYearMonth() ? currentDateIso() : `${yearMonth}-01`;
@@ -48,6 +51,7 @@ export default function TransactionsPage() {
   const [yearMonth, setYearMonth] = useState(() => initialLedgerMonth(searchParams));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
+  const [searchScope, setSearchScope] = useState<SearchScope>("month");
   const [showRecurringSheet, setShowRecurringSheet] = useState(false);
   const debouncedQuery = useDebouncedValue(searchInput.trim(), 300);
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -88,7 +92,13 @@ export default function TransactionsPage() {
     currentUserId: authUserId ?? undefined,
   });
 
-  const filters = useLedgerFilters(month.items);
+  // 필터 상태는 목록보다 먼저 — "전체 기간에서" 검색은 필터를 서버로 보내(500건으로 자르기 전에 거르게) 목록을 받는다.
+  const filterState = useLedgerFilterState();
+  const searchAll = searchScope === "all" && debouncedQuery !== "";
+  const allSearch = useLedgerSearchAll(debouncedQuery, ledgerServerFilters(filterState.values), searchAll);
+  const listQuery = searchAll ? allSearch : month.transactionsQuery;
+  const listItems = searchAll ? (allSearch.data?.items ?? EMPTY_ITEMS) : month.items;
+  const filters = { ...filterState, ...useFilteredLedger(listItems, filterState.values) };
 
   // 딥링크는 한 훅이 한 번의 replace로 지운다(파라미터마다 소비 훅을 두면 같은 틱의 삭제가 서로 덮어쓴다).
   // 이미 마운트된 상태에서 ?date=만 바뀌어도 맞는 달의 거래를 보이도록 달도 함께 맞춘다.
@@ -246,22 +256,19 @@ export default function TransactionsPage() {
         ) : (
           <>
             <LedgerListControls
-              searchInput={searchInput}
-              onSearchChange={setSearchInput}
-              topFilter={filters.topFilter}
-              expenseTypeFilter={filters.expenseTypeFilter}
-              categoryFilter={filters.categoryFilter}
+              search={{ input: searchInput, onChange: setSearchInput, scope: searchScope, onScopeChange: setSearchScope }}
+              filters={filterState}
               categoryOptions={filters.categoryOptions}
-              userFilter={filters.userFilter}
               userOptions={userOptions}
-              onChangeTopFilter={filters.onChangeTopFilter}
-              onChangeExpenseTypeFilter={filters.onChangeExpenseTypeFilter}
-              onChangeCategoryFilter={filters.onChangeCategoryFilter}
-              onChangeUserFilter={filters.onChangeUserFilter}
             />
+            {searchAll && allSearch.data?.truncated && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                전체 기간에서 최근 500건만 보여요(합계는 전체 기준). 검색어나 필터를 더 좁혀 보세요.
+              </p>
+            )}
 
             <QueryBoundary
-              query={month.transactionsQuery}
+              query={listQuery}
               compact
               errorMessage="내역을 불러오지 못했습니다."
               loadingFallback={<SkeletonCard rows={4} />}
@@ -277,7 +284,7 @@ export default function TransactionsPage() {
                   searchActive={debouncedQuery !== ""}
                   filteredTransactions={filters.filteredTransactions}
                   transactionsByCategory={filters.transactionsByCategory}
-                  totalExpense={month.totals?.expense ?? "0"}
+                  totalExpense={(searchAll ? allSearch.data?.totals.expense : month.totals?.expense) ?? "0"}
                   users={users}
                   showUser={showUser}
                   onEdit={txActions.openEdit}

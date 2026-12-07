@@ -499,3 +499,21 @@ def test_moving_original_after_its_refund_is_400(client, seeded_db):
 
     assert resp.status_code == 400
     assert "2026-08-10" in resp.json()["detail"]
+
+
+def test_list_transactions_new_filters_and_validation(client, seeded_db):
+    from tests.factories import make_transaction
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    make_transaction(db, user, food, "5000", owner_user_id=user.id)
+    make_transaction(db, user, food, "50000")
+    params = {"date_from": "2026-08-01", "date_to": "2026-08-31"}
+
+    resp = client.get("/api/v1/transactions", params=params | {"owner": "shared", "min_amount": "10000"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [item["amount"] for item in body["items"]] == ["50000.00"]
+    assert body["truncated"] is False and float(body["totals"]["expense"]) == 50000
+
+    for bad in ({"owner": "someone"}, {"source": "csv"}, {"min_amount": "-1"}, {"card_id": str(2**31)}):
+        assert client.get("/api/v1/transactions", params=params | bad).status_code == 422, bad

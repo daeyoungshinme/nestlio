@@ -4,7 +4,7 @@ import { fetchTransactions } from "@/api/transactions";
 import { useEvents } from "@/hooks/useScheduleQueries";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { monthBounds, occurrenceDate } from "@/utils/date";
-import type { EventOut, RecurringOut, TransactionOut } from "@/types";
+import type { EventOut, RecurringOut, TransactionFilters, TransactionOut } from "@/types";
 import { sumAmounts } from "@/utils/amount";
 
 const EMPTY_TRANSACTIONS: TransactionOut[] = [];
@@ -74,4 +74,16 @@ export function useLedgerMonth(yearMonth: string, debouncedQuery: string) {
     recurringDueByDate,
     savingsTotal,
   };
+}
+
+/** 가계부 "전체 기간에서" 검색 — 기간 없이 검색어와 필터를 서버로 보낸다(서버가 최근 500건까지, `truncated`).
+ * 달력·월 합계는 그대로 그 달(`useLedgerMonth`)을 본다. */
+export function useLedgerSearchAll(q: string, filters: TransactionFilters, enabled: boolean) {
+  const params = { ...filters, q };
+  return useQuery({
+    queryKey: QUERY_KEYS.transactions({ scope: "all", ...params }),
+    queryFn: () => fetchTransactions(params),
+    enabled: enabled && q !== "",
+    placeholderData: keepPreviousData,
+  });
 }
