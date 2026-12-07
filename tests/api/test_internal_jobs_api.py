@@ -108,6 +108,26 @@ def test_run_job_records_start_success_and_failure(client, seeded_db, monkeypatc
     assert row.last_error == "RuntimeError: 반복거래 1건 실패"
 
 
+def test_failed_job_is_recorded_as_error_event_and_mailed_once(client, seeded_db, monkeypatch):
+    from unittest.mock import patch
+
+    from app.models.error_event import ErrorEvent
+
+    def boom():
+        raise RuntimeError("버킷 설정 오류")
+
+    monkeypatch.setitem(runner.JOB_REGISTRY, "weekly-backup", boom)
+    with patch("app.services.error_event_service.send_notice_best_effort") as send:
+        assert runner.run("weekly-backup").status == "failed"
+        assert runner.run("weekly-backup").status == "failed"
+
+    db = seeded_db["db"]
+    db.expire_all()
+    (row,) = db.query(ErrorEvent).all()
+    assert (row.source, row.error_type, row.count) == ("job:weekly-backup", "RuntimeError", 2)
+    assert send.call_count == 1
+
+
 def test_skipped_run_is_not_recorded(client, seeded_db, monkeypatch):
     from contextlib import contextmanager
 

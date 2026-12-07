@@ -11,6 +11,7 @@ from app.schemas.settings import (
     AllowanceOut,
     AllowancesIn,
     CoachingThresholdsIn,
+    ErrorEventOut,
     InsuranceTargetsIn,
     JobStatusOut,
     NotificationPrefsIn,
@@ -24,6 +25,7 @@ from app.services import (
     card_deduction_service,
     coaching_settings_service,
     couple_photo_service,
+    error_event_service,
     insurance_target_service,
     job_run_service,
     notification_service,
@@ -55,6 +57,12 @@ def export_household_data(db: Session = Depends(get_db), _: User = Depends(get_c
 def list_job_status(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """예약 작업별 마지막 시작·성공·실패 시각(등록 순)."""
     return job_run_service.list_runs(db, list(JOB_REGISTRY))
+
+
+@router.get("/errors", response_model=list[ErrorEventOut])
+def list_recent_errors(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """최근 서버 오류·실패한 예약 작업(마지막 발생 순, 최근 20종류 — 90일 지난 것은 지운다)."""
+    return error_event_service.list_recent(db)
 
 
 @router.put("/notify-emails", response_model=SettingsOut)

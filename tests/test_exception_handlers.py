@@ -64,3 +64,34 @@ def test_domain_errors_map_to_status_with_detail(error_cls, expected_status):
     resp = TestClient(app).get("/boom")
     assert resp.status_code == expected_status
     assert resp.json() == {"detail": "사용자에게 보여줄 문구"}
+
+
+def test_unhandled_error_is_recorded_with_route_template_and_request_id(seeded_db):
+    """처리 안 된 예외 → 500 + 요청 ID, 오류 기록은 경로 템플릿 기준, 그날 처음이면 응답 뒤 메일."""
+    from unittest.mock import patch
+
+    from app.middleware import REQUEST_ID_HEADER, register_middleware
+    from app.models.error_event import ErrorEvent
+
+    app = FastAPI()
+
+    @app.get("/items/{item_id}")
+    def broken(item_id: int):
+        raise KeyError(item_id)
+
+    register_middleware(app)
+    register_exception_handlers(app)
+    client = TestClient(app, raise_server_exceptions=False)
+
+    with patch("app.services.error_event_service.send_notice_best_effort") as send:
+        first = client.get("/items/1", headers={REQUEST_ID_HEADER: "abc-123"})
+        client.get("/items/2")
+
+    assert first.status_code == 500
+    assert first.json() == {"detail": "서버 오류가 났어요. 잠시 뒤 다시 시도해 주세요."}
+    assert first.headers[REQUEST_ID_HEADER] == "abc-123"
+    db = seeded_db["db"]
+    db.expire_all()
+    (row,) = db.query(ErrorEvent).all()
+    assert (row.source, row.error_type, row.count) == ("GET /items/{item_id}", "KeyError", 2)
+    assert send.call_count == 1  # 같은 오류는 하루 한 번만

@@ -3,6 +3,7 @@ import { Download, RotateCcw } from "lucide-react";
 import Button from "@/components/common/Button";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
+import ErrorEventList from "@/components/settings/ErrorEventList";
 import JobStatusList from "@/components/settings/JobStatusList";
 import { SettingsSectionCard } from "@/components/settings/shared";
 import { fetchHouseholdExport } from "@/api/settings";
@@ -15,7 +16,7 @@ import { formatDate, formatKrw } from "@/utils/format";
 import { absAmount, amountSign, isRefund } from "@/utils/refund";
 import type { DeletedTransactionOut } from "@/types";
 
-/** 데이터 지키기 — 가구 데이터 전체 내려받기(JSON), 최근 30일 안에 지운 거래 되돌리기, 예약 작업 기록.
+/** 데이터 지키기 — 가구 데이터 전체 내려받기(JSON), 최근 30일 안에 지운 거래 되돌리기, 예약 작업 기록, 최근 오류.
  * 주간 자동 백업(Supabase Storage)은 서버가 하므로 여기서는 안내와 마지막 성공 시각만 보인다. */
 export default function DataSafetySection() {
   const exportMutation = useMutation({
@@ -42,6 +43,7 @@ export default function DataSafetySection() {
       </div>
       <DeletedTransactionsList />
       <JobStatusList />
+      <ErrorEventList />
     </SettingsSectionCard>
   );
 }

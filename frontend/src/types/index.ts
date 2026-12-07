@@ -956,6 +956,7 @@ export type NotifType =
   | "partner_daily_spending"
   | "todo"
   | "google_reauth"
+  | "app_error"
   | "other";
 
 export interface NotificationOut {
@@ -1693,4 +1694,16 @@ export interface JobStatusOut {
   last_succeeded_at: string | null;
   last_failed_at: string | null;
   last_error: string | null;
+}
+
+/** 처리 안 된 서버 오류·실패한 예약 작업 한 종류(`GET /settings/errors`) — `source`는 "GET /api/v1/…" 경로 템플릿 또는 "job:<잡 이름>". */
+export interface ErrorEventOut {
+  id: number;
+  source: string;
+  error_type: string;
+  last_message: string;
+  last_request_id: string | null;
+  count: number;
+  first_seen_at: string;
+  last_seen_at: string;
 }

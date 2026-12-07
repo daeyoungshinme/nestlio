@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import threshold_order_errors
 from app.schemas.common import KrwAmount, KrwBalance
@@ -170,3 +170,18 @@ class JobStatusOut(BaseModel):
     last_succeeded_at: datetime | None
     last_failed_at: datetime | None
     last_error: str | None
+
+
+class ErrorEventOut(BaseModel):
+    """처리 안 된 서버 오류·실패한 예약 작업 한 종류(`GET /settings/errors`) — 같은 자리·같은 예외는 한 행에 횟수만."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source: str
+    error_type: str
+    last_message: str
+    last_request_id: str | None
+    count: int
+    first_seen_at: datetime
+    last_seen_at: datetime

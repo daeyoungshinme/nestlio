@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 
+from app.config import settings as app_settings
 from app.exception_handlers import register_exception_handlers
+from app.logging_config import configure_logging
 from app.middleware import register_middleware
 from app.routers import (
     account_structure,
@@ -60,6 +62,7 @@ API_ROUTERS = (
     expense_projects.router,
 )
 
+configure_logging(app_settings.log_level)
 app = FastAPI(title="Nestlio")
 register_middleware(app)
 for api_router in API_ROUTERS:

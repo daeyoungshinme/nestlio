@@ -22,7 +22,9 @@ vi.mock("@/api/settings", () => ({
         last_error: "BackupStorageError",
       },
     ]),
+  fetchErrorEvents: () => fetchErrorEvents(),
 }));
+const fetchErrorEvents = vi.fn();
 const triggerBlobDownload = vi.fn();
 vi.mock("@/utils/download", () => ({ triggerBlobDownload: (...args: unknown[]) => triggerBlobDownload(...args) }));
 vi.mock("@/utils/toast", () => ({ toast: vi.fn() }));
@@ -49,7 +51,10 @@ function renderSection() {
 }
 
 describe("DataSafetySection", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchErrorEvents.mockResolvedValue([]);
+  });
 
   it("최근 삭제한 거래를 보여 주고 되돌리기를 누르면 그 거래를 되살린다", async () => {
     fetchDeletedTransactions.mockResolvedValue([row]);
@@ -84,5 +89,31 @@ describe("JobStatusList", () => {
     expect(await screen.findByText("자동 백업 (월 3시)")).toBeInTheDocument();
     expect(screen.getByText(/성공$/)).toBeInTheDocument();
     expect(screen.getByText(/실패$/)).toBeInTheDocument();
+  });
+});
+
+describe("ErrorEventList", () => {
+  it("오류가 없으면 안내 문구를 보여 준다", async () => {
+    fetchDeletedTransactions.mockResolvedValue([]);
+    fetchErrorEvents.mockResolvedValue([]);
+    renderSection();
+
+    expect(await screen.findByText("최근 90일 동안 난 오류가 없어요.")).toBeInTheDocument();
+  });
+
+  it("자동 작업은 화면 이름으로, API 경로는 접두사를 떼고, 반복 횟수와 함께 보여 준다", async () => {
+    fetchDeletedTransactions.mockResolvedValue([]);
+    const base = { last_request_id: null, first_seen_at: "2026-08-10T03:00:00", last_seen_at: "2026-08-17T03:00:00" };
+    fetchErrorEvents.mockResolvedValue([
+      { ...base, id: 1, source: "job:weekly-backup", error_type: "BackupStorageError", last_message: "400", count: 3 },
+      { ...base, id: 2, source: "GET /api/v1/transactions/{tx_id}", error_type: "KeyError", last_message: "", count: 1 },
+    ]);
+    renderSection();
+
+    expect(await screen.findByText("자동 작업 · 자동 백업 (월 3시)")).toBeInTheDocument();
+    expect(screen.getByText("GET /transactions/{tx_id}")).toBeInTheDocument();
+    expect(screen.getByText("BackupStorageError — 400")).toBeInTheDocument();
+    expect(screen.getByText(/· 3번$/)).toBeInTheDocument();
+    expect(screen.getByText("KeyError")).toBeInTheDocument();
   });
 });
