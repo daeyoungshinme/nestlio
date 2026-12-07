@@ -151,3 +151,32 @@ def test_sync_all_accounts_propagates_not_configured_error(db_session):
     ):
         with pytest.raises(GrowlioNotConfiguredError):
             account_service.sync_all_accounts(db_session, "token", now=datetime(2026, 8, 11))
+
+
+def test_account_role_requires_owner_for_salary_and_allowance(db_session):
+    with pytest.raises(account_service.AccountRoleOwnerRequiredError):
+        account_service.create_account(db_session, "용돈", "bank", Decimal("0"), None, "allowance")
+    with pytest.raises(account_service.AccountRoleOwnerRequiredError):
+        account_service.create_account(db_session, "월급", "bank", Decimal("0"), None, "salary")
+
+    shared = account_service.create_account(db_session, "생활비", "bank", Decimal("0"), None, "living")
+
+    assert shared.role == "living"
+
+
+def test_update_account_keeps_role_when_omitted_and_rechecks_owner(db_session):
+    owner_id = uuid.uuid4()
+    db_session.add(User(id=owner_id, email="owner@example.com", display_name="소유자"))
+    db_session.commit()
+    account = account_service.create_account(db_session, "용돈", "bank", Decimal("0"), owner_id, "allowance")
+
+    kept = account_service.update_account(db_session, account.id, "용돈통장", "bank", Decimal("0"), owner_id)
+    assert kept.role == "allowance"
+
+    # 생략한 용도도 바뀐 소유자와 맞아야 한다 — 소유자를 비우면 용돈 통장으로 남을 수 없다.
+    with pytest.raises(account_service.AccountRoleOwnerRequiredError):
+        account_service.update_account(db_session, account.id, "용돈통장", "bank", Decimal("0"), None)
+
+    cleared = account_service.update_account(db_session, account.id, "통장", "bank", Decimal("0"), None, role=None)
+    assert cleared.role is None
+    assert cleared.owner_user_id is None

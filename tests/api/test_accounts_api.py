@@ -204,3 +204,36 @@ def test_create_account_with_unknown_owner_is_400(client):
               "owner_user_id": "00000000-0000-0000-0000-000000000001"},
     )
     assert resp.status_code == 400
+
+
+def test_account_role_round_trip_and_kept_when_put_omits_it(client, seeded_db):
+    user = seeded_db["user"]
+    resp = client.post(
+        "/api/v1/accounts",
+        json={"name": "용돈통장", "account_type": "bank", "owner_user_id": str(user.id), "role": "allowance"},
+    )
+    assert resp.status_code == 201
+    account_id = resp.json()["id"]
+    assert resp.json()["role"] == "allowance"
+
+    put = client.put(
+        f"/api/v1/accounts/{account_id}",
+        json={"name": "용돈", "account_type": "bank", "current_balance": "0", "owner_user_id": str(user.id)},
+    )
+    assert put.status_code == 200
+    assert put.json()["role"] == "allowance"
+
+    put = client.put(
+        f"/api/v1/accounts/{account_id}",
+        json={"name": "용돈", "account_type": "bank", "current_balance": "0", "role": None},
+    )
+    assert put.status_code == 200
+    assert put.json()["role"] is None
+
+
+def test_account_role_without_owner_400_and_unknown_role_422(client):
+    resp = client.post("/api/v1/accounts", json={"name": "월급", "account_type": "bank", "role": "salary"})
+    assert resp.status_code == 400
+
+    resp = client.post("/api/v1/accounts", json={"name": "x", "account_type": "bank", "role": "emergency"})
+    assert resp.status_code == 422

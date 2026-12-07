@@ -2166,6 +2166,8 @@ export interface components {
             initial_balance: number | string;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Role */
+            role?: ("salary" | "fixed" | "living" | "allowance" | "other") | null;
         };
         /** AccountOut */
         AccountOut: {
@@ -2190,6 +2192,8 @@ export interface components {
             last_synced_at?: string | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Role */
+            role?: ("salary" | "fixed" | "living" | "allowance" | "other") | null;
         };
         /** AccountUpdateIn */
         AccountUpdateIn: {
@@ -2204,6 +2208,8 @@ export interface components {
             current_balance: number | string;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Role */
+            role?: ("salary" | "fixed" | "living" | "allowance" | "other") | null;
         };
         /** AccountWithBalanceOut */
         AccountWithBalanceOut: {
