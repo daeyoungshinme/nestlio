@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
-import { JOB_LABELS } from "@/components/settings/JobStatusList";
 import { fetchErrorEvents } from "@/api/settings";
+import { JOB_LABELS } from "@/constants/jobs";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { formatSyncedAt } from "@/utils/format";
 import type { ErrorEventOut } from "@/types";

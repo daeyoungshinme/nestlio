@@ -99,6 +99,18 @@ def test_dashboard_bootstrap_combines_reference_data(client, seeded_db):
     assert body["goals"][0]["name"] == "여행자금"
     assert body["savings_products"][0]["name"] == "적금"
     assert body["users"][0]["display_name"] == user.display_name
+    assert body["failing_jobs"] == []
+
+
+def test_dashboard_bootstrap_lists_repeatedly_failing_jobs(client):
+    from datetime import datetime
+
+    from app.services import job_run_service
+
+    for _ in range(job_run_service.FAILING_AFTER):
+        job_run_service.record_failure("weekly-backup", now=datetime(2026, 8, 10, 7, 0), error=RuntimeError())
+
+    assert client.get("/api/v1/dashboard/bootstrap").json()["failing_jobs"] == ["weekly-backup"]
 
 
 def test_monthly_retrospective_summarizes_previous_completed_month(client, seeded_db, frozen_today):

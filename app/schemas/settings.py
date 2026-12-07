@@ -170,6 +170,8 @@ class JobStatusOut(BaseModel):
     last_succeeded_at: datetime | None
     last_failed_at: datetime | None
     last_error: str | None
+    # 마지막 성공 뒤 연달아 실패한 횟수(성공하면 0)
+    consecutive_failures: int
 
 
 class ErrorEventOut(BaseModel):

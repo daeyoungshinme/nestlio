@@ -2,23 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import { fetchJobStatus } from "@/api/settings";
+import { JOB_LABELS } from "@/constants/jobs";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { cautionTextClass } from "@/utils/colors";
 import { formatSyncedAt } from "@/utils/format";
 import type { JobStatusOut } from "@/types";
 
-/** JOB_REGISTRY 이름 → 화면 이름 — 키 집합은 tests/test_dev_tooling.py가 JOB_REGISTRY와 대조한다. */
-export const JOB_LABELS: Record<string, string> = {
-  "daily-due-date-check": "반복거래 자동 기록 (매일 7시)",
-  "weekly-summary-email": "주간 요약 (월 8시)",
-  "monthly-summary-email": "월간 요약 (1일 8시)",
-  "daily-threshold-safety-net": "예산·목표 확인 (매일 20시)",
-  "monthly-net-worth-snapshot": "순자산 기록 (1일)",
-  "event-reminder-check": "일정 리마인더 (수시)",
-  "weekly-backup": "자동 백업 (월 3시)",
-};
-
-/** 예약 작업별 마지막 성공 시각 — 멈춤 여부를 부부가 직접 확인하는 곳(홈 배너는 일정 리마인더 기준). */
+/** 예약 작업별 마지막 성공 시각 — 멈춤 여부를 부부가 직접 확인하는 곳(홈 배너는 일정 리마인더 멈춤과 연속 실패 기준). */
 export default function JobStatusList() {
   const query = useQuery({ queryKey: QUERY_KEYS.jobStatus, queryFn: fetchJobStatus });
   return (
@@ -51,6 +41,7 @@ function JobRow({ row }: { row: JobStatusOut }) {
         {failing && row.last_failed_at && (
           <span className="block" title={row.last_error ?? undefined}>
             {formatSyncedAt(row.last_failed_at)} 실패
+            {row.consecutive_failures > 1 && ` (연속 ${row.consecutive_failures}번)`}
           </span>
         )}
       </span>

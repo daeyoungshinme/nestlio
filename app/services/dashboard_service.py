@@ -151,6 +151,7 @@ def bootstrap(
         "savings_products": savings_product_service.list_products(db),
         "users": user_service.list_users(db),
         "jobs_stale": job_run_service.is_stale(db, now=now),
+        "failing_jobs": job_run_service.failing_jobs(db),
         "catch_up_scheduled": catch_up_scheduled,
     }
 

@@ -44,3 +44,32 @@ def test_record_failure_truncates_and_never_raises(seeded_db):
             job_run_service.record_start("weekly-backup", now=NOW)
         except RuntimeError:
             raise AssertionError("record_start must not raise") from None
+
+
+def test_consecutive_failures_count_up_and_reset_on_success(seeded_db):
+    db = seeded_db["db"]
+    job_run_service.record_failure("weekly-backup", now=NOW, error=RuntimeError("1"))  # 새 행이면 1
+    job_run_service.record_failure("weekly-backup", now=NOW, error=RuntimeError("2"))
+    db.expire_all()
+    assert db.get(JobRun, "weekly-backup").consecutive_failures == 2
+    assert job_run_service.list_runs(db, ["weekly-backup"])[0]["consecutive_failures"] == 2
+
+    job_run_service.record_success("weekly-backup", now=NOW)
+    db.expire_all()
+    assert db.get(JobRun, "weekly-backup").consecutive_failures == 0
+    assert job_run_service.list_runs(db, ["event-reminder-check"])[0]["consecutive_failures"] == 0  # 기록 없음
+
+
+def test_failing_jobs_only_after_repeated_failures(seeded_db):
+    db = seeded_db["db"]
+    job_run_service.record_failure("weekly-backup", now=NOW, error=RuntimeError())
+    job_run_service.record_success("daily-due-date-check", now=NOW)
+    assert job_run_service.failing_jobs(db) == []  # 한 번은 일시 오류일 수 있다
+
+    job_run_service.record_failure("weekly-backup", now=NOW, error=RuntimeError())
+    for _ in range(job_run_service.FAILING_AFTER):
+        job_run_service.record_failure("daily-due-date-check", now=NOW, error=RuntimeError())
+    assert job_run_service.failing_jobs(db) == ["daily-due-date-check", "weekly-backup"]
+
+    job_run_service.record_success("weekly-backup", now=NOW)
+    assert job_run_service.failing_jobs(db) == ["daily-due-date-check"]
