@@ -34,6 +34,13 @@ class CoachingThresholdsOut(BaseModel):
     benchmark_healthcare_warn_pct: float
     benchmark_education_warn_pct: float
     benchmark_insurance_warn_pct: float
+    variable_trend_flag_pct: float
+    goal_pace_info_pct: float
+    goal_pace_critical_pct: float
+    savings_execution_warn_pct: float
+    savings_execution_critical_pct: float
+    emergency_fund_min_months: int
+    emergency_fund_target_months: int
 
 
 class CoachingThresholdsIn(BaseModel):
@@ -53,10 +60,18 @@ class CoachingThresholdsIn(BaseModel):
     benchmark_healthcare_warn_pct: float = Field(ge=0, le=100)
     benchmark_education_warn_pct: float = Field(ge=0, le=100)
     benchmark_insurance_warn_pct: float = Field(ge=0, le=100)
+    # 아래는 나중에 더한 칸이라 생략할 수 있다(생략하면 저장값 유지) — 배포 직후 옛 화면이 16칸만 보내도 422가 나지 않게.
+    variable_trend_flag_pct: float | None = Field(default=None, ge=0, le=100)
+    goal_pace_info_pct: float | None = Field(default=None, ge=0, le=100)
+    goal_pace_critical_pct: float | None = Field(default=None, ge=0, le=100)
+    savings_execution_warn_pct: float | None = Field(default=None, ge=0, le=100)
+    savings_execution_critical_pct: float | None = Field(default=None, ge=0, le=100)
+    emergency_fund_min_months: int | None = Field(default=None, ge=1, le=24)
+    emergency_fund_target_months: int | None = Field(default=None, ge=1, le=24)
 
     @model_validator(mode="after")
     def _check_pair_order(self) -> "CoachingThresholdsIn":
-        errors = threshold_order_errors(self.model_dump())
+        errors = threshold_order_errors(self.model_dump(exclude_none=True))
         if errors:
             raise ValueError(" ".join(errors))
         return self

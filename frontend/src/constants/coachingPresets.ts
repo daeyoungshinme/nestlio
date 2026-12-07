@@ -1,13 +1,23 @@
 import type { CoachingThresholdsOut } from "@/types";
 
+/** 프리셋이 건드리지 않는 칸 — 목표 페이스·저축 실행률·지출 증가·비상금 개월은 가구 구성과 무관해 지금 값을 둔다. */
+export type PresetExcludedKey =
+  | "variable_trend_flag_pct"
+  | "goal_pace_info_pct"
+  | "goal_pace_critical_pct"
+  | "savings_execution_warn_pct"
+  | "savings_execution_critical_pct"
+  | "emergency_fund_min_months"
+  | "emergency_fund_target_months";
+
 interface CoachingThresholdPreset {
   key: string;
   label: string;
-  values: CoachingThresholdsOut;
+  values: Omit<CoachingThresholdsOut, PresetExcludedKey>;
 }
 
-/** "고급: 코칭 기준값"의 16개 필드를 한 번에 채우는 프리셋 — 개별 입력 진입장벽을 낮추기 위한
- * 대표 시나리오 3가지. 저장은 여전히 사용자가 "저장" 버튼을 눌러야 확정된다. */
+/** "고급: 코칭 기준값"의 비율·가이드라인 16칸을 한 번에 채우는 프리셋 — 개별 입력 진입장벽을 낮추기 위한
+ * 대표 시나리오 3가지. 나머지 칸은 그대로 둔다. 저장은 여전히 사용자가 "저장" 버튼을 눌러야 확정된다. */
 export const COACHING_THRESHOLD_PRESETS: CoachingThresholdPreset[] = [
   {
     key: "newlywed",

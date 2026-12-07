@@ -11,7 +11,11 @@ import { ROUTES } from "@/constants/routes";
 import { COACHING_THRESHOLD_PRESETS } from "@/constants/coachingPresets";
 import { toast } from "@/utils/toast";
 import { errorMessageTextClass } from "@/utils/colors";
-import { coachingThresholdErrors } from "@/components/settings/coachingThresholdErrors";
+import {
+  coachingThresholdErrors,
+  MONTH_RANGE,
+  MONTH_THRESHOLD_KEYS,
+} from "@/components/settings/coachingThresholdErrors";
 import type { ThresholdDraft } from "@/components/settings/coachingThresholdErrors";
 import type { CoachingThresholdsOut } from "@/types";
 
@@ -32,6 +36,13 @@ const THRESHOLD_FIELDS: { key: keyof CoachingThresholdsOut; label: string }[] = 
   { key: "benchmark_healthcare_warn_pct", label: "의료/건강 가이드라인" },
   { key: "benchmark_education_warn_pct", label: "교육 가이드라인" },
   { key: "benchmark_insurance_warn_pct", label: "보험 가이드라인" },
+  { key: "variable_trend_flag_pct", label: "변동지출 증가 알림(3개월 평균 대비 +%)" },
+  { key: "goal_pace_info_pct", label: "목표 페이스 달성" },
+  { key: "goal_pace_critical_pct", label: "목표 페이스 위험" },
+  { key: "savings_execution_warn_pct", label: "남은 돈 저축 경고" },
+  { key: "savings_execution_critical_pct", label: "남은 돈 저축 위험" },
+  { key: "emergency_fund_min_months", label: "비상금 최소(개월)" },
+  { key: "emergency_fund_target_months", label: "비상금 목표(개월)" },
 ];
 
 /** 임계값으로 상태(ok/warn/critical)를 계산하는 응답 — 대시보드·연간 리포트 벤치마크(routers/reports.py)와
@@ -77,7 +88,7 @@ export default function CoachingThresholdsSection({ thresholds }: { thresholds: 
         defaultOpen={false}
       >
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          홈 코칭이 뜨는 기준(%)이에요. 프리셋을 고르거나 항목별로 조정하세요.
+          홈 코칭이 뜨는 기준이에요(비상금만 개월, 나머지는 %). 프리셋을 고르거나 항목별로 조정하세요.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {COACHING_THRESHOLD_PRESETS.map((preset) => (
@@ -88,7 +99,8 @@ export default function CoachingThresholdsSection({ thresholds }: { thresholds: 
               size="sm"
               aria-pressed={activePresetKey === preset.key}
               onClick={() => {
-                setThresholdEdits(preset.values);
+                // 프리셋에 없는 칸(목표 페이스·비상금 개월 등)은 고친 값을 그대로 둔다.
+                setThresholdEdits((prev) => ({ ...prev, ...preset.values }));
                 setActivePresetKey(preset.key);
               }}
             >
@@ -105,8 +117,8 @@ export default function CoachingThresholdsSection({ thresholds }: { thresholds: 
               label={label}
               type="number"
               inputMode="numeric"
-              min={0}
-              max={100}
+              min={MONTH_THRESHOLD_KEYS.includes(key) ? MONTH_RANGE.min : 0}
+              max={MONTH_THRESHOLD_KEYS.includes(key) ? MONTH_RANGE.max : 100}
               step={1}
               value={draft[key]}
               onChange={(e) => {

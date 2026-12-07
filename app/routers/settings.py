@@ -81,7 +81,7 @@ def set_coaching_thresholds(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    coaching_settings_service.set_thresholds(db, payload.model_dump(), current_user.id)
+    coaching_settings_service.set_thresholds(db, payload.model_dump(exclude_none=True), current_user.id)
     return settings_service.build_settings_out(db, current_user.id)
 
 

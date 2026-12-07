@@ -664,6 +664,13 @@ export interface CoachingThresholdsOut {
   benchmark_healthcare_warn_pct: number;
   benchmark_education_warn_pct: number;
   benchmark_insurance_warn_pct: number;
+  variable_trend_flag_pct: number;
+  goal_pace_info_pct: number;
+  goal_pace_critical_pct: number;
+  savings_execution_warn_pct: number;
+  savings_execution_critical_pct: number;
+  emergency_fund_min_months: number;
+  emergency_fund_target_months: number;
 }
 
 export type CoachingThresholdsIn = CoachingThresholdsOut;

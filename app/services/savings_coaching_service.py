@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.financial_goal import FinancialGoal
 from app.services import (
+    coaching_settings_service,
     goal_progress_service,
     savings_product_plan_service,
     savings_product_service,
@@ -28,10 +29,13 @@ def investable_surplus(totals: dict, actual_saved: Decimal) -> Decimal:
 
 
 def recommend_surplus_allocation(
-    surplus: Decimal, emergency_fund_balance: Decimal | None, avg_monthly_fixed: Decimal
+    surplus: Decimal,
+    emergency_fund_balance: Decimal | None,
+    avg_monthly_fixed: Decimal,
+    target_months: int | None = None,
 ) -> dict:
     """이번달 투자 가능 여유자금(investable_surplus)을 비상금 보충분과 투자 가능분으로 나눈다.
-    비상금이 emergency_fund_insight와 같은 기준(settings.emergency_fund_target_months)에 못 미치면
+    비상금이 emergency_fund_insight와 같은 기준(가구 설정 emergency_fund_target_months)에 못 미치면
     부족분을 여유자금에서 먼저 채우도록 제안하고, 남는 만큼만 투자 가능분으로 돌린다. 비상금
     잔액이 설정되지 않았거나 평균 고정지출을 알 수 없으면(커버리지 계산 불가) 전액 투자
     가능분으로 취급한다 — InvestSurplusCard가 "잉여자금을 growlio에 담으라"고 무조건 권하던
@@ -40,7 +44,8 @@ def recommend_surplus_allocation(
         return {"emergency_fund_portion": Decimal("0"), "investable_portion": Decimal("0")}
     if emergency_fund_balance is None or avg_monthly_fixed <= 0:
         return {"emergency_fund_portion": Decimal("0"), "investable_portion": surplus}
-    target_balance = avg_monthly_fixed * settings.emergency_fund_target_months
+    target_months = settings.emergency_fund_target_months if target_months is None else target_months
+    target_balance = avg_monthly_fixed * target_months
     shortfall = max(target_balance - emergency_fund_balance, Decimal("0"))
     emergency_fund_portion = min(shortfall, surplus)
     return {"emergency_fund_portion": emergency_fund_portion, "investable_portion": surplus - emergency_fund_portion}
@@ -72,7 +77,8 @@ def compute_surplus_allocation(
     current_balance, avg_fixed = fund_context if fund_context is not None else emergency_fund_context(db, month_start)
     if current_balance is None:
         return recommend_surplus_allocation(surplus, None, Decimal("0"))
-    return recommend_surplus_allocation(surplus, current_balance, avg_fixed)
+    target_months = coaching_settings_service.get_thresholds(db)["emergency_fund_target_months"]
+    return recommend_surplus_allocation(surplus, current_balance, avg_fixed, target_months)
 
 
 def savings_pace_basis(

@@ -16,7 +16,6 @@ from typing import Literal
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.constants.account_roles import ACCOUNT_ROLE_LABELS
 from app.models.account import Account
 from app.models.card import Card
@@ -24,6 +23,7 @@ from app.models.transaction import Transaction
 from app.services import (
     allowance_service,
     cashflow_plan_service,
+    coaching_settings_service,
     savings_coaching_service,
     savings_product_plan_service,
     transaction_report_service,
@@ -224,11 +224,12 @@ def _emergency_fund(
     )
     if balance is None or not avg_fixed or avg_fixed <= 0:
         return None
-    target = whole_won(avg_fixed * settings.emergency_fund_target_months)
+    target_months = coaching_settings_service.get_thresholds(db)["emergency_fund_target_months"]
+    target = whole_won(avg_fixed * target_months)
     return {
         "balance": balance,
         "target": target,
-        "target_months": settings.emergency_fund_target_months,
+        "target_months": target_months,
         "shortfall": max(target - balance, _ZERO),
     }
 
