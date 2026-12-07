@@ -192,3 +192,49 @@ def test_clearing_days_of_month_falls_back_to_start_date_day(client, seeded_db):
     resp = client.put(f"/api/v1/recurring/{created['id']}", json={"days_of_month": None})
     assert resp.status_code == 200
     assert resp.json()["day_of_month"] == 25
+
+
+def test_recurring_payment_fields_round_trip(client, seeded_db, frozen_today):
+    from app.services import account_service, card_service
+
+    db = seeded_db["db"]
+    account = account_service.create_account(db, name="생활비", account_type="checking", initial_balance=Decimal("0"))
+    card = card_service.create_card(db, name="체크카드", card_type="debit", payment_account_id=account.id)
+    user_id = str(seeded_db["user"].id)
+    resp = client.post(
+        "/api/v1/recurring",
+        json={
+            "name": "통신비",
+            "category_id": seeded_db["rent"].id,
+            "amount": "55000",
+            "frequency": "monthly",
+            "start_date": "2026-07-25",
+            "card_id": card.id,
+            "owner_user_id": user_id,
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert (body["card_id"], body["account_id"], body["payment_method"], body["owner_user_id"]) == (
+        card.id,
+        account.id,
+        "debit_card",
+        user_id,
+    )
+
+    # null로 카드·쓴 사람을 비우고 결제수단만 남길 수 있다
+    resp = client.put(
+        f"/api/v1/recurring/{body['id']}",
+        json={"card_id": None, "account_id": None, "owner_user_id": None, "payment_method": "transfer"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["card_id"], body["account_id"], body["owner_user_id"], body["payment_method"]) == (
+        None,
+        None,
+        None,
+        "transfer",
+    )
+
+    resp = client.put(f"/api/v1/recurring/{body['id']}", json={"payment_method": "bitcoin"})
+    assert resp.status_code == 422

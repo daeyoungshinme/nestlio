@@ -6,13 +6,25 @@ import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
 import CategoryPicker from "@/components/common/CategoryPicker";
-import { SavingsProductSelect } from "@/components/transactions/TransactionFormFields";
-import { useSavingsProducts } from "@/hooks/useReferenceData";
+import {
+  AccountSelect,
+  OwnerSegment,
+  PaymentSelect,
+  SavingsProductSelect,
+} from "@/components/transactions/TransactionFormFields";
+import {
+  isStaleCard,
+  paymentChangeFields,
+  paymentMethodOptions,
+  paymentSelectValue,
+} from "@/components/transactions/transactionPayment";
+import { useAccounts, useCards, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
+import { useAuthStore } from "@/stores/authStore";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { recurringSelectedChipClass } from "@/utils/colors";
 import { toAmountInputValue } from "@/utils/format";
-import type { CategoryOut, RecurringFrequency, RecurringOut, TransactionType } from "@/types";
+import type { CategoryOut, PaymentMethod, RecurringFrequency, RecurringOut, TransactionType } from "@/types";
 
 const RECURRING_TYPE_OPTIONS: SegmentedOption<TransactionType>[] = [
   { value: "expense", label: "지출" },
@@ -31,6 +43,12 @@ export interface RecurringFormValues {
   reminder_days_before: string;
   /** 저축 카테고리 지출일 때만 — 자동 생성 거래가 이 상품의 잔액을 올린다. */
   savings_product_id: string;
+  /** 자동 생성 거래에 넘기는 결제 칸 — 카드를 고르면 서버가 계좌·결제수단을 카드의 결제계좌·종류로 저장한다. */
+  card_id: string;
+  account_id: string;
+  payment_method: PaymentMethod | "";
+  /** 쓴 사람 — 비우면 공통. 부부별 집계가 이 값을 본다. */
+  owner_user_id: string;
 }
 
 function isSavingsCategory(categories: CategoryOut[], categoryId: string): boolean {
@@ -52,6 +70,11 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     end_date: values.end_date || null,
     reminder_days_before: Number(values.reminder_days_before),
     savings_product_id: forSavings && values.savings_product_id ? Number(values.savings_product_id) : null,
+    // 결제(카드·결제수단)는 지출만 — 수입은 들어올 계좌만 고른다.
+    card_id: values.type === "expense" && values.card_id ? Number(values.card_id) : null,
+    payment_method: values.type === "expense" && values.payment_method ? values.payment_method : null,
+    account_id: values.account_id ? Number(values.account_id) : null,
+    owner_user_id: values.owner_user_id || null,
   };
 }
 
@@ -69,6 +92,7 @@ type RecurringPrefill = Partial<
   Pick<
     RecurringOut,
     "name" | "category_id" | "amount" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id"
+    | "card_id" | "account_id" | "payment_method" | "owner_user_id"
   >
 >;
 
@@ -93,7 +117,19 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
     end_date: initial?.end_date ?? "",
     reminder_days_before: String(initial?.reminder_days_before ?? 3),
     savings_product_id: initial?.savings_product_id != null ? String(initial.savings_product_id) : "",
+    card_id: initial?.card_id != null ? String(initial.card_id) : "",
+    account_id: initial?.account_id != null ? String(initial.account_id) : "",
+    payment_method: initial?.payment_method ?? "",
+    owner_user_id: initial?.owner_user_id ?? "",
   });
+  const [initialPayment] = useState(() => ({ card_id: values.card_id, account_id: values.account_id }));
+  const { data: cardRows, isError: cardsError } = useCards();
+  const cardOptions = (cardRows ?? []).map((row) => row.card);
+  const { data: accounts } = useAccounts();
+  const { data: users } = useUsers();
+  // '나'는 로그인 정보로 바로 안다(거래 폼과 같음 — /me를 기다리지 않는다).
+  const currentUserId = useAuthStore((s) => s.userId) ?? undefined;
+  const selectedCard = values.card_id ? cardOptions.find((c) => String(c.id) === values.card_id) : undefined;
   const forSavings = values.type === "expense" && isSavingsCategory(categories, values.category_id);
   // 저축 카테고리를 골랐을 때만 상품 목록이 필요하다.
   const savingsProductsQuery = useSavingsProducts({ enabled: forSavings });
@@ -111,7 +147,8 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!values.name.trim() || !values.category_id || !values.start_date) return;
-    onSubmit(values);
+    // 그 사이 비활성화·삭제된 카드는 빼고 저장한다 — 자동 생성도 그 카드 없이 만든다(카드 목록을 못 받았으면 서버에 맡긴다).
+    onSubmit(isStaleCard(values.card_id, cardRows && cardOptions) ? { ...values, card_id: "" } : values);
   };
 
   return (
@@ -152,6 +189,33 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
         value={values.amount}
         onChange={(amount) => setValues((v) => ({ ...v, amount }))}
         required
+      />
+      {users && users.length > 1 && (
+        <OwnerSegment
+          users={users}
+          currentUserId={currentUserId}
+          value={values.owner_user_id}
+          onChange={(ownerUserId) => setValues((v) => ({ ...v, owner_user_id: ownerUserId }))}
+        />
+      )}
+      {values.type === "expense" && (
+        <PaymentSelect
+          id={`${fieldId}-payment`}
+          selectClassName="w-full"
+          value={paymentSelectValue(values)}
+          cardOptions={cardOptions}
+          methodOptions={paymentMethodOptions(values)}
+          cardsError={cardsError}
+          onChange={(raw) => setValues((v) => ({ ...v, ...paymentChangeFields(raw, cardOptions, initialPayment) }))}
+        />
+      )}
+      <AccountSelect
+        id={`${fieldId}-account`}
+        selectClassName="w-full"
+        value={values.account_id}
+        accounts={accounts ?? []}
+        lockedByCard={values.type === "expense" && Boolean(selectedCard)}
+        onChange={(accountId) => setValues((v) => ({ ...v, account_id: accountId }))}
       />
       <div>
         <label htmlFor={`${fieldId}-0`} className={`block mb-1 font-medium ${LABEL_SM}`}>주기</label>

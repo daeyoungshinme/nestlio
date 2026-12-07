@@ -4903,6 +4903,14 @@ export interface components {
             reminder_days_before: number;
             /** Savings Product Id */
             savings_product_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Card Id */
+            card_id?: number | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Payment Method */
+            payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
         };
         /** RecurringListOut */
         RecurringListOut: {
@@ -4954,6 +4962,14 @@ export interface components {
             is_active: boolean;
             /** Savings Product Id */
             savings_product_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Card Id */
+            card_id?: number | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Payment Method */
+            payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
             category: components["schemas"]["CategoryOut"];
         };
         /** RecurringUpdateIn */
@@ -4978,6 +4994,14 @@ export interface components {
             reminder_days_before?: number | null;
             /** Savings Product Id */
             savings_product_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Card Id */
+            card_id?: number | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Payment Method */
+            payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
         };
         /** RefundCreateIn */
         RefundCreateIn: {

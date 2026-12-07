@@ -19,6 +19,10 @@ const base: RecurringFormValues = {
   end_date: "",
   reminder_days_before: "3",
   savings_product_id: "4",
+  card_id: "",
+  account_id: "",
+  payment_method: "",
+  owner_user_id: "",
 };
 
 // 저축 카테고리 반복거래만 상품을 보낸다 — 카테고리를 바꾼 뒤 남은 상품 id가 따라가면 서버가 400을 낸다.
@@ -33,5 +37,35 @@ describe("buildRecurringPayload", () => {
 
   it("sends null when no product is chosen", () => {
     expect(buildRecurringPayload({ ...base, savings_product_id: "" }, categories).savings_product_id).toBeNull();
+  });
+});
+
+// 결제 칸 — 자동 생성 거래가 계좌 잔액·부부별 집계에 들어가게 함께 보낸다.
+describe("buildRecurringPayload payment fields", () => {
+  const rent = { ...base, category_id: "1", savings_product_id: "" };
+
+  it("sends card, account, method and owner for an expense", () => {
+    const payload = buildRecurringPayload(
+      { ...rent, card_id: "3", account_id: "7", payment_method: "debit_card", owner_user_id: "u-1" },
+      categories,
+    );
+    expect(payload).toMatchObject({ card_id: 3, account_id: 7, payment_method: "debit_card", owner_user_id: "u-1" });
+  });
+
+  it("sends nulls for empty choices (공통, no card)", () => {
+    expect(buildRecurringPayload(rent, categories)).toMatchObject({
+      card_id: null,
+      account_id: null,
+      payment_method: null,
+      owner_user_id: null,
+    });
+  });
+
+  it("keeps only the account for income", () => {
+    const payload = buildRecurringPayload(
+      { ...rent, type: "income", card_id: "3", account_id: "7", payment_method: "credit_card" },
+      categories,
+    );
+    expect(payload).toMatchObject({ card_id: null, payment_method: null, account_id: 7 });
   });
 });

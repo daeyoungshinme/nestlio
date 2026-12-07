@@ -287,7 +287,7 @@ def _parse_line(
     if card is not None:
         # 계좌 칸에 적힌 계좌가 있으면 그것을 쓴다 — 그 거래가 실제로 나간 계좌라, 그 뒤 카드의 결제계좌를
         # 바꿨어도 내보내기 → 다시 가져오기에서 지난 거래가 새 계좌로 옮겨지면 안 된다. 화면 입력은 새 거래라
-        # 카드 우선(transaction_service._apply_card)이지만 CSV는 기존 기록의 이관이다.
+        # 카드 우선(transaction_service.apply_card)이지만 CSV는 기존 기록의 이관이다.
         account = account or card.payment_account
         payment_method = PAYMENT_METHOD_BY_CARD_TYPE[card.card_type]
     raw_owner = cell("owner")

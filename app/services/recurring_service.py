@@ -10,7 +10,7 @@ from app.errors import ConflictError, InvalidInputError, PartialFailureError
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.services.transaction_service import create_transaction
+from app.services.transaction_service import apply_card, create_transaction, validate_references
 from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import advance_recurring_date, first_monthly_date_on_or_after, today_kst
 
@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 _ADVANCE_GUARD = 240
 # 바꾸면 다음 기한을 다시 계산해야 하는 일정 칸.
 _SCHEDULE_FIELDS = ("frequency", "start_date", "days_of_month")
+# 자동 생성 거래로 넘기는 결제 칸.
+_PAYMENT_FIELDS = frozenset({"account_id", "card_id", "owner_user_id", "payment_method"})
 
 
 class RecurringSavingsProductError(InvalidInputError):
@@ -37,6 +39,50 @@ def _validate_savings_product(db: Session, category_id: int, type_: str, savings
 
 class RecurringEndedError(ConflictError):
     """종료일이 지나 더 이상 기한이 없는 고정지출 — 재활성화해도 다음 생성 때 바로 다시 꺼진다."""
+
+
+def _payment_fields_for_new(
+    db: Session, account_id: int | None, card_id: int | None, owner_user_id: uuid.UUID | None, payment_method: str | None
+) -> tuple[int | None, str | None]:
+    """새 반복거래의 (account_id, payment_method). 카드가 있으면 카드의 결제계좌·종류로 덮는다(거래 입력과 같음)."""
+    if card_id is not None:
+        account_id, payment_method = apply_card(db, card_id)
+    validate_references(db, None if card_id is not None else account_id, None, owner_user_id)
+    return account_id, payment_method
+
+
+def _apply_payment_update(db: Session, recurring: RecurringExpense, fields: dict) -> None:
+    """수정에서 결제 칸 — 거래 수정과 같은 규칙: **새로 지정하는** 계좌·카드·쓴 사람만 활성 검사, 카드가 바뀌면
+    결제계좌·종류를 카드에서 다시 복사, 카드가 그대로면 저장된 값을 유지한다(비활성이 된 카드의 반복거래도 이름 등은 고칠 수 있게)."""
+    new_account_id = fields.get("account_id", recurring.account_id)
+    new_card_id = fields.get("card_id", recurring.card_id)
+    validate_references(
+        db,
+        None if new_card_id is not None else new_account_id,
+        None,
+        fields.get("owner_user_id", recurring.owner_user_id),
+        new_account=new_account_id != recurring.account_id,
+        current_owner=recurring.owner_user_id,
+    )
+    if new_card_id is not None and new_card_id != recurring.card_id:
+        fields["account_id"], fields["payment_method"] = apply_card(db, new_card_id)
+    elif new_card_id is not None:
+        fields["account_id"], fields["payment_method"] = recurring.account_id, recurring.payment_method
+
+
+def _payment_for_generation(recurring: RecurringExpense) -> dict:
+    """자동 생성 거래에 넘길 결제 칸. 그 사이 비활성이 된 카드·계좌, 제거된 쓴 사람은 비우고 만든다 — 저축상품처럼
+    매일 실패하지 않게(create_transaction은 새 거래라 모두 활성 검사를 한다). 카드가 살아 있으면 계좌·결제수단은
+    create_transaction이 카드의 **지금** 결제계좌·종류로 채운다."""
+    card_active = recurring.card is not None and recurring.card.is_active
+    account_active = recurring.account is not None and recurring.account.is_active
+    owner_active = recurring.owner is not None and recurring.owner.removed_at is None
+    return {
+        "card_id": recurring.card_id if card_active else None,
+        "account_id": recurring.account_id if account_active else None,
+        "payment_method": recurring.payment_method,
+        "owner_user_id": recurring.owner_user_id if owner_active else None,
+    }
 
 
 def _first_due_date(start_date: date, days_of_month: list[int] | None) -> date:
@@ -150,10 +196,15 @@ def create_recurring(
     type_: str = "expense",
     days_of_month: list[int] | None = None,
     savings_product_id: int | None = None,
+    account_id: int | None = None,
+    card_id: int | None = None,
+    owner_user_id: uuid.UUID | None = None,
+    payment_method: str | None = None,
 ) -> RecurringExpense:
     # 어긋난 채 등록되면 generate_due_transactions가 예외를 삼키고 매번 거래를 만들지 못한다.
     validate_category_kind(db, category_id, type_)
     _validate_savings_product(db, category_id, type_, savings_product_id)
+    account_id, payment_method = _payment_fields_for_new(db, account_id, card_id, owner_user_id, payment_method)
     day_of_month = min(days_of_month) if days_of_month else start_date.day
     next_due_date = first_monthly_date_on_or_after(start_date, days_of_month) if days_of_month else start_date
     recurring = RecurringExpense(
@@ -171,6 +222,10 @@ def create_recurring(
         created_by=created_by,
         is_active=True,
         savings_product_id=savings_product_id,
+        account_id=account_id,
+        card_id=card_id,
+        owner_user_id=owner_user_id,
+        payment_method=payment_method,
     )
     db.add(recurring)
     db.commit()
@@ -193,6 +248,8 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
     else:
         # 카테고리·유형만 바뀌어도 기존 연결이 여전히 유효한지 본다(비활성 상품은 그대로 둬도 된다).
         validate_savings_link(db, category_id, type_, fields.get("savings_product_id", recurring.savings_product_id))
+    if fields.keys() & _PAYMENT_FIELDS:
+        _apply_payment_update(db, recurring, fields)
     # day_of_month(단일 앵커 일자)는 days_of_month/start_date에서 파생된다 — create_recurring과
     # 같은 규칙을 여기서도 적용해 라우터가 계산하지 않게 한다.
     if "days_of_month" in fields or "start_date" in fields:
@@ -286,6 +343,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                     savings_product_id=recurring.savings_product_id
                     if recurring.savings_product is not None and recurring.savings_product.is_active
                     else None,
+                    **_payment_for_generation(recurring),
                 )
                 created.append(tx)
             if recurring.end_date and recurring.next_due_date > recurring.end_date:

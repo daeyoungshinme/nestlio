@@ -458,6 +458,12 @@ export interface RecurringOut {
   next_due_date: string;
   is_active: boolean;
   savings_product_id: number | null;
+  /** 자동 생성 거래에 넘기는 결제 칸 — 카드가 있으면 계좌·결제수단은 카드의 결제계좌·종류로 저장된다. */
+  account_id: number | null;
+  card_id: number | null;
+  /** 쓴 사람(null = 공통) */
+  owner_user_id: string | null;
+  payment_method: PaymentMethod | null;
   category: CategoryOut;
 }
 
@@ -477,6 +483,10 @@ export interface RecurringCreateIn {
   end_date?: string | null;
   reminder_days_before?: number;
   savings_product_id?: number | null;
+  account_id?: number | null;
+  card_id?: number | null;
+  owner_user_id?: string | null;
+  payment_method?: PaymentMethod | null;
 }
 
 export interface RecurringUpdateIn {
@@ -490,6 +500,10 @@ export interface RecurringUpdateIn {
   end_date?: string | null;
   reminder_days_before?: number;
   savings_product_id?: number | null;
+  account_id?: number | null;
+  card_id?: number | null;
+  owner_user_id?: string | null;
+  payment_method?: PaymentMethod | null;
 }
 
 export interface YearlyMonthRowOut {

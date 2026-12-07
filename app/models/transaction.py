@@ -48,7 +48,7 @@ class Transaction(Base):
         # 상품별 납입 실적(savings_product_plan_service.actuals_for_month 등)이 이 칸으로 거른다.
         index=True,
     )
-    # 결제카드. 있으면 account_id·payment_method는 저장 시 카드에서 채운다(transaction_service._apply_card)
+    # 결제카드. 있으면 account_id·payment_method는 저장 시 카드에서 채운다(transaction_service.apply_card)
     card_id: Mapped[int | None] = mapped_column(ForeignKey("cards.id"), nullable=True, index=True)
     # 지출 묶음의 항목(결혼 준비 › 예식장 등). 저축이 아닌 지출에만 — transaction_validation.validate_project_item
     expense_project_item_id: Mapped[int | None] = mapped_column(
