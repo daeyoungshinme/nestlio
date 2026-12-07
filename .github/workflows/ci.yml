@@ -65,6 +65,9 @@ jobs:
               - "alembic.ini"
               - "scripts/check_migration_drift.py"
               - "scripts/sql/**"
+              # 백업 되살리기 리허설(check_migration_drift.py 5단계)
+              - "app/services/backup_service.py"
+              - "app/services/backup_restore_service.py"
               - "requirements*.txt"
               - "constraints.txt"
             frontend:
