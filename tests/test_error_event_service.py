@@ -26,6 +26,25 @@ def test_same_source_and_type_counts_up_on_one_row(seeded_db):
     assert key_error.last_message == "'b'" and key_error.last_request_id == "r2"
 
 
+def test_concurrent_first_occurrence_counts_up_instead_of_being_lost(seeded_db):
+    """같은 오류가 동시에 처음 나면 둘 다 "행 없음"을 보고 INSERT한다 — 늦은 쪽이 유니크 위반으로 통째로 사라지지
+    않고 먼저 만든 행의 횟수를 올린다."""
+    db = seeded_db["db"]
+    error_event_service.record("GET /api/v1/x", KeyError("a"), now=NOW)
+    real_find = error_event_service._find
+    calls = []
+
+    def stale_first_read(session, key):
+        calls.append(key)
+        return None if len(calls) == 1 else real_find(session, key)
+
+    with patch.object(error_event_service, "_find", side_effect=stale_first_read):
+        error_event_service.record("GET /api/v1/x", KeyError("b"), now=NOW + timedelta(minutes=1), request_id="r2")
+
+    [row] = _rows(db)
+    assert (row.count, row.last_message, row.last_request_id) == (2, "'b'", "r2")
+
+
 def test_notice_once_per_error_per_day_and_logged_to_inbox(seeded_db):
     db = seeded_db["db"]
     first = error_event_service.record("job:weekly-backup", RuntimeError("bucket"), now=NOW)
