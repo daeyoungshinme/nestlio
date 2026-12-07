@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from app.exception_handlers import register_exception_handlers
 from app.middleware import register_middleware
 from app.routers import (
+    account_structure,
     accounts,
     annual_plan,
     cards,
@@ -42,6 +43,7 @@ API_ROUTERS = (
     events.router,
     todos.router,
     accounts.router,
+    account_structure.router,
     cards.router,
     reports.router,
     settings.router,
