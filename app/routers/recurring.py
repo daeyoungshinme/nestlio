@@ -5,7 +5,13 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import DbIntPath
-from app.schemas.recurring import RecurringCreateIn, RecurringListOut, RecurringOut, RecurringUpdateIn
+from app.schemas.recurring import (
+    RecurringCreateIn,
+    RecurringListOut,
+    RecurringOut,
+    RecurringSkipIn,
+    RecurringUpdateIn,
+)
 from app.services import recurring_service
 from app.utils.dates import today_kst
 
@@ -76,6 +82,20 @@ def deactivate(recurring_id: DbIntPath, db: Session = Depends(get_db), _: User =
 @router.post("/{recurring_id}/reactivate", response_model=RecurringOut)
 def reactivate(recurring_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     recurring = recurring_service.reactivate_recurring(db, recurring_id, today=today_kst())
+    if recurring is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
+    return recurring
+
+
+@router.post("/{recurring_id}/skip-next", response_model=RecurringOut)
+def skip_next(
+    recurring_id: DbIntPath,
+    payload: RecurringSkipIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """다음 회차 하나를 거래 없이 건너뛴다(이번 달 통신비를 다른 방법으로 냈을 때 등). 마지막 회차였으면 꺼진다."""
+    recurring = recurring_service.skip_next(db, recurring_id, payload.due_date)
     if recurring is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
     return recurring

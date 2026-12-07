@@ -102,9 +102,11 @@ interface Props {
   submitLabel: string;
   submitting?: boolean;
   onSubmit: (values: RecurringFormValues) => void;
+  /** 이미 있는 반복 내역을 고치는 중 — 고친 내용이 앞으로의 회차에만 적용된다고 알린다. */
+  editing?: boolean;
 }
 
-export default function RecurringForm({ categories, initial, submitLabel, submitting, onSubmit }: Props) {
+export default function RecurringForm({ categories, initial, submitLabel, submitting, onSubmit, editing }: Props) {
   const fieldId = useId();
   const [values, setValues] = useState<RecurringFormValues>({
     name: initial?.name ?? "",
@@ -279,6 +281,11 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
         value={values.reminder_days_before}
         onChange={(e) => setValues((v) => ({ ...v, reminder_days_before: e.target.value }))}
       />
+      {editing && (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          고친 내용은 다음 회차부터 적용돼요. 이미 가계부에 기록된 내역은 바뀌지 않아요.
+        </p>
+      )}
       <Button type="submit" loading={submitting} className="w-full justify-center">
         {submitLabel}
       </Button>

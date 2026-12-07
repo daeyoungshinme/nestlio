@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiPut } from "@/api/client";
-import type { RecurringCreateIn, RecurringListOut, RecurringOut, RecurringUpdateIn } from "@/types";
+import type { RecurringCreateIn, RecurringListOut, RecurringOut, RecurringSkipIn, RecurringUpdateIn } from "@/types";
 
 export const fetchRecurring = (params?: { include_inactive?: boolean }) =>
   apiGet<RecurringListOut>("/recurring", { params });
@@ -12,3 +12,7 @@ export const updateRecurring = (id: number, payload: RecurringUpdateIn) =>
 export const deactivateRecurring = (id: number) => apiPost<void>(`/recurring/${id}/deactivate`);
 
 export const reactivateRecurring = (id: number) => apiPost<RecurringOut>(`/recurring/${id}/reactivate`);
+
+/** 다음 회차(`due_date`) 하나를 거래 없이 건너뛴다 — 서버의 다음 기한과 다르면 409. */
+export const skipNextRecurring = (id: number, payload: RecurringSkipIn) =>
+  apiPost<RecurringOut>(`/recurring/${id}/skip-next`, payload);

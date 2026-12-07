@@ -238,3 +238,24 @@ def test_recurring_payment_fields_round_trip(client, seeded_db, frozen_today):
 
     resp = client.put(f"/api/v1/recurring/{body['id']}", json={"payment_method": "bitcoin"})
     assert resp.status_code == 422
+
+
+def test_skip_next_api(client, seeded_db, frozen_today):
+    resp = client.post(
+        "/api/v1/recurring",
+        json={
+            "name": "통신비",
+            "category_id": seeded_db["rent"].id,
+            "amount": "55000",
+            "frequency": "monthly",
+            "start_date": "2026-07-25",
+        },
+    )
+    recurring_id = resp.json()["id"]
+
+    resp = client.post(f"/api/v1/recurring/{recurring_id}/skip-next", json={"due_date": "2026-07-25"})
+    assert resp.status_code == 200 and resp.json()["next_due_date"] == "2026-08-25"
+    resp = client.post(f"/api/v1/recurring/{recurring_id}/skip-next", json={"due_date": "2026-07-25"})
+    assert resp.status_code == 409
+    resp = client.post("/api/v1/recurring/999/skip-next", json={"due_date": "2026-07-25"})
+    assert resp.status_code == 404

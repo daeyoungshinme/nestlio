@@ -339,3 +339,58 @@ def test_upcoming_and_calendar_hide_due_dates_past_end_date(seeded_db):
 
     assert recurring_service.upcoming(db, within_days=30, today=date(2026, 12, 1)) == []
     assert recurring_service.due_in_range(db, date(2026, 12, 1), date(2026, 12, 31)) == []
+
+
+def _monthly(seeded_db, start=date(2026, 8, 25), **kw):
+    return recurring_service.create_recurring(
+        seeded_db["db"],
+        name="통신비",
+        category_id=seeded_db["rent"].id,
+        amount=Decimal("55000"),
+        frequency="monthly",
+        start_date=start,
+        created_by=seeded_db["user"].id,
+        **kw,
+    )
+
+
+def test_skip_next_advances_one_occurrence_without_a_transaction(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+
+    skipped = recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+
+    assert skipped.next_due_date == date(2026, 9, 25) and skipped.is_active
+    assert recurring_service.generate_due_transactions(db, today=date(2026, 9, 1)) == []
+    [tx] = recurring_service.generate_due_transactions(db, today=date(2026, 9, 25))
+    assert tx.transaction_date == date(2026, 9, 25)
+
+
+def test_skip_next_rejects_a_stale_due_date(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+    recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+
+    # 같은 화면에서 한 번 더 누르면(이미 9월로 넘어감) 두 회차를 건너뛰지 않는다
+    with pytest.raises(recurring_service.RecurringSkipConflictError):
+        recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+    assert db.get(type(recurring), recurring.id).next_due_date == date(2026, 9, 25)
+
+
+def test_skip_next_rejects_inactive_and_returns_none_for_missing(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+    recurring_service.deactivate_recurring(db, recurring.id)
+
+    with pytest.raises(recurring_service.RecurringSkipConflictError):
+        recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+    assert recurring_service.skip_next(db, 999, date(2026, 8, 25)) is None
+
+
+def test_skipping_the_last_occurrence_turns_it_off(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db, end_date=date(2026, 9, 10))
+
+    skipped = recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+
+    assert skipped.is_active is False

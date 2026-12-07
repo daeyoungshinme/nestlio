@@ -509,6 +509,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring/{recurring_id}/skip-next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Next
+         * @description 다음 회차 하나를 거래 없이 건너뛴다(이번 달 통신비를 다른 방법으로 냈을 때 등). 마지막 회차였으면 꺼진다.
+         */
+        post: operations["skip_next_api_v1_recurring__recurring_id__skip_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -4972,6 +4992,14 @@ export interface components {
             payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
             category: components["schemas"]["CategoryOut"];
         };
+        /** RecurringSkipIn */
+        RecurringSkipIn: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+        };
         /** RecurringUpdateIn */
         RecurringUpdateIn: {
             /** Name */
@@ -6796,6 +6824,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_next_api_v1_recurring__recurring_id__skip_next_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                recurring_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSkipIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
