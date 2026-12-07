@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import settings
+from app.utils import query_stats
 from app.utils.request_context import request_id_var
 
 access_logger = logging.getLogger("app.access")
@@ -55,17 +56,22 @@ async def request_context(request: Request, call_next):
     request_id = incoming if incoming and _REQUEST_ID_PATTERN.match(incoming) else uuid.uuid4().hex[:16]
     request.state.request_id = request_id
     request_id_var.set(request_id)
+    stats = query_stats.start()
     started = time.perf_counter()
     response = await call_next(request)
     response.headers[REQUEST_ID_HEADER] = request_id
+    # 응답을 만들기까지의 DB 왕복(BackgroundTasks는 응답 뒤라 빠진다) — 브라우저 개발자 도구 Timing 탭에 보인다
+    response.headers["Server-Timing"] = stats.server_timing()
     if not request.url.path.startswith(_QUIET_PATH_PREFIXES):
         route = request.scope.get("route")
         access_logger.info(
-            "method=%s path=%s status=%s ms=%d",
+            "method=%s path=%s status=%s ms=%d queries=%d db_ms=%d",
             request.method,
             getattr(route, "path", None) or request.url.path,
             response.status_code,
             (time.perf_counter() - started) * 1000,
+            stats.count,
+            stats.seconds * 1000,
         )
     return response
 

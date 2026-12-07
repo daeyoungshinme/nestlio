@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, func, select
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, func, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, relationship
 
@@ -22,20 +22,25 @@ TRANSACTION_SOURCES = ("manual", "import", "recurring")
 
 class Transaction(Base):
     __tablename__ = "transactions"
+    # 월 합계·추이(transaction_report_service·transaction_trend_service)는 유형 + 기간으로 거른다.
+    __table_args__ = (Index("ix_household_transactions_type_transaction_date", "type", "transaction_date"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), index=True)
+    # 부부별 집계(*_by_owner)·가계부 사람 필터
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True
     )
-    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    # 카테고리별 집계·카테고리 삭제/구분 변경 가드
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), index=True)
     type: Mapped[str] = mapped_column(String(10))  # 'income' | 'expense'
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     transaction_date: Mapped[date] = mapped_column(Date, index=True)
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
     payment_method: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # 반복거래별 이미 만든 회차(recurring_service — 매일 자동 생성·일정 변경·예정 회차)
     recurring_expense_id: Mapped[int | None] = mapped_column(
-        ForeignKey("recurring_expenses.id"), nullable=True
+        ForeignKey("recurring_expenses.id"), nullable=True, index=True
     )
     account_id: Mapped[int | None] = mapped_column(
         ForeignKey("accounts.id"), nullable=True, index=True
