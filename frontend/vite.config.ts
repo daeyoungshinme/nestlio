@@ -70,5 +70,12 @@ export default defineConfig({
       VITE_SUPABASE_ANON_KEY: "placeholder-anon-key-for-tests",
     },
     exclude: ["**/node_modules/**"],
+    // `npm run test:coverage` — 게이트 없이 리포트만(CI가 아티팩트로 올린다). 생성 타입·테스트 헬퍼는 뺀다.
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "html"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/test/**", "src/**/__tests__/**", "src/types/**", "src/main.tsx", "src/vite-env.d.ts"],
+    },
   },
 });

@@ -13,3 +13,13 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     dispatchEvent: () => false,
   }) as unknown as MediaQueryList;
 }
+
+// jsdom엔 ResizeObserver가 없다 — Tabs의 활성 표시·useScrollFadeMask가 쓴다(페이지 테스트가 실제 Tabs를 그린다).
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
+// jsdom엔 scrollIntoView가 없다 — 딥링크(?section=·?date=)로 들어온 화면이 그 위치로 스크롤한다.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= () => {};

@@ -5,13 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { currentDateIso, formatDayHeader, shiftYearMonth } from "@/utils/date";
 import type { EventOut, TransactionListOut, TransactionOut } from "@/types";
 
-// Tabs의 활성 탭 표시가 ResizeObserver를 쓴다 — jsdom에는 없다.
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-} as unknown as typeof ResizeObserver;
-
 const fetchTransactions = vi.fn();
 vi.mock("@/api/transactions", () => ({
   fetchTransactions: (...args: unknown[]) => fetchTransactions(...args),

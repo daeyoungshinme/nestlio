@@ -4,13 +4,6 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FinancialGoalOut, UserOut } from "@/types";
 
-// Tabs의 활성 탭 표시가 ResizeObserver를 쓴다 — jsdom에는 없다.
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-} as unknown as typeof ResizeObserver;
-
 vi.mock("@/api/goals", () => ({ fetchGrowlioGoalSettings: vi.fn() }));
 vi.mock("@/api/netWorth", () => ({
   fetchNetWorth: vi.fn(async () => ({ current: { net_worth: "100000000" }, history: [] })),
