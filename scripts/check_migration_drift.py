@@ -9,6 +9,7 @@
      (= 현재 모델 == 마이그레이션 head)
   3. 하나라도 `op.*` 작업이 나오면 non-zero exit + 그 작업 목록 출력
   4. pg_cron 트리거 조건 함수(`scripts/sql/setup_pg_cron.sql`의 `household.tick_due`)가 이 스키마에서 맞게 도는지 확인
+  5. 가구 백업을 다른 빈 DB에 되살려 다시 내보낸 값이 같은지(`backup_restore_service` 리허설)
 
 SQLite로는 대체할 수 없다 — 모델·마이그레이션이 `household` 스키마와 raw SQL을 쓴다.
 
@@ -39,7 +40,7 @@ def _alembic(db_uri: str, *args: str) -> subprocess.CompletedProcess:
     env["PYTHONPATH"] = str(ROOT)
     return subprocess.run(
         [sys.executable, "-m", "alembic", *args],
-        cwd=str(ROOT), env=env, capture_output=True, text=True,
+        cwd=str(ROOT), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 
@@ -116,6 +117,80 @@ def _tick_due_failures(db_uri: str) -> list[str]:
     return failures
 
 
+def _sqlalchemy_uri(db_uri: str) -> str:
+    return db_uri.replace("postgresql://", "postgresql+psycopg2://")
+
+
+def _restore_rehearsal_failures(source_uri: str, target_uri: str) -> list[str]:
+    """백업 → 빈 DB 되살리기 리허설(`backup_restore_service`) — Postgres에서만 보이는 것(UUID·Numeric 왕복, 즉시 검사
+    FK, 시퀀스 재설정, 버전 테이블 리비전)을 본다. 앱 설정은 로컬 .env를 읽지 않게 하고 엔진은 여기서 따로 만든다."""
+    os.environ["NESTLIO_ENV_FILE"] = ""
+    os.environ["DATABASE_URL"] = _sqlalchemy_uri(source_uri)
+    sys.path.insert(0, str(ROOT))
+    import uuid
+    from datetime import date, datetime
+    from decimal import Decimal
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.models.category import Category
+    from app.models.todo import Todo
+    from app.models.transaction import Transaction
+    from app.models.user import User
+    from app.services import backup_restore_service, backup_service
+
+    now = datetime(2026, 12, 7, 3, 0)
+    failures = []
+    with Session(create_engine(_sqlalchemy_uri(source_uri))) as src:
+        remover = User(id=uuid.UUID("ffffffff-0000-0000-0000-000000000000"), email="b@example.com", display_name="B")
+        removed = User(
+            id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
+            email="c@example.com",
+            display_name="C",
+            removed_at=now,
+            removed_by_id=remover.id,
+        )
+        food = Category(name="식비", type="variable", color="#14b8a6", sort_order=0)
+        src.add_all([remover, removed, food])
+        src.flush()
+        original = Transaction(
+            user_id=remover.id, category_id=food.id, type="expense", amount=Decimal("12000.50"),
+            transaction_date=date(2026, 12, 1),
+        )
+        src.add(original)
+        src.flush()
+        src.add(Transaction(
+            user_id=remover.id, category_id=food.id, type="expense", amount=Decimal("-2000.00"),
+            transaction_date=date(2026, 12, 3), refund_of_id=original.id,
+        ))
+        first = Todo(title="분리수거", created_by=remover.id)
+        src.add(first)
+        src.flush()
+        src.add(Todo(title="분리수거", created_by=remover.id, previous_todo_id=first.id))
+        src.commit()
+        data = backup_service.export_household(src, now=now)
+
+    if not data["alembic_revision"]:
+        failures.append("백업에 alembic_revision이 없다(버전 테이블을 못 읽음)")
+    with Session(create_engine(_sqlalchemy_uri(target_uri))) as dst:
+        backup_restore_service.restore_household(dst, data)
+        dst.commit()
+        restored = backup_service.export_household(dst, now=now)
+        if restored["tables"] != data["tables"]:
+            changed = [name for name in data["tables"] if restored["tables"].get(name) != data["tables"][name]]
+            failures.append("되살린 뒤 다시 내보낸 값이 다르다: " + ", ".join(changed))
+        # 시퀀스를 맞췄으면 새 행이 기존 id와 부딪치지 않는다
+        dst.add(Category(name="새 카테고리", type="variable", color="#14b8a6", sort_order=1))
+        dst.commit()
+        try:
+            backup_restore_service.restore_household(dst, data)
+            failures.append("차 있는 DB에 되살리기를 거부하지 않았다")
+        except backup_restore_service.RestoreTargetNotEmptyError:
+            dst.rollback()
+    return failures
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as d:
         srv = pgserver.get_server(d)
@@ -155,6 +230,17 @@ def main() -> None:
             if failures := _tick_due_failures(db_uri):
                 sys.exit("[tick_due] pg_cron 트리거 조건이 어긋납니다:\n    " + "\n    ".join(failures))
             print(f"[ok] household.tick_due {len(_TICK_DUE_CASES)}건")
+
+            srv.psql("DROP DATABASE IF EXISTS restore_db WITH (FORCE);")
+            srv.psql("CREATE DATABASE restore_db;")
+            srv.psql("\\c restore_db\nCREATE SCHEMA IF NOT EXISTS household;")
+            restore_uri = srv.get_uri(database="restore_db")
+            r = _alembic(restore_uri, "upgrade", "head")
+            if r.returncode:
+                sys.exit(f"되살리기 대상 alembic upgrade head 실패:\n{r.stderr}")
+            if failures := _restore_rehearsal_failures(db_uri, restore_uri):
+                sys.exit("[restore] 백업 되살리기 리허설 실패:\n    " + "\n    ".join(failures))
+            print("[ok] 백업 → 빈 DB 되살리기 리허설")
         finally:
             srv.cleanup()
 
