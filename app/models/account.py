@@ -35,6 +35,9 @@ class Account(Base):
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
 
+    # 부부 통장 구성에서의 용도(app/constants/account_roles.py) — NULL이면 미지정.
+    role: Mapped[str | None] = mapped_column(String(20))
+
     # growlio(자산관리) 은행 계좌 가져오기 연동 — growlio의 AssetAccount.id(UUID 문자열).
     # SavingsProduct와 달리 주기적/자동 동기화(auto_sync)는 하지 않는다: 계좌 잔액은 가계부 거래
     # 내역으로 파생되는 값이라(app/services/account_service.py::current_balance) growlio 값을

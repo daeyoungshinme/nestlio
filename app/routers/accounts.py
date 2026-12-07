@@ -42,7 +42,7 @@ def create_account(
     _: User = Depends(get_current_user),
 ):
     return account_service.create_account(
-        db, payload.name, payload.account_type, payload.initial_balance, payload.owner_user_id
+        db, payload.name, payload.account_type, payload.initial_balance, payload.owner_user_id, payload.role
     )
 
 
@@ -65,7 +65,13 @@ def update_account(
     _: User = Depends(get_current_user),
 ):
     account = account_service.update_account(
-        db, account_id, payload.name, payload.account_type, payload.current_balance, payload.owner_user_id
+        db,
+        account_id,
+        payload.name,
+        payload.account_type,
+        payload.current_balance,
+        payload.owner_user_id,
+        role=payload.role if "role" in payload.model_fields_set else ...,
     )
     if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="계좌를 찾을 수 없습니다.")

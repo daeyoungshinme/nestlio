@@ -62,6 +62,9 @@ export type CategoryUpdateIn = CategoryCreateIn;
 
 export type AccountType = "bank" | "cash";
 
+/** 부부 통장 구성에서의 용도 — 백엔드 `app/constants/account_roles.py`. 라벨은 `constants/accounts.ts`. */
+export type AccountRole = "salary" | "fixed" | "living" | "allowance" | "other";
+
 export interface AccountOut {
   id: number;
   name: string;
@@ -72,6 +75,7 @@ export interface AccountOut {
   growlio_account_id: string | null;
   last_synced_at: string | null;
   owner_user_id: string | null;
+  role: AccountRole | null;
 }
 
 export interface AccountWithBalanceOut {
@@ -84,6 +88,7 @@ export interface AccountCreateIn {
   account_type: AccountType;
   initial_balance: string;
   owner_user_id?: string | null;
+  role?: AccountRole | null;
 }
 
 export interface AccountUpdateIn {
@@ -91,6 +96,8 @@ export interface AccountUpdateIn {
   account_type: AccountType;
   current_balance: string;
   owner_user_id?: string | null;
+  /** 생략하면 기존 용도 유지 */
+  role?: AccountRole | null;
 }
 
 export type CardType = "credit" | "debit";

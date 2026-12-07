@@ -1,11 +1,14 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from types import EllipsisType
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.constants.account_roles import ACCOUNT_ROLE_LABELS, OWNER_REQUIRED_ROLES
 from app.constants.sort_order import DEFAULT_SORT_ORDER
+from app.errors import InvalidInputError
 from app.models.account import Account
 from app.models.card import Card
 from app.models.transaction import Transaction
@@ -20,16 +23,34 @@ def list_accounts(db: Session, active_only: bool = True) -> list[Account]:
     return query.order_by(Account.sort_order, Account.name).all()
 
 
+class AccountRoleOwnerRequiredError(InvalidInputError):
+    pass
+
+
+def _validate_role(role: str | None, owner_user_id: uuid.UUID | None) -> None:
+    """월급·용돈 통장은 한 사람의 돈이라 소유자가 있어야 한다. 고정비·생활비 통장은 한 사람 명의를 공동으로
+    쓰는 경우가 흔해 소유자가 있어도 막지 않는다."""
+    if role in OWNER_REQUIRED_ROLES and owner_user_id is None:
+        raise AccountRoleOwnerRequiredError(f"{ACCOUNT_ROLE_LABELS[role]}은 소유자를 지정해야 합니다.")
+
+
 def create_account(
-    db: Session, name: str, account_type: str, initial_balance: Decimal, owner_user_id: uuid.UUID | None = None
+    db: Session,
+    name: str,
+    account_type: str,
+    initial_balance: Decimal,
+    owner_user_id: uuid.UUID | None = None,
+    role: str | None = None,
 ) -> Account:
     user_service.validate_owner(db, owner_user_id)
+    _validate_role(role, owner_user_id)
     account = Account(
         name=name,
         account_type=account_type,
         initial_balance=initial_balance,
         sort_order=DEFAULT_SORT_ORDER,
         owner_user_id=owner_user_id,
+        role=role,
     )
     db.add(account)
     db.commit()
@@ -53,15 +74,20 @@ def update_account(
     account_type: str,
     current_balance_value: Decimal,
     owner_user_id: uuid.UUID | None = None,
+    role: str | None | EllipsisType = ...,
 ) -> Account | None:
+    """`role`을 생략(`...`)하면 기존 용도를 유지한다 — 그래도 바뀐 소유자와 맞는지는 다시 본다."""
     account = db.get(Account, account_id)
     if account is None:
         return None
     user_service.validate_owner(db, owner_user_id, current=account.owner_user_id)
+    new_role = account.role if role is ... else role
+    _validate_role(new_role, owner_user_id)
     _rebase_initial_balance(account, current_balance_value, current_balance(db, account))
     account.name = name
     account.account_type = account_type
     account.owner_user_id = owner_user_id
+    account.role = new_role
     db.commit()
     db.refresh(account)
     return account
