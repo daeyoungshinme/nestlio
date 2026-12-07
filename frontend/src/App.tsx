@@ -7,7 +7,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import PageLoader from "./components/common/PageLoader";
 import Toaster from "./components/Toaster";
 import { useAuthStore } from "./stores/authStore";
-import { useThemeStore } from "./stores/themeStore";
+import { applyTheme, useThemeStore } from "./stores/themeStore";
 import { clearClientCaches } from "./utils/session";
 import { APP_EVENTS } from "./constants/events";
 import { ROUTES, planAnalysisLink } from "./constants/routes";
@@ -103,7 +103,7 @@ export default function App() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
+    applyTheme(isDark);
   }, [isDark]);
 
   useEffect(() => {

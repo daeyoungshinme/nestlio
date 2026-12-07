@@ -12,6 +12,7 @@ import {
 import { useNotifications } from "@/hooks/useNotifications";
 import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
+import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
 import { ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -90,7 +91,14 @@ export default function Header() {
       <div className="flex items-center gap-2 min-w-0">
         <PiggyBank className="lg:hidden text-primary-600 dark:text-primary-400 shrink-0" size={20} aria-hidden="true" />
         {pageLabel && (
-          <h1 className="font-bold text-base lg:text-lg text-gray-900 dark:text-gray-50 truncate">{pageLabel}</h1>
+          // tabIndex=-1: 화면을 옮기면 AppLayout이 포커스를 여기로 옮겨 스크린리더가 새 화면 제목부터 읽는다.
+          <h1
+            id={PAGE_TITLE_ID}
+            tabIndex={-1}
+            className="font-bold text-base lg:text-lg text-gray-900 dark:text-gray-50 truncate focus:outline-none"
+          >
+            {pageLabel}
+          </h1>
         )}
       </div>
       <div className="flex items-center gap-1">

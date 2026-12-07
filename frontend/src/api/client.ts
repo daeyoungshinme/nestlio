@@ -79,6 +79,12 @@ function waitForServer(): Promise<void> {
   return wakeWait;
 }
 
+/** 로그인 화면에서 한 번 — 비밀번호를 치는 동안 잠든 백엔드(Render 무료, 15분 미사용 시 슬립)를 미리 깨운다.
+ * 결과는 보지 않는다(실패해도 로그인 뒤 첫 요청이 평소처럼 깨운다). */
+export function prewarmServer(): void {
+  void axios.get(HEALTH_URL, { timeout: WRITE_WAKE_MAX_MS }).catch(() => undefined);
+}
+
 api.interceptors.request.use((config: RetryableConfig) => {
   if (config._wakeTimer !== undefined) clearTimeout(config._wakeTimer);
   config._wakeTimer = onRequestStart();

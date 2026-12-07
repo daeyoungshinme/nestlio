@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AnnualPlanItemForm from "@/components/financialPlan/AnnualPlanItemForm";
 import AnnualPlanSectionPanel from "@/components/financialPlan/AnnualPlanSectionPanel";
 import PlanBalanceSummary from "@/components/plan/PlanBalanceSummary";
 import PlanSectionAccordion, { type PlanSection } from "@/components/plan/PlanSectionAccordion";
 import PlanYearStartWizard from "@/components/plan/PlanYearStartWizard";
-import YearlyReportSection from "@/components/plan/YearlyReportSection";
 import SavingsInvestmentPlanPanel from "@/components/financialPlan/SavingsInvestmentPlanPanel";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import ErrorState from "@/components/common/ErrorState";
@@ -26,6 +25,10 @@ import type { AnnualPlanItemOut, CashflowSection } from "@/types";
 import type { AnnualPlanItemFormValues } from "@/components/financialPlan/AnnualPlanItemForm";
 import CollapsibleHint from "@/components/common/CollapsibleHint";
 
+
+// 실적 분석은 recharts(gzip ~96KB)를 쓴다 — 계획 화면 기본 "이번 달" 보기도 이 패널을 import하므로 정적 import면
+// 연간 보기를 열지 않아도 받아 왔다(scripts/check-bundle-size.mjs가 PlanPage 진입 청크를 지킨다).
+const YearlyReportSection = lazy(() => import("@/components/plan/YearlyReportSection"));
 
 interface ItemModalState {
   section: CashflowSection;
@@ -200,7 +203,9 @@ export default function AnnualPlanPanel() {
 
       <section ref={analysisRef} className="space-y-4 scroll-mt-16">
         <h2 className="text-base font-bold text-gray-900 dark:text-gray-50">{year}년 실적 분석</h2>
-        <YearlyReportSection year={year} />
+        <Suspense fallback={<SkeletonCard />}>
+          <YearlyReportSection year={year} />
+        </Suspense>
       </section>
 
       {itemModal && (
