@@ -43,7 +43,7 @@ class InvalidTransactionReferenceError(InvalidInputError):
     pass
 
 
-def _validate_references(
+def validate_references(
     db: Session,
     account_id: int | None,
     savings_product_id: int | None,
@@ -69,7 +69,7 @@ def _validate_references(
         raise InvalidTransactionReferenceError("소유자를 찾을 수 없습니다.")
 
 
-def _apply_card(db: Session, card_id: int) -> tuple[int | None, str]:
+def apply_card(db: Session, card_id: int) -> tuple[int | None, str]:
     """새로 지정한 결제카드 → 거래에 저장할 (account_id, payment_method). 클라이언트가 보낸 계좌·결제수단보다
     우선한다 — 가계부 화면·CSV 가져오기 어디서 넣든 카드의 결제계좌로 잔액이 빠지게."""
     card = card_service.get_active_card(db, card_id)
@@ -101,8 +101,8 @@ def create_transaction(
     # 카드가 있으면 계좌는 카드의 결제계좌로 덮인다 — 버려질 클라이언트 계좌(낡은 비활성 id 등)로 400을 내지 않게
     # 카드를 먼저 적용하고 계좌 검사는 카드가 없을 때만 한다.
     if card_id is not None:
-        account_id, payment_method = _apply_card(db, card_id)
-    _validate_references(db, None if card_id is not None else account_id, savings_product_id, owner_user_id)
+        account_id, payment_method = apply_card(db, card_id)
+    validate_references(db, None if card_id is not None else account_id, savings_product_id, owner_user_id)
     tx = Transaction(
         user_id=user_id,
         category_id=category_id,
@@ -202,7 +202,7 @@ def update_transaction(
         fields["expense_project_item_id"] = None
     new_account_id = fields.get("account_id", tx.account_id)
     new_card_id = fields.get("card_id", tx.card_id)
-    _validate_references(
+    validate_references(
         db,
         # 카드가 있으면 아래에서 계좌를 카드 기준으로 덮으므로 보낸 계좌는 검사하지 않는다(create_transaction과 같음)
         None if new_card_id is not None else new_account_id,
@@ -213,7 +213,7 @@ def update_transaction(
         current_owner=tx.owner_user_id,
     )
     if new_card_id is not None and new_card_id != tx.card_id:
-        fields["account_id"], fields["payment_method"] = _apply_card(db, new_card_id)
+        fields["account_id"], fields["payment_method"] = apply_card(db, new_card_id)
     elif new_card_id is not None:
         # 카드가 그대로면 저장된 계좌·결제수단을 유지한다 — 그 뒤 카드의 결제계좌를 바꿨어도 지난 거래는
         # 실제로 나간 계좌에 남아야 하고, 비활성화한 카드의 거래도 메모 등은 고칠 수 있어야 한다.

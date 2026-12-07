@@ -12,7 +12,7 @@ from app.utils.dates import now_kst
 
 class Card(Base):
     """결제카드 — 가계부에서 카드를 고르면 거래의 계좌(account_id)·결제수단(payment_method)을 이 카드의
-    결제계좌·종류로 채운다(transaction_service._apply_card). 신용카드도 결제일이 아니라 사용일에 결제계좌에서
+    결제계좌·종류로 채운다(transaction_service.apply_card). 신용카드도 결제일이 아니라 사용일에 결제계좌에서
     빠진 것으로 본다. 계좌는 저장 시점에 거래로 복사하므로 결제계좌를 바꿔도 지난 거래의 계좌는 그대로다."""
 
     __tablename__ = "cards"

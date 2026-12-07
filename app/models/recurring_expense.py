@@ -7,8 +7,11 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.account import Account
+from app.models.card import Card
 from app.models.category import Category
 from app.models.savings_product import SavingsProduct
+from app.models.user import User
 
 
 class RecurringExpense(Base):
@@ -36,6 +39,22 @@ class RecurringExpense(Base):
         ForeignKey("savings_products.id", name="fk_recurring_expenses_savings_product_id_savings_products"),
         nullable=True,
     )
+    # 자동 생성 거래에 그대로 넘기는 결제 정보(transaction_service.create_transaction). 카드가 있으면 계좌·결제수단은
+    # 거래를 만들 때 카드의 결제계좌·종류로 덮인다. 그 사이 비활성이 된 계좌·카드는 비우고 만든다(generate_due_transactions).
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", name="fk_recurring_expenses_account_id_accounts"), nullable=True
+    )
+    card_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cards.id", name="fk_recurring_expenses_card_id_cards"), nullable=True
+    )
+    # 실제로 쓰는 사람(NULL = 공통). 기록자(created_by)와 다른 축 — 부부별 집계는 이 값으로 간다.
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", name="fk_recurring_expenses_owner_user_id_users"), nullable=True
+    )
+    payment_method: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
     category: Mapped["Category"] = relationship(lazy="joined")
     savings_product: Mapped["SavingsProduct | None"] = relationship(lazy="joined")
+    account: Mapped["Account | None"] = relationship(lazy="joined")
+    card: Mapped["Card | None"] = relationship(lazy="joined")
+    owner: Mapped["User | None"] = relationship(foreign_keys=[owner_user_id], lazy="joined")
