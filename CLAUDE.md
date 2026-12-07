@@ -80,6 +80,7 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 
 - 모델을 바꾸면 Alembic 리비전을 만든다. 배포가 `alembic upgrade head`라 체인이 깨지면 배포 전체가 실패한다 — `tests/test_migrations.py`가 head 1개·base 1개·`down_revision` 연결을, CI `migration-drift`가 리비전 누락을 가드한다.
 - 리비전은 손으로 쓰거나 `alembic revision --autogenerate -m "..."`로 만든다. autogenerate는 읽기만 하지만 **로컬 `DATABASE_URL`(=운영 DB)과 비교**하므로, 운영이 main head가 아니면(다른 브랜치 리비전 미배포 등) 엉뚱한 diff가 나온다 — 결과를 검토하고 `scripts/check_migration_drift.py`로 확인한다. 로컬에서 `alembic upgrade`/`downgrade`는 돌리지 않는다(위 `dev.sh migrate` 참고).
+- **배포 순서를 견디게 쓴다(expand → contract)**: 마이그레이션은 새 코드가 뜨기 전에 돌고, 롤백(Render에서 이전 커밋 재배포)하면 옛 코드가 새 스키마 위에서 돈다. 칸·테이블 추가는 nullable 또는 `server_default`로 하고, 삭제·이름 변경·NOT NULL 전환은 "새 코드가 안 쓰게 배포 → 다음 PR에서 스키마 정리" 두 번으로 나눈다.
 - 데이터를 지우거나 옮기는 마이그레이션은 PR 본문에 운영에서 영향받는 행 수를 확인했는지 적는다(SELECT로 먼저 세어 본다).
 - 체인은 2026-09-01에 단일 베이스라인 `bdba3c3b3277_squashed_baseline`으로 스쿼시됐다(이전 리비전은 git 히스토리에만 있음).
 

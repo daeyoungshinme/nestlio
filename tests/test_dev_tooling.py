@@ -46,6 +46,12 @@ def test_render_runtime_versions_match_ci_version_files():
         assert node and node.group(1) == node_version, f"{name}의 NODE_VERSION이 .nvmrc({node_version})와 다르다"
 
 
+def test_render_deploys_only_after_ci_checks_pass():
+    """두 서비스 모두 main의 CI가 통과한 커밋만 자동 배포한다 — 한쪽만 빠지면 빨간 커밋의 프론트·백엔드가 어긋난 채 나간다."""
+    for name, block in _render_services().items():
+        assert re.search(r"^\s+autoDeployTrigger: checksPass$", block, re.M), f"{name}에 autoDeployTrigger: checksPass가 없다"
+
+
 def test_render_services_share_vite_build_keys():
     """두 서비스가 같은 프론트를 빌드한다 — VITE_* 키가 한쪽에만 있으면 그쪽 번들만 값이 빈다(빈 화면 또는 기능 숨김)."""
     services = _render_services()

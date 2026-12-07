@@ -28,6 +28,10 @@ SECURITY_HEADERS = {
         "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
     ),
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+    # 쓰지 않는 브라우저 기능은 끈다(사진 업로드는 파일 선택이라 camera 권한이 필요 없다)
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    # 로그인은 비밀번호(팝업 OAuth 없음)라 다른 오리진 창과 window를 공유할 이유가 없다
+    "Cross-Origin-Opener-Policy": "same-origin",
 }
 ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
