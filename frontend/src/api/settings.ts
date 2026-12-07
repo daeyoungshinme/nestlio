@@ -6,6 +6,7 @@ import type {
   CardDeductionProfileOut,
   CardDeductionProfilesIn,
   CoachingThresholdsIn,
+  ErrorEventOut,
   InsuranceTargetsIn,
   JobStatusOut,
   NotificationPrefsIn,
@@ -60,3 +61,4 @@ export const fetchHouseholdExport = () =>
     });
 
 export const fetchJobStatus = () => apiGet<JobStatusOut[]>("/settings/jobs");
+export const fetchErrorEvents = () => apiGet<ErrorEventOut[]>("/settings/errors");

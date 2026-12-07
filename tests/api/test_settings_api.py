@@ -373,3 +373,17 @@ def test_card_deduction_profiles_round_trip_and_validation(client, seeded_db):
     assert put(user_id="00000000-0000-0000-0000-000000000001").status_code == 400
     assert put(salary="-1").status_code == 422
     assert put(children=11).status_code == 422
+
+
+def test_list_recent_errors(client):
+    from datetime import datetime
+
+    from app.services import error_event_service
+
+    assert client.get("/api/v1/settings/errors").json() == []
+    error_event_service.record("job:weekly-backup", RuntimeError("bucket"), now=datetime(2026, 8, 10, 3, 0))
+
+    (row,) = client.get("/api/v1/settings/errors").json()
+    assert row["source"] == "job:weekly-backup"
+    assert row["error_type"] == "RuntimeError" and row["last_message"] == "bucket" and row["count"] == 1
+    assert row["last_seen_at"] == "2026-08-10T03:00:00"

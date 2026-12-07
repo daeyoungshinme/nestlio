@@ -21,6 +21,7 @@ export const QUERY_KEYS = {
   deletedTransactions: ["transactions", "deleted"] as const,
   /** 예약 작업 마지막 실행 기록(설정 › 데이터 지키기) */
   jobStatus: ["settings", "jobs"] as const,
+  errorEvents: ["settings", "errors"] as const,
   recentTransactions: (filters: Record<string, string | number | boolean | undefined>) =>
     ["recent-transactions", filters] as const,
   /** Prefix for invalidating every recent-transactions filter variant at once. */

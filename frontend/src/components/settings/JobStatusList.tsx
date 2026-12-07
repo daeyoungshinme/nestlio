@@ -8,7 +8,7 @@ import { formatSyncedAt } from "@/utils/format";
 import type { JobStatusOut } from "@/types";
 
 /** JOB_REGISTRY 이름 → 화면 이름 — 키 집합은 tests/test_dev_tooling.py가 JOB_REGISTRY와 대조한다. */
-const JOB_LABELS: Record<string, string> = {
+export const JOB_LABELS: Record<string, string> = {
   "daily-due-date-check": "반복거래 자동 기록 (매일 7시)",
   "weekly-summary-email": "주간 요약 (월 8시)",
   "monthly-summary-email": "월간 요약 (1일 8시)",

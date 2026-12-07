@@ -447,6 +447,18 @@ def invite_message(accept_url: str, expiry_days: int) -> tuple[str, str]:
     return "[Nestlio] 배우자 초대", body
 
 
+def app_error_message(source: str, error_type: str, message: str, count: int, at: datetime) -> tuple[str, str]:
+    """(제목, 본문) — 처리 안 된 서버 오류나 실패한 예약 작업(`error_event_service`). 같은 오류는 하루 한 번만."""
+    where = f"자동 작업 {source.removeprefix('job:')}" if source.startswith("job:") else source
+    body = (
+        f"앱에서 오류가 났어요. 설정 › 데이터 지키기 › 최근 오류에서 다시 볼 수 있어요.\n\n"
+        f"위치: {where}\n"
+        f"오류: {error_type}{f' — {message}' if message else ''}\n"
+        f"시각: {at:%Y-%m-%d %H:%M} (지금까지 {count}번)"
+    )
+    return f"[Nestlio] 앱 오류 - {error_type}", body
+
+
 TODO_PRIORITY_LABEL = {"urgent": "긴급", "high": "높음", "normal": "보통", "low": "낮음"}
 
 

@@ -5,6 +5,7 @@ from app.models.card import Card
 from app.models.category import Category
 from app.models.combined_goal_member import CombinedGoalMember
 from app.models.deleted_transaction import DeletedTransaction
+from app.models.error_event import ErrorEvent
 from app.models.event import Event
 from app.models.event_occurrence_completion import EventOccurrenceCompletion
 from app.models.expense_project import ExpenseProject, ExpenseProjectItem
@@ -41,6 +42,7 @@ __all__ = [
     "Category",
     "CombinedGoalMember",
     "DeletedTransaction",
+    "ErrorEvent",
     "Event",
     "EventOccurrenceCompletion",
     "ExpenseProject",

@@ -1,6 +1,7 @@
 import logging
 import os
 from collections.abc import Mapping
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -43,6 +44,8 @@ class Settings(BaseSettings):
     # "production"이면 시크릿 누락을 경고가 아니라 RuntimeError로 올린다(fail-fast). Render는
     # 컨테이너에 RENDER 환경변수를 항상 넣으므로 그것도 production 신호로 본다(is_production).
     app_env: str = "development"
+    # 앱 로그 레벨(app/logging_config.py) — 대문자만(오타면 부팅 실패)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     database_url: str = "sqlite:///./data/app.db"
 

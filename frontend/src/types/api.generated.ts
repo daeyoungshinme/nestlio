@@ -924,6 +924,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Errors
+         * @description 최근 서버 오류·실패한 예약 작업(마지막 발생 순, 최근 20종류 — 90일 지난 것은 지운다).
+         */
+        get: operations["list_recent_errors_api_v1_settings_errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/notify-emails": {
         parameters: {
             query?: never;
@@ -3329,6 +3349,34 @@ export interface components {
             /** Shortfall */
             shortfall: string;
         };
+        /**
+         * ErrorEventOut
+         * @description 처리 안 된 서버 오류·실패한 예약 작업 한 종류(`GET /settings/errors`) — 같은 자리·같은 예외는 한 행에 횟수만.
+         */
+        ErrorEventOut: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Error Type */
+            error_type: string;
+            /** Last Message */
+            last_message: string;
+            /** Last Request Id */
+            last_request_id: string | null;
+            /** Count */
+            count: number;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+        };
         /** EventCompleteIn */
         EventCompleteIn: {
             /** Completed */
@@ -4647,7 +4695,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "partner_daily_spending" | "todo" | "google_reauth" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -7697,6 +7745,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobStatusOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recent_errors_api_v1_settings_errors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEventOut"][];
                 };
             };
             /** @description Validation Error */

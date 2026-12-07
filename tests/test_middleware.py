@@ -73,3 +73,36 @@ def test_cors_preflight_allows_configured_origin(client):
         "/api/v1/ping", headers={"Origin": origin, "Access-Control-Request-Method": "GET"}
     )
     assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_request_id_is_generated_or_passed_through(client):
+    from app.middleware import REQUEST_ID_HEADER
+
+    generated = client.get("/api/v1/ping").headers[REQUEST_ID_HEADER]
+    assert len(generated) == 16
+    assert client.get("/api/v1/ping", headers={REQUEST_ID_HEADER: "rid.1-a_b"}).headers[REQUEST_ID_HEADER] == "rid.1-a_b"
+    # 로그·헤더에 그대로 쓰므로 모양이 이상하면 새로 만든다
+    replaced = client.get("/api/v1/ping", headers={REQUEST_ID_HEADER: "x" * 65}).headers[REQUEST_ID_HEADER]
+    assert replaced != "x" * 65 and len(replaced) == 16
+
+
+def test_access_log_uses_route_template_and_skips_health(caplog):
+    app = FastAPI()
+
+    @app.get("/api/v1/things/{thing_id}")
+    def thing(thing_id: int):
+        return {"id": thing_id}
+
+    @app.get("/healthz")
+    def health():
+        return {"ok": True}
+
+    register_middleware(app)
+    client = TestClient(app)
+    with caplog.at_level("INFO", logger="app.access"):
+        client.get("/api/v1/things/42")
+        client.get("/healthz")
+
+    messages = [r.getMessage() for r in caplog.records if r.name == "app.access"]
+    assert len(messages) == 1
+    assert messages[0].startswith("method=GET path=/api/v1/things/{thing_id} status=200 ms=")

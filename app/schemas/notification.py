@@ -23,6 +23,7 @@ NotifType = Literal[
     "partner_daily_spending",
     "todo",
     "google_reauth",
+    "app_error",
     "other",
 ]
 _NOTIF_TYPES = frozenset(get_args(NotifType))

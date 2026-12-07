@@ -20,7 +20,7 @@ from app.scheduler.jobs import (
     weekly_backup,
     weekly_summary_email,
 )
-from app.services import job_run_service
+from app.services import error_event_service, job_run_service
 from app.utils.dates import now_kst
 
 logger = logging.getLogger("scheduler")
@@ -62,7 +62,12 @@ def run(job_name: str, *, only_if_due: bool = False) -> JobResult:
         try:
             JOB_REGISTRY[job_name]()
         except Exception as exc:
-            job_run_service.record_failure(job_name, now=now_kst(), error=exc)
+            failed_at = now_kst()
+            job_run_service.record_failure(job_name, now=failed_at, error=exc)
+            # 최근 오류 목록·알림함·메일(같은 잡의 같은 예외는 하루 한 번) — 둘 다 raise하지 않는다
+            notice = error_event_service.record(f"job:{job_name}", exc, now=failed_at)
+            if notice is not None:
+                error_event_service.send_notice_best_effort(notice)
             return JobResult(job_name, "failed", exc)
         # 잠금 안에서 기록한다 — 풀고 나서 쓰면 그 틈의 겹친 tick이 아직 밀린 것으로 보고 다시 돌린다.
         job_run_service.record_success(job_name, now=now_kst())

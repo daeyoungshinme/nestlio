@@ -36,6 +36,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
   google_reauth: "Gmail 연동 만료",
+  app_error: "앱 오류",
   other: "알림",
 };
 
