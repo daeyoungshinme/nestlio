@@ -1,6 +1,40 @@
 import { useMemo, useState } from "react";
-import { SHARED_OWNER_FILTER, type ExpenseTypeFilter, type TopFilter, type UserFilter } from "@/types/ledgerFilters";
-import type { CategoryOut, TransactionOut } from "@/types";
+import {
+  SHARED_OWNER_FILTER,
+  type ExpenseTypeFilter,
+  type PaymentFilter,
+  type SourceFilter,
+  type TopFilter,
+  type UserFilter,
+} from "@/types/ledgerFilters";
+import type { CategoryOut, TransactionFilters, TransactionOut } from "@/types";
+
+export const CARD_FILTER_PREFIX = "card:";
+export const ACCOUNT_FILTER_PREFIX = "account:";
+
+/** 가계부 목록 필터 값 — 화면(한 달치를 받아 브라우저에서 거름)과 전체 기간 검색(서버가 거름, `ledgerServerFilters`)이
+ * 같은 값을 쓴다. 금액은 입력칸 문자열 그대로(빈 값 = 제한 없음). */
+export interface LedgerFilterValues {
+  topFilter: TopFilter;
+  categoryFilter: number | "all";
+  expenseTypeFilter: ExpenseTypeFilter;
+  userFilter: UserFilter;
+  amountMin: string;
+  amountMax: string;
+  paymentFilter: PaymentFilter;
+  sourceFilter: SourceFilter;
+}
+
+const DEFAULT_VALUES: LedgerFilterValues = {
+  topFilter: "all",
+  categoryFilter: "all",
+  expenseTypeFilter: "all",
+  userFilter: "all",
+  amountMin: "",
+  amountMax: "",
+  paymentFilter: "all",
+  sourceFilter: "all",
+};
 
 /** 사람 필터는 기록한 사람이 아니라 실제로 쓴 사람(owner_user_id) 기준 — 목록 행·부부별 집계와 같은 축이다.
  * 배우자 몫을 내가 대신 입력해도 배우자 쪽에 잡히고, "shared"는 쓴 사람이 지정되지 않은 공통 거래다. */
@@ -10,52 +44,100 @@ function matchesOwner(tx: TransactionOut, userFilter: UserFilter): boolean {
   return tx.owner_user_id === userFilter;
 }
 
-/** 가계부 목록의 필터 조건 하나가 거래에 맞는지 검사한다. */
-function matchesFilter(
-  tx: TransactionOut,
-  topFilter: TopFilter,
-  categoryFilter: number | "all",
-  expenseTypeFilter: ExpenseTypeFilter,
-  userFilter: UserFilter,
-): boolean {
-  if (!matchesOwner(tx, userFilter)) return false;
-  if (topFilter === "savings") return tx.category.is_savings;
-  if (topFilter !== "all" && tx.type !== topFilter) return false;
-  if (topFilter === "expense" && tx.category.is_savings) return false;
-  if (topFilter !== "all" && categoryFilter !== "all" && tx.category.id !== categoryFilter) return false;
-  if (topFilter === "expense" && expenseTypeFilter !== "all" && tx.category.type !== expenseTypeFilter) return false;
+/** 결제 필터 — 계좌는 거래가 빠져나간 계좌(account_id)라 그 계좌가 결제계좌인 카드 거래도 걸린다(서버와 같은 기준). */
+function matchesPayment(tx: TransactionOut, paymentFilter: PaymentFilter): boolean {
+  if (paymentFilter.startsWith(CARD_FILTER_PREFIX)) return String(tx.card_id) === paymentFilter.slice(CARD_FILTER_PREFIX.length);
+  if (paymentFilter.startsWith(ACCOUNT_FILTER_PREFIX)) {
+    return String(tx.account_id) === paymentFilter.slice(ACCOUNT_FILTER_PREFIX.length);
+  }
   return true;
 }
 
-/** 가계부 페이지의 4축 필터(구분/카테고리/지출유형/사용자) 상태와, 그 필터가 만들어내는
- * 파생 목록(필터된 거래, 카테고리별 그룹, 칩 옵션)을 함께 관리한다.
- * 상위 필터를 바꾸면 하위 필터는 자동으로 "전체"로 되돌린다. */
-export function useLedgerFilters(items: TransactionOut[]) {
-  const [topFilter, setTopFilter] = useState<TopFilter>("all");
-  const [categoryFilter, setCategoryFilter] = useState<number | "all">("all");
-  const [expenseTypeFilter, setExpenseTypeFilter] = useState<ExpenseTypeFilter>("all");
-  const [userFilter, setUserFilter] = useState<UserFilter>("all");
+/** 금액 범위는 절댓값으로 본다 — 환불(음수 지출)도 화면처럼 양수로 비교한다(서버와 같은 기준). */
+function matchesAmount(tx: TransactionOut, min: string, max: string): boolean {
+  const amount = Math.abs(Number(tx.amount));
+  if (min !== "" && amount < Number(min)) return false;
+  if (max !== "" && amount > Number(max)) return false;
+  return true;
+}
 
-  const onChangeTopFilter = (value: TopFilter) => {
-    setTopFilter(value);
-    setCategoryFilter("all");
-    setExpenseTypeFilter("all");
-  };
-  const onChangeExpenseTypeFilter = (value: ExpenseTypeFilter) => {
-    setExpenseTypeFilter(value);
-    setCategoryFilter("all");
-  };
-  const onChangeUserFilter = (value: UserFilter) => {
-    setUserFilter(value);
-    setCategoryFilter("all");
-  };
+/** 가계부 목록의 필터 조건이 모두 거래에 맞는지 검사한다. */
+function matchesFilter(tx: TransactionOut, f: LedgerFilterValues): boolean {
+  if (!matchesOwner(tx, f.userFilter)) return false;
+  if (!matchesPayment(tx, f.paymentFilter)) return false;
+  if (!matchesAmount(tx, f.amountMin, f.amountMax)) return false;
+  if (f.sourceFilter !== "all" && tx.source !== f.sourceFilter) return false;
+  if (f.topFilter === "savings") return tx.category.is_savings;
+  if (f.topFilter !== "all" && tx.type !== f.topFilter) return false;
+  if (f.topFilter === "expense" && tx.category.is_savings) return false;
+  if (f.topFilter !== "all" && f.categoryFilter !== "all" && tx.category.id !== f.categoryFilter) return false;
+  if (f.topFilter === "expense" && f.expenseTypeFilter !== "all" && tx.category.type !== f.expenseTypeFilter) return false;
+  return true;
+}
 
-  const filteredTransactions = useMemo(() => {
-    return items
-      .filter((tx) => matchesFilter(tx, topFilter, categoryFilter, expenseTypeFilter, userFilter))
-      .slice()
-      .sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id);
-  }, [items, topFilter, categoryFilter, expenseTypeFilter, userFilter]);
+/** 전체 기간 검색에 함께 보낼 서버 필터 — 서버가 최근 500건으로 자르기 **전에** 거르도록. 서버에 없는 축(저축/투자 구분,
+ * 지출 유형)은 받은 뒤 화면이 거른다. */
+export function ledgerServerFilters(f: LedgerFilterValues): TransactionFilters {
+  const typed = f.topFilter === "income" || f.topFilter === "expense";
+  const card = f.paymentFilter.startsWith(CARD_FILTER_PREFIX) ? Number(f.paymentFilter.slice(CARD_FILTER_PREFIX.length)) : undefined;
+  const account = f.paymentFilter.startsWith(ACCOUNT_FILTER_PREFIX)
+    ? Number(f.paymentFilter.slice(ACCOUNT_FILTER_PREFIX.length))
+    : undefined;
+  return {
+    type: typed ? (f.topFilter as "income" | "expense") : undefined,
+    category_id: typed && f.categoryFilter !== "all" ? f.categoryFilter : undefined,
+    owner: f.userFilter === "all" ? undefined : f.userFilter,
+    card_id: card,
+    account_id: account,
+    min_amount: f.amountMin || undefined,
+    max_amount: f.amountMax || undefined,
+    source: f.sourceFilter === "all" ? undefined : f.sourceFilter,
+  };
+}
+
+/** 필터 상태와 바꾸는 함수 — 상위 필터를 바꾸면 하위 필터(지출유형·카테고리)는 "전체"로 되돌린다. 목록을 받기 전에도
+ * 필요해(전체 기간 검색 쿼리가 필터를 보낸다) 파생 목록(`useFilteredLedger`)과 나눠 둔다. */
+export function useLedgerFilterState() {
+  const [values, setValues] = useState<LedgerFilterValues>(DEFAULT_VALUES);
+  const patch = (next: Partial<LedgerFilterValues>) => setValues((v) => ({ ...v, ...next }));
+
+  const activeCount =
+    (values.topFilter !== "all" ? 1 : 0) +
+    (values.expenseTypeFilter !== "all" ? 1 : 0) +
+    (values.categoryFilter !== "all" ? 1 : 0) +
+    (values.userFilter !== "all" ? 1 : 0) +
+    (values.amountMin !== "" || values.amountMax !== "" ? 1 : 0) +
+    (values.paymentFilter !== "all" ? 1 : 0) +
+    (values.sourceFilter !== "all" ? 1 : 0);
+
+  return {
+    ...values,
+    values,
+    onChangeTopFilter: (topFilter: TopFilter) => patch({ topFilter, categoryFilter: "all", expenseTypeFilter: "all" }),
+    onChangeExpenseTypeFilter: (expenseTypeFilter: ExpenseTypeFilter) => patch({ expenseTypeFilter, categoryFilter: "all" }),
+    onChangeCategoryFilter: (categoryFilter: number | "all") => patch({ categoryFilter }),
+    onChangeUserFilter: (userFilter: UserFilter) => patch({ userFilter, categoryFilter: "all" }),
+    onChangeAmountRange: (amountMin: string, amountMax: string) => patch({ amountMin, amountMax }),
+    onChangePaymentFilter: (paymentFilter: PaymentFilter) => patch({ paymentFilter }),
+    onChangeSourceFilter: (sourceFilter: SourceFilter) => patch({ sourceFilter }),
+    activeCount,
+    isFiltered: activeCount > 0,
+    resetFilters: () => setValues(DEFAULT_VALUES),
+  };
+}
+
+export type LedgerFilterState = ReturnType<typeof useLedgerFilterState>;
+
+/** 필터가 만들어내는 파생 목록 — 필터된 거래(최신 날짜순), 카테고리별 그룹, 카테고리 칩 옵션. */
+export function useFilteredLedger(items: TransactionOut[], values: LedgerFilterValues) {
+  const filteredTransactions = useMemo(
+    () =>
+      items
+        .filter((tx) => matchesFilter(tx, values))
+        .slice()
+        .sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id),
+    [items, values],
+  );
 
   const transactionsByCategory = useMemo(() => {
     const map = new Map<number, TransactionOut[]>();
@@ -67,6 +149,7 @@ export function useLedgerFilters(items: TransactionOut[]) {
     return map;
   }, [filteredTransactions]);
 
+  const { topFilter, expenseTypeFilter, userFilter, categoryFilter } = values;
   const categoryOptions = useMemo<CategoryOut[]>(() => {
     if (topFilter === "all" || topFilter === "savings") return [];
     const byId = new Map<number, CategoryOut>();
@@ -83,30 +166,17 @@ export function useLedgerFilters(items: TransactionOut[]) {
     return scoped.sort((a, b) => a.sort_order - b.sort_order);
   }, [items, topFilter, expenseTypeFilter, userFilter]);
 
-  const showExpenseGroups = topFilter === "expense" && categoryFilter === "all";
-  const isFiltered =
-    topFilter !== "all" || categoryFilter !== "all" || expenseTypeFilter !== "all" || userFilter !== "all";
-  const resetFilters = () => {
-    setTopFilter("all");
-    setCategoryFilter("all");
-    setExpenseTypeFilter("all");
-    setUserFilter("all");
-  };
-
   return {
-    topFilter,
-    categoryFilter,
-    expenseTypeFilter,
-    userFilter,
-    onChangeTopFilter,
-    onChangeExpenseTypeFilter,
-    onChangeCategoryFilter: setCategoryFilter,
-    onChangeUserFilter,
     filteredTransactions,
     transactionsByCategory,
     categoryOptions,
-    showExpenseGroups,
-    isFiltered,
-    resetFilters,
+    showExpenseGroups: topFilter === "expense" && categoryFilter === "all",
   };
+}
+
+/** 가계부 목록 필터(구분/카테고리/지출유형/사람/금액/결제/출처) 상태와 파생 목록을 한 번에 — 목록이 필터와 무관하게
+ * 정해질 때(한 달치) 쓴다. */
+export function useLedgerFilters(items: TransactionOut[]) {
+  const state = useLedgerFilterState();
+  return { ...state, ...useFilteredLedger(items, state.values) };
 }

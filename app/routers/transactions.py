@@ -8,8 +8,15 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
+from app.models.transaction import TRANSACTION_SOURCES
 from app.models.user import User
-from app.schemas.common import CategoryAmountOut, DbIntPath, OptionalDbIntForm, OptionalDbIntQuery
+from app.schemas.common import (
+    CategoryAmountOut,
+    DbIntPath,
+    OptionalDbIntForm,
+    OptionalDbIntQuery,
+    OptionalKrwAmountQuery,
+)
 from app.schemas.transaction import (
     BulkDeleteIn,
     BulkDeleteResultOut,
@@ -48,11 +55,33 @@ def list_transactions(
     type: Literal["income", "expense"] | None = None,
     user_id: uuid.UUID | None = None,
     q: str | None = Query(default=None, max_length=SEARCH_QUERY_MAX_LENGTH),
+    owner: uuid.UUID | Literal["shared"] | None = Query(
+        default=None, description='실제로 쓴 사람(owner_user_id) — 사용자 id 또는 "shared"(공통)'
+    ),
+    account_id: OptionalDbIntQuery = None,
+    card_id: OptionalDbIntQuery = None,
+    min_amount: OptionalKrwAmountQuery = None,
+    max_amount: OptionalKrwAmountQuery = None,
+    source: Literal[TRANSACTION_SOURCES] | None = None,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
+    """기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`)."""
     return transaction_service.list_with_totals(
-        db, today_kst(), date_from, date_to, category_id=category_id, type_=type, user_id=user_id, q=q
+        db,
+        today_kst(),
+        date_from,
+        date_to,
+        category_id=category_id,
+        type_=type,
+        user_id=user_id,
+        q=q,
+        owner=owner,
+        account_id=account_id,
+        card_id=card_id,
+        min_amount=min_amount,
+        max_amount=max_amount,
+        source=source,
     )
 
 

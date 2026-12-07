@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useLedgerFilters } from "@/hooks/useLedgerFilters";
+import { ledgerServerFilters, useLedgerFilters } from "@/hooks/useLedgerFilters";
 import type { CategoryOut, TransactionOut } from "@/types";
 
 const cat = (id: number, c: Partial<CategoryOut> = {}) =>
@@ -85,5 +85,71 @@ describe("useLedgerFilters", () => {
 
     act(() => result.current.onChangeUserFilter("shared"));
     expect(result.current.filteredTransactions.map((t) => t.category.id)).toEqual([4]);
+  });
+});
+
+describe("useLedgerFilters 금액·결제·출처", () => {
+  const extra = [
+    tx(FOOD, { amount: "12000.00", card_id: 7, account_id: 3, source: "manual" }),
+    tx(FOOD, { amount: "-2000.00", card_id: 7, account_id: 3, source: "manual" }), // 환불
+    tx(RENT, { amount: "550000.00", card_id: null, account_id: 3, source: "recurring" }),
+    tx(FOOD, { amount: "3000.00", card_id: null, account_id: null, source: "import" }),
+  ];
+
+  it("금액 범위는 절댓값으로, 결제 계좌는 카드 결제도 포함, 출처는 그대로 거른다", () => {
+    const { result } = renderHook(() => useLedgerFilters(extra));
+
+    act(() => result.current.onChangeAmountRange("2000", "12000"));
+    expect(result.current.filteredTransactions.map((t) => t.amount).sort()).toEqual(["-2000.00", "12000.00", "3000.00"]);
+    expect(result.current.activeCount).toBe(1);
+
+    act(() => result.current.onChangeAmountRange("", ""));
+    act(() => result.current.onChangePaymentFilter("account:3"));
+    expect(result.current.filteredTransactions).toHaveLength(3);
+    act(() => result.current.onChangePaymentFilter("card:7"));
+    expect(result.current.filteredTransactions).toHaveLength(2);
+
+    act(() => result.current.onChangePaymentFilter("all"));
+    act(() => result.current.onChangeSourceFilter("recurring"));
+    expect(result.current.filteredTransactions.map((t) => t.amount)).toEqual(["550000.00"]);
+
+    act(() => result.current.resetFilters());
+    expect(result.current.isFiltered).toBe(false);
+    expect(result.current.filteredTransactions).toHaveLength(4);
+  });
+});
+
+describe("ledgerServerFilters", () => {
+  const base = {
+    topFilter: "all",
+    categoryFilter: "all",
+    expenseTypeFilter: "all",
+    userFilter: "all",
+    amountMin: "",
+    amountMax: "",
+    paymentFilter: "all",
+    sourceFilter: "all",
+  } as const;
+
+  it("전체면 아무것도 보내지 않는다", () => {
+    expect(Object.values(ledgerServerFilters(base)).every((v) => v === undefined)).toBe(true);
+  });
+
+  it("서버가 아는 축만 보낸다 — 저축/투자 구분은 화면이 거른다", () => {
+    expect(
+      ledgerServerFilters({
+        ...base,
+        topFilter: "expense",
+        categoryFilter: 4,
+        userFilter: "shared",
+        amountMin: "1000",
+        paymentFilter: "card:7",
+        sourceFilter: "recurring",
+      }),
+    ).toMatchObject({ type: "expense", category_id: 4, owner: "shared", min_amount: "1000", card_id: 7, source: "recurring" });
+    expect(ledgerServerFilters({ ...base, topFilter: "savings", paymentFilter: "account:3" })).toMatchObject({
+      type: undefined,
+      account_id: 3,
+    });
   });
 });

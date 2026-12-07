@@ -37,6 +37,8 @@ from app.utils.money import format_won
 _ALL_TIME_START = date(2000, 1, 1)
 # 검색 모드(기간 미지정)의 목록엔 미래 날짜 거래도 포함되므로 합계도 상한을 두지 않는다.
 _ALL_TIME_END = date(9999, 12, 31)
+# 기간 없이 검색하면(전체 기간) 최근 이만큼만 돌려준다 — 몇 년 치 거래를 한 응답으로 내려보내지 않게. 합계는 전체를 센다.
+SEARCH_ALL_LIMIT = 500
 
 
 class InvalidTransactionReferenceError(InvalidInputError):
@@ -377,49 +379,42 @@ def list_with_totals(
     today: date,
     date_from: date | None = None,
     date_to: date | None = None,
-    category_id: int | None = None,
-    type_: str | None = None,
-    user_id: uuid.UUID | None = None,
-    q: str | None = None,
+    **filters,
 ) -> dict:
     """가계부 목록(TransactionListOut). 기간 미지정이면 이번 달, 단 검색어(q)가 있으면 기간 제한 없이 전체에서
-    찾는다 — 그때 합계도 같은 범위(전체 기간)로 낸다."""
-    if q:
+    찾는다 — 그때 합계도 같은 범위(전체 기간)로 내고, 목록은 최근 `SEARCH_ALL_LIMIT`건까지만(`truncated`).
+    `filters`는 `transaction_report_service.list_filter_conditions`의 키워드."""
+    if filters.get("q"):
         df, dt = date_from, date_to
     else:
         df, dt = period_or_this_month(date_from, date_to, today)
-    items = list_transactions(db, df, dt, category_id, type_, user_id, q=q)
-    totals = transaction_report_service.period_totals(
-        db, df or _ALL_TIME_START, dt or _ALL_TIME_END, category_id=category_id, type_=type_, user_id=user_id, q=q
-    )
-    return {"items": items, "totals": totals}
+    limit = SEARCH_ALL_LIMIT if df is None or dt is None else None
+    items = list_transactions(db, df, dt, limit=None if limit is None else limit + 1, **filters)
+    truncated = limit is not None and len(items) > limit
+    totals = transaction_report_service.period_totals(db, df or _ALL_TIME_START, dt or _ALL_TIME_END, **filters)
+    return {"items": items[:limit] if truncated else items, "totals": totals, "truncated": truncated}
 
 
 def list_transactions(
     db: Session,
     date_from: date | None = None,
     date_to: date | None = None,
-    category_id: int | None = None,
-    type_: str | None = None,
-    user_id: uuid.UUID | None = None,
-    q: str | None = None,
+    *,
+    limit: int | None = None,
+    **filters,
 ) -> list[Transaction]:
+    """기간 안의 거래, 최근 것부터. `filters`는 `transaction_report_service.list_filter_conditions`의 키워드."""
     query = db.query(Transaction)
     if date_from is not None:
         query = query.filter(Transaction.transaction_date >= date_from)
     if date_to is not None:
         query = query.filter(Transaction.transaction_date <= date_to)
-    if category_id is not None:
-        query = query.filter(Transaction.category_id == category_id)
-    if type_ is not None:
-        query = query.filter(Transaction.type == type_)
-    if user_id is not None:
-        query = query.filter(Transaction.user_id == user_id)
+    q = filters.get("q")
     if q and q.strip():
-        query = query.join(Category, Transaction.category_id == Category.id).filter(
-            transaction_report_service.search_condition(q)
-        )
-    return query.order_by(Transaction.transaction_date.desc(), Transaction.id.desc()).all()
+        query = query.join(Category, Transaction.category_id == Category.id)
+    query = query.filter(*transaction_report_service.list_filter_conditions(**filters))
+    query = query.order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
+    return (query.limit(limit) if limit is not None else query).all()
 
 
 def frequent_unique_transactions(

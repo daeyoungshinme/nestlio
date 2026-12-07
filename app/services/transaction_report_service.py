@@ -71,33 +71,60 @@ def category_row(cat_id, name, color, cat_type, is_discretionary, is_debt, bench
     }
 
 
-def period_totals(
-    db: Session,
-    date_from: date,
-    date_to: date,
+def list_filter_conditions(
     *,
     category_id: int | None = None,
     type_: str | None = None,
     user_id: uuid.UUID | None = None,
     q: str | None = None,
-) -> dict:
+    owner: uuid.UUID | Literal["shared"] | None = None,
+    account_id: int | None = None,
+    card_id: int | None = None,
+    min_amount: Decimal | None = None,
+    max_amount: Decimal | None = None,
+    source: str | None = None,
+) -> list:
+    """가계부 목록·합계 공용 필터 조건 — 목록(transaction_service.list_transactions)과 그 아래 합계(period_totals)가
+    같은 집합을 보게 한 곳에서 만든다. `q`가 있으면 호출자가 Category를 조인해 둔다.
+    - `user_id`는 기록한 사람, `owner`는 실제로 쓴 사람(사용자 id 또는 "shared" = 공통) — 부부별 집계와 같은 축.
+    - `account_id`는 거래가 빠져나간 계좌라 그 계좌를 결제계좌로 둔 카드 거래도 포함한다.
+    - 금액 범위는 절댓값 기준(환불 2,000원도 "1,000~3,000원"에 걸린다 — 화면도 환불을 양수로 보여 준다)."""
+    conditions = []
+    if category_id is not None:
+        conditions.append(Transaction.category_id == category_id)
+    if type_ is not None:
+        conditions.append(Transaction.type == type_)
+    if user_id is not None:
+        conditions.append(Transaction.user_id == user_id)
+    if q and q.strip():
+        conditions.append(search_condition(q))
+    if owner == "shared":
+        conditions.append(Transaction.owner_user_id.is_(None))
+    elif owner is not None:
+        conditions.append(Transaction.owner_user_id == owner)
+    if account_id is not None:
+        conditions.append(Transaction.account_id == account_id)
+    if card_id is not None:
+        conditions.append(Transaction.card_id == card_id)
+    if min_amount is not None:
+        conditions.append(func.abs(Transaction.amount) >= min_amount)
+    if max_amount is not None:
+        conditions.append(func.abs(Transaction.amount) <= max_amount)
+    if source is not None:
+        conditions.append(Transaction.source == source)
+    return conditions
+
+
+def period_totals(db: Session, date_from: date, date_to: date, **filters) -> dict:
     """Income / expense / fixed / variable / irregular totals for a date range.
 
-    선택 필터는 transaction_service.list_transactions와 같은 의미다 — 가계부 목록 아래 합계가
-    검색/필터된 목록과 같은 집합을 합산하도록(필터를 빼면 검색 중에도 기간 전체 합계가 나왔다)."""
+    선택 필터(`list_filter_conditions`의 키워드)는 transaction_service.list_transactions와 같은 의미다 — 가계부 목록
+    아래 합계가 검색/필터된 목록과 같은 집합을 합산하도록(필터를 빼면 검색 중에도 기간 전체 합계가 나왔다)."""
     query = (
         db.query(Transaction.type, Category.type.label("cat_type"), func.sum(Transaction.amount))
         .join(Category, Transaction.category_id == Category.id)
-        .filter(*period_expense_filters(date_from, date_to))
+        .filter(*period_expense_filters(date_from, date_to), *list_filter_conditions(**filters))
     )
-    if category_id is not None:
-        query = query.filter(Transaction.category_id == category_id)
-    if type_ is not None:
-        query = query.filter(Transaction.type == type_)
-    if user_id is not None:
-        query = query.filter(Transaction.user_id == user_id)
-    if q and q.strip():
-        query = query.filter(search_condition(q))
     return totals_from_rows(query.group_by(Transaction.type, Category.type).all())
 
 

@@ -256,6 +256,8 @@ export interface TransactionProjectItemOut {
   project_name: string;
 }
 
+export type TransactionSource = "manual" | "import" | "recurring";
+
 export interface TransactionOut {
   id: number;
   type: TransactionType;
@@ -278,6 +280,8 @@ export interface TransactionOut {
   refund_of_id: number | null;
   /** 이 거래에 기록된 환불 합(양수). */
   refunded_amount: string;
+  /** 어디서 생겼나 — 화면 입력·CSV 가져오기·반복거래 자동 생성 */
+  source: TransactionSource;
   created_at: string;
   updated_at: string;
 }
@@ -364,6 +368,8 @@ export interface ExpenseProjectDetailOut extends ExpenseProjectOut {
 export interface TransactionListOut {
   items: TransactionOut[];
   totals: TotalsOut;
+  /** 기간 없이 검색해 최근 500건만 왔다 — 합계는 전체 기준 */
+  truncated: boolean;
 }
 
 export interface TransactionFilters {
@@ -373,6 +379,14 @@ export interface TransactionFilters {
   type?: TransactionType;
   user_id?: string;
   q?: string;
+  /** 실제로 쓴 사람 — 사용자 id 또는 "shared"(공통) */
+  owner?: string;
+  account_id?: number;
+  card_id?: number;
+  /** 금액 범위(절댓값 — 환불도 양수로 비교) */
+  min_amount?: string;
+  max_amount?: string;
+  source?: TransactionSource;
 }
 
 export interface SkippedRowOut {

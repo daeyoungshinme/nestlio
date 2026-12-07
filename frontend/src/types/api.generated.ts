@@ -246,7 +246,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Transactions */
+        /**
+         * List Transactions
+         * @description 기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`).
+         */
         get: operations["list_transactions_api_v1_transactions_get"];
         put?: never;
         /** Create Transaction */
@@ -5539,6 +5542,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["TransactionOut"][];
             totals: components["schemas"]["TotalsOut"];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
         };
         /** TransactionOut */
         TransactionOut: {
@@ -5581,6 +5589,12 @@ export interface components {
              * @default 0
              */
             refunded_amount: string;
+            /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "import" | "recurring";
             /**
              * Created At
              * Format: date-time
@@ -6232,6 +6246,13 @@ export interface operations {
                 type?: ("income" | "expense") | null;
                 user_id?: string | null;
                 q?: string | null;
+                /** @description 실제로 쓴 사람(owner_user_id) — 사용자 id 또는 "shared"(공통) */
+                owner?: string | "shared" | null;
+                account_id?: number | null;
+                card_id?: number | null;
+                min_amount?: number | string | null;
+                max_amount?: number | string | null;
+                source?: ("manual" | "import" | "recurring") | null;
             };
             header?: {
                 authorization?: string | null;

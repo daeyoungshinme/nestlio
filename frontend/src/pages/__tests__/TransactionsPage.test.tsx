@@ -79,6 +79,7 @@ function listOut(items: TransactionOut[]): TransactionListOut {
   return {
     items,
     totals: { income: "3000000", expense: "12000", fixed: "0", variable: "12000", irregular: "0", savings: "0" },
+    truncated: false,
   };
 }
 
@@ -258,5 +259,17 @@ describe("TransactionsPage", () => {
     await act(async () => finishLastMonth());
     const detail = await screen.findByRole("region", { name: `${formatDayHeader(lastMonthDay)} 내역` });
     expect(within(detail).getByText("지난달 영화")).toBeInTheDocument();
+  });
+
+  it("searches every month from the scope toggle and says when results were cut", async () => {
+    renderAt();
+    fireEvent.change(await screen.findByRole("searchbox", { name: "거래 내역 검색" }), { target: { value: "김밥" } });
+    fetchTransactions.mockResolvedValue({ ...listOut([tx({ description: "작년 김밥", transaction_date: "2025-03-02" })]), truncated: true });
+    fireEvent.click(await screen.findByRole("button", { name: "전체 기간에서" }));
+
+    expect(await screen.findByText("작년 김밥")).toBeInTheDocument();
+    expect(screen.getByText(/최근 500건만 보여요/)).toBeInTheDocument();
+    const allCall = fetchTransactions.mock.calls.find(([filters]) => filters.date_from === undefined);
+    expect(allCall?.[0]).toMatchObject({ q: "김밥" });
   });
 });
