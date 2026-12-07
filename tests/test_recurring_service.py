@@ -59,7 +59,7 @@ def test_update_recurring_changes_fields_and_returns_none_for_missing(seeded_db)
     assert recurring_service.update_recurring(db, -1, name="없음") is None
 
 
-def test_due_in_range_includes_only_active_items_within_window(seeded_db):
+def test_occurrences_in_range_includes_only_active_items_within_window(seeded_db):
     db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
     in_range = recurring_service.create_recurring(
         db, name="월세", category_id=rent.id, amount=Decimal("800000"),
@@ -75,10 +75,36 @@ def test_due_in_range_includes_only_active_items_within_window(seeded_db):
     )
     recurring_service.deactivate_recurring(db, inactive.id)
 
-    due = recurring_service.due_in_range(db, date(2026, 7, 1), date(2026, 7, 31))
+    due = recurring_service.occurrences_in_range(db, date(2026, 7, 1), date(2026, 7, 31))
 
-    assert [r.id for r in due] == [in_range.id]
-    assert out_of_range.id not in [r.id for r in due]
+    assert [(r.id, dates) for r, dates in due] == [(in_range.id, [date(2026, 7, 5)])]
+    assert out_of_range.id not in [r.id for r, _ in due]
+
+
+def test_occurrences_in_range_shows_later_months_and_every_occurrence(seeded_db):
+    """다음 기한이 이번 달이어도 다음 달 캘린더에 그 달 회차가 보이고, 한 달에 여러 번 나가면 모두 보인다.
+    다음 기한 전 날짜(이미 만들었거나 건너뛴 회차)와 종료일 뒤는 빠진다."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    monthly = recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"),
+        frequency="monthly", start_date=date(2026, 7, 25), created_by=user.id,
+    )
+    weekly = recurring_service.create_recurring(
+        db, name="학원", category_id=rent.id, amount=Decimal("50000"),
+        frequency="weekly", start_date=date(2026, 7, 29), end_date=date(2026, 8, 20), created_by=user.id,
+    )
+    twice = recurring_service.create_recurring(
+        db, name="용돈", category_id=rent.id, amount=Decimal("100000"), frequency="monthly",
+        start_date=date(2026, 7, 1), days_of_month=[1, 15], created_by=user.id,
+    )
+    twice.next_due_date = date(2026, 8, 15)  # 8/1 회차는 이미 만들었다
+    db.commit()
+
+    due = dict(recurring_service.occurrences_in_range(db, date(2026, 8, 1), date(2026, 8, 31)))
+
+    assert due[monthly] == [date(2026, 8, 25)]
+    assert due[weekly] == [date(2026, 8, 5), date(2026, 8, 12), date(2026, 8, 19)]
+    assert due[twice] == [date(2026, 8, 15)]
 
 
 def test_generate_due_transactions_creates_one_and_rolls_forward(seeded_db):
@@ -338,7 +364,7 @@ def test_upcoming_and_calendar_hide_due_dates_past_end_date(seeded_db):
     db.commit()
 
     assert recurring_service.upcoming(db, within_days=30, today=date(2026, 12, 1)) == []
-    assert recurring_service.due_in_range(db, date(2026, 12, 1), date(2026, 12, 31)) == []
+    assert recurring_service.occurrences_in_range(db, date(2026, 12, 1), date(2026, 12, 31)) == []
 
 
 def _monthly(seeded_db, start=date(2026, 8, 25), **kw):

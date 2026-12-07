@@ -33,11 +33,18 @@ class EventOut(BaseModel):
     occurrence_start: datetime
 
 
+class RecurringOccurrenceOut(BaseModel):
+    recurring_id: int
+    date: date
+
+
 class EventListOut(BaseModel):
     items: list[EventOut]
-    # 이번 조회 범위 내 예정된 고정지출(RecurringExpense.next_due_date) — 지출 계획을 캘린더에서
-    # 함께 볼 수 있도록 하는 읽기 전용 마커. 일정(Event)과 달리 생성/수정/삭제는 고정지출 화면에서만 가능.
+    # 이번 조회 범위에 회차가 있는 반복 거래 — 지출 계획을 캘린더에서 함께 볼 수 있도록 하는 읽기 전용 마커. 일정(Event)과
+    # 달리 생성/수정/삭제는 반복 내역 화면에서만 가능. 다음 기한(next_due_date)이 범위 앞이어도 범위 안 회차가 있으면 담긴다.
     recurring_due: list[RecurringOut]
+    # 범위 안의 회차(다음 기한부터) — 캘린더는 이 날짜로 표시한다. 건너뛰기는 다음 기한 회차만 가능하다.
+    recurring_occurrences: list[RecurringOccurrenceOut] = []
 
 
 # 리마인더는 최대 7일 전까지 — 화면 선택지도 이 안이다.

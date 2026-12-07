@@ -85,7 +85,7 @@ export default function LedgerDayDetail({
 
       {isLedger ? (
         <div className="space-y-2">
-          <RecurringDueCards recurringDue={recurringDue} />
+          <RecurringDueCards recurringDue={recurringDue} date={date} />
           {sortedTransactions.length === 0 ? (
             recurringDue.length === 0 && <EmptyState icon={Receipt} title="이 날 내역이 없어요" compact />
           ) : (
@@ -96,6 +96,7 @@ export default function LedgerDayDetail({
         </div>
       ) : (
         <ScheduleEventList
+          date={date}
           events={events}
           recurringDue={recurringDue}
           onEdit={onEditEvent}

@@ -3479,6 +3479,11 @@ export interface components {
             items: components["schemas"]["EventOut"][];
             /** Recurring Due */
             recurring_due: components["schemas"]["RecurringOut"][];
+            /**
+             * Recurring Occurrences
+             * @default []
+             */
+            recurring_occurrences: components["schemas"]["RecurringOccurrenceOut"][];
         };
         /** EventOut */
         EventOut: {
@@ -4969,6 +4974,16 @@ export interface components {
             items: components["schemas"]["RecurringOut"][];
             /** Upcoming */
             upcoming: components["schemas"]["RecurringOut"][];
+        };
+        /** RecurringOccurrenceOut */
+        RecurringOccurrenceOut: {
+            /** Recurring Id */
+            recurring_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
         };
         /** RecurringOut */
         RecurringOut: {

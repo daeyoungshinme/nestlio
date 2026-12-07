@@ -23,11 +23,11 @@ const PHONE = {
   is_active: true,
 } as RecurringOut;
 
-function renderCards(items: RecurringOut[]) {
+function renderCards(items: RecurringOut[], date = "2026-08-25") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <RecurringDueCards recurringDue={items} />
+      <RecurringDueCards recurringDue={items} date={date} />
     </QueryClientProvider>,
   );
 }
@@ -48,5 +48,11 @@ describe("RecurringDueCards", () => {
 
     await waitFor(() => expect(skipNextRecurring).toHaveBeenCalledWith(3, { due_date: "2026-08-25" }));
     await waitFor(() => expect(screen.queryByText(/회차를 건너뛸까요/)).not.toBeInTheDocument());
+  });
+
+  it("다음 기한이 아닌 뒤 회차는 예정만 보이고 건너뛸 수 없다", () => {
+    renderCards([PHONE], "2026-09-25");
+    expect(screen.getByText("반복 내역 예정 · 2026-09-25")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /건너뛰기/ })).not.toBeInTheDocument();
   });
 });

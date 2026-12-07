@@ -590,9 +590,17 @@ export interface EventOut {
   occurrence_start: string;
 }
 
+export interface RecurringOccurrenceOut {
+  recurring_id: number;
+  date: string;
+}
+
 export interface EventListOut {
   items: EventOut[];
+  /** 조회 범위에 회차가 있는 반복 거래(다음 기한이 범위 앞이어도 담긴다) */
   recurring_due: RecurringOut[];
+  /** 범위 안의 회차 날짜(다음 기한부터) — 캘린더는 이 날짜로 표시한다 */
+  recurring_occurrences: RecurringOccurrenceOut[];
 }
 
 export interface EventCreateIn {
