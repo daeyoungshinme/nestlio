@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.config import Settings, is_production
 from app.config import settings as app_settings
 from app.exception_handlers import register_exception_handlers
 from app.logging_config import configure_logging
@@ -62,8 +63,16 @@ API_ROUTERS = (
     expense_projects.router,
 )
 
+
+
+def docs_options(s: Settings) -> dict:
+    """운영에선 /docs·/redoc·/openapi.json을 닫는다 — 백엔드 주소로 직접 오면 API 구조 전체가 보인다. 타입 생성
+    (`npm run generate:api-types`)은 `app.openapi()`를 직접 덤프하므로 영향이 없다."""
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None} if is_production(s) else {}
+
+
 configure_logging(app_settings.log_level)
-app = FastAPI(title="Nestlio")
+app = FastAPI(title="Nestlio", **docs_options(app_settings))
 register_middleware(app)
 for api_router in API_ROUTERS:
     app.include_router(api_router, prefix=API_PREFIX)

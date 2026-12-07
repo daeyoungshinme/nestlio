@@ -56,3 +56,17 @@ def test_threshold_pair_ordering():
         Settings(savings_rate_warn=5, savings_rate_critical=10)
     with pytest.raises(ValueError, match="예산"):
         Settings(budget_warn_pct=100, budget_critical_pct=90)
+
+
+def test_api_docs_are_closed_only_in_production(monkeypatch):
+    """운영에선 /docs·/redoc·/openapi.json을 닫는다 — 개발·CI(타입 생성은 app.openapi()를 직접 덤프)는 그대로."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app, docs_options
+
+    monkeypatch.delenv("RENDER", raising=False)
+    assert docs_options(_prod_settings()) == {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    assert docs_options(Settings(app_env="development")) == {}
+    # 테스트 앱은 개발 설정이라 열려 있고, 스키마 덤프는 경로와 무관하게 된다
+    assert TestClient(app).get("/openapi.json").status_code == 200
+    assert app.openapi()["info"]["title"] == "Nestlio"
