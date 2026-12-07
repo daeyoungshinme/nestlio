@@ -224,6 +224,8 @@ export interface DashboardBootstrapOut {
   users: UserOut[];
   /** 일정 리마인더 예약 작업이 하루 넘게 성공하지 않음 — 홈 "자동 작업이 멈췄어요" 배너. 옛 영속 캐시엔 없다(undefined). */
   jobs_stale?: boolean;
+  /** 연달아 실패 중인 예약 작업 이름 — 홈 "자동 작업이 계속 실패해요" 배너. 옛 영속 캐시엔 없다. */
+  failing_jobs?: string[];
   /** 응답 뒤 서버가 밀린 예약 작업(반복거래 기록 등)을 돌린다 — 홈이 잠시 뒤 거래 관련 캐시를 다시 받는다(`useCatchUpRefresh`). 옛 영속 캐시엔 없다. */
   catch_up_scheduled?: boolean;
 }
@@ -1694,6 +1696,8 @@ export interface JobStatusOut {
   last_succeeded_at: string | null;
   last_failed_at: string | null;
   last_error: string | null;
+  /** 마지막 성공 뒤 연달아 실패한 횟수(성공하면 0) */
+  consecutive_failures: number;
 }
 
 /** 처리 안 된 서버 오류·실패한 예약 작업 한 종류(`GET /settings/errors`) — `source`는 "GET /api/v1/…" 경로 템플릿 또는 "job:<잡 이름>". */

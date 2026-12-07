@@ -3271,6 +3271,11 @@ export interface components {
              */
             jobs_stale: boolean;
             /**
+             * Failing Jobs
+             * @default []
+             */
+            failing_jobs: string[];
+            /**
              * Catch Up Scheduled
              * @default false
              */
@@ -4487,6 +4492,8 @@ export interface components {
             last_failed_at: string | null;
             /** Last Error */
             last_error: string | null;
+            /** Consecutive Failures */
+            consecutive_failures: number;
         };
         /** LoanCreateIn */
         LoanCreateIn: {

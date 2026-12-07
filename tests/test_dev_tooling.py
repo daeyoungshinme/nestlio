@@ -57,7 +57,7 @@ def test_job_status_labels_cover_exactly_the_registered_jobs():
     """설정 › 자동 작업 기록의 화면 이름(JOB_LABELS)이 JOB_REGISTRY와 같아야 한다 — 빠지면 잡 id가 그대로 보인다."""
     from app.scheduler.runner import JOB_REGISTRY
 
-    source = (ROOT / "frontend" / "src" / "components" / "settings" / "JobStatusList.tsx").read_text(encoding="utf-8")
+    source = (ROOT / "frontend" / "src" / "constants" / "jobs.ts").read_text(encoding="utf-8")
     block = re.search(r"const JOB_LABELS[^{]*\{(.*?)\};", source, re.S)
     assert block
     assert set(re.findall(r'"([a-z0-9-]+)":', block.group(1))) == set(JOB_REGISTRY)

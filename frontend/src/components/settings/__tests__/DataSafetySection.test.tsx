@@ -20,6 +20,7 @@ vi.mock("@/api/settings", () => ({
         last_succeeded_at: "2026-08-10T03:00:00",
         last_failed_at: "2026-08-17T03:00:00",
         last_error: "BackupStorageError",
+        consecutive_failures: 3,
       },
     ]),
   fetchErrorEvents: () => fetchErrorEvents(),
@@ -88,7 +89,7 @@ describe("JobStatusList", () => {
 
     expect(await screen.findByText("자동 백업 (월 3시)")).toBeInTheDocument();
     expect(screen.getByText(/성공$/)).toBeInTheDocument();
-    expect(screen.getByText(/실패$/)).toBeInTheDocument();
+    expect(screen.getByText(/실패 \(연속 3번\)$/)).toBeInTheDocument();
   });
 });
 
