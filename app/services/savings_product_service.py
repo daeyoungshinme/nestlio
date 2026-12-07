@@ -1,19 +1,20 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import func, update
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.constants.sort_order import DEFAULT_SORT_ORDER
 from app.models.goal_funding_source import GoalFundingSource
 from app.models.loan import Loan
 from app.models.savings_product import SavingsProduct
-from app.services import growlio_client, user_service
+from app.services import growlio_client, request_cache, user_service
 
 # growlio_client로 옮김(계좌·대출 가져오기도 쓴다). 기존 import 경로 유지.
 GrowlioAccountAlreadyLinkedError = growlio_client.GrowlioAccountAlreadyLinkedError
 
 
+@request_cache.memoized
 def list_products(db: Session, active_only: bool = True) -> list[SavingsProduct]:
     query = db.query(SavingsProduct)
     if active_only:
@@ -24,12 +25,10 @@ def list_products(db: Session, active_only: bool = True) -> list[SavingsProduct]
 def get_emergency_fund_balance(db: Session) -> Decimal | None:
     """활성 비상금 상품(product_type='emergency_fund')들의 잔액 합. 등록된 상품이 없으면
     coaching_engine이 "설정 없음"으로 처리할 수 있도록 None을 반환한다."""
-    total = (
-        db.query(func.sum(SavingsProduct.current_balance))
-        .filter(SavingsProduct.product_type == "emergency_fund", SavingsProduct.is_active.is_(True))
-        .scalar()
-    )
-    return total
+    funds = [p for p in list_products(db) if p.product_type == "emergency_fund"]
+    if not funds:
+        return None
+    return sum((p.current_balance for p in funds), Decimal("0"))
 
 
 def create_product(

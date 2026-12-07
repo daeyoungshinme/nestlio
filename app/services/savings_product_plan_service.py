@@ -9,7 +9,7 @@ from app.models.savings_product import SavingsProduct
 from app.models.savings_product_annual_plan import SavingsProductAnnualPlan
 from app.models.savings_product_annual_plan_monthly_target import SavingsProductAnnualPlanMonthlyTarget
 from app.models.transaction import Transaction
-from app.services import coaching_settings_service, plan_targets, savings_product_service
+from app.services import coaching_settings_service, plan_targets, request_cache, savings_product_service
 from app.utils.dates import (
     month_bounds,
     parse_year_month,
@@ -43,8 +43,9 @@ def _actuals_between(db: Session, start: date, end: date) -> dict[int, Decimal]:
 
 
 def actuals_for_month(db: Session, year_month: str) -> dict[int, Decimal]:
-    """이번 달 각 저축/투자 상품의 실제 납입액."""
-    return _actuals_between(db, *month_bounds(parse_year_month(year_month)))
+    """이번 달 각 저축/투자 상품의 실제 납입액 — plan_totals_for_month와 같은 조회(`_actuals_by_month_between`)라 홈
+    응답 안에서는 한 번만 읽는다."""
+    return dict(_actuals_by_month_between(db, *month_bounds(parse_year_month(year_month))).get(year_month, {}))
 
 
 def deposits_total_for_month(db: Session, year_month: str) -> Decimal:
@@ -153,6 +154,11 @@ class _YearPlan:
 def _monthly_targets_by_product_for_year(db: Session, product_ids: list[int], year: int) -> dict[int, _YearPlan]:
     """product_id별로 그 연도 계획(기간 + 월별 목표금액)을 한 번에 조회한다 — 계획이 없는 상품은 키가 없다
     (compute_plan_summary/compute_annual_plan_summary가 상품마다 따로 조회하지 않도록)."""
+    return _monthly_targets_cached(db, tuple(product_ids), year)
+
+
+@request_cache.memoized
+def _monthly_targets_cached(db: Session, product_ids: tuple[int, ...], year: int) -> dict[int, _YearPlan]:
     if not product_ids:
         return {}
     rows = (
@@ -248,6 +254,7 @@ def plan_totals_for_months(db: Session, year_months: list[str]) -> dict[str, tup
     return result
 
 
+@request_cache.memoized
 def _actuals_by_month_between(db: Session, start: date, end: date) -> dict[str, dict[int, Decimal]]:
     """_actuals_between과 같은 매칭 규칙을 달별로 나눠 담는다(year_month -> product_id -> 합계)."""
     rows = (

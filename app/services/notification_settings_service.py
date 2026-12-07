@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.user import User
-from app.services import user_setting_service
+from app.services import user_service, user_setting_service
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +63,7 @@ def set_prefs(db: Session, values: dict[str, bool], updated_by: uuid.UUID) -> di
 
 def _default_recipients(db: Session) -> list[str]:
     # 소프트 삭제된(제거된) 배우자는 제외한다 — user_service.list_users와 같은 조건.
-    emails = [
-        u.email
-        for u in db.query(User).filter(User.removed_at.is_(None)).order_by(User.created_at).all()
-    ]
+    emails = [u.email for u in sorted(user_service.list_users(db), key=lambda u: u.created_at)]
     return emails or [settings.notify_email_to]
 
 

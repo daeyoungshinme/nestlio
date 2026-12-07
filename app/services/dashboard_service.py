@@ -19,6 +19,7 @@ from app.services import (
     insurance_review_service,
     job_run_service,
     net_worth_service,
+    request_cache,
     savings_coaching_service,
     savings_product_plan_service,
     savings_product_service,
@@ -31,6 +32,7 @@ from app.services import (
 from app.utils.dates import month_bounds, parse_year_month, shift_month, today_kst, year_bounds, year_month_str
 
 
+@request_cache.scoped
 def build(db: Session, *, year_month: str | None = None, today: date | None = None) -> dict:
     """year_month(기본: 이번 달) 한 달 기준 대시보드. 홈이 월 단위만 보여 주므로(오늘/이번 주 탭은 #77에서 제거)
     기간은 월 하나뿐이다."""
@@ -96,6 +98,7 @@ def retrospective_period(today: date) -> tuple[date, date, str]:
     return start, end, year_month_str(start)
 
 
+@request_cache.scoped
 def build_retrospective(db: Session, today: date) -> dict:
     """지난달 회고 데이터의 단일 소스. 대시보드의 월간 회고 카드(GET /dashboard/retrospective)와
     월간 요약 이메일(notification_service.send_monthly_summary)이 같은 기간·집계를 쓴다 — 이메일은
@@ -138,6 +141,7 @@ def _retrospective_plan(db: Session, year_month: str, today: date) -> tuple[dict
     return summary, overspent[:RETROSPECTIVE_OVERSPENT_LIMIT]
 
 
+@request_cache.scoped
 def bootstrap(
     db: Session, today: date, user_id: uuid.UUID, *, now: datetime, catch_up_scheduled: bool = False
 ) -> dict:

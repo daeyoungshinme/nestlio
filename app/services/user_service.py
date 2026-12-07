@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import DomainError, ForbiddenError, InvalidInputError
 from app.models.user import User
+from app.services import request_cache
 from app.utils.dates import now_kst
 
 # 부부 전용 앱이라 로컬 users는 최대 2명으로 제한된다 (app/dependencies.py의 자동 미러링,
@@ -34,8 +35,15 @@ class HouseholdCapacityError(UserError, ForbiddenError):
     pass
 
 
+@request_cache.memoized
+def all_users(db: Session) -> list[User]:
+    """제거된 배우자까지 모든 사용자(표시 이름순) — 과거 거래의 소유자 이름처럼 제거된 사람도 보여야 할 때. 가구는 많아야
+    몇 명이라 현재 구성원(`list_users`)도 이 목록에서 거른다(화면 응답 하나에서 사용자 표를 한 번만 읽게)."""
+    return db.query(User).order_by(User.display_name).all()
+
+
 def list_users(db: Session) -> list[User]:
-    return db.query(User).filter(User.removed_at.is_(None)).order_by(User.display_name).all()
+    return [user for user in all_users(db) if user.removed_at is None]
 
 
 def household_has_capacity(db: Session) -> bool:
