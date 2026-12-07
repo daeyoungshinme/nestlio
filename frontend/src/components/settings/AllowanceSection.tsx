@@ -35,7 +35,7 @@ function AllowanceForm({ rows }: { rows: AllowanceOut[] }) {
   const mutation = useMutation({
     mutationFn: setAllowances,
     onSuccess: () => {
-      invalidateKeys(queryClient, [QUERY_KEYS.allowances, QUERY_KEYS.dashboardAll]);
+      invalidateKeys(queryClient, [QUERY_KEYS.allowances, QUERY_KEYS.dashboardAll, QUERY_KEYS.accountStructureAll]);
       toast("용돈을 저장했어요.", "success");
     },
   });

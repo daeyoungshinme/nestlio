@@ -3,6 +3,7 @@ import type {
   AccountCreateIn,
   GrowlioImportIn,
   AccountOut,
+  AccountStructureOut,
   AccountUpdateIn,
   AccountWithBalanceOut,
   GrowlioAccountOut,
@@ -26,3 +27,6 @@ export const fetchGrowlioAccounts = () => apiGet<GrowlioAccountOut[]>("/accounts
 
 export const importGrowlioAccounts = (payload: GrowlioImportIn) =>
   apiPost<AccountOut[]>("/accounts/growlio-import", payload);
+
+export const fetchAccountStructure = (yearMonth: string) =>
+  apiGet<AccountStructureOut>("/account-structure", { params: { year_month: yearMonth } });

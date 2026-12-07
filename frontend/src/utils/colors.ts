@@ -483,3 +483,17 @@ export function activeOutlineClass(): string {
 export function accentOutlineClass(): string {
   return "border border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-950";
 }
+
+export type AccountSlotStatus = "ok" | "missing" | "optional" | "duplicate";
+
+const ACCOUNT_SLOT_STATUS_BADGE: Record<AccountSlotStatus, string> = {
+  ok: "bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300",
+  missing: "bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300",
+  duplicate: "bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300",
+  optional: "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400",
+};
+
+/** 통장 구성 칸 상태 배지(지정됨·없음·여러 개·선택). */
+export function accountSlotStatusBadgeClass(status: AccountSlotStatus): string {
+  return ACCOUNT_SLOT_STATUS_BADGE[status];
+}
