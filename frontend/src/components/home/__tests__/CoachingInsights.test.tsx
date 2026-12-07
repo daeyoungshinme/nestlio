@@ -33,6 +33,15 @@ describe("CoachingInsights", () => {
     );
   });
 
+  it("통장 구성 조언은 자산 › 통장 구성으로 보낸다", () => {
+    render(
+      <MemoryRouter>
+        <CoachingInsights insights={[insight("account_structure", "계획대로 통장에 나누면 배우자 몫이 모자라요.")]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "통장 구성 보기" })).toHaveAttribute("href", "/accounts?section=통장 구성");
+  });
+
   // 홈의 "이번 달 흐름" 막대·여유자금 카드가 이미 보여주는 신호는 코칭에서 반복하지 않는다.
   it("hides rules the month-flow card already shows", () => {
     render(

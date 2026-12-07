@@ -11,6 +11,7 @@ from app.constants.benchmark_groups import BENCHMARK_GROUPS, COMPARABLE_BENCHMAR
 from app.constants.severity import severity_rank
 from app.models.financial_goal import FinancialGoal
 from app.services import (
+    account_structure_service,
     budget_service,
     coaching_settings_service,
     goal_service,
@@ -284,6 +285,32 @@ def emergency_fund_insight(current_balance: Decimal | None, avg_monthly_fixed: D
     )
 
 
+def account_structure_insight(structure: dict) -> Insight | None:
+    """통장 구성 배분표(`account_structure_service.build`)를 보고 — 계획대로 공동 통장·용돈에 나누면 수입보다 많이 보내야
+    하는 사람이 있으면 warning, 계좌 용도를 쓰기 시작했는데 공동 고정비·생활비 통장이 비었으면 info.
+    수입을 모르는(`equal`) 달의 부족분은 근거가 없어 내지 않고, 용도를 하나도 정하지 않은 가구에는 권하지 않는다."""
+    if structure["basis"] != "equal":
+        short = [m for m in structure["members"] if m["remaining"] < 0]
+        if short:
+            worst = min(short, key=lambda m: m["remaining"])
+            return Insight(
+                "account_structure",
+                "warning",
+                f"계획대로 통장에 나누면 {worst['display_name']} 몫이 {format_won(-worst['remaining'])} 모자라요. "
+                "공동 몫이나 용돈을 조정해 보세요.",
+            )
+    slots = structure["slots"]
+    if any(slot["accounts"] for slot in slots):
+        missing = [slot["label"] for slot in slots if slot["role"] in ("fixed", "living") and slot["status"] == "missing"]
+        if missing:
+            return Insight(
+                "account_structure",
+                "info",
+                f"공동 {'·'.join(missing)}을 정하면 매달 누가 얼마를 보낼지 알려드려요.",
+            )
+    return None
+
+
 def compute_insights(
     db: Session,
     year_month: str | None = None,
@@ -295,6 +322,7 @@ def compute_insights(
     fund_context: tuple[Decimal | None, Decimal | None] | None = None,
     thresholds: dict[str, float] | None = None,
     benchmark_rows: list[dict] | None = None,
+    structure: dict | None = None,
     today: date | None = None,
 ) -> list[Insight]:
     """호출부가 이미 같은 기간의 totals/breakdown/goals/thresholds/benchmark_rows를 조회·계산해둔
@@ -351,11 +379,19 @@ def compute_insights(
     )
     insights.extend(category_benchmark_insights(benchmark_rows)[:settings.category_benchmark_top_n])
 
-    current_balance, avg_fixed = fund_context if fund_context is not None else savings_coaching_service.emergency_fund_context(db, month_start)
+    if fund_context is None:
+        fund_context = savings_coaching_service.emergency_fund_context(db, month_start)
+    current_balance, avg_fixed = fund_context
     if current_balance is not None:
         ef_insight = emergency_fund_insight(current_balance, avg_fixed)
         if ef_insight:
             insights.append(ef_insight)
+
+    if structure is None:
+        structure = account_structure_service.build(db, year_month, fund_context=fund_context)
+    structure_insight = account_structure_insight(structure)
+    if structure_insight:
+        insights.append(structure_insight)
 
     for insight in insights:
         insight.year_month = year_month

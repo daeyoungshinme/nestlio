@@ -214,10 +214,14 @@ def _allowance_in_plan(items: list[cashflow_plan_service.MonthPlanItem]) -> bool
     )
 
 
-def _emergency_fund(db: Session, month_start: date) -> dict | None:
+def _emergency_fund(
+    db: Session, month_start: date, fund_context: tuple[Decimal | None, Decimal | None] | None
+) -> dict | None:
     """비상금이 목표 개월(설정)에 못 미치면 부족액 — 남는 돈에서 먼저 채우길 권한다. 비상금 상품이 없거나 평균 고정지출을
     모르면 None."""
-    balance, avg_fixed = savings_coaching_service.emergency_fund_context(db, month_start)
+    balance, avg_fixed = (
+        fund_context if fund_context is not None else savings_coaching_service.emergency_fund_context(db, month_start)
+    )
     if balance is None or not avg_fixed or avg_fixed <= 0:
         return None
     target = whole_won(avg_fixed * settings.emergency_fund_target_months)
@@ -229,7 +233,10 @@ def _emergency_fund(db: Session, month_start: date) -> dict | None:
     }
 
 
-def build(db: Session, year_month: str) -> dict:
+def build(
+    db: Session, year_month: str, *, fund_context: tuple[Decimal | None, Decimal | None] | None = None
+) -> dict:
+    """`fund_context`는 호출부가 같은 달의 `emergency_fund_context`를 이미 조회했으면 넘겨 재조회를 피한다(코칭)."""
     month_start = parse_year_month(year_month)
     users = user_service.list_users(db)
     allowances = allowance_service.get_allowances(db, users)
@@ -276,6 +283,6 @@ def build(db: Session, year_month: str) -> dict:
         },
         "members": [{**vars(m), "shared_total": m.shared_total} for m in dist.members],
         "slots": _slots(db, members),
-        "emergency_fund": _emergency_fund(db, month_start),
+        "emergency_fund": _emergency_fund(db, month_start, fund_context),
         "notes": notes,
     }

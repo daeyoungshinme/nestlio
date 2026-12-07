@@ -27,6 +27,7 @@ paths:
   - 연속 달성(`savings_streak_months(last_in_progress=)`)은 진행 중인 달을 이미 달성했을 때만 센다.
   - `savings_pace_basis`가 (실적, 목표)를 고른다: 그 달 상품 계획이 있으면 계획 대비 실제 납입액(저축상품 연결 거래), 없는 가구만 목표들의 `monthly_saving_amount` 합 대비 수입−지출로 폴백.
   - 목표의 월 계획액도 같은 원본(`goal_progress_service.planned_monthly_for_goal`)이고, 목표 저장은 연동 상품의 계획액을 건드리지 않는다.
+- **통장 구성**(`account_structure` 인사이트): `account_structure_service.build`의 배분표로 — 계획대로 나누면 남는 돈이 음수인 사람이 있으면 warning(가장 모자란 사람), 수입 근거가 없는(`equal`) 달은 부족분을 내지 않는다. 계좌 용도를 하나라도 정한 가구에서 공동 고정비·생활비 통장이 비면 info. 용도를 쓰지 않는 가구엔 권하지 않는다. `compute_insights`는 `fund_context`를 넘겨 비상금 조회를 한 번만 한다. 홈 링크는 자산 › 통장 구성.
 - **"남은 돈 중 실제 저축"**(`savings_execution` 인사이트, `investable_surplus`)의 실적은 그 달 납입액(`savings_product_plan_service.deposits_total_for_month`)이다. 순자산 스냅샷 차이는 쓰지 않는다 — 스냅샷은 매월 1일에 찍혀 한 달 밀리고 평가액 변동도 섞인다. 인사이트는 끝난 달에만 낸다(달 초에는 납입 전이라 "0원뿐" 경고가 된다).
 
 ## 연말정산 카드 공제 (card_deduction_service)

@@ -631,3 +631,59 @@ def test_compute_insights_budget_rows_use_the_given_breakdown(seeded_db):
 
     requery.assert_not_called()
     assert "budget_overrun" in {i.rule_code for i in insights}  # 거래가 없어도 넘긴 분해 기준 100%
+
+
+# --- 통장 구성(account_structure_insight) ---
+
+
+def _structure(basis="plan", remaining=("100000", "50000"), slots=None):
+    members = [
+        {"display_name": name, "remaining": Decimal(value)} for name, value in zip(("나", "배우자"), remaining, strict=True)
+    ]
+    return {"basis": basis, "members": members, "slots": slots if slots is not None else []}
+
+
+def _slot(role, label, accounts=(), status=None):
+    return {
+        "role": role,
+        "label": label,
+        "accounts": [{"id": i, "name": f"통장{i}"} for i in accounts],
+        "status": status or ("ok" if accounts else "missing"),
+    }
+
+
+def test_account_structure_insight_warns_the_most_short_member():
+    insight = coaching_engine.account_structure_insight(_structure(remaining=("-30000", "-120000")))
+
+    assert insight.rule_code == "account_structure"
+    assert insight.severity == "warning"
+    assert "배우자 몫이 120,000원 모자라요" in insight.message
+
+
+def test_account_structure_insight_ignores_shortfall_without_income_basis():
+    assert coaching_engine.account_structure_insight(_structure(basis="equal", remaining=("-500000", "-500000"))) is None
+
+
+def test_account_structure_insight_suggests_missing_shared_accounts_only_once_roles_are_used():
+    unused = [_slot("salary", "월급통장"), _slot("fixed", "고정비 통장"), _slot("living", "생활비 통장")]
+    assert coaching_engine.account_structure_insight(_structure(slots=unused)) is None
+
+    started = [_slot("salary", "월급통장", accounts=[1]), _slot("fixed", "고정비 통장"), _slot("living", "생활비 통장")]
+    insight = coaching_engine.account_structure_insight(_structure(slots=started))
+    assert insight.severity == "info"
+    assert "공동 고정비 통장·생활비 통장" in insight.message
+
+    done = [_slot("fixed", "고정비 통장", accounts=[1]), _slot("living", "생활비 통장", accounts=[2])]
+    assert coaching_engine.account_structure_insight(_structure(slots=done)) is None
+
+
+def test_compute_insights_includes_account_structure_shortfall(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    cashflow_plan_service.upsert_item(db, None, "income", user.id, "월급", Decimal("1000000"), 0, "2026-08", user.id)
+    cashflow_plan_service.upsert_item(db, None, "fixed", None, "월세", Decimal("1500000"), 0, "2026-08", user.id)
+
+    insights = coaching_engine.compute_insights(db, "2026-08", today=date(2026, 8, 15))
+
+    structure = next(i for i in insights if i.rule_code == "account_structure")
+    assert structure.severity == "warning"
+    assert structure.year_month == "2026-08"

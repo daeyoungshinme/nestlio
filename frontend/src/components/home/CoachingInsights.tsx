@@ -17,6 +17,7 @@ const INSIGHT_LINKS: Partial<Record<string, { to: string; label: string }>> = {
   budget_overrun: { to: planViewLink("이번 달"), label: "이번 달 계획 보기" },
   emergency_fund: { to: accountsSectionLink("저축·투자"), label: "저축·투자 보기" },
   savings_execution: { to: accountsSectionLink("저축·투자"), label: "저축·투자 보기" },
+  account_structure: { to: accountsSectionLink("통장 구성"), label: "통장 구성 보기" },
 };
 
 /** 카테고리를 아는 조언은 "가계부 보기"가 아니라 그 카테고리·그 달 지출로 바로 보낸다. */
