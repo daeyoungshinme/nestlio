@@ -723,6 +723,8 @@ def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seed
     db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
     make_transaction(db, user, salary, "3000000", date(2026, 3, 25), type_="income", owner_user_id=user.id)
     make_transaction(db, user, food, "100000", date(2026, 8, 5), tags=["제주여행"])
+    make_transaction(db, user, salary, "2000000", date(2025, 3, 25), type_="income")  # 지난해 — 비교 줄
+    make_transaction(db, user, food, "500000", date(2025, 3, 5))
 
     assert notification_service.send_year_review(db, today=date(2026, 12, 31)) is False  # 1월이 아니다
     assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is True
@@ -732,6 +734,7 @@ def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seed
     subject, body = mock_send.call_args.args[:2]
     assert subject == "[Nestlio] 2026년 부부 결산"
     assert "수입의 96.7%" in body and "가장 많이 쓴 달은 8월" in body and "#제주여행" in body
+    assert "지난해 대비 수입 +1,000,000원 · 지출 -400,000원 · 저축률 75.0% → 96.7%" in body
     assert "/year-review?year=2026" in body
     assert "/year-review?year=2026" in mock_send.call_args.kwargs["html_body"]
     [log] = db.query(NotificationLog).filter(NotificationLog.notif_type == notification_service.YEAR_REVIEW_NOTIF_TYPE)

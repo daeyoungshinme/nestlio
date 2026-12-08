@@ -6314,6 +6314,30 @@ export interface components {
             settled_months: number;
             /** Settled Total */
             settled_total: string;
+            previous_year?: components["schemas"]["YearReviewPreviousOut"] | null;
+        };
+        /** YearReviewPreviousOut */
+        YearReviewPreviousOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Income */
+            income: string;
+            /** Expense */
+            expense: string;
+            /** Savings */
+            savings: string;
+            /** Savings Investment */
+            savings_investment: string;
+            /** Savings Rate Pct */
+            savings_rate_pct?: string | null;
         };
         /** YearlyMonthRowOut */
         YearlyMonthRowOut: {

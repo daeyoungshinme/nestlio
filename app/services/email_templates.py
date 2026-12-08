@@ -462,9 +462,31 @@ def year_review_link(base_url: str, year: int) -> str:
     return f"{base_url.rstrip('/')}/year-review?year={year}"
 
 
+def _signed_won(amount: Decimal) -> str:
+    return ("+" if amount > 0 else "") + format_won(amount)
+
+
+def year_review_compare_line(r: dict) -> str | None:
+    """지난해(같은 기간) 대비 한 줄 — 수입·지출 증감과 저축률 변화. 지난해 기록이 없으면 None."""
+    prev = r.get("previous_year")
+    if not prev:
+        return None
+    totals = r["totals"]
+    line = (
+        f"지난해 대비 수입 {_signed_won(totals['income'] - prev['income'])} · "
+        f"지출 {_signed_won(totals['expense'] - prev['expense'])}"
+    )
+    if prev["savings_rate_pct"] is not None and r["savings_rate_pct"] is not None:
+        line += f" · 저축률 {prev['savings_rate_pct']}% → {r['savings_rate_pct']}%"
+    return line
+
+
 def _year_review_highlights(r: dict) -> list[str]:
     """연말 결산의 한 줄 요약들 — 텍스트 본문과 HTML이 같은 문장을 쓴다(없는 항목은 빠진다)."""
     lines = []
+    compare = year_review_compare_line(r)
+    if compare:
+        lines.append(compare)
     if r["savings_investment"] > 0:
         lines.append(f"저축·투자로 넣은 돈 {format_won(r['savings_investment'])}")
     biggest = r["biggest_expense_month"]

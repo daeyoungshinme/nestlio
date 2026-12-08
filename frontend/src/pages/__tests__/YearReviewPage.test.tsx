@@ -44,6 +44,15 @@ function review(overrides: Partial<YearReviewOut> = {}): YearReviewOut {
     },
     settled_months: 10,
     settled_total: "1350000",
+    previous_year: {
+      start: `${THIS_YEAR - 2}-01-01`,
+      end: `${THIS_YEAR - 2}-12-31`,
+      income: "56000000",
+      expense: "36400000",
+      savings: "19600000",
+      savings_investment: "9000000",
+      savings_rate_pct: "35.0",
+    },
     ...overrides,
   } as YearReviewOut;
 }
@@ -59,6 +68,7 @@ describe("YearReviewPage", () => {
 
     expect(await screen.findByRole("heading", { name: `${THIS_YEAR - 1}년 한눈에` })).toBeInTheDocument();
     expect(screen.getByText(/수입의 40.0%를 남겼어요/)).toBeInTheDocument();
+    expect(screen.getByText("지난해 대비 수입 +400만원 · 지출 -40만원 · 저축률 35.0% → 40.0%")).toBeInTheDocument();
 
     const people = screen.getByRole("region", { name: "각자 한 해" });
     // 나 먼저 — 내 정보(/users/me)를 받은 뒤 정렬된다

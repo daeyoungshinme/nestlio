@@ -96,6 +96,7 @@ function YearReview({ data }: { data: YearReviewOut }) {
           {data.savings_rate_pct !== null && <>수입의 {Number(data.savings_rate_pct).toFixed(1)}%를 남겼어요 · </>}
           저축·투자 {formatKrw(data.savings_investment)} · 기록한 달 {data.months_with_records}개월
         </p>
+        {data.previous_year && <PreviousYearLine data={data} />}
       </section>
 
       {people.length > 0 && (
@@ -196,6 +197,28 @@ function YearReview({ data }: { data: YearReviewOut }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** 차이를 부호와 함께 — "+100만원", "-40만원", 같으면 "그대로". */
+function signedCompact(diff: number): string {
+  if (diff === 0) return "그대로";
+  return `${diff > 0 ? "+" : ""}${formatKrwCompact(diff)}`;
+}
+
+/** 지난해(같은 기간) 대비 수입·지출 증감과 저축률 변화 한 줄 — 메일의 `year_review_compare_line`과 같은 내용. */
+function PreviousYearLine({ data }: { data: YearReviewOut }) {
+  const prev = data.previous_year!;
+  const rateChange =
+    prev.savings_rate_pct !== null && data.savings_rate_pct !== null
+      ? ` · 저축률 ${Number(prev.savings_rate_pct).toFixed(1)}% → ${Number(data.savings_rate_pct).toFixed(1)}%`
+      : "";
+  const income = signedCompact(Number(data.totals.income) - Number(prev.income));
+  const expense = signedCompact(Number(data.totals.expense) - Number(prev.expense));
+  return (
+    <p className={MUTED}>
+      {`${data.in_progress ? "지난해 같은 기간" : "지난해"} 대비 수입 ${income} · 지출 ${expense}${rateChange}`}
+    </p>
   );
 }
 

@@ -1948,6 +1948,17 @@ export interface YearReviewNetWorthOut {
   change: string;
 }
 
+/** 결산의 지난해 비교 — 진행 중인 올해면 지난해 1월 1일 ~ 1년 전 오늘(같은 기간), 아니면 지난해 한 해. */
+export interface YearReviewPreviousOut {
+  start: string;
+  end: string;
+  income: string;
+  expense: string;
+  savings: string;
+  savings_investment: string;
+  savings_rate_pct: string | null;
+}
+
 /** 연말 부부 결산 — 한 해 요약. 올해면 오늘까지(`in_progress`). */
 export interface YearReviewOut {
   year: number;
@@ -1968,4 +1979,6 @@ export interface YearReviewOut {
   net_worth: YearReviewNetWorthOut | null;
   settled_months: number;
   settled_total: string;
+  /** 지난해 같은 기간 — 그 기간 기록이 없으면 null */
+  previous_year: YearReviewPreviousOut | null;
 }

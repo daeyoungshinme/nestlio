@@ -123,7 +123,8 @@ describe("PlanPage", () => {
   it("연말 결산의 새해 계획 링크(?year=)로 들어오면 그해를 연다", async () => {
     renderPage(<PlanPage />, { route: "/plan?view=연간&year=2030" });
 
-    expect(await screen.findByText("2030년 계획을 시작해요")).toBeInTheDocument();
+    // 연간 패널은 lazy 청크라 전체 실행 부하에선 기본 1초를 넘길 때가 있다
+    expect(await screen.findByText("2030년 계획을 시작해요", {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it("연간 계획을 못 불러오면 다시 시도할 수 있는 에러 상태를 보인다", async () => {
