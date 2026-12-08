@@ -41,6 +41,12 @@ paths:
 - 절감 점검 `[소비 | 보험 | 연말정산]`(`?tab=`).
 - 연말정산 탭(`CardDeductionSection`)은 쿼리가 따로이고, 키 `cardDeduction`은 총급여가 localStorage에 남지 않게 `dashboardAll` 밖에 두고 `*_RELATED_KEYS` 묶음에 넣는다(11~2월엔 `SavingsReviewLinkCard`에 바로가기 줄).
 - 주 메뉴에 없음 — 홈·계획 "실적 분석"의 `SavingsReviewLinkCard`로 진입.
+
+## 연말 부부 결산 (`/year-review`)
+
+- `GET /reports/year-review?year=`(`year_review_service.build`) 한 번으로 그린다 — 한 해 수입·지출·저축률, 각자 한 해(`owner_totals`, 나 먼저 + 공통 지출), 가장 많이 쓴 달·월평균·많이 쓴 카테고리·태그(태그는 가계부 `ledgerTagLink`로), 그해 이룬 목표(`achieved_on`), 순자산 변화(지난해 12월 → 그해 마지막 스냅샷), 정산한 달·보낸 돈. 올해면 오늘까지(`in_progress`). 기록이 없는 해는 빈 상태.
+- `?year=`는 올해를 넘지 않게 자른다(`RangeStepper`).
+- 진입: 결산 철(12월 = 올해, 1월 = 지난해 — `yearReviewSeasonYear`)에 `SavingsReviewLinkCard`가 결산 줄을 먼저 보여 주고, 계획 "실적 분석"은 보고 있는 해의 `YearReviewLink`를 둔다(결산 철의 그해면 카드 줄과 겹쳐 생략).
 - 컴포넌트는 `components/review/`(보험 계약 폼 `InsurancePolicyFormModal` + 순수 변환 `insurancePolicyDraft.ts`, 특약 `RiderListEditor`, 보장 현황 `CoverageStatusTable`·적정 기준 `InsuranceTargetsModal`).
 - 쿼리 키 `savingsReview`는 `dashboardAll` 하위라 거래·계획·반복·카테고리·이름·임계값 변경에 자동 갱신되고, 보험 계약·적정 기준 저장만 `savingsReviewAll`을 직접 무효화한다
 

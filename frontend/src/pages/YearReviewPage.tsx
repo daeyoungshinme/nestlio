@@ -1,0 +1,200 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
+import EmptyState from "@/components/common/EmptyState";
+import InlineStatsBar from "@/components/common/InlineStatsBar";
+import QueryBoundary from "@/components/common/QueryBoundary";
+import RangeStepper from "@/components/common/RangeStepper";
+import SkeletonCard from "@/components/common/SkeletonCard";
+import { fetchYearReview } from "@/api/reports";
+import { QUERY_KEYS } from "@/constants/queryKeys";
+import { goalDetailLink, ledgerTagLink } from "@/constants/routes";
+import { useMe } from "@/hooks/useReferenceData";
+import { amountToneClass } from "@/utils/colors";
+import { currentYearMonth } from "@/utils/date";
+import { formatDate, formatKrw, formatKrwCompact, formatMonthOnly } from "@/utils/format";
+import { netExpenseCompactLabel, netExpenseLabel } from "@/utils/refund";
+import type { OwnerTotalsOut, YearReviewOut } from "@/types";
+
+const SECTION_TITLE = "text-sm font-semibold text-gray-700 dark:text-gray-300";
+const MUTED = "text-xs text-gray-500 dark:text-gray-400";
+
+/** `?year=`이 숫자면 그해, 아니면 올해(앞으로의 해는 올해로). */
+function yearFrom(raw: string | null, thisYear: number): number {
+  const year = Number(raw);
+  return Number.isInteger(year) && year >= 2000 && year <= thisYear ? year : thisYear;
+}
+
+/** 연말 부부 결산 — 한 해를 한 장으로(수입·지출·저축률, 각자 모은 돈, 많이 쓴 달·카테고리·태그, 이룬 목표, 순자산, 정산).
+ * 계획 › 연간 실적 분석이 계획 대비 숫자라면 이쪽은 함께 돌아보는 요약이다. */
+export default function YearReviewPage() {
+  const thisYear = Number(currentYearMonth().slice(0, 4));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const year = yearFrom(searchParams.get("year"), thisYear);
+  const query = useQuery({ queryKey: QUERY_KEYS.yearReview(year), queryFn: () => fetchYearReview(year) });
+  const goTo = (next: number) => setSearchParams({ year: String(Math.min(next, thisYear)) }, { replace: true });
+
+  return (
+    <div className="space-y-4">
+      <RangeStepper
+        size="lg"
+        label={`${year}년`}
+        onPrev={() => goTo(year - 1)}
+        onNext={() => goTo(year + 1)}
+        prevAriaLabel="이전 해"
+        nextAriaLabel="다음 해"
+      />
+      <QueryBoundary query={query} loadingFallback={<SkeletonCard rows={6} />} errorMessage="결산을 불러오지 못했어요.">
+        {(data) =>
+          data.months_with_records === 0 ? (
+            <EmptyState title={`${year}년에는 기록이 없어요`} description="가계부에 적은 수입·지출로 한 해를 돌아봐요." />
+          ) : (
+            <YearReview data={data} />
+          )
+        }
+      </QueryBoundary>
+    </div>
+  );
+}
+
+function YearReview({ data }: { data: YearReviewOut }) {
+  const { data: me } = useMe();
+  const { totals } = data;
+  const kept = Number(totals.savings);
+  const people = data.owner_totals
+    .filter((o) => o.owner_user_id !== null)
+    .sort((a, b) => Number(b.owner_user_id === me?.id) - Number(a.owner_user_id === me?.id));
+  const shared = data.owner_totals.find((o) => o.owner_user_id === null);
+
+  return (
+    <div className="space-y-4">
+      <section className="card space-y-3" aria-labelledby="year-review-summary">
+        <h2 id="year-review-summary" className={SECTION_TITLE}>
+          {data.year}년 한눈에{data.in_progress ? " (지금까지)" : ""}
+        </h2>
+        <InlineStatsBar
+          columns={3}
+          items={[
+            { label: "수입", value: formatKrwCompact(Number(totals.income)), tone: "positive" },
+            { label: "지출", value: netExpenseCompactLabel(totals.expense), tone: Number(totals.expense) < 0 ? "default" : "negative" },
+            { label: "남긴 돈", value: formatKrwCompact(kept), tone: kept < 0 ? "negative" : "default" },
+          ]}
+        />
+        <p className={MUTED}>
+          {data.savings_rate_pct !== null && <>수입의 {Number(data.savings_rate_pct).toFixed(1)}%를 남겼어요 · </>}
+          저축·투자 {formatKrw(data.savings_investment)} · 기록한 달 {data.months_with_records}개월
+        </p>
+      </section>
+
+      {people.length > 0 && (
+        <section className="card space-y-2" aria-labelledby="year-review-people">
+          <h2 id="year-review-people" className={SECTION_TITLE}>
+            각자 한 해
+          </h2>
+          <ul className="space-y-2">
+            {people.map((o) => (
+              <PersonRow key={o.owner_user_id} row={o} label={o.owner_user_id === me?.id ? "나" : o.display_name} />
+            ))}
+          </ul>
+          {shared && Number(shared.expense) !== 0 && <p className={MUTED}>공통 지출 {netExpenseLabel(shared.expense)}</p>}
+        </section>
+      )}
+
+      <section className="card space-y-2" aria-labelledby="year-review-spending">
+        <h2 id="year-review-spending" className={SECTION_TITLE}>
+          어디에 썼나
+        </h2>
+        <p className={MUTED}>
+          {data.biggest_expense_month && (
+            <>
+              가장 많이 쓴 달은 {formatMonthOnly(data.biggest_expense_month.year_month)}(
+              {formatKrw(data.biggest_expense_month.expense)})
+            </>
+          )}
+          {data.monthly_average_expense !== null && <> · 한 달 평균 {formatKrw(data.monthly_average_expense)}</>}
+        </p>
+        {data.top_categories.length > 0 && (
+          <ol aria-label="많이 쓴 카테고리" className="space-y-1 text-sm">
+            {data.top_categories.map((c, i) => (
+              <li key={c.category_id} className="flex justify-between gap-3">
+                <span className="truncate text-gray-700 dark:text-gray-300">
+                  {i + 1}. {c.name}
+                </span>
+                <span className="shrink-0">{netExpenseLabel(c.amount)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {data.top_tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="많이 쓴 태그">
+            {data.top_tags.map((t) => (
+              <Link
+                key={t.id}
+                to={ledgerTagLink(t)}
+                className="rounded-full border border-gray-200 dark:border-gray-700 px-3 py-1 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              >
+                #{t.name} {formatKrwCompact(Number(t.expense))}
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {data.goals_achieved.length > 0 && (
+        <section className="card space-y-2" aria-labelledby="year-review-goals">
+          <h2 id="year-review-goals" className={SECTION_TITLE}>
+            함께 이룬 목표 {data.goals_achieved.length}개
+          </h2>
+          <ul className="space-y-1 text-sm">
+            {data.goals_achieved.map((g) => (
+              <li key={g.goal_id} className="flex justify-between gap-3">
+                <Link to={goalDetailLink(g.goal_id)} className="truncate text-gray-700 dark:text-gray-300 hover:underline">
+                  {g.name}
+                </Link>
+                <span className={`shrink-0 ${MUTED}`}>
+                  {formatDate(g.achieved_on)} · {formatKrwCompact(Number(g.required_amount))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data.net_worth && (
+        <section className="card space-y-1" aria-labelledby="year-review-net-worth">
+          <h2 id="year-review-net-worth" className={SECTION_TITLE}>
+            순자산
+          </h2>
+          <p className="text-sm text-gray-700 dark:text-gray-300">
+            {formatKrwCompact(Number(data.net_worth.start))} → {formatKrwCompact(Number(data.net_worth.end))}{" "}
+            <span className={amountToneClass(Number(data.net_worth.change) < 0 ? "negative" : "positive")}>
+              ({Number(data.net_worth.change) < 0 ? "" : "+"}
+              {formatKrwCompact(Number(data.net_worth.change))})
+            </span>
+          </p>
+          <p className={MUTED}>
+            {data.net_worth.start_month} ~ {data.net_worth.end_month} 월말 기록 기준
+          </p>
+        </section>
+      )}
+
+      {data.settled_months > 0 && (
+        <p className={`card ${MUTED}`}>
+          부부 정산 {data.settled_months}번 · 보낸 돈 {formatKrw(data.settled_total)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PersonRow({ row, label }: { row: OwnerTotalsOut; label: string }) {
+  return (
+    <li className="flex items-start justify-between gap-3 text-sm">
+      <span className="text-gray-700 dark:text-gray-300">{label}</span>
+      <span className={`text-right ${MUTED}`}>
+        수입 {formatKrwCompact(Number(row.income))} · 지출 {netExpenseCompactLabel(row.expense)}
+        <br />
+        저축·투자 {formatKrwCompact(Number(row.savings_investment))}
+      </span>
+    </li>
+  );
+}

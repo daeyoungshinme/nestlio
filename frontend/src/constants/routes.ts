@@ -18,6 +18,8 @@ export const ROUTES = {
   todos: "/todos",
   /** 지출 묶음(결혼 준비 등) — 주 메뉴에 없고 가계부 상단 버튼으로 들어간다. */
   expenseProjects: "/expense-projects",
+  /** 연말 부부 결산(`?year=`) — 주 메뉴에 없고 홈 연말 카드·계획 실적 분석에서 들어간다. */
+  yearReview: "/year-review",
   login: "/login",
   inviteAccept: "/invite/accept",
   authCallback: "/auth/callback",
@@ -68,6 +70,10 @@ export function ledgerTagLink(tag: { id: number; name: string }): string {
 
 export function expenseProjectLink(projectId: number): string {
   return `${ROUTES.expenseProjects}/${projectId}`;
+}
+
+export function yearReviewLink(year: number): string {
+  return `${ROUTES.yearReview}?year=${year}`;
 }
 
 export function goalDetailLink(goalId: number): string {

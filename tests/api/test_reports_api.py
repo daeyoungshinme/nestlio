@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from app.services import transaction_service
-from tests.factories import make_user
+from tests.factories import make_transaction, make_user
 
 
 def test_yearly_report_returns_monthly_and_breakdown(client, seeded_db):
@@ -150,3 +150,14 @@ def test_owner_query_accepts_all_shared_uuid_and_rejects_others(client, seeded_d
 @pytest.mark.parametrize("year", [0, 10000])
 def test_yearly_report_out_of_range_year_is_422(client, year):
     assert client.get("/api/v1/reports/yearly", params={"year": year}).status_code == 422
+
+
+def test_year_review_defaults_to_this_year(client, seeded_db, frozen_today):
+    db, me = seeded_db["db"], seeded_db["user"]
+    make_transaction(db, me, seeded_db["food"], "12000", date(2026, 7, 3))
+
+    body = client.get("/api/v1/reports/year-review").json()
+    assert body["year"] == 2026 and body["in_progress"] is True
+    assert Decimal(body["totals"]["expense"]) == 12000
+    assert client.get("/api/v1/reports/year-review", params={"year": 2025}).json()["in_progress"] is False
+    assert client.get("/api/v1/reports/year-review", params={"year": 1800}).status_code == 422

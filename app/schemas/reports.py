@@ -1,9 +1,11 @@
+from datetime import date
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.common import CategoryAmountOut, CategoryBenchmarkRowOut, TotalsOut
+from app.schemas.common import CategoryAmountOut, CategoryBenchmarkRowOut, OwnerTotalsOut, TotalsOut
+from app.schemas.tag import TagSummaryOut
 
 
 class YearlyMonthRowOut(BaseModel):
@@ -133,3 +135,50 @@ class SavingsReviewOut(BaseModel):
     spending: SpendingReviewOut
     insurance: InsuranceReviewOut
     total_estimated_monthly_saving: Decimal
+
+
+class YearReviewMonthOut(BaseModel):
+    year_month: str
+    expense: Decimal
+
+
+class YearReviewGoalOut(BaseModel):
+    goal_id: int
+    name: str
+    kind: str
+    required_amount: Decimal
+    achieved_on: date
+
+
+class YearReviewNetWorthOut(BaseModel):
+    # 시작은 지난해 12월(없으면 그해 첫 달) 스냅샷, 끝은 그해 마지막 스냅샷
+    start_month: str
+    start: Decimal
+    end_month: str
+    end: Decimal
+    change: Decimal
+
+
+class YearReviewOut(BaseModel):
+    """연말 부부 결산 — 한 해 요약(`year_review_service.build`). 올해면 오늘까지(`in_progress`)."""
+
+    year: int
+    in_progress: bool
+    months_with_records: int
+    totals: TotalsOut
+    # 저축·투자로 넣은 돈(저축 카테고리·상품 연결 거래 — 지출이 아니다)
+    savings_investment: Decimal
+    # (수입 − 지출) / 수입 % — 수입이 없으면 null
+    savings_rate_pct: Decimal | None = None
+    owner_totals: list[OwnerTotalsOut]
+    biggest_expense_month: YearReviewMonthOut | None = None
+    # 기록이 있는 달 기준 한 달 평균 지출(원 단위)
+    monthly_average_expense: Decimal | None = None
+    top_categories: list[CategoryAmountOut]
+    top_tags: list[TagSummaryOut]
+    goals_achieved: list[YearReviewGoalOut]
+    net_worth: YearReviewNetWorthOut | None = None
+    settled_months: int
+    settled_total: Decimal
+
+

@@ -857,6 +857,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/year-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Year Review
+         * @description 연말 부부 결산(기본 올해) — 한 해 수입·지출·저축률, 각자 모은 돈, 많이 쓴 달·카테고리·태그, 이룬 목표, 순자산 변화, 정산.
+         */
+        get: operations["year_review_api_v1_reports_year_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/category-trend": {
         parameters: {
             query?: never;
@@ -6156,6 +6176,75 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** YearReviewGoalOut */
+        YearReviewGoalOut: {
+            /** Goal Id */
+            goal_id: number;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Required Amount */
+            required_amount: string;
+            /**
+             * Achieved On
+             * Format: date
+             */
+            achieved_on: string;
+        };
+        /** YearReviewMonthOut */
+        YearReviewMonthOut: {
+            /** Year Month */
+            year_month: string;
+            /** Expense */
+            expense: string;
+        };
+        /** YearReviewNetWorthOut */
+        YearReviewNetWorthOut: {
+            /** Start Month */
+            start_month: string;
+            /** Start */
+            start: string;
+            /** End Month */
+            end_month: string;
+            /** End */
+            end: string;
+            /** Change */
+            change: string;
+        };
+        /**
+         * YearReviewOut
+         * @description 연말 부부 결산 — 한 해 요약(`year_review_service.build`). 올해면 오늘까지(`in_progress`).
+         */
+        YearReviewOut: {
+            /** Year */
+            year: number;
+            /** In Progress */
+            in_progress: boolean;
+            /** Months With Records */
+            months_with_records: number;
+            totals: components["schemas"]["TotalsOut"];
+            /** Savings Investment */
+            savings_investment: string;
+            /** Savings Rate Pct */
+            savings_rate_pct?: string | null;
+            /** Owner Totals */
+            owner_totals: components["schemas"]["OwnerTotalsOut"][];
+            biggest_expense_month?: components["schemas"]["YearReviewMonthOut"] | null;
+            /** Monthly Average Expense */
+            monthly_average_expense?: string | null;
+            /** Top Categories */
+            top_categories: components["schemas"]["CategoryAmountOut"][];
+            /** Top Tags */
+            top_tags: components["schemas"]["TagSummaryOut"][];
+            /** Goals Achieved */
+            goals_achieved: components["schemas"]["YearReviewGoalOut"][];
+            net_worth?: components["schemas"]["YearReviewNetWorthOut"] | null;
+            /** Settled Months */
+            settled_months: number;
+            /** Settled Total */
+            settled_total: string;
+        };
         /** YearlyMonthRowOut */
         YearlyMonthRowOut: {
             /** Year Month */
@@ -8160,6 +8249,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["YearlyReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    year_review_api_v1_reports_year_review_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearReviewOut"];
                 };
             };
             /** @description Validation Error */

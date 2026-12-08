@@ -1,0 +1,82 @@
+"""연말 부부 결산 — 한 해 합계·저축률·각자 모은 돈·가장 많이 쓴 달·태그·이룬 목표·순자산 변화·정산한 달."""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from app.models.category import Category
+from app.models.financial_goal import FinancialGoal
+from app.models.net_worth_snapshot import NetWorthSnapshot
+from app.services import account_service, settlement_service, year_review_service
+from tests.factories import make_transaction, make_user
+
+TODAY = date(2026, 12, 20)
+
+
+def test_year_review_sums_the_year_and_finds_highlights(seeded_db):
+    db, me, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
+    spouse = make_user(db)
+    make_transaction(db, me, salary, "3000000", date(2026, 3, 25), type_="income", owner_user_id=me.id)
+    make_transaction(db, me, food, "100000", date(2026, 3, 5), tags=["제주여행"])
+    make_transaction(db, me, food, "400000", date(2026, 7, 5), owner_user_id=spouse.id, tags=["제주여행"])
+    make_transaction(db, me, food, "-50000", date(2026, 7, 6))  # 환불은 순액에서 빠진다
+    make_transaction(db, me, food, "999999", date(2025, 12, 31))  # 다른 해
+    db.add(Category(name="적금", type="fixed", color="#000000", is_savings=True))
+    db.commit()
+    savings = db.query(Category).filter_by(name="적금").one()
+    make_transaction(db, me, savings, "200000", date(2026, 4, 1), owner_user_id=me.id)
+
+    result = year_review_service.build(db, 2026, today=TODAY)
+
+    assert result["in_progress"] is True and result["months_with_records"] == 2
+    assert result["totals"]["income"] == Decimal("3000000") and result["totals"]["expense"] == Decimal("450000")
+    assert result["savings_investment"] == Decimal("200000")
+    assert result["savings_rate_pct"] == Decimal("85.0")  # (300만 - 45만) / 300만
+    assert result["biggest_expense_month"] == {"year_month": "2026-07", "expense": Decimal("350000")}
+    assert result["monthly_average_expense"] == Decimal("225000")
+    [top] = result["top_categories"]
+    assert top["category_id"] == food.id and top["amount"] == Decimal("450000")
+    [tag] = result["top_tags"]
+    assert tag["name"] == "제주여행" and tag["expense"] == Decimal("500000")
+    by_owner = {o["owner_user_id"]: o for o in result["owner_totals"]}
+    assert by_owner[spouse.id]["expense"] == Decimal("400000")
+    assert by_owner[me.id]["savings_investment"] == Decimal("200000")
+
+
+def test_year_review_goals_net_worth_and_settlements(seeded_db):
+    db, me = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db)
+    db.add_all([
+        FinancialGoal(name="비상금", required_amount=Decimal("5000000"), achieved_on=date(2026, 5, 2)),
+        FinancialGoal(name="작년 목표", required_amount=Decimal("1000000"), achieved_on=date(2025, 11, 1)),
+        FinancialGoal(name="진행 중", required_amount=Decimal("9000000")),
+        NetWorthSnapshot(year_month="2025-11", snapshot_date=date(2025, 11, 1), net_worth=Decimal("1")),
+        NetWorthSnapshot(year_month="2025-12", snapshot_date=date(2025, 12, 1), net_worth=Decimal("50000000")),
+        NetWorthSnapshot(year_month="2026-06", snapshot_date=date(2026, 6, 1), net_worth=Decimal("56000000")),
+        NetWorthSnapshot(year_month="2026-12", snapshot_date=date(2026, 12, 1), net_worth=Decimal("62000000")),
+    ])
+    db.commit()
+    mine = account_service.create_account(db, "내 통장", "bank", Decimal("0"), owner_user_id=me.id)
+    for month in (3, 4):
+        make_transaction(db, me, seeded_db["food"], "20000", date(2026, month, 3), account_id=mine.id)
+        settlement_service.settle(
+            db, f"2026-0{month}", settlement_service.Transfer(spouse.id, me.id, Decimal("10000")),
+            user_id=me.id, now=datetime(2026, month + 1, 1, 9),
+        )
+    settlement_service.unsettle(db, "2026-04", user_id=me.id)  # 취소한 달은 세지 않는다
+
+    result = year_review_service.build(db, 2026, today=TODAY)
+
+    assert [g["name"] for g in result["goals_achieved"]] == ["비상금"]
+    assert result["net_worth"] == {
+        "start_month": "2025-12", "start": Decimal("50000000"),
+        "end_month": "2026-12", "end": Decimal("62000000"), "change": Decimal("12000000"),
+    }
+    assert (result["settled_months"], result["settled_total"]) == (1, Decimal("10000"))
+
+
+def test_empty_past_year(seeded_db):
+    result = year_review_service.build(seeded_db["db"], 2024, today=TODAY)
+    assert result["in_progress"] is False and result["months_with_records"] == 0
+    assert result["savings_rate_pct"] is None and result["biggest_expense_month"] is None
+    assert result["monthly_average_expense"] is None and result["net_worth"] is None
+    assert result["top_tags"] == [] and result["goals_achieved"] == []
