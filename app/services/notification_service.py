@@ -22,12 +22,13 @@ from app.services import (
     notification_settings_service,
     savings_coaching_service,
     savings_product_plan_service,
+    settlement_service,
     transaction_report_service,
     transaction_trend_service,
 )
 from app.services.gmail_service import GmailSendError
 from app.services.google_auth import GoogleAuthError, is_connected
-from app.utils.dates import month_bounds, today_kst, week_bounds, year_month_str
+from app.utils.dates import month_bounds, shift_month, today_kst, week_bounds, year_month_str
 from app.utils.money import format_won
 
 logger = logging.getLogger(__name__)
@@ -158,6 +159,10 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
     )
     overspent = r["overspent_categories"]
     links = email_templates.retrospective_links(period_key, overspent, settings.app_base_url)
+    settlement = settlement_service.pending_message(db, period_key)
+    if settlement:
+        body += f"\n\n부부 정산: {settlement}"
+        links.append(("정산하기", email_templates.settlement_ledger_link(settings.app_base_url, period_key)))
     html = email_templates.build_monthly_summary_html(
         start,
         end,
@@ -169,6 +174,7 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
         plan_summary=r["plan_summary"],
         overspent=overspent,
         links=links,
+        settlement=settlement,
     )
     return f"[Nestlio] {period_key} 월간 요약", body, html
 
@@ -352,6 +358,31 @@ def check_savings_pace_reminder(db: Session, today: date | None = None) -> bool:
     subject, body = email_templates.savings_pace_reminder_message(planned, remaining, streak)
     send_email_best_effort(db, subject, body, today=today)
     notification_log_service.log_sent(db, "savings_pace_reminder", year_month, detail=body)
+    return True
+
+
+# 1일 아침 월간 요약 메일이 지난달 정산을 이미 알린다 — 사흘 안에 정산하지 않았으면 한 번 더 알린다.
+SETTLEMENT_REMINDER_DAY = 3
+
+
+def check_settlement_reminder(db: Session, today: date | None = None) -> bool:
+    """지난달 부부 정산이 남았으면(정산 기록이 없거나 그 뒤 차액) 매달 3일부터 한 번(지난달 키로 dedup) 알린다.
+    메일은 Google 연결 시에만, 인앱 알림은 항상 남는다. 두 사람이 아니거나 보낼 돈이 없으면 보내지 않는다."""
+    today = today or today_kst()
+    if today.day < SETTLEMENT_REMINDER_DAY:
+        return False
+    if not notification_settings_service.is_enabled(db, "settlement_reminder"):
+        return False
+    year_month = year_month_str(shift_month(today, -1))
+    if notification_log_service.already_sent(db, "settlement_reminder", year_month):
+        return False
+    message = settlement_service.pending_message(db, year_month)
+    if message is None:
+        return False
+    link = email_templates.settlement_ledger_link(settings.app_base_url, year_month)
+    subject, body = email_templates.settlement_reminder_message(message, link)
+    send_email_best_effort(db, subject, body, today=today)
+    notification_log_service.log_sent(db, "settlement_reminder", year_month, detail=message)
     return True
 
 

@@ -54,6 +54,7 @@ export default function TransactionsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [searchScope, setSearchScope] = useState<SearchScope>("month");
   const [showRecurringSheet, setShowRecurringSheet] = useState(false);
+  const [showSettlement, setShowSettlement] = useState(false);
   const debouncedQuery = useDebouncedValue(searchInput.trim(), 300);
   const calendarRef = useRef<HTMLDivElement>(null);
   const dayDetailRef = useRef<HTMLDivElement>(null);
@@ -116,6 +117,11 @@ export default function TransactionsPage() {
       filters.onChangeCategoryFilter(categoryId);
     },
     onRecurringManage: () => setShowRecurringSheet(true),
+    onSettlement: (ym) => {
+      setYearMonth(ym);
+      setSelectedDate(null);
+      setShowSettlement(true);
+    },
     onTag: (tagId, query) => {
       setSelectedDate(null);
       filters.onChangeTagFilter(tagId);
@@ -190,7 +196,15 @@ export default function TransactionsPage() {
             onChangeUserFilter={filters.onChangeUserFilter}
           />
         )}
-        {showUser && users && <LedgerSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />}
+        {showUser && users && (
+          <LedgerSettlementCard
+            yearMonth={yearMonth}
+            users={users}
+            meId={me?.id}
+            open={showSettlement}
+            onOpenChange={setShowSettlement}
+          />
+        )}
 
         <Tabs tabs={LEDGER_VIEWS} activeTab={view} onChange={changeView} variant="pill" fullWidth />
 

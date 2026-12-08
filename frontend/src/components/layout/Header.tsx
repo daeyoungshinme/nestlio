@@ -34,6 +34,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   savings_pace_reminder: "월말 저축 리마인더",
   partner_saving: "배우자 저축",
   allowance_alert: "용돈 사용",
+  settlement_reminder: "부부 정산",
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
   google_reauth: "Gmail 연동 만료",
@@ -47,11 +48,16 @@ function notificationTitle(n: NotificationOut): string {
 }
 
 const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+const YEAR_MONTH = /^\d{4}-\d{2}$/;
 
 /** 알림에서 바로 갈 화면 — 배우자 지출 하루 요약은 그날 가계부(키 앞 10자가 날짜, notification_inbox_service). */
 function notificationLink(n: NotificationOut): { to: string; label: string } | null {
   if (n.notif_type === "partner_daily_spending" && n.year_month && ISO_DATE_PREFIX.test(n.year_month)) {
     return { to: `${ROUTES.transactions}?date=${n.year_month.slice(0, 10)}`, label: "그날 가계부 보기" };
+  }
+  // 지난달 정산 알림 — 키가 그 달(YYYY-MM), 가계부가 그 달로 가서 정산 창을 연다(useLedgerDeepLinks).
+  if (n.notif_type === "settlement_reminder" && n.year_month && YEAR_MONTH.test(n.year_month)) {
+    return { to: `${ROUTES.transactions}?settlement=${n.year_month}`, label: "정산하기" };
   }
   return null;
 }

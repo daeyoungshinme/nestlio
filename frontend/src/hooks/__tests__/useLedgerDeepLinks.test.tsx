@@ -10,7 +10,7 @@ function Harness({ handlers }: { handlers: LedgerDeepLinkHandlers }) {
 }
 
 function renderAt(url: string) {
-  const handlers = { onDate: vi.fn(), onCategory: vi.fn(), onRecurringManage: vi.fn(), onTag: vi.fn() };
+  const handlers = { onDate: vi.fn(), onCategory: vi.fn(), onRecurringManage: vi.fn(), onTag: vi.fn(), onSettlement: vi.fn() };
   render(
     <MemoryRouter initialEntries={[url]}>
       <Harness handlers={handlers} />
@@ -47,11 +47,21 @@ describe("useLedgerDeepLinks", () => {
     const bad = renderAt("/transactions?tag=x");
     expect(bad.onTag).not.toHaveBeenCalled();
   });
+
+  it("정산 링크는 그 달을 넘기고 지운다", () => {
+    const handlers = renderAt("/transactions?settlement=2026-07");
+    expect(handlers.onSettlement).toHaveBeenCalledWith("2026-07");
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+
+    const bad = renderAt("/transactions?settlement=2026-13");
+    expect(bad.onSettlement).not.toHaveBeenCalled();
+  });
 });
 
 describe("initialLedgerMonth", () => {
   it("starts on the linked month", () => {
     expect(initialLedgerMonth(new URLSearchParams("date=2025-03-09"))).toBe("2025-03");
     expect(initialLedgerMonth(new URLSearchParams("category=4&month=2025-02"))).toBe("2025-02");
+    expect(initialLedgerMonth(new URLSearchParams("settlement=2025-01"))).toBe("2025-01");
   });
 });

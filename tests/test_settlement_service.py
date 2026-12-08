@@ -134,3 +134,21 @@ def test_settle_needs_something_to_send(household):
         settlement_service.settle(
             h["db"], YM, settlement_service.Transfer(h["spouse"].id, h["me"].id, Decimal("1")), user_id=h["me"].id, now=NOW
         )
+
+
+def test_pending_message_names_who_sends_and_reports_change_after_settling(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    assert settlement_service.pending_message(h["db"], YM) is None  # 보낼 돈 없음
+
+    _spend(h, 30000, account=h["mine"])
+    msg = settlement_service.pending_message(h["db"], YM)
+    assert msg == f"7월 부부 정산 — {spouse.display_name}님이 {me.display_name}님에게 15,000원을 보내면 끝나요."
+
+    settlement_service.settle(h["db"], YM, settlement_service.Transfer(spouse.id, me.id, Decimal("15000")), user_id=me.id, now=NOW)
+    assert settlement_service.pending_message(h["db"], YM) is None  # 정산 끝
+
+    _spend(h, 4000, account=h["mine"], day=25)
+    assert settlement_service.pending_message(h["db"], YM) == (
+        f"7월 정산 뒤 거래가 바뀌었어요 — {spouse.display_name}님이 {me.display_name}님에게 2,000원을 더 보내면 돼요."
+    )

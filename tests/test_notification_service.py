@@ -7,12 +7,14 @@ import pytest
 
 from app.models.notification_log import NotificationLog
 from app.services import (
+    account_service,
     cashflow_plan_service,
     goal_service,
     notification_inbox_service,
     notification_log_service,
     notification_service,
     notification_settings_service,
+    settlement_service,
     transaction_service,
 )
 from app.services.gmail_service import GmailSendError
@@ -665,3 +667,51 @@ def test_budget_alert_with_background_tasks_defers_mail(mock_send, seeded_db, gm
     assert len(tasks.tasks) == 1
     # 인앱 기록은 요청 안에서 남는다(dedup도 즉시 적용)
     assert notification_log_service.already_sent(db, "threshold_alert", "2026-07:critical", related_id=food.id)
+
+
+def _couple_with_unsettled_july(seeded_db):
+    """배우자를 더하고 7월 공통 지출 30,000원을 내 통장으로 낸다 → 배우자가 15,000원을 보내야 한다."""
+    db, me = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db)
+    mine = account_service.create_account(db, "내 통장", "bank", Decimal("0"), owner_user_id=me.id)
+    make_transaction(db, me, seeded_db["food"], "30000", date(2026, 7, 10), account_id=mine.id)
+    return db, me, spouse
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_settlement_reminder_from_the_3rd_once_for_last_month(mock_send, seeded_db, gmail_connected):
+    db, _me, _spouse = _couple_with_unsettled_july(seeded_db)
+
+    assert notification_service.check_settlement_reminder(db, today=date(2026, 8, 2)) is False  # 월간 메일이 먼저 알린다
+    assert notification_service.check_settlement_reminder(db, today=date(2026, 8, 3)) is True
+    assert notification_service.check_settlement_reminder(db, today=date(2026, 8, 4)) is False  # 달마다 한 번
+
+    [log] = db.query(NotificationLog).filter(NotificationLog.notif_type == "settlement_reminder").all()
+    assert log.year_month == "2026-07" and "15,000원" in log.detail
+    subject, body = mock_send.call_args.args[:2]
+    assert "정산" in subject and "/transactions?settlement=2026-07" in body
+
+
+def test_settlement_reminder_skips_settled_month_and_respects_toggle(seeded_db, gmail_disconnected):
+    db, me, spouse = _couple_with_unsettled_july(seeded_db)
+    notification_settings_service.set_prefs(db, {"settlement_reminder": False}, me.id)
+    assert notification_service.check_settlement_reminder(db, today=date(2026, 8, 5)) is False
+
+    notification_settings_service.set_prefs(db, {"settlement_reminder": True}, me.id)
+    settlement_service.settle(
+        db, "2026-07", settlement_service.Transfer(spouse.id, me.id, Decimal("15000")), user_id=me.id, now=datetime(2026, 8, 1, 9)
+    )
+    assert notification_service.check_settlement_reminder(db, today=date(2026, 8, 5)) is False
+    assert db.query(NotificationLog).filter(NotificationLog.notif_type == "settlement_reminder").count() == 0
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_monthly_summary_carries_last_months_settlement(mock_send, seeded_db, gmail_connected):
+    db, _me, _spouse = _couple_with_unsettled_july(seeded_db)
+
+    assert notification_service.send_monthly_summary(db, today=date(2026, 8, 1)) is True
+
+    _subject, body = mock_send.call_args.args[:2]
+    html = mock_send.call_args.kwargs["html_body"]
+    assert "부부 정산: 7월 부부 정산" in body and "15,000원" in body
+    assert "부부 정산" in html and "/transactions?settlement=2026-07" in html

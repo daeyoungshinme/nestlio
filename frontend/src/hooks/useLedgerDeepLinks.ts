@@ -5,7 +5,7 @@ import { currentYearMonth } from "@/utils/date";
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 가계부가 읽고 지우는 일회성 파라미터 전부 — 한 replace로 함께 지운다. */
-const LEDGER_LINK_PARAMS = ["date", "category", "month", "recurring", "tag", "q"] as const;
+const LEDGER_LINK_PARAMS = ["date", "category", "month", "recurring", "tag", "q", "settlement"] as const;
 
 export interface LedgerDeepLinkHandlers {
   /** `?date=YYYY-MM-DD` — 옛 일정 경로 리다이렉트·알림 딥링크. 그 날을 고른다. */
@@ -17,12 +17,16 @@ export interface LedgerDeepLinkHandlers {
   /** `?tag=<id>[&q=<태그 이름>]` — 설정 › 태그의 "거래 보기"(`ledgerTagLink`). 그 태그로 거르고, 이름이 있으면 전체 기간에서
    * 찾는다(한 달 보기로는 다른 달에 붙은 태그를 못 본다). */
   onTag: (tagId: number, query: string | null) => void;
+  /** `?settlement=YYYY-MM` — 정산 알림·월간 메일의 "정산하기". 그 달로 가서 정산 창을 연다. */
+  onSettlement: (yearMonth: string) => void;
 }
 
 /** 첫 렌더의 달 — 딥링크가 가리키는 달을 처음부터 받는다(이번 달을 먼저 받았다가 바꾸지 않게). */
 export function initialLedgerMonth(searchParams: URLSearchParams): string {
   const d = searchParams.get("date");
   if (d && ISO_DATE_RE.test(d)) return d.slice(0, 7);
+  const settlement = searchParams.get("settlement");
+  if (settlement && YEAR_MONTH_RE.test(settlement)) return settlement;
   const ym = searchParams.get("month");
   return searchParams.has("category") && ym && YEAR_MONTH_RE.test(ym) ? ym : currentYearMonth();
 }
@@ -46,7 +50,7 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
   useEffect(() => {
     const params = searchParamsRef.current;
     if (!LEDGER_LINK_PARAMS.some((n) => params.has(n))) return;
-    const { onDate, onCategory, onRecurringManage, onTag } = handlersRef.current;
+    const { onDate, onCategory, onRecurringManage, onTag, onSettlement } = handlersRef.current;
 
     const date = params.get("date");
     if (date && ISO_DATE_RE.test(date)) onDate(date);
@@ -62,6 +66,8 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
       const tagId = Number(rawTag);
       if (Number.isInteger(tagId) && tagId > 0) onTag(tagId, params.get("q")?.trim() || null);
     }
+    const settlement = params.get("settlement");
+    if (settlement && YEAR_MONTH_RE.test(settlement)) onSettlement(settlement);
 
     setSearchParamsRef.current(
       (prev) => {

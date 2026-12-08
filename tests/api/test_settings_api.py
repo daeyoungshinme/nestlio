@@ -191,6 +191,7 @@ def test_set_notification_prefs_overrides_and_persists(client, gmail_disconnecte
         "challenge_success": True,
         "event_reminder": True,
         "savings_pace_reminder": False,
+        "settlement_reminder": False,
         "partner_saving": False,
         "partner_daily_spending": False,
         "todo": False,

@@ -27,7 +27,7 @@ from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services import transaction_report_service, user_service, user_setting_service
 from app.utils.dates import month_bounds, parse_year_month
-from app.utils.money import whole_won
+from app.utils.money import format_won, whole_won
 
 SETTLED_KEY_PREFIX = "settlement:"
 # 공통 지출을 나누는 비율 — 반반(2026-12-08 부부 결정)
@@ -193,6 +193,21 @@ def build(db: Session, year_month: str) -> dict:
         },
         "remaining": remaining,
     }
+
+
+def pending_message(db: Session, year_month: str) -> str | None:
+    """그 달에 아직 남은 정산 한 문장(알림·월간 메일용) — 정산 기록이 없으면 보낼 돈, 있으면 그 뒤 바뀐 차액.
+    보낼 게 없거나 두 사람이 아니면 None."""
+    result = build(db, year_month)
+    pending = result["remaining"] if result["settled"] is not None else result["transfer"]
+    if pending is None:
+        return None
+    names = {u.id: u.display_name for u in user_service.list_users(db)}
+    who = f"{names[pending.from_user_id]}님이 {names[pending.to_user_id]}님에게 {format_won(pending.amount)}"
+    month = int(year_month[5:])
+    if result["settled"] is not None:
+        return f"{month}월 정산 뒤 거래가 바뀌었어요 — {who}을 더 보내면 돼요."
+    return f"{month}월 부부 정산 — {who}을 보내면 끝나요."
 
 
 def _transfer_dict(transfer: Transfer) -> dict:

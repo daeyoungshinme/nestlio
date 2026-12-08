@@ -326,9 +326,11 @@ def build_monthly_summary_html(
     plan_summary: dict | None = None,
     overspent: list[dict] | None = None,
     links: list[tuple[str, str]] | None = None,
+    settlement: str | None = None,
 ) -> str:
     body = _summary_body(totals, breakdown, owner_totals, streak)
     body += _plan_section(plan_summary, overspent or [])
+    body += _settlement_section(settlement)
     if insights:
         body += _section_title("자산증식 코칭") + _insight_cards(insights)
     body += _link_buttons(links or [])
@@ -437,6 +439,22 @@ def savings_pace_reminder_message(planned: Decimal, remaining: Decimal, streak: 
     if streak > 0:
         body += f" 지금까지 {streak}개월 연속 달성 중이에요."
     return "[Nestlio] 이번 달 저축 계획까지 조금 남았어요", body
+
+
+def settlement_reminder_message(message: str, link: str) -> tuple[str, str]:
+    """(제목, 본문) — 지난달 부부 정산이 아직 남았을 때(`settlement_service.pending_message`)."""
+    return "[Nestlio] 지난달 부부 정산이 남았어요", f"{message}\n가계부에서 정산하기: {link}"
+
+
+def settlement_ledger_link(base_url: str, year_month: str) -> str:
+    """그 달 가계부를 열고 정산 창을 띄우는 링크 — 프론트 `useLedgerDeepLinks`의 `?settlement=`."""
+    return f"{base_url.rstrip('/')}/transactions?settlement={year_month}"
+
+
+def _settlement_section(message: str | None) -> str:
+    if not message:
+        return ""
+    return _section_title("부부 정산") + f'<div style="font-size:13px; color:{_TEXT};">{_esc(message)}</div>'
 
 
 def invite_message(accept_url: str, expiry_days: int) -> tuple[str, str]:

@@ -955,6 +955,7 @@ export interface NotificationPrefsOut {
   challenge_success: boolean;
   event_reminder: boolean;
   savings_pace_reminder: boolean;
+  settlement_reminder: boolean;
   partner_saving: boolean;
   partner_daily_spending: boolean;
   todo: boolean;
@@ -1112,6 +1113,7 @@ export type NotifType =
   | "savings_pace_reminder"
   | "partner_saving"
   | "allowance_alert"
+  | "settlement_reminder"
   | "partner_daily_spending"
   | "todo"
   | "google_reauth"
