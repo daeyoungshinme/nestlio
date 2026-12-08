@@ -21,7 +21,7 @@ from app.models.category import Category
 from app.models.expense_project import ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services import card_service, transaction_refund_service, user_service
+from app.services import card_service, tag_service, transaction_refund_service, user_service
 from app.services import transaction_import_inference as inference
 from app.services import transaction_import_parsing as parsing
 from app.services.transaction_validation import lock_transactions, project_item_allowed
@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 CSV_HEADER = [
     "날짜", "구분", "카테고리", "금액", "메모", "입력자", "계좌", "결제수단", "소유자", "카드", "지출묶음", "묶음항목",
+    "태그",
 ]
 CSV_TYPE_LABELS = {"income": "수입", "expense": "지출"}
 # 환불(금액이 음수인 지출)은 구분을 "환불", 금액을 양수로 내보내고 다시 받는다 — 원 거래 연결(refund_of_id)은 옮기지 않는다.
@@ -57,14 +58,15 @@ class _ImportLine:
     owner: User | None
     card: Card | None = None
     project_item: ExpenseProjectItem | None = None
+    tags: list[str] = field(default_factory=list)
 
 
 @dataclass
 class _ImportGroup:
     """같은 날·구분·카테고리에 메모가 비슷한 CSV 행 묶음 — 거래 한 건이 된다.
-    계좌·결제수단·소유자·지출 묶음 항목은 병합 기준에 넣지 않는다 — 넣으면 처음 합쳐 가져온 줄들에 나중에 서로 다른 계좌를
+    계좌·결제수단·소유자·지출 묶음 항목·태그는 병합 기준에 넣지 않는다 — 넣으면 처음 합쳐 가져온 줄들에 나중에 서로 다른 계좌를
     채워 다시 올렸을 때 묶음이 갈라져 금액이 기존 거래와 어긋나고, 기존 거래를 못 찾아 중복 생성된다.
-    묶음 안에서 값이 다르면 처음 나온 비어 있지 않은 값을 쓴다."""
+    묶음 안에서 값이 다르면 처음 나온 비어 있지 않은 값을 쓴다(태그는 줄들의 태그를 모두 모은다 — `tags`)."""
 
     transaction_date: date
     tx_type: str
@@ -83,6 +85,15 @@ class _ImportGroup:
 
     def has_similar_memo(self, memo: str) -> bool:
         return any(parsing.similar_memo(memo, m) for m in self.memos)
+
+    @property
+    def tags(self) -> list[str]:
+        return _merged_tags(self.lines)
+
+
+def _merged_tags(lines: list[_ImportLine]) -> list[str]:
+    """줄들의 태그를 나온 순서로 모은다(대소문자 무시 중복 제거, 앞에서 10개)."""
+    return parsing.parse_tags(",".join(name for line in lines for name in line.tags))
 
 
 def _first_filled(lines: list[_ImportLine], attr: str):
@@ -107,9 +118,9 @@ def _take_existing(same_day: list[Transaction], amount: Decimal, memos: list[str
 def _backfill(
     db: Session, tx: Transaction, lines: list[_ImportLine], default_item: ExpenseProjectItem | None
 ) -> bool:
-    """기존 거래의 비어 있는 카드·계좌·결제수단·소유자·지출 묶음 항목만 CSV 값(항목은 없으면 업로드 때 고른 기본
+    """기존 거래의 비어 있는 카드·계좌·결제수단·소유자·지출 묶음 항목·태그만 CSV 값(항목은 없으면 업로드 때 고른 기본
     항목)으로 채운다. 이미 있는 값은 건드리지 않는다(소유자 None은 '공통'과 구분되지 않아, CSV가 사람을 지정했을
-    때만 채운다). 바뀐 게 있으면 True.
+    때만 채운다. 태그는 하나도 없을 때만 채운다 — 일부만 붙은 태그에 더하지 않는다). 바뀐 게 있으면 True.
     환불 규칙과 같이 — 원 거래에 연결된 환불은 이 칸들이 원 거래를 따르므로 채우지 않고, 원 거래를 채우면 같은
     칸이 비어 있던 연결된 환불도 따라 채운다(`transaction_refund_service.follow_original`)."""
     if tx.refund_of_id is not None:
@@ -127,7 +138,9 @@ def _backfill(
             item.id if item is not None and project_item_allowed(tx.category, tx.type) else None
         ),
     }
-    if not any(getattr(tx, column) is None and value is not None for column, value in candidates.items()):
+    tag_names = _merged_tags(lines)
+    fills_tags = bool(tag_names) and not tx.tags
+    if not fills_tags and not any(getattr(tx, column) is None and value is not None for column, value in candidates.items()):
         return False
     # 채울 거래와 따라 채울 환불을 잠그고 다시 읽는다 — 그 사이 다른 사람이 고친 값을 덮지 않게.
     lock_transactions(db, [tx.id, *db.scalars(select(Transaction.id).where(Transaction.refund_of_id == tx.id))])
@@ -140,6 +153,11 @@ def _backfill(
             setattr(tx, column, value)
             transaction_refund_service.follow_original(db, tx.id, column, None, value)
             changed = True
+    if tag_names and not tx.tags:
+        tags = tag_service.resolve_tags(db, tag_names)
+        transaction_refund_service.follow_original_tags(db, tx.id, [], tags)
+        tx.tags = tags
+        changed = True
     return changed
 
 
@@ -175,6 +193,7 @@ def export_csv(transactions: list[Transaction]) -> str:
                 tx.card.name if tx.card else "",
                 tx.expense_project_item.project_name if tx.expense_project_item else "",
                 tx.expense_project_item.name if tx.expense_project_item else "",
+                ", ".join(tag.name for tag in tx.tags),
             ]
         )
     return buffer.getvalue()
@@ -275,7 +294,7 @@ def _parse_line(
     ctx: _ImportContext, parsed: _ParsedRows, cell: Callable[[str], str], line_no: int, row: list[str],
     amount: Decimal, description: str, can_link_project: bool,
 ) -> _ImportLine:
-    """계좌·카드·결제수단·소유자·지출 묶음 칸을 해석한다(묶음은 저축 아닌 지출만, 그 밖엔 무시). 못 찾은 이름은 `parsed`의 unmatched_*에 모은다."""
+    """계좌·카드·결제수단·소유자·지출 묶음·태그 칸을 해석한다(묶음은 저축 아닌 지출만, 그 밖엔 무시). 못 찾은 이름은 `parsed`의 unmatched_*에 모은다."""
     raw_account, raw_card, raw_payment = cell("account"), cell("card"), cell("payment_method")
     account = ctx.accounts.match(raw_account)
     card = parsing.resolve_card(raw_card, raw_account if account is None else "", raw_payment, ctx.cards)
@@ -303,7 +322,8 @@ def _parse_line(
         if project_item is None:
             parsed.unmatched_project_items.setdefault(" › ".join(filter(None, (raw_project, raw_item))))
     return _ImportLine(
-        line_no, row, amount, parsing.normalize_memo(description), account, payment_method, owner, card, project_item
+        line_no, row, amount, parsing.normalize_memo(description), account, payment_method, owner, card, project_item,
+        parsing.parse_tags(cell("tags")),
     )
 
 
@@ -398,6 +418,7 @@ def _create_group(
                 card_id=card.id if card else None,
                 expense_project_item_id=project_item.id if project_item else None,
                 source="import",
+                tags=tag_service.resolve_tags(db, group.tags),
             )
             db.add(tx)
             db.flush()  # PK 확보 (되돌리기용 created_ids, 최종 commit은 가져오기 끝에 한 번)
@@ -417,7 +438,7 @@ def import_rows(
 ) -> dict:
     """Bulk-create transactions from already-split rows. import_csv가 파싱한 행을 넘긴다.
     헤더 행이 있으면 칸을 이름으로 찾고(`parsing.column_map`, 순서 무관), 없으면 export_csv 순서
-    (날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목)로 읽는다. 입력자 칸은 쓰지 않는다(입력자 = 가져온 사람).
+    (날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목,태그)로 읽는다. 입력자 칸은 쓰지 않는다(입력자 = 가져온 사람).
     Unknown categories or malformed rows are skipped and reported, not raised,
     so one bad row doesn't abort an otherwise-good import. 금액은 저장 범위 안의 0 이상만 받는다(`parsing.parse_amount`) —
     음수인 행은 건너뛰고 사유로 알린다. 환불은 구분 "환불" + 양수 금액으로 받아 음수 지출로 저장하고, 지출 행과 합치지 않는다.
@@ -432,13 +453,16 @@ def import_rows(
     `unmatched_project_items`로 알린다. 칸이 비었거나 못 찾은 행은 `project_item_id`(업로드 때 고른 항목)에 넣는다. 저축·수입은
     묶지 않는다.
 
+    태그 칸은 쉼표나 `#`로 나눈 이름이고(`parsing.parse_tags`, 앞에서 10개·30자), 없는 이름은 새 태그로 만든다. 합친 줄들의
+    태그는 모두 모은다. 병합 기준에는 넣지 않는다.
+
     카테고리 칸은 그 행 구분의 활성 카테고리 이름으로 찾는다. 비었거나 찾지 못하면 메모로 과거 거래 이력(`inference.infer_category`) → 가맹점 키워드 사전
     (`inference.keyword_category`, 지출만) → `fallback_category_id`(같은 구분일 때만) 순으로 정하고 `auto_categorized`에
     출처(`source`)와 함께 알린다. 명시된 카테고리는 덮어쓰지 않는다. 앞 행의 명시 카테고리도 뒤 행의 학습에 쓴다.
 
     같은 날·구분·카테고리에 메모가 비슷한(`parsing.similar_memo`) 행은 금액을 합쳐 한 건으로 만들고(`merged`),
     합친 결과가 이미 저장된 거래(같은 날·구분·금액, 비슷한 메모)와 겹치면 새로 만들지 않고 그 거래의 비어 있는
-    계좌·카드·결제수단·소유자·묶음 항목만 채운다(`_backfill`, `updated`). 채울 게 없으면 중복으로 건너뛴다 — 같은 CSV를 다시
+    계좌·카드·결제수단·소유자·묶음 항목, 태그가 하나도 없으면 태그만 채운다(`_backfill`, `updated`). 채울 게 없으면 중복으로 건너뛴다 — 같은 CSV를 다시
     올려도 두 번 들어가지 않고, 칸을 채운 CSV를 다시 올리면 기존 거래가 채워진다. 묶음으로 못 찾았지만 줄마다
     서로 다른 기존 거래가 있으면(합치지 않고 들어간 예전 데이터) 줄 단위로 같은 처리를 한다.
 

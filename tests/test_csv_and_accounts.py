@@ -16,6 +16,7 @@ from app.services import (
     transaction_import_inference,
     transaction_import_parsing,
     transaction_import_service,
+    transaction_refund_service,
     transaction_service,
     transaction_trend_service,
 )
@@ -312,8 +313,8 @@ def test_export_includes_account_and_payment_method_and_round_trips(seeded_db):
     )
     txs = _july(db)
     csv_text = transaction_import_service.export_csv(txs)
-    assert csv_text.splitlines()[0] == "날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목"
-    assert csv_text.splitlines()[1].endswith(",신한통장,신용카드,공통,,,")
+    assert csv_text.splitlines()[0] == "날짜,구분,카테고리,금액,메모,입력자,계좌,결제수단,소유자,카드,지출묶음,묶음항목,태그"
+    assert csv_text.splitlines()[1].endswith(",신한통장,신용카드,공통,,,,")
 
     transaction_service.delete_transaction(db, txs[0].id)
     transaction_import_service.import_csv(db, csv_text, user.id)
@@ -796,7 +797,7 @@ def test_export_and_reimport_keep_card(seeded_db):
     )
     txs = _july(db)
     csv_text = transaction_import_service.export_csv(txs)
-    assert csv_text.splitlines()[1].endswith(",월급통장,신용카드,공통,신한카드,,")
+    assert csv_text.splitlines()[1].endswith(",월급통장,신용카드,공통,신한카드,,,")
 
     transaction_service.delete_transaction(db, txs[0].id)
     transaction_import_service.import_csv(db, csv_text, user.id)
@@ -913,7 +914,7 @@ def test_export_and_reimport_keep_project_item(seeded_db):
     hall = _project(db)["예식장"]
     tx = make_transaction(db, seeded_db["user"], seeded_db["food"], "5000", date(2026, 7, 5), expense_project_item_id=hall)
     csv_text = transaction_import_service.export_csv(_july(db))
-    assert csv_text.splitlines()[1].endswith(",결혼 준비,예식장")
+    assert csv_text.splitlines()[1].endswith(",결혼 준비,예식장,")
 
     transaction_service.delete_transaction(db, tx.id)
     # 헤더 없는 파일도 같은 칸 순서로 읽는다
@@ -998,3 +999,104 @@ def test_import_rejects_missing_or_archived_default_project_item(seeded_db):
         with pytest.raises(InvalidInputError):
             _import(seeded_db, "2026-07-01,지출,식비,1000,가,,", project_item_id=item_id)
     assert _july(db) == []
+
+
+# --- 태그 칸 ---
+
+TAG_HEADER = "날짜,구분,카테고리,금액,메모,태그"
+
+
+def _names(tx):
+    return [t.name for t in tx.tags]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("여행, 가족", ["가족", "여행"]),
+        ("#여행 #가족", ["가족", "여행"]),
+        ("여행，가족", ["가족", "여행"]),  # 전각 쉼표
+        ("여행, 여행 , TRIP, trip", ["TRIP", "여행"]),  # 대소문자 무시 중복
+        (" ,# ,", []),
+    ],
+)
+def test_parse_tags_splits_and_dedupes(raw, expected):
+    assert sorted(transaction_import_parsing.parse_tags(raw)) == expected
+
+
+def test_parse_tags_caps_count_and_length():
+    names = transaction_import_parsing.parse_tags(",".join(f"t{i}" for i in range(15)) + "," + "가" * 40)
+    assert len(names) == transaction_import_parsing.MAX_IMPORT_TAGS
+    assert transaction_import_parsing.parse_tags("가" * 40) == ["가" * 30]
+
+
+def test_export_and_reimport_keep_tags(seeded_db):
+    db = seeded_db["db"]
+    tx = make_transaction(db, seeded_db["user"], seeded_db["food"], "5000", date(2026, 7, 5), tags=["여행", "가족"])
+    csv_text = transaction_import_service.export_csv(_july(db))
+    assert csv_text.splitlines()[1].endswith(',"가족, 여행"')
+
+    transaction_service.delete_transaction(db, tx.id)
+    # 헤더 없는 파일도 마지막 칸(12번)을 태그로 읽는다
+    transaction_import_service.import_csv(db, csv_text.split("\n", 1)[1], seeded_db["user"].id)
+    [again] = _july(db)
+    assert _names(again) == ["가족", "여행"]
+
+
+def test_import_creates_tags_and_reuses_existing_by_case(seeded_db):
+    db = seeded_db["db"]
+    make_transaction(db, seeded_db["user"], seeded_db["food"], "1000", date(2026, 6, 1), tags=["Trip"])
+
+    _import(seeded_db, "2026-07-05,지출,식비,5000,점심,#trip #회식", header=TAG_HEADER)
+
+    [tx] = _july(db)
+    assert _names(tx) == ["Trip", "회식"]  # 있는 태그는 원래 이름으로
+
+
+def test_import_reads_english_tags_header(seeded_db):
+    _import(seeded_db, "2026-07-05,지출,식비,5000,점심,여행", header="날짜,구분,카테고리,금액,메모,tags")
+    [tx] = _july(seeded_db["db"])
+    assert _names(tx) == ["여행"]
+
+
+def test_merged_rows_union_their_tags(seeded_db):
+    _import(
+        seeded_db,
+        "2026-07-05,지출,식비,8000,스타벅스,여행",
+        "2026-07-05,지출,식비,4000,스타벅스 강남점,\"가족, 여행\"",
+        header=TAG_HEADER,
+    )
+    [tx] = _july(seeded_db["db"])
+    assert tx.amount == Decimal("12000")
+    assert _names(tx) == ["가족", "여행"]
+
+
+def test_tags_are_not_a_merge_key_and_reimport_backfills_only_empty_tags(seeded_db):
+    db = seeded_db["db"]
+    _import(seeded_db, "2026-07-05,지출,식비,5000,점심,", "2026-07-06,지출,식비,7000,저녁,기존", header=TAG_HEADER)
+
+    result = _import(
+        seeded_db, "2026-07-05,지출,식비,5000,점심,여행", "2026-07-06,지출,식비,7000,저녁,새태그", header=TAG_HEADER
+    )
+
+    assert result["created"] == 0
+    assert result["updated"] == 1  # 태그가 없던 점심만 채운다
+    lunch, dinner = sorted(_july(db), key=lambda t: t.transaction_date)
+    assert _names(lunch) == ["여행"]
+    assert _names(dinner) == ["기존"]
+
+
+def test_reimport_tag_backfill_follows_to_linked_refund(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    _import(seeded_db, "2026-07-05,지출,식비,5000,점심,", header=TAG_HEADER)
+    [original] = _july(db)
+    refund = transaction_refund_service.create_refund(
+        db, original.id, user_id=user.id, amount=Decimal("1000"), transaction_date=date(2026, 7, 6)
+    )
+    db.commit()
+
+    _import(seeded_db, "2026-07-05,지출,식비,5000,점심,여행", header=TAG_HEADER)
+
+    db.refresh(refund)
+    assert _names(db.get(type(original), original.id)) == ["여행"]
+    assert _names(refund) == ["여행"]

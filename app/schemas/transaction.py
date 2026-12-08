@@ -153,7 +153,7 @@ class ImportResultOut(BaseModel):
     unmatched_project_items: list[str] = []
     # 소유자 칸에 적혔지만 가구 사용자와 매칭되지 않은 이름(그 행은 소유자 없이 = 공통으로 들어감)
     unmatched_owners: list[str] = []
-    # 이미 있는 거래로 판정돼 비어 있던 계좌·카드·결제수단·소유자·묶음 항목을 채운 건수
+    # 이미 있는 거래로 판정돼 비어 있던 계좌·카드·결제수단·소유자·묶음 항목·태그(하나도 없을 때)를 채운 건수
     updated: int = 0
 
 
