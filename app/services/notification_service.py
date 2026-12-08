@@ -25,6 +25,7 @@ from app.services import (
     settlement_service,
     transaction_report_service,
     transaction_trend_service,
+    year_review_service,
 )
 from app.services.gmail_service import GmailSendError
 from app.services.google_auth import GoogleAuthError, is_connected
@@ -34,6 +35,7 @@ from app.utils.money import format_won
 logger = logging.getLogger(__name__)
 
 GOOGLE_REAUTH_NOTIF_TYPE = "google_reauth"
+YEAR_REVIEW_NOTIF_TYPE = "year_review"
 
 
 # "sent" = 발송함, "skipped" = 보낼 수 없는 상태(Google 미연결·토큰 만료·수신자 없음 — 재시도해도 같음),
@@ -189,6 +191,25 @@ def send_monthly_summary(db: Session, today: date | None = None) -> bool:
     today = today or today_kst()
     _, _, period_key = dashboard_service.retrospective_period(today)
     return _send_summary(db, "email_monthly", period_key, _monthly_mail, today)
+
+
+def send_year_review(db: Session, today: date | None = None) -> bool:
+    """1월(월간 요약 잡)에 지난해 연말 부부 결산 — 해마다 한 번(키 = 그해). 켜고 끄기는 월간 요약(`email_monthly`)을
+    따른다. 기록이 없는 해는 보내지 않는다. 메일은 best-effort, 알림함 기록은 항상 남긴다."""
+    today = today or today_kst()
+    if today.month != 1 or not notification_settings_service.is_enabled(db, "email_monthly"):
+        return False
+    year = today.year - 1
+    if notification_log_service.already_sent(db, YEAR_REVIEW_NOTIF_TYPE, str(year)):
+        return False
+    review = year_review_service.build(db, year, today=today)
+    if review["months_with_records"] == 0:
+        return False
+    link = email_templates.year_review_link(settings.app_base_url, year)
+    subject, body, html = email_templates.year_review_message(review, link)
+    send_email_best_effort(db, subject, body, html_body=html, today=today)
+    notification_log_service.log_sent(db, YEAR_REVIEW_NOTIF_TYPE, str(year), detail=body[:500])
+    return True
 
 
 def _send_summary(

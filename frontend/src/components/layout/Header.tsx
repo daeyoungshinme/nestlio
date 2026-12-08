@@ -14,7 +14,7 @@ import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
-import { ROUTES } from "@/constants/routes";
+import { ROUTES, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { unreadCountBadgeClass } from "@/utils/colors";
 import { formatDate } from "@/utils/format";
@@ -39,6 +39,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   todo: "부부 할일",
   google_reauth: "Gmail 연동 만료",
   app_error: "앱 오류",
+  year_review: "연말 부부 결산",
   other: "알림",
 };
 
@@ -49,6 +50,7 @@ function notificationTitle(n: NotificationOut): string {
 
 const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 const YEAR_MONTH = /^\d{4}-\d{2}$/;
+const YEAR = /^\d{4}$/;
 
 /** 알림에서 바로 갈 화면 — 배우자 지출 하루 요약은 그날 가계부(키 앞 10자가 날짜, notification_inbox_service). */
 function notificationLink(n: NotificationOut): { to: string; label: string } | null {
@@ -58,6 +60,10 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   // 지난달 정산 알림 — 키가 그 달(YYYY-MM), 가계부가 그 달로 가서 정산 창을 연다(useLedgerDeepLinks).
   if (n.notif_type === "settlement_reminder" && n.year_month && YEAR_MONTH.test(n.year_month)) {
     return { to: `${ROUTES.transactions}?settlement=${n.year_month}`, label: "정산하기" };
+  }
+  // 연말 결산 — 키가 그해(YYYY)
+  if (n.notif_type === "year_review" && n.year_month && YEAR.test(n.year_month)) {
+    return { to: yearReviewLink(Number(n.year_month)), label: "결산 보기" };
   }
   return null;
 }

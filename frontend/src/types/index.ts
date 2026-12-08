@@ -1146,6 +1146,7 @@ export type NotifType =
   | "todo"
   | "google_reauth"
   | "app_error"
+  | "year_review"
   | "other";
 
 export interface NotificationOut {

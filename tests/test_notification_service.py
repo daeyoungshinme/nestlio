@@ -715,3 +715,36 @@ def test_monthly_summary_carries_last_months_settlement(mock_send, seeded_db, gm
     html = mock_send.call_args.kwargs["html_body"]
     assert "부부 정산: 7월 부부 정산" in body and "15,000원" in body
     assert "부부 정산" in html and "/transactions?settlement=2026-07" in html
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seeded_db, gmail_connected):
+    """1월에 지난해 연말 결산을 한 번 — 다른 달·다시 돌 때는 보내지 않고, 알림함 키는 그해."""
+    db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
+    make_transaction(db, user, salary, "3000000", date(2026, 3, 25), type_="income", owner_user_id=user.id)
+    make_transaction(db, user, food, "100000", date(2026, 8, 5), tags=["제주여행"])
+
+    assert notification_service.send_year_review(db, today=date(2026, 12, 31)) is False  # 1월이 아니다
+    assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is True
+    assert notification_service.send_year_review(db, today=date(2027, 1, 15)) is False  # 해마다 한 번
+
+    assert mock_send.call_count == 1
+    subject, body = mock_send.call_args.args[:2]
+    assert subject == "[Nestlio] 2026년 부부 결산"
+    assert "수입의 96.7%" in body and "가장 많이 쓴 달은 8월" in body and "#제주여행" in body
+    assert "/year-review?year=2026" in body
+    assert "/year-review?year=2026" in mock_send.call_args.kwargs["html_body"]
+    [log] = db.query(NotificationLog).filter(NotificationLog.notif_type == notification_service.YEAR_REVIEW_NOTIF_TYPE)
+    assert log.year_month == "2026"
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_year_review_mail_skips_empty_year_and_follows_monthly_toggle(mock_send, seeded_db, gmail_connected):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is False  # 기록 없는 해
+
+    make_transaction(db, user, food, "100000", date(2026, 8, 5))
+    notification_settings_service.set_prefs(db, {"email_monthly": False}, user.id)
+    assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is False
+    assert mock_send.call_count == 0
+    assert db.query(NotificationLog).count() == 0
