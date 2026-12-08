@@ -1,0 +1,136 @@
+"""부부 정산 — 누가 냈나(결제계좌 → 카드 명의자), 공통 반반·개인 전액, 공동·모름 제외, 환불 차감, 정산 기록·차액."""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+
+from app.models.category import Category
+from app.services import account_service, card_service, settlement_service, transaction_refund_service, user_service
+from tests.factories import make_transaction, make_user
+
+YM = "2026-07"
+NOW = datetime(2026, 7, 31, 21, 0)
+
+
+@pytest.fixture
+def household(seeded_db):
+    db, me = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db)
+    mine = account_service.create_account(db, "내 월급통장", "bank", Decimal("0"), owner_user_id=me.id)
+    theirs = account_service.create_account(db, "배우자 월급통장", "bank", Decimal("0"), owner_user_id=spouse.id)
+    joint = account_service.create_account(db, "생활비 통장", "bank", Decimal("0"))
+    return {**seeded_db, "me": me, "spouse": spouse, "mine": mine, "theirs": theirs, "joint": joint}
+
+
+def _spend(h, amount, *, account=None, card=None, owner=None, day=5, category=None):
+    return make_transaction(
+        h["db"], h["me"], category or h["food"], str(amount), date(2026, 7, day),
+        account_id=account.id if account else None, card_id=card.id if card else None,
+        owner_user_id=owner.id if owner else None,
+    )
+
+
+def _transfer(result):
+    t = result["transfer"]
+    return None if t is None else (t.from_user_id, t.to_user_id, t.amount)
+
+
+def test_common_split_half_and_personal_paid_by_spouse_in_full(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    _spend(h, 30000, account=h["mine"])  # 공통을 내가 냄 → 배우자가 15,000
+    _spend(h, 7000, account=h["theirs"], owner=me)  # 내 지출을 배우자 돈으로 → 내가 7,000
+    _spend(h, 5000, account=h["mine"], owner=me)  # 내 지출을 내 돈으로 → 없음
+    _spend(h, 9000, account=h["joint"])  # 공동 통장 → 없음
+
+    result = settlement_service.build(h["db"], YM)
+
+    assert result["available"] is True
+    assert _transfer(result) == (spouse.id, me.id, Decimal("8000"))  # 15,000 - 7,000
+    assert sorted(item["owed_amount"] for item in result["items"]) == [Decimal("7000"), Decimal("15000")]
+    assert result["unknown_count"] == 0
+
+
+def test_card_payer_is_payment_account_owner_then_card_owner(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    # 배우자 명의 카드지만 결제계좌가 공동 통장 → 공동이 낸 것
+    joint_card = card_service.create_card(h["db"], "가족카드", "credit", h["joint"].id, owner_user_id=spouse.id)
+    # 결제계좌 없는 배우자 카드 → 카드 명의자
+    loose_card = card_service.create_card(h["db"], "배우자 카드", "credit", None, owner_user_id=spouse.id)
+    _spend(h, 10000, card=joint_card)
+    _spend(h, 4000, card=loose_card)
+
+    assert _transfer(settlement_service.build(h["db"], YM)) == (me.id, spouse.id, Decimal("2000"))
+
+
+def test_unknown_payer_common_is_counted_not_settled_and_savings_excluded(household):
+    h = household
+    _spend(h, 12000)  # 결제 정보 없는 공통
+    _spend(h, 3000, owner=h["me"])  # 결제 정보 없는 개인 — 세지 않는다
+    h["db"].add(Category(name="적금", type="fixed", color="#000000", is_savings=True))
+    h["db"].commit()
+    savings = h["db"].query(Category).filter_by(name="적금").one()
+    _spend(h, 100000, account=h["mine"], category=savings)  # 저축은 정산 밖
+
+    result = settlement_service.build(h["db"], YM)
+
+    assert result["transfer"] is None and result["items"] == []
+    assert (result["unknown_count"], result["unknown_amount"]) == (1, Decimal("12000"))
+
+
+def test_refund_reduces_what_is_owed_and_odd_amount_rounds(household):
+    h = household
+    original = _spend(h, 10001, account=h["mine"])
+    transaction_refund_service.create_refund(
+        h["db"], original.id, user_id=h["me"].id, amount=Decimal("4001"), transaction_date=date(2026, 7, 6)
+    )
+    h["db"].commit()
+
+    # 10,001/2 → 5,000(원 단위 반올림, 짝수 반올림), 환불 -4,001/2 → -2,000
+    assert _transfer(settlement_service.build(h["db"], YM)) == (h["spouse"].id, h["me"].id, Decimal("3000"))
+
+
+def test_not_available_without_two_people(seeded_db):
+    result = settlement_service.build(seeded_db["db"], YM)
+    assert result["available"] is False and result["transfer"] is None
+
+
+def test_removed_spouse_makes_it_unavailable(household):
+    h = household
+    _spend(h, 10000, account=h["mine"])
+    user_service.remove_user(h["db"], h["spouse"], h["me"], now=NOW)
+
+    assert settlement_service.build(h["db"], YM)["available"] is False
+
+
+def test_settle_records_and_reports_change_since(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    _spend(h, 20000, account=h["mine"])
+    seen = settlement_service.Transfer(spouse.id, me.id, Decimal("10000"))
+
+    result = settlement_service.settle(h["db"], YM, seen, user_id=me.id, now=NOW)
+    assert result["settled"]["amount"] == Decimal("10000") and result["remaining"] is None
+
+    # 정산한 뒤 배우자가 내 몫을 대신 낸 거래가 생기면 차액만 알린다
+    _spend(h, 16000, account=h["theirs"], owner=me, day=20)
+    after = settlement_service.build(h["db"], YM)
+    assert _transfer(after) == (me.id, spouse.id, Decimal("6000"))
+    remaining = after["remaining"]
+    assert (remaining.from_user_id, remaining.to_user_id, remaining.amount) == (me.id, spouse.id, Decimal("16000"))
+
+    # 화면이 본 금액이 낡았으면 409
+    with pytest.raises(settlement_service.SettlementChangedError):
+        settlement_service.settle(h["db"], YM, seen, user_id=me.id, now=NOW)
+
+    assert settlement_service.unsettle(h["db"], YM, user_id=me.id)["settled"] is None
+
+
+def test_settle_needs_something_to_send(household):
+    h = household
+    with pytest.raises(settlement_service.SettlementChangedError):
+        settlement_service.settle(
+            h["db"], YM, settlement_service.Transfer(h["spouse"].id, h["me"].id, Decimal("1")), user_id=h["me"].id, now=NOW
+        )

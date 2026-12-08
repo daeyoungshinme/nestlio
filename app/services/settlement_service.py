@@ -1,0 +1,230 @@
+"""부부 정산 — 한 달 동안 누가 누구의 몫을 대신 냈는지 모아 "누가 누구에게 얼마를 보내면 되는지" 계산한다.
+
+누가 냈나(payer)는 거래의 **결제계좌 소유자**(`Account.owner_user_id` — 카드 거래는 저장 때 카드의 결제계좌가 복사돼
+있다), 계좌가 없으면 카드 명의자다. 소유자가 없는 계좌·카드는 공동 통장이라 정산하지 않는다. 결제 정보가 없으면 누가
+냈는지 모른다 — 공통 지출만 따로 세어 알린다(개인 지출은 대개 본인이 냈다).
+
+누구 몫이었나는 쓴 사람(`Transaction.owner_user_id`, 비면 공통). 정산하는 경우는 둘이다.
+  - 공통 지출을 한 사람이 자기 돈으로 냈다 → 배우자가 절반(반반 부담)
+  - 한 사람의 개인 지출을 배우자 돈으로 냈다 → 그 사람이 전액
+저축·투자는 빼고, 환불(음수 지출)은 원래 지출처럼 같은 규칙으로 차감된다. "정산했어요"는 가구 설정
+(`user_settings` 키 `settlement:YYYY-MM`)에 그때 보낸 금액으로 남기고, 그 뒤 그 달 거래가 바뀌면 차액(`remaining`)을 알린다.
+
+계산만 하는 읽기 함수(`build`)는 DB를 쓰지 않는다. 사람이 둘이 아니면(배우자 초대 전·제거 뒤) 정산할 상대가 없다."""
+
+import json
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy.orm import Session, aliased
+
+from app.errors import ConflictError
+from app.models.account import Account
+from app.models.card import Card
+from app.models.category import Category
+from app.models.transaction import Transaction
+from app.services import transaction_report_service, user_service, user_setting_service
+from app.utils.dates import month_bounds, parse_year_month
+from app.utils.money import whole_won
+
+SETTLED_KEY_PREFIX = "settlement:"
+# 공통 지출을 나누는 비율 — 반반(2026-12-08 부부 결정)
+COMMON_SHARE = Decimal("0.5")
+
+
+class SettlementChangedError(ConflictError):
+    pass
+
+
+class SettlementUnavailableError(ConflictError):
+    pass
+
+
+@dataclass(frozen=True)
+class Transfer:
+    from_user_id: uuid.UUID
+    to_user_id: uuid.UUID
+    amount: Decimal
+
+
+def _settled_key(year_month: str) -> str:
+    return f"{SETTLED_KEY_PREFIX}{year_month}"
+
+
+def _transfer_from_signed(pair: tuple[uuid.UUID, uuid.UUID], signed: Decimal) -> Transfer | None:
+    """`signed` > 0이면 pair[1]이 pair[0]에게, < 0이면 반대로 보낸다. 0이면 보낼 것 없음."""
+    if signed > 0:
+        return Transfer(pair[1], pair[0], signed)
+    if signed < 0:
+        return Transfer(pair[0], pair[1], -signed)
+    return None
+
+
+def _signed(pair: tuple[uuid.UUID, uuid.UUID], transfer: Transfer | None) -> Decimal:
+    if transfer is None:
+        return Decimal("0")
+    return transfer.amount if transfer.to_user_id == pair[0] else -transfer.amount
+
+
+def _rows(db: Session, year_month: str):
+    start, end = month_bounds(parse_year_month(year_month))
+    account_owner = aliased(Account)
+    card_owner = aliased(Card)
+    return (
+        db.query(
+            Transaction.id,
+            Transaction.transaction_date,
+            Transaction.description,
+            Category.name,
+            Transaction.amount,
+            Transaction.owner_user_id,
+            Transaction.account_id,
+            account_owner.owner_user_id,
+            Transaction.card_id,
+            card_owner.owner_user_id,
+        )
+        .join(Category, Transaction.category_id == Category.id)
+        .outerjoin(account_owner, Transaction.account_id == account_owner.id)
+        .outerjoin(card_owner, Transaction.card_id == card_owner.id)
+        .filter(*transaction_report_service.period_expense_filters(start, end), Transaction.type == "expense")
+        .order_by(Transaction.transaction_date, Transaction.id)
+        .all()
+    )
+
+
+_JOINT = object()
+_UNKNOWN = object()
+
+
+def _payer(account_id, account_owner_id, card_id, card_owner_id):
+    """결제계좌 소유자 → (계좌가 없으면) 카드 명의자. 소유자 없는 계좌·카드는 공동, 둘 다 없으면 모름."""
+    if account_id is not None:
+        return account_owner_id if account_owner_id is not None else _JOINT
+    if card_id is not None:
+        return card_owner_id if card_owner_id is not None else _JOINT
+    return _UNKNOWN
+
+
+def _settled(db: Session, year_month: str) -> dict | None:
+    raw = user_setting_service.get_shared_setting(db, _settled_key(year_month))
+    if not raw:
+        return None
+    data = json.loads(raw)
+    return {
+        "transfer": Transfer(uuid.UUID(data["from"]), uuid.UUID(data["to"]), Decimal(data["amount"])),
+        "settled_at": datetime.fromisoformat(data["settled_at"]),
+        "settled_by_user_id": uuid.UUID(data["by"]) if data.get("by") else None,
+    }
+
+
+def build(db: Session, year_month: str) -> dict:
+    """그 달의 정산 — 보낼 돈(`transfer`), 근거 거래(`items`), 누가 냈는지 모르는 공통 지출, 정산 기록과 그 뒤 차액."""
+    users = user_service.list_users(db)
+    empty = {
+        "year_month": year_month,
+        "available": False,
+        "transfer": None,
+        "items": [],
+        "unknown_count": 0,
+        "unknown_amount": Decimal("0"),
+        "settled": None,
+        "remaining": None,
+    }
+    if len(users) != 2:
+        return empty
+    pair = (users[0].id, users[1].id)
+
+    items: list[dict] = []
+    signed = Decimal("0")  # > 0: pair[1]이 pair[0]에게 보낼 돈
+    unknown_count, unknown_amount = 0, Decimal("0")
+    for tx_id, tx_date, description, category_name, amount, owner_id, account_id, account_owner_id, card_id, card_owner_id in _rows(
+        db, year_month
+    ):
+        payer = _payer(account_id, account_owner_id, card_id, card_owner_id)
+        if payer is _UNKNOWN:
+            if owner_id is None:
+                unknown_count += 1
+                unknown_amount += amount
+            continue
+        if payer is _JOINT or payer not in pair:
+            continue  # 공동 통장으로 냈다 — 또는 가구에서 제거된 사람의 돈(정산할 상대가 없다)
+        other = pair[1] if payer == pair[0] else pair[0]
+        if owner_id is None:
+            owed = whole_won(amount * COMMON_SHARE)
+        elif owner_id == other:
+            owed = amount
+        else:
+            continue  # 자기 지출을 자기 돈으로
+        items.append(
+            {
+                "transaction_id": tx_id,
+                "transaction_date": tx_date,
+                "description": description,
+                "category_name": category_name,
+                "amount": amount,
+                "owner_user_id": owner_id,
+                "payer_user_id": payer,
+                "owed_by_user_id": other,
+                "owed_amount": owed,
+            }
+        )
+        signed += owed if payer == pair[0] else -owed
+
+    transfer = _transfer_from_signed(pair, signed)
+    settled = _settled(db, year_month)
+    remaining = None
+    if settled is not None:
+        remaining = _transfer_from_signed(pair, signed - _signed(pair, settled["transfer"]))
+    return {
+        **empty,
+        "available": True,
+        "transfer": transfer,
+        "items": items,
+        "unknown_count": unknown_count,
+        "unknown_amount": unknown_amount,
+        "settled": None
+        if settled is None
+        else {
+            **_transfer_dict(settled["transfer"]),
+            "settled_at": settled["settled_at"],
+            "settled_by_user_id": settled["settled_by_user_id"],
+        },
+        "remaining": remaining,
+    }
+
+
+def _transfer_dict(transfer: Transfer) -> dict:
+    return {"from_user_id": transfer.from_user_id, "to_user_id": transfer.to_user_id, "amount": transfer.amount}
+
+
+def settle(
+    db: Session, year_month: str, seen: Transfer, *, user_id: uuid.UUID, now: datetime
+) -> dict:
+    """그 달을 "정산했어요"로 남긴다 — 화면이 본 금액(`seen`)이 지금 계산과 다르면 409(그 사이 거래가 바뀌었다).
+    이미 정산한 달을 다시 정산하면 지금 금액으로 덮는다(차액을 보낸 뒤)."""
+    current = build(db, year_month)
+    if not current["available"]:
+        raise SettlementUnavailableError("정산할 배우자가 없어요.")
+    transfer = current["transfer"]
+    if transfer is None or transfer != seen:
+        raise SettlementChangedError("그 사이 이 달 거래가 바뀌어 정산할 금액이 달라졌어요. 새로고침한 뒤 다시 확인해 주세요.")
+    value = json.dumps(
+        {
+            "from": str(transfer.from_user_id),
+            "to": str(transfer.to_user_id),
+            "amount": str(transfer.amount),
+            "settled_at": now.isoformat(),
+            "by": str(user_id),
+        }
+    )
+    user_setting_service.set_shared_setting(db, _settled_key(year_month), value, user_id)
+    return build(db, year_month)
+
+
+def unsettle(db: Session, year_month: str, *, user_id: uuid.UUID) -> dict:
+    """정산 기록을 지운다(잘못 누른 경우). 기록이 없으면 그대로."""
+    if _settled(db, year_month) is not None:
+        user_setting_service.set_shared_setting(db, _settled_key(year_month), "", user_id)
+    return build(db, year_month)
