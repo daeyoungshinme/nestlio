@@ -12,6 +12,7 @@ from app.models.card import Card
 from app.models.category import Category
 from app.models.expense_project import ExpenseProjectItem
 from app.models.savings_product import SavingsProduct
+from app.models.tag import Tag, transaction_tags
 from app.models.user import User
 from app.utils.dates import now_kst
 
@@ -74,6 +75,8 @@ class Transaction(Base):
     savings_product: Mapped["SavingsProduct | None"] = relationship(lazy="joined")
     card: Mapped["Card | None"] = relationship(lazy="joined")
     expense_project_item: Mapped["ExpenseProjectItem | None"] = relationship(lazy="joined")
+    # joined가 아니라 selectin — 여러 행 관계를 JOIN하면 거래 행이 곱해지고, 잠금 조회(FOR UPDATE)에도 끼어든다.
+    tags: Mapped[list["Tag"]] = relationship(secondary=transaction_tags, lazy="selectin", order_by=Tag.name)
 
     # 비영속(트랜잭션 스코프) 플래그 — DB 컬럼이 아니다(그래서 Mapped 애노테이션을 붙이지 않는다).
     # growlio 잔액 반영이 best-effort로 실패했을 때 growlio_push_service.send_staged_for가 True로

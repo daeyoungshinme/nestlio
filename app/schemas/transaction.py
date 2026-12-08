@@ -12,6 +12,7 @@ from app.schemas.card import CardOut
 from app.schemas.category import CategoryOut
 from app.schemas.common import DbInt, KrwAmount, TotalsOut, bounded_str
 from app.schemas.savings_product import SavingsProductOut
+from app.schemas.tag import TagName, TagNames, TagOut
 from app.schemas.user import UserOut
 
 
@@ -64,6 +65,8 @@ class TransactionOut(BaseModel):
     refunded_amount: Decimal = Decimal("0")
     # 어디서 생겼나 — manual(화면 입력)·import(CSV)·recurring(반복거래 자동 생성). 가계부 "출처" 필터
     source: Literal[TRANSACTION_SOURCES] = "manual"
+    # 이름순
+    tags: list[TagOut] = []
     created_at: datetime
     updated_at: datetime
 
@@ -83,6 +86,8 @@ class TransactionCreateIn(BaseModel):
     # 지출 묶음 항목. 수정(PUT)에서 이 칸을 생략하면 기존 연결을 유지하고, null이면 푼다
     expense_project_item_id: DbInt | None = None
     owner_user_id: uuid.UUID | None = None
+    # 태그 이름(없으면 만든다, 앞의 #·대소문자 무시). 수정(PUT)에서 생략하면 기존 태그 유지, []이면 모두 뗀다
+    tags: list[TagName] | None = TagNames
 
 
 class TransactionUpdateIn(TransactionCreateIn):
