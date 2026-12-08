@@ -1018,6 +1018,8 @@ def _names(tx):
         ("여행，가족", ["가족", "여행"]),  # 전각 쉼표
         ("여행, 여행 , TRIP, trip", ["TRIP", "여행"]),  # 대소문자 무시 중복
         (" ,# ,", []),
+        ("C#, 1#2", ["1#2", "C#"]),  # 이름 안의 #는 나누지 않는다
+        ("##병원,#C#", ["C#", "병원"]),
     ],
 )
 def test_parse_tags_splits_and_dedupes(raw, expected):
@@ -1032,15 +1034,15 @@ def test_parse_tags_caps_count_and_length():
 
 def test_export_and_reimport_keep_tags(seeded_db):
     db = seeded_db["db"]
-    tx = make_transaction(db, seeded_db["user"], seeded_db["food"], "5000", date(2026, 7, 5), tags=["여행", "가족"])
+    tx = make_transaction(db, seeded_db["user"], seeded_db["food"], "5000", date(2026, 7, 5), tags=["여행", "C#", "가족"])
     csv_text = transaction_import_service.export_csv(_july(db))
-    assert csv_text.splitlines()[1].endswith(',"가족, 여행"')
+    assert csv_text.splitlines()[1].endswith(',"C#, 가족, 여행"')
 
     transaction_service.delete_transaction(db, tx.id)
     # 헤더 없는 파일도 마지막 칸(12번)을 태그로 읽는다
     transaction_import_service.import_csv(db, csv_text.split("\n", 1)[1], seeded_db["user"].id)
     [again] = _july(db)
-    assert _names(again) == ["가족", "여행"]
+    assert _names(again) == ["C#", "가족", "여행"]
 
 
 def test_import_creates_tags_and_reuses_existing_by_case(seeded_db):

@@ -141,9 +141,10 @@ function TagEditModal({ tag, others, onClose }: { tag: TagListItemOut; others: T
   const [name, setName] = useState(tag.name);
   const [mergeTarget, setMergeTarget] = useState<number | "">("");
   const [confirm, setConfirm] = useState<"merge" | "delete" | null>(null);
-  // 태그 이름은 거래 행에도 실려 있다 — 목록·합계와 함께 거래도 다시 받는다
+  // 태그 이름은 거래·반복거래 행에도 실려 있다 — 목록·합계와 함께 다시 받는다. 반복거래를 빼면 옛 이름이 남은
+  // 수정 폼이 저장하며 지운 태그를 되살린다.
   const done = (message: string) => {
-    invalidateKeys(queryClient, [QUERY_KEYS.tags, QUERY_KEYS.transactionsAll]);
+    invalidateKeys(queryClient, [QUERY_KEYS.tags, QUERY_KEYS.transactionsAll, QUERY_KEYS.recurring]);
     toast(message, "success");
     onClose();
   };

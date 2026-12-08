@@ -1,11 +1,11 @@
-/** 거래 태그 이름 규칙 — 서버 `tag_service`와 같은 기준(앞뒤 공백·앞의 `#` 제거, 안쪽 공백 한 칸, 대소문자 무시로 같은
- * 태그). 화면에서 미리 맞춰 두어 칩이 서버 응답과 다르게 보이지 않게 한다. */
+/** 거래 태그 이름 규칙 — 서버 `tag_service`와 같은 기준(쉼표는 공백으로, 앞뒤 공백·앞의 `#` 제거, 안쪽 공백 한 칸,
+ * 대소문자 무시로 같은 태그). 화면에서 미리 맞춰 두어 칩이 서버 응답과 다르게 보이지 않게 한다. */
 
 export const MAX_TAGS = 10;
 export const TAG_NAME_MAX = 30;
 
 export function normalizeTagName(raw: string): string {
-  return raw.trim().replace(/^#+/, "").trim().split(/\s+/).filter(Boolean).join(" ");
+  return raw.replace(/[,，]/g, " ").trim().replace(/^#+/, "").trim().split(/\s+/).filter(Boolean).join(" ");
 }
 
 const tagKey = (name: string) => normalizeTagName(name).toLowerCase();

@@ -35,8 +35,9 @@ class TagNotFoundError(NotFoundError):
 
 
 def normalize_name(raw: str) -> str:
-    """"  #여행  " → "여행". 안쪽 공백은 한 칸으로 줄인다(같은 이름이 공백 수로 갈라지지 않게)."""
-    return " ".join(raw.strip().lstrip("#").split())
+    """"  #여행  " → "여행". 안쪽 공백은 한 칸으로 줄인다(같은 이름이 공백 수로 갈라지지 않게). 쉼표는 태그를 나누는
+    글자라(화면 입력·CSV 태그 칸) 공백으로 바꾼다 — 남기면 내보낸 CSV를 다시 가져올 때 두 태그로 갈라진다."""
+    return " ".join(raw.replace(",", " ").replace("，", " ").strip().lstrip("#").split())
 
 
 def name_key(name: str) -> str:

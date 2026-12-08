@@ -31,6 +31,8 @@ describe("useRecurringMutations", () => {
       QUERY_KEYS.eventsAll,
       QUERY_KEYS.cashflowPlanAll,
       QUERY_KEYS.dashboardAll,
+      // 저장하며 새 태그가 생긴다
+      QUERY_KEYS.tags,
     ]) {
       expect(invalidated).toContainEqual(key);
     }
