@@ -1,0 +1,94 @@
+"""연말 부부 결산 — 한 해를 한 장으로 돌아본다(`GET /reports/year-review`).
+
+계획 › 연간의 실적 분석(`dashboard_service.yearly_report` — 월별 표·카테고리·벤치마크)이 "계획 대비 숫자"라면 이쪽은 부부가
+함께 돌아보는 요약이다: 한 해 수입·지출·저축률, 각자 모은 돈, 가장 많이 쓴 달·카테고리·태그, 이룬 목표, 순자산 변화,
+정산한 달. 집계는 기존 함수(`period_snapshot`·`yearly_monthly_breakdown`·`tag_service.summary`)를 그대로 쓴다 — 가계부·
+월간 회고와 같은 기준(저축 제외·환불 차감)이다. 읽기만 한다."""
+
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from app.models.financial_goal import FinancialGoal
+from app.models.net_worth_snapshot import NetWorthSnapshot
+from app.services import settlement_service, tag_service, transaction_report_service, transaction_trend_service
+from app.utils.dates import year_bounds
+
+TOP_CATEGORIES = 5
+TOP_TAGS = 5
+
+
+def _savings_rate(income: Decimal, expense: Decimal) -> Decimal | None:
+    """수입 대비 남긴 돈(수입 − 지출)의 % — 수입이 없으면 None. 소수 첫째 자리."""
+    if income <= 0:
+        return None
+    return ((income - expense) / income * 100).quantize(Decimal("0.1"))
+
+
+def _net_worth_change(db: Session, year: int) -> dict | None:
+    """그해 순자산 변화 — 시작은 지난해 12월 스냅샷(없으면 그해 첫 스냅샷), 끝은 그해 마지막 스냅샷. 둘이 같거나 없으면 None."""
+    snapshots = (
+        db.query(NetWorthSnapshot)
+        .filter(NetWorthSnapshot.year_month >= f"{year - 1}-12", NetWorthSnapshot.year_month <= f"{year}-12")
+        .order_by(NetWorthSnapshot.year_month)
+        .all()
+    )
+    if len(snapshots) < 2:
+        return None
+    first, last = snapshots[0], snapshots[-1]
+    return {
+        "start_month": first.year_month,
+        "start": first.net_worth,
+        "end_month": last.year_month,
+        "end": last.net_worth,
+        "change": last.net_worth - first.net_worth,
+    }
+
+
+def _goals_achieved(db: Session, start: date, end: date) -> list[dict]:
+    """그해 처음 목표액에 닿은 목표(보관한 것 포함 — 이룬 건 기록이다). 이룬 날 순."""
+    goals = (
+        db.query(FinancialGoal)
+        .filter(FinancialGoal.achieved_on >= start, FinancialGoal.achieved_on <= end)
+        .order_by(FinancialGoal.achieved_on, FinancialGoal.id)
+        .all()
+    )
+    return [
+        {"goal_id": g.id, "name": g.name, "kind": g.kind, "required_amount": g.required_amount, "achieved_on": g.achieved_on}
+        for g in goals
+    ]
+
+
+def build(db: Session, year: int, *, today: date) -> dict:
+    """`year`의 결산. 올해면 오늘까지(`in_progress`)."""
+    start, end = year_bounds(year)
+    snapshot = transaction_report_service.period_snapshot(db, start, end)
+    totals, owner_totals = snapshot["totals"], snapshot["owner_totals"]
+    monthly = transaction_trend_service.yearly_monthly_breakdown(db, year)
+    active = [row for row in monthly if row["income"] != 0 or row["expense"] != 0]
+    biggest = max(active, key=lambda row: row["expense"], default=None)
+    tags = [row for row in tag_service.summary(db, start, end) if row["expense"] > 0]
+    settled = settlement_service.settled_in_year(db, year)
+    return {
+        "year": year,
+        "in_progress": year == today.year,
+        "months_with_records": len(active),
+        "totals": totals,
+        "savings_investment": sum((o["savings_investment"] for o in owner_totals), Decimal("0")),
+        "savings_rate_pct": _savings_rate(totals["income"], totals["expense"]),
+        "owner_totals": owner_totals,
+        "biggest_expense_month": None if biggest is None or biggest["expense"] <= 0 else {
+            "year_month": biggest["year_month"],
+            "expense": biggest["expense"],
+        },
+        "monthly_average_expense": (
+            None if not active else (totals["expense"] / len(active)).quantize(Decimal("1"))
+        ),
+        "top_categories": snapshot["breakdown"][:TOP_CATEGORIES],
+        "top_tags": tags[:TOP_TAGS],
+        "goals_achieved": _goals_achieved(db, start, end),
+        "net_worth": _net_worth_change(db, year),
+        "settled_months": len(settled),
+        "settled_total": sum((s["amount"] for s in settled), Decimal("0")),
+    }

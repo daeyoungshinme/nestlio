@@ -20,7 +20,8 @@ import ProgressBar from "@/components/common/ProgressBar";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import EmptyState from "@/components/common/EmptyState";
-import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
+import SavingsReviewLinkCard, { YearReviewLink, yearReviewSeasonYear } from "@/components/review/SavingsReviewLinkCard";
+import { currentYearMonth } from "@/utils/date";
 import CategoryTrendCard from "@/components/plan/CategoryTrendCard";
 import { groupTopCategories } from "@/components/plan/pieGrouping";
 import { fetchYearlyReport } from "@/api/reports";
@@ -169,6 +170,8 @@ export default function YearlyReportSection({ year }: { year: number }) {
         )}
       </QueryBoundary>
       <CategoryTrendCard />
+      {/* 결산 철에 그해를 보고 있으면 아래 카드가 이미 같은 줄을 그린다 */}
+      {yearReviewSeasonYear(currentYearMonth()) !== year && <YearReviewLink year={year} />}
       <SavingsReviewLinkCard />
     </div>
   );

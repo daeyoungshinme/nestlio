@@ -8,8 +8,8 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
-from app.schemas.reports import CategoryTrendOut, SavingsReviewOut, YearlyReportOut
-from app.services import dashboard_service, transaction_trend_service
+from app.schemas.reports import CategoryTrendOut, SavingsReviewOut, YearlyReportOut, YearReviewOut
+from app.services import dashboard_service, transaction_trend_service, year_review_service
 from app.utils.dates import today_kst
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -32,6 +32,17 @@ def yearly(
     _: User = Depends(get_current_user),
 ):
     return dashboard_service.yearly_report(db, year or today_kst().year, _owner_filter(owner))
+
+
+@router.get("/year-review", response_model=YearReviewOut)
+def year_review(
+    year: int | None = Query(default=None, ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """연말 부부 결산(기본 올해) — 한 해 수입·지출·저축률, 각자 모은 돈, 많이 쓴 달·카테고리·태그, 이룬 목표, 순자산 변화, 정산."""
+    today = today_kst()
+    return year_review_service.build(db, year or today.year, today=today)
 
 
 @router.get("/category-trend", response_model=CategoryTrendOut)

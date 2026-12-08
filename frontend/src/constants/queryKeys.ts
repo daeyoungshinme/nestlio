@@ -52,6 +52,8 @@ export const QUERY_KEYS = {
   yearlyReport: (year: number, owner?: string) => ["yearly-report", year, owner ?? "all"] as const,
   /** Prefix for invalidating every yearly-report year/owner variant at once. */
   yearlyReportAll: ["yearly-report"] as const,
+  /** 연말 부부 결산 — 연간 리포트 하위라 거래·카테고리 저장이 함께 무효화한다(목표·순자산·정산은 자주 안 바뀌어 다음 방문 때). */
+  yearReview: (year: number) => ["yearly-report", "review", year] as const,
   categoryTrend: (months: number) => ["category-trend", months] as const,
   /** Prefix for invalidating every category-trend months variant at once. */
   categoryTrendAll: ["category-trend"] as const,

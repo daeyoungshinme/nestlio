@@ -1898,3 +1898,47 @@ export interface ErrorEventOut {
   first_seen_at: string;
   last_seen_at: string;
 }
+
+export interface YearReviewMonthOut {
+  year_month: string;
+  expense: string;
+}
+
+export interface YearReviewGoalOut {
+  goal_id: number;
+  name: string;
+  kind: string;
+  required_amount: string;
+  achieved_on: string;
+}
+
+/** 시작은 지난해 12월(없으면 그해 첫 달) 스냅샷, 끝은 그해 마지막 스냅샷 */
+export interface YearReviewNetWorthOut {
+  start_month: string;
+  start: string;
+  end_month: string;
+  end: string;
+  change: string;
+}
+
+/** 연말 부부 결산 — 한 해 요약. 올해면 오늘까지(`in_progress`). */
+export interface YearReviewOut {
+  year: number;
+  in_progress: boolean;
+  months_with_records: number;
+  totals: TotalsOut;
+  /** 저축·투자로 넣은 돈(지출이 아니다) */
+  savings_investment: string;
+  /** (수입 − 지출) / 수입 % — 수입이 없으면 null */
+  savings_rate_pct: string | null;
+  owner_totals: OwnerTotalsOut[];
+  biggest_expense_month: YearReviewMonthOut | null;
+  /** 기록이 있는 달 기준 한 달 평균 지출 */
+  monthly_average_expense: string | null;
+  top_categories: CategoryAmountOut[];
+  top_tags: TagSummaryOut[];
+  goals_achieved: YearReviewGoalOut[];
+  net_worth: YearReviewNetWorthOut | null;
+  settled_months: number;
+  settled_total: string;
+}

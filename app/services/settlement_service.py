@@ -302,6 +302,21 @@ def set_share(db: Session, year_month: str, share_user_id: uuid.UUID, pct: int, 
     return build(db, year_month)
 
 
+def settled_in_year(db: Session, year: int) -> list[dict]:
+    """그해 "정산했어요"를 남긴 달과 그때 보낸 금액(연말 결산용) — 달 순. 누가 누구에게인지는 따지지 않는다."""
+    saved = user_setting_service.get_shared_settings_with_prefix(db, f"{SETTLED_KEY_PREFIX}{year}-")
+    months = []
+    for key in sorted(saved):
+        if not saved[key]:
+            continue  # 취소한 달
+        try:
+            amount = Decimal(json.loads(saved[key])["amount"])
+        except (ValueError, KeyError, ArithmeticError):
+            continue
+        months.append({"year_month": key.removeprefix(SETTLED_KEY_PREFIX), "amount": amount})
+    return months
+
+
 def unsettle(db: Session, year_month: str, *, user_id: uuid.UUID) -> dict:
     """정산 기록을 지운다(잘못 누른 경우). 기록이 없으면 그대로."""
     if _settled(db, year_month) is not None:

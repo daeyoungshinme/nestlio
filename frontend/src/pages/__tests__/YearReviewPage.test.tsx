@@ -1,0 +1,103 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mockApi, resetApiMock } from "@/test/apiMock";
+import { ME, PARTNER, REFERENCE_ROUTES } from "@/test/fixtures";
+import { renderPage } from "@/test/renderPage";
+import { yearReviewSeasonYear } from "@/components/review/SavingsReviewLinkCard";
+import { currentYearMonth } from "@/utils/date";
+import type { YearReviewOut } from "@/types";
+
+vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
+
+const { default: YearReviewPage } = await import("@/pages/YearReviewPage");
+
+const THIS_YEAR = Number(currentYearMonth().slice(0, 4));
+
+function review(overrides: Partial<YearReviewOut> = {}): YearReviewOut {
+  return {
+    year: THIS_YEAR - 1,
+    in_progress: false,
+    months_with_records: 12,
+    totals: { income: "60000000", expense: "36000000", fixed: "0", variable: "0", irregular: "0", savings: "24000000" },
+    savings_investment: "12000000",
+    savings_rate_pct: "40.0",
+    owner_totals: [
+      { owner_user_id: PARTNER.id, display_name: PARTNER.display_name, income: "30000000", expense: "6000000", savings: "0", savings_investment: "5000000" },
+      { owner_user_id: ME.id, display_name: ME.display_name, income: "30000000", expense: "8000000", savings: "0", savings_investment: "7000000" },
+      { owner_user_id: null, display_name: "공통", income: "0", expense: "22000000", savings: "0", savings_investment: "0" },
+    ],
+    biggest_expense_month: { year_month: `${THIS_YEAR - 1}-08`, expense: "5200000" },
+    monthly_average_expense: "3000000",
+    top_categories: [
+      { category_id: 1, name: "식비", color: "#f00", type: "variable", amount: "9000000" },
+      { category_id: 2, name: "주거", color: "#0f0", type: "fixed", amount: "8000000" },
+    ],
+    top_tags: [{ id: 7, name: "제주여행", expense: "1500000", savings: "0", income: "0", transaction_count: 12 }],
+    goals_achieved: [{ goal_id: 3, name: "비상금", kind: "goal", required_amount: "10000000", achieved_on: `${THIS_YEAR - 1}-05-02` }],
+    net_worth: {
+      start_month: `${THIS_YEAR - 2}-12`,
+      start: "50000000",
+      end_month: `${THIS_YEAR - 1}-12`,
+      end: "62000000",
+      change: "12000000",
+    },
+    settled_months: 10,
+    settled_total: "1350000",
+    ...overrides,
+  } as YearReviewOut;
+}
+
+describe("YearReviewPage", () => {
+  beforeEach(() => {
+    resetApiMock();
+  });
+
+  it("한 해 요약·각자·많이 쓴 곳·이룬 목표·순자산·정산을 보여 준다", async () => {
+    mockApi({ ...REFERENCE_ROUTES, "GET /reports/year-review": ({ year }: { year: number }) => review({ year }) });
+    renderPage(<YearReviewPage />, { route: `/year-review?year=${THIS_YEAR - 1}` });
+
+    expect(await screen.findByRole("heading", { name: `${THIS_YEAR - 1}년 한눈에` })).toBeInTheDocument();
+    expect(screen.getByText(/수입의 40.0%를 남겼어요/)).toBeInTheDocument();
+
+    const people = screen.getByRole("region", { name: "각자 한 해" });
+    // 나 먼저 — 내 정보(/users/me)를 받은 뒤 정렬된다
+    await waitFor(() => expect(within(people).getAllByRole("listitem")[0]).toHaveTextContent(/^나/));
+    expect(within(people).getByText(/공통 지출/)).toBeInTheDocument();
+
+    expect(screen.getByText(/가장 많이 쓴 달은 8월/)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "많이 쓴 카테고리" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: /#제주여행/ })).toHaveAttribute("href", expect.stringContaining("tag=7"));
+    expect(screen.getByRole("link", { name: "비상금" })).toHaveAttribute("href", "/goals/3");
+    expect(screen.getByRole("heading", { name: "함께 이룬 목표 1개" })).toBeInTheDocument();
+    expect(screen.getByText(/부부 정산 10번/)).toBeInTheDocument();
+  });
+
+  it("기록이 없는 해는 빈 상태, 앞으로의 해로는 넘어가지 않는다", async () => {
+    const user = userEvent.setup();
+    const asked: number[] = [];
+    mockApi({
+      ...REFERENCE_ROUTES,
+      "GET /reports/year-review": ({ year }: { year: number }) => {
+        asked.push(year);
+        return review({ year, in_progress: year === THIS_YEAR, months_with_records: 0 });
+      },
+    });
+    renderPage(<YearReviewPage />, { route: `/year-review?year=${THIS_YEAR + 3}` });
+
+    expect(await screen.findByText(`${THIS_YEAR}년에는 기록이 없어요`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "다음 해" }));
+    expect(screen.getByText(`${THIS_YEAR}년`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "이전 해" }));
+    expect(await screen.findByText(`${THIS_YEAR - 1}년에는 기록이 없어요`)).toBeInTheDocument();
+    expect(asked).not.toContain(THIS_YEAR + 1);
+  });
+});
+
+describe("yearReviewSeasonYear", () => {
+  it("12월은 올해, 1월은 지난해, 그 밖엔 없음", () => {
+    expect(yearReviewSeasonYear("2026-12")).toBe(2026);
+    expect(yearReviewSeasonYear("2027-01")).toBe(2026);
+    expect(yearReviewSeasonYear("2026-06")).toBeNull();
+  });
+});
