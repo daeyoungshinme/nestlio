@@ -153,18 +153,17 @@ describe("LedgerSettlementCard", () => {
   });
 
   it("부담 비율을 바꾸면 그 달부터 적용하고 새 정산을 그린다", async () => {
-    fetchSettlement.mockResolvedValue(settlement());
-    setSettlementShare.mockResolvedValue(
-      settlement({
-        transfer: { ...TRANSFER, amount: "12000" },
-        shares: [
-          { user_id: ME.id, pct: 60 },
-          { user_id: PARTNER.id, pct: 40 },
-        ],
-        share_since: "2026-07",
-        items: [{ ...settlement().items[0], owed_amount: "12000" }],
-      }),
-    );
+    const after = settlement({
+      transfer: { ...TRANSFER, amount: "12000" },
+      shares: [
+        { user_id: ME.id, pct: 60 },
+        { user_id: PARTNER.id, pct: 40 },
+      ],
+      share_since: "2026-07",
+      items: [{ ...settlement().items[0], owed_amount: "12000" }],
+    });
+    fetchSettlement.mockResolvedValueOnce(settlement()).mockResolvedValue(after);
+    setSettlementShare.mockResolvedValue(after);
     renderCard();
 
     fireEvent.click(await screen.findByRole("button", { name: /정산 · 지영 → 나 15,000원/ }));
@@ -178,6 +177,8 @@ describe("LedgerSettlementCard", () => {
     );
     expect(await screen.findByText("부담 비율 · 나 60% : 지영 40% (7월부터)")).toBeInTheDocument();
     expect(screen.getByText(/공통 · 지영 40%/)).toBeInTheDocument();
+    // 그 뒤 달에도 적용되므로 받아 둔 정산을 다시 받는다
+    await waitFor(() => expect(fetchSettlement).toHaveBeenCalledTimes(2));
   });
 
   it("비율은 0부터 100 사이 정수만 저장한다", async () => {

@@ -196,6 +196,7 @@ function ShareEditor({
   onSaved,
 }: Props & { data: SettlementOut; onSaved: (next: SettlementOut) => void }) {
   const [editing, setEditing] = useState(false);
+  const queryClient = useQueryClient();
   // 비율을 적는 사람 — 나(없으면 첫 사람). 배우자는 나머지
   const subject = data.shares.find((s) => s.user_id === meId) ?? data.shares[0];
   const partner = data.shares.find((s) => s.user_id !== subject?.user_id);
@@ -203,6 +204,8 @@ function ShareEditor({
   const save = useMutation({
     mutationFn: () => setSettlementShare({ year_month: yearMonth, user_id: subject!.user_id, pct: Number(pct) }),
     onSuccess: (next) => {
+      // 비율은 그 뒤 달에도 적용된다 — 이미 받아 둔 다른 달 정산(홈 지난달 카드 등)도 다시 받게 하고, 이 달은 응답으로 바로 채운다
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.settlementAll });
       onSaved(next);
       setEditing(false);
     },
