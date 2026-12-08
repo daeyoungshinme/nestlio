@@ -194,6 +194,8 @@ import type {
   TagListItemOut,
   TagRenameIn,
   TagMergeIn,
+  TagAssignIn,
+  TagAssignOut,
   TagSummaryOut,
 } from "./index";
 
@@ -260,6 +262,8 @@ export type HandWrittenApiTypeChecks = [
   Expect<SameKeys<TagListItemOut, Schemas["TagListItemOut"]>>,
   Expect<SameKeys<TagRenameIn, Schemas["TagRenameIn"]>>,
   Expect<SameKeys<TagMergeIn, Schemas["TagMergeIn"]>>,
+  Expect<SameKeys<TagAssignIn, Schemas["TagAssignIn"]>>,
+  Expect<SameKeys<TagAssignOut, Schemas["TagAssignOut"]>>,
   Expect<SameKeys<TagSummaryOut, Schemas["TagSummaryOut"]>>,
   Expect<SameKeys<TransactionCreateIn, Schemas["TransactionCreateIn"]>>,
   Expect<SameKeys<TransactionListOut, Schemas["TransactionListOut"]>>,

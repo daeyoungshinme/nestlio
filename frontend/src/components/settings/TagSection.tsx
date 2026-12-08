@@ -9,6 +9,7 @@ import Modal from "@/components/common/Modal";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import SkeletonCard from "@/components/common/SkeletonCard";
+import TagAssignModal from "@/components/settings/TagAssignModal";
 import { SettingsSectionCard } from "@/components/settings/shared";
 import { deleteTag, fetchTagSummary, mergeTag, renameTag } from "@/api/tags";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
@@ -38,14 +39,16 @@ function periodParams(period: Period, today = currentDateIso()): { date_from?: s
   return {};
 }
 
-/** 태그 관리 — 기간별 태그 합계와 이름 바꾸기·합치기·삭제. 태그는 거래를 적을 때 생기므로 여기엔 만들기가 없다.
- * 이름·연결이 바뀌면 거래 행도 태그 이름을 싣고 있어 거래 목록까지 다시 받는다. */
+/** 태그 관리 — 기간별 태그 합계와 이름 바꾸기·합치기·삭제, 지난 거래에 한꺼번에 붙이기·떼기(`TagAssignModal`). 태그는
+ * 거래에 붙일 때 생기므로 따로 만들기는 없다. 이름·연결이 바뀌면 거래 행도 태그 이름을 싣고 있어 거래 목록까지 다시 받는다. */
 export default function TagSection() {
   const tagsQuery = useTags();
   const [period, setPeriod] = useState<Period>("month");
   const params = periodParams(period);
   const summaryQuery = useQuery({ queryKey: QUERY_KEYS.tagSummary(params), queryFn: () => fetchTagSummary(params) });
   const [editing, setEditing] = useState<TagListItemOut | null>(null);
+  // 일괄 붙이기 모달에 미리 채울 태그 이름("" = 새로 적기), null이면 닫힘
+  const [assigning, setAssigning] = useState<string | null>(null);
 
   return (
     <SettingsSectionCard title="태그">
@@ -53,6 +56,9 @@ export default function TagSection() {
         여행·병원처럼 카테고리를 가로지르는 지출을 묶어 봐요. 거래를 적을 때 태그 칸에 이름을 넣으면 생기고, 어디에도 안
         붙은 태그는 다음 날 저절로 정리돼요.
       </p>
+      <Button size="sm" variant="secondary" onClick={() => setAssigning("")}>
+        지난 거래에 태그 붙이기
+      </Button>
       <QueryBoundary query={tagsQuery} compact loadingFallback={<SkeletonCard bare rows={2} />}>
         {(tags) =>
           tags.length === 0 ? (
@@ -66,8 +72,17 @@ export default function TagSection() {
         }
       </QueryBoundary>
       {editing && (
-        <TagEditModal tag={editing} others={(tagsQuery.data ?? []).filter((t) => t.id !== editing.id)} onClose={() => setEditing(null)} />
+        <TagEditModal
+          tag={editing}
+          others={(tagsQuery.data ?? []).filter((t) => t.id !== editing.id)}
+          onClose={() => setEditing(null)}
+          onAssign={() => {
+            setEditing(null);
+            setAssigning(editing.name);
+          }}
+        />
       )}
+      {assigning !== null && <TagAssignModal initialName={assigning} onClose={() => setAssigning(null)} />}
     </SettingsSectionCard>
   );
 }
@@ -148,7 +163,18 @@ function TagAmounts({ sum }: { sum: TagSummaryOut }) {
 }
 
 /** 한 태그의 거래 보기·이름 바꾸기·합치기·삭제. */
-function TagEditModal({ tag, others, onClose }: { tag: TagListItemOut; others: TagListItemOut[]; onClose: () => void }) {
+function TagEditModal({
+  tag,
+  others,
+  onClose,
+  onAssign,
+}: {
+  tag: TagListItemOut;
+  others: TagListItemOut[];
+  onClose: () => void;
+  /** 이 태그로 일괄 붙이기·떼기 모달을 연다 */
+  onAssign: () => void;
+}) {
   const queryClient = useQueryClient();
   const fieldId = useId();
   const [name, setName] = useState(tag.name);
@@ -178,6 +204,9 @@ function TagEditModal({ tag, others, onClose }: { tag: TagListItemOut; others: T
           이 태그 거래 보기 ({tag.transaction_count}건)
           <ChevronRight size={14} aria-hidden="true" />
         </Link>
+        <Button size="sm" variant="secondary" onClick={onAssign}>
+          거래 골라 붙이기·떼기
+        </Button>
 
         <form
           className="flex items-end gap-2"

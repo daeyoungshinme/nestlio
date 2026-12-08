@@ -10,6 +10,11 @@ export function normalizeTagName(raw: string): string {
 
 const tagKey = (name: string) => normalizeTagName(name).toLowerCase();
 
+/** 같은 태그 이름인지(앞의 `#`·공백·대소문자 무시) — 서버의 `name_key`와 같은 기준. */
+export function sameTagName(a: string, b: string): boolean {
+  return tagKey(a) === tagKey(b);
+}
+
 /** `raw`를 정리해 붙인 목록 — 빈 이름·이미 있는 태그(대소문자 무시)·상한 초과는 그대로 둔다. 길면 자른다. */
 export function addTag(names: string[], raw: string): string[] {
   const name = normalizeTagName(raw).slice(0, TAG_NAME_MAX).trim();

@@ -2207,6 +2207,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tags/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign Tag
+         * @description 고른 거래들에 태그 하나를 붙이거나 뗀다 — 하나라도 못 바꾸면 아무것도 안 바뀐다. 연결된 환불은 원 거래를 따라간다.
+         */
+        post: operations["assign_tag_api_v1_tags_assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tags/{tag_id}": {
         parameters: {
             query?: never;
@@ -5478,6 +5498,24 @@ export interface components {
             emergency_fund_portion: string;
             /** Investable Portion */
             investable_portion: string;
+        };
+        /** TagAssignIn */
+        TagAssignIn: {
+            /** Transaction Ids */
+            transaction_ids: number[];
+            /** Name */
+            name: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "add" | "remove";
+        };
+        /** TagAssignOut */
+        TagAssignOut: {
+            /** Updated */
+            updated: number;
+            tag: components["schemas"]["TagOut"];
         };
         /** TagListItemOut */
         TagListItemOut: {
@@ -10789,6 +10827,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagSummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_tag_api_v1_tags_assign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagAssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagAssignOut"];
                 };
             };
             /** @description Validation Error */

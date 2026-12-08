@@ -82,3 +82,30 @@ def test_summary_and_tag_filter(client, seeded_db):
     ).json()
     assert [t["id"] for t in listed["items"]] == [tx["id"]]
     assert listed["totals"]["expense"] == "10000.00"
+
+
+def test_assign_endpoint_adds_removes_and_validates(client, seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    from tests.factories import make_transaction
+
+    a = make_transaction(db, user, food)
+    b = make_transaction(db, user, food)
+
+    resp = client.post("/api/v1/tags/assign", json={"transaction_ids": [a.id, b.id], "name": "#제주", "action": "add"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["updated"] == 2 and body["tag"]["name"] == "제주"
+
+    resp = client.post("/api/v1/tags/assign", json={"transaction_ids": [a.id], "name": "제주", "action": "remove"})
+    assert resp.json()["updated"] == 1
+
+    def post(**overrides):
+        payload = {"transaction_ids": [a.id], "name": "제주", "action": "add", **overrides}
+        return client.post("/api/v1/tags/assign", json=payload).status_code
+
+    assert post(transaction_ids=[]) == 422
+    assert post(transaction_ids=list(range(1, 502))) == 422
+    assert post(action="move") == 422
+    assert post(name="#") == 400
+    assert post(transaction_ids=[a.id, 99999]) == 404
+    assert post(name="없음", action="remove") == 404

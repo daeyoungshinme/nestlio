@@ -276,6 +276,19 @@ export interface TagRenameIn {
 }
 
 /** 이 태그로 합친다 — 원래 태그는 지워진다. */
+/** 고른 거래들에 태그 하나를 붙이거나 뗀다(최대 500건) — 하나라도 못 바꾸면 아무것도 안 바뀐다. */
+export interface TagAssignIn {
+  transaction_ids: number[];
+  name: string;
+  action: "add" | "remove";
+}
+
+export interface TagAssignOut {
+  /** 실제로 바뀐 거래 수(이미 붙어 있거나 없던 거래는 세지 않는다) */
+  updated: number;
+  tag: TagOut;
+}
+
 export interface TagMergeIn {
   target_id: number;
 }
