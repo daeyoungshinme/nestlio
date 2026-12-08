@@ -11,7 +11,9 @@ from app.services import (
     coaching_settings_service,
     transaction_service,
     transaction_trend_service,
+    user_service,
 )
+from tests.factories import make_user
 
 
 def _breakdown(db, year: int) -> list[dict]:
@@ -593,6 +595,22 @@ def test_seed_year_with_no_chosen_keys_is_rejected(seeded_db):
     with pytest.raises(InvalidInputError):
         annual_plan_service.seed_year(db, 2027, "recent_average", user.id, date(2026, 12, 20), keys=["category:999"])
     assert annual_plan_service.list_items(db, 2027) == []
+
+
+def test_seed_year_from_previous_year_drops_a_removed_spouse_as_owner(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db)
+    annual_plan_service.upsert_item(
+        db, None, 2026, "variable", spouse.id, "용돈", None, 0, user.id, "2026-01", "2026-01",
+        monthly_targets=[{"year_month": "2026-01", "target_amount": Decimal("300000")}],
+    )
+    user_service.remove_user(db, spouse, user)
+
+    [row] = annual_plan_service.seed_preview(db, 2027, "previous_year", date(2026, 12, 20))["items"]
+    assert row["owner_user_id"] is None
+    annual_plan_service.seed_year(db, 2027, "previous_year", user.id, date(2026, 12, 20))
+    [item] = annual_plan_service.list_items(db, 2027)
+    assert item.owner_user_id is None
 
 
 def test_seed_year_refuses_when_year_already_has_items(seeded_db):

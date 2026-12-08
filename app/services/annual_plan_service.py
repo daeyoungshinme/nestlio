@@ -309,12 +309,20 @@ def _seed_item(year: int, section: str, name: str, category_id: int | None, sort
     )
 
 
+def copyable_owner(db: Session, owner_user_id: uuid.UUID | None) -> uuid.UUID | None:
+    """복사로 새로 만드는 항목의 소유자 — 그새 제거된 배우자면 비운다(저장 경로 `validate_owner`는 제거된 사람을 새로
+    지정하지 못하게 막는다; 새해 마법사·1월로 넘기는 지난달 복사가 같은 기준)."""
+    if owner_user_id is None or user_service.get_active_user(db, owner_user_id) is None:
+        return None
+    return owner_user_id
+
+
 def _section_for(category) -> str:
     return "income" if category.kind == "income" else category.type
 
 
-def _in_recurring_period(recurring, ym: str) -> bool:
-    """그 달이 반복거래의 시작일~종료일 안인지(월 단위)."""
+def in_recurring_period(recurring, ym: str) -> bool:
+    """그 달이 반복거래의 시작일~종료일 안인지(월 단위) — 새해 마법사와 지난달 복사가 연동 항목을 그 달로 옮길지 정한다."""
     first = year_month_str(recurring.start_date) if recurring.start_date else None
     last = year_month_str(recurring.end_date) if recurring.end_date else None
     return (first is None or ym >= first) and (last is None or ym <= last)
@@ -324,7 +332,7 @@ def _recurring_monthly_amounts(recurring, year: int) -> tuple[dict[str, Decimal]
     """반복거래 하나를 그 해 월별 계획 금액으로 바꾼다. (월별 금액, 연동 가능 여부) — 매달 한 번 나가는
     항목만 반복거래 연동(read-through)이 월 금액과 같아 연동하고, 한 달에 여러 번/매주/매년은 금액만 채운다.
     시작일 전·종료일 뒤 달은 채우지 않는다(2027-03에 끝나는 할부금이 2027년 내내 잡히지 않게)."""
-    months = [ym for ym in (year_month_of(year, m) for m in range(1, 13)) if _in_recurring_period(recurring, ym)]
+    months = [ym for ym in (year_month_of(year, m) for m in range(1, 13)) if in_recurring_period(recurring, ym)]
     if recurring.frequency == "yearly":
         due = recurring.next_due_date or recurring.start_date
         ym = year_month_of(year, due.month)
@@ -364,12 +372,12 @@ def _seed_candidates(
                 for mt in prev.monthly_targets
             }
             if recurring is not None:
-                monthly = {ym: amount for ym, amount in monthly.items() if _in_recurring_period(recurring, ym)}
+                monthly = {ym: amount for ym, amount in monthly.items() if in_recurring_period(recurring, ym)}
             if not monthly:
                 continue
             item = _seed_item(
                 year, prev.section, prev.name, prev.category_id, prev.sort_order, updated_by, monthly,
-                owner_user_id=prev.owner_user_id,
+                owner_user_id=copyable_owner(db, prev.owner_user_id),
                 recurring_expense_id=prev.recurring_expense_id,
             )
             created.append((f"plan:{prev.id}", item))
