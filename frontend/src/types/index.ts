@@ -1394,9 +1394,34 @@ export interface AnnualPlanItemOut {
   monthly_targets: AnnualPlanItemMonthlyTargetOut[];
 }
 
+export type AnnualPlanSeedSource = "previous_year" | "recurring" | "recent_average" | "recent_year_average";
+
 export interface AnnualPlanSeedIn {
   year: number;
-  source: "previous_year" | "recurring" | "recent_average";
+  source: AnnualPlanSeedSource;
+  /** 미리보기에서 고른 항목의 key — 없으면 전부 */
+  keys?: string[] | null;
+}
+
+/** 새해 계획 마법사가 만들 항목 하나(저장 전). key는 출처 안에서 고유(`plan:`·`recurring:`·`category:`). */
+export interface AnnualPlanSeedCandidateOut {
+  key: string;
+  section: CashflowSection;
+  name: string;
+  category_id: number | null;
+  owner_user_id: string | null;
+  recurring_linked: boolean;
+  months: number;
+  monthly_average: string;
+  year_total: string;
+}
+
+/** 새해 계획 마법사 미리보기 — `has_items`면 그해에 이미 항목이 있어 저장은 409. */
+export interface AnnualPlanSeedPreviewOut {
+  year: number;
+  source: AnnualPlanSeedSource;
+  has_items: boolean;
+  items: AnnualPlanSeedCandidateOut[];
 }
 
 export interface AnnualPlanItemUpsertIn {

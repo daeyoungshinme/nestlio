@@ -2082,6 +2082,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/annual-plan/seed-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seed Preview
+         * @description 새해 계획 마법사 미리보기 — 그 출처로 만들 항목(저장하지 않음).
+         */
+        get: operations["seed_preview_api_v1_annual_plan_seed_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/annual-plan/seed": {
         parameters: {
             query?: never;
@@ -2093,7 +2113,8 @@ export interface paths {
         put?: never;
         /**
          * Seed Plan
-         * @description 빈 해의 연간계획을 작년 계획/반복거래/최근 3개월 평균 중 하나로 한 번에 채운다(이미 있으면 409).
+         * @description 빈 해의 연간계획을 작년 계획/반복거래/최근 3개월·12개월 평균 중 하나로 한 번에 채운다(이미 있으면 409).
+         *     `keys`를 주면 미리보기에서 고른 항목만.
          */
         post: operations["seed_plan_api_v1_annual_plan_seed_post"];
         delete?: never;
@@ -2774,6 +2795,30 @@ export interface components {
             /** Monthly */
             monthly: components["schemas"]["AnnualPlanSectionMonthOut"][];
         };
+        /** AnnualPlanSeedCandidateOut */
+        AnnualPlanSeedCandidateOut: {
+            /** Key */
+            key: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "income" | "fixed" | "variable" | "irregular";
+            /** Name */
+            name: string;
+            /** Category Id */
+            category_id?: number | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Recurring Linked */
+            recurring_linked: boolean;
+            /** Months */
+            months: number;
+            /** Monthly Average */
+            monthly_average: string;
+            /** Year Total */
+            year_total: string;
+        };
         /** AnnualPlanSeedIn */
         AnnualPlanSeedIn: {
             /** Year */
@@ -2782,7 +2827,26 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "previous_year" | "recurring" | "recent_average";
+            source: "previous_year" | "recurring" | "recent_average" | "recent_year_average";
+            /** Keys */
+            keys?: string[] | null;
+        };
+        /**
+         * AnnualPlanSeedPreviewOut
+         * @description 새해 계획 마법사 미리보기 — 저장하지 않는다. `has_items`면 그해에 이미 항목이 있어 저장은 409.
+         */
+        AnnualPlanSeedPreviewOut: {
+            /** Year */
+            year: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "previous_year" | "recurring" | "recent_average" | "recent_year_average";
+            /** Has Items */
+            has_items: boolean;
+            /** Items */
+            items: components["schemas"]["AnnualPlanSeedCandidateOut"][];
         };
         /** AnnualPlanSummaryOut */
         AnnualPlanSummaryOut: {
@@ -10821,6 +10885,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seed_preview_api_v1_annual_plan_seed_preview_get: {
+        parameters: {
+            query: {
+                year: number;
+                source: "previous_year" | "recurring" | "recent_average" | "recent_year_average";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualPlanSeedPreviewOut"];
+                };
             };
             /** @description Validation Error */
             422: {

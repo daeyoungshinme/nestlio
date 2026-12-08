@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.cashflow_plan import CashflowSection
 from app.schemas.common import (
@@ -117,6 +117,34 @@ class AnnualPlanListOut(BaseModel):
     category_budgets: list[AnnualCategoryBudgetRowOut]
 
 
+AnnualPlanSeedSource = Literal["previous_year", "recurring", "recent_average", "recent_year_average"]
+
+
 class AnnualPlanSeedIn(BaseModel):
     year: PlanYear
-    source: Literal["previous_year", "recurring", "recent_average"]
+    source: AnnualPlanSeedSource
+    # 미리보기(GET /annual-plan/seed-preview)에서 고른 항목의 key — 없으면 전부
+    keys: list[bounded_str(40)] | None = Field(default=None, max_length=500)
+
+
+class AnnualPlanSeedCandidateOut(BaseModel):
+    key: str
+    section: CashflowSection
+    name: str
+    category_id: int | None = None
+    owner_user_id: uuid.UUID | None = None
+    # 반복거래와 연동돼 금액이 반복거래를 따라간다
+    recurring_linked: bool
+    # 금액을 채운 달 수(1~12)와 그 달들의 평균·합계
+    months: int
+    monthly_average: Decimal
+    year_total: Decimal
+
+
+class AnnualPlanSeedPreviewOut(BaseModel):
+    """새해 계획 마법사 미리보기 — 저장하지 않는다. `has_items`면 그해에 이미 항목이 있어 저장은 409."""
+
+    year: int
+    source: AnnualPlanSeedSource
+    has_items: bool
+    items: list[AnnualPlanSeedCandidateOut]

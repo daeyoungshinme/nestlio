@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.errors import InvalidInputError
 from app.models.annual_plan_item_monthly_target import AnnualPlanItemMonthlyTarget
 from app.services import (
     annual_plan_service,
@@ -547,6 +548,51 @@ def test_seed_year_from_recent_average_uses_trailing_three_months(seeded_db):
     [item] = annual_plan_service.list_items(db, 2027)
     assert item.section == "variable"
     assert {mt.target_amount for mt in item.monthly_targets} == {Decimal("330000")}
+
+
+def test_seed_year_from_recent_year_average_covers_twelve_months_with_records(seeded_db):
+    """12개월 평균은 비정기 지출(경조사 등)까지 담고, 이번 달·기록이 없는 달은 나누지 않는다."""
+    db, user, food, events = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["events"]
+    for month in range(3, 12):  # 2026-03 ~ 11, 기록 있는 달 9개
+        transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("300000"), transaction_date=date(2026, month, 5))
+    transaction_service.create_transaction(db, user_id=user.id, category_id=events.id, type_="expense", amount=Decimal("900000"), transaction_date=date(2026, 5, 10))
+    transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("5000000"), transaction_date=date(2026, 12, 1))  # 이번 달 — 제외
+
+    assert annual_plan_service.seed_year(db, 2027, "recent_year_average", user.id, date(2026, 12, 20)) == 2
+
+    by_name = {item.name: item for item in annual_plan_service.list_items(db, 2027)}
+    assert {mt.target_amount for mt in by_name[food.name].monthly_targets} == {Decimal("300000")}
+    assert {mt.target_amount for mt in by_name[events.name].monthly_targets} == {Decimal("100000")}  # 90만 / 9
+    assert by_name[events.name].section == "irregular" and len(by_name[events.name].monthly_targets) == 12
+
+
+def test_seed_preview_lists_candidates_without_saving_and_seed_keeps_only_chosen(seeded_db):
+    db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
+    for category, amount in ((food, "300000"), (rent, "800000")):
+        transaction_service.create_transaction(db, user_id=user.id, category_id=category.id, type_="expense", amount=Decimal(amount), transaction_date=date(2026, 11, 5))
+
+    preview = annual_plan_service.seed_preview(db, 2027, "recent_average", date(2026, 12, 20))
+
+    assert preview["has_items"] is False and annual_plan_service.list_items(db, 2027) == []
+    rows = {row["name"]: row for row in preview["items"]}
+    assert rows[rent.name]["key"] == f"category:{rent.id}" and rows[rent.name]["section"] == "fixed"
+    assert (rows[rent.name]["months"], rows[rent.name]["monthly_average"], rows[rent.name]["year_total"]) == (
+        12, Decimal("800000"), Decimal("9600000"),
+    )
+
+    assert annual_plan_service.seed_year(
+        db, 2027, "recent_average", user.id, date(2026, 12, 20), keys=[f"category:{rent.id}", "category:999"]
+    ) == 1
+    assert [item.name for item in annual_plan_service.list_items(db, 2027)] == [rent.name]
+    assert annual_plan_service.seed_preview(db, 2027, "recent_average", date(2026, 12, 20))["has_items"] is True
+
+
+def test_seed_year_with_no_chosen_keys_is_rejected(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("1000"), transaction_date=date(2026, 11, 5))
+    with pytest.raises(InvalidInputError):
+        annual_plan_service.seed_year(db, 2027, "recent_average", user.id, date(2026, 12, 20), keys=["category:999"])
+    assert annual_plan_service.list_items(db, 2027) == []
 
 
 def test_seed_year_refuses_when_year_already_has_items(seeded_db):
