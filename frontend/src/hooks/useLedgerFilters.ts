@@ -23,6 +23,8 @@ export interface LedgerFilterValues {
   amountMax: string;
   paymentFilter: PaymentFilter;
   sourceFilter: SourceFilter;
+  /** 태그 id 또는 "all" */
+  tagFilter: number | "all";
 }
 
 const DEFAULT_VALUES: LedgerFilterValues = {
@@ -34,6 +36,7 @@ const DEFAULT_VALUES: LedgerFilterValues = {
   amountMax: "",
   paymentFilter: "all",
   sourceFilter: "all",
+  tagFilter: "all",
 };
 
 /** 사람 필터는 기록한 사람이 아니라 실제로 쓴 사람(owner_user_id) 기준 — 목록 행·부부별 집계와 같은 축이다.
@@ -67,6 +70,8 @@ function matchesFilter(tx: TransactionOut, f: LedgerFilterValues): boolean {
   if (!matchesPayment(tx, f.paymentFilter)) return false;
   if (!matchesAmount(tx, f.amountMin, f.amountMax)) return false;
   if (f.sourceFilter !== "all" && tx.source !== f.sourceFilter) return false;
+  // 영속 캐시의 옛 응답엔 tags가 없다 — 그때는 태그 필터에 걸리지 않는다
+  if (f.tagFilter !== "all" && !tx.tags?.some((t) => t.id === f.tagFilter)) return false;
   if (f.topFilter === "savings") return tx.category.is_savings;
   if (f.topFilter !== "all" && tx.type !== f.topFilter) return false;
   if (f.topFilter === "expense" && tx.category.is_savings) return false;
@@ -95,6 +100,7 @@ export function ledgerServerFilters(f: LedgerFilterValues): TransactionFilters {
     // "저축"은 저축·투자만, "지출"은 저축·투자를 뺀 지출만(화면의 구분과 같은 기준)
     savings: f.topFilter === "savings" ? true : f.topFilter === "expense" ? false : undefined,
     category_type: f.topFilter === "expense" && f.expenseTypeFilter !== "all" ? f.expenseTypeFilter : undefined,
+    tag_id: f.tagFilter === "all" ? undefined : f.tagFilter,
   };
 }
 
@@ -111,7 +117,8 @@ export function useLedgerFilterState() {
     (values.userFilter !== "all" ? 1 : 0) +
     (values.amountMin !== "" || values.amountMax !== "" ? 1 : 0) +
     (values.paymentFilter !== "all" ? 1 : 0) +
-    (values.sourceFilter !== "all" ? 1 : 0);
+    (values.sourceFilter !== "all" ? 1 : 0) +
+    (values.tagFilter !== "all" ? 1 : 0);
 
   return {
     ...values,
@@ -123,6 +130,7 @@ export function useLedgerFilterState() {
     onChangeAmountRange: (amountMin: string, amountMax: string) => patch({ amountMin, amountMax }),
     onChangePaymentFilter: (paymentFilter: PaymentFilter) => patch({ paymentFilter }),
     onChangeSourceFilter: (sourceFilter: SourceFilter) => patch({ sourceFilter }),
+    onChangeTagFilter: (tagFilter: number | "all") => patch({ tagFilter }),
     activeCount,
     isFiltered: activeCount > 0,
     resetFilters: () => setValues(DEFAULT_VALUES),
@@ -177,7 +185,7 @@ export function useFilteredLedger(items: TransactionOut[], values: LedgerFilterV
   };
 }
 
-/** 가계부 목록 필터(구분/카테고리/지출유형/사람/금액/결제/출처) 상태와 파생 목록을 한 번에 — 목록이 필터와 무관하게
+/** 가계부 목록 필터(구분/카테고리/지출유형/사람/금액/결제/출처/태그) 상태와 파생 목록을 한 번에 — 목록이 필터와 무관하게
  * 정해질 때(한 달치) 쓴다. */
 export function useLedgerFilters(items: TransactionOut[]) {
   const state = useLedgerFilterState();

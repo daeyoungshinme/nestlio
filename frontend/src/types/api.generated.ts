@@ -248,7 +248,8 @@ export interface paths {
         };
         /**
          * List Transactions
-         * @description 기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`).
+         * @description 기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`). 검색어는 메모·카테고리
+         *     이름·태그 이름에 걸린다.
          */
         get: operations["list_transactions_api_v1_transactions_get"];
         put?: never;
@@ -2178,6 +2179,26 @@ export interface paths {
         };
         /** List Tags */
         get: operations["list_tags_api_v1_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tag Summary
+         * @description 기간(비우면 전체 기간) 안 태그별 지출·저축·수입·건수 — 그 기간에 거래가 없는 태그는 빠진다.
+         */
+        get: operations["tag_summary_api_v1_tags_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5475,6 +5496,24 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * TagSummaryOut
+         * @description 기간 안 태그별 합. 한 거래에 태그가 여럿이면 각 태그에 모두 더한다(태그끼리 더하면 겹친다).
+         */
+        TagSummaryOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Expense */
+            expense: string;
+            /** Savings */
+            savings: string;
+            /** Income */
+            income: string;
+            /** Transaction Count */
+            transaction_count: number;
+        };
         /** TestEmailResultOut */
         TestEmailResultOut: {
             /** Sent */
@@ -6386,6 +6425,7 @@ export interface operations {
                 /** @description true면 저축·투자 거래만, false면 저축·투자를 뺀다 */
                 savings?: boolean | null;
                 category_type?: ("fixed" | "variable" | "irregular") | null;
+                tag_id?: number | null;
             };
             header?: {
                 authorization?: string | null;
@@ -10701,6 +10741,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagListItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tag_summary_api_v1_tags_summary_get: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagSummaryOut"][];
                 };
             };
             /** @description Validation Error */

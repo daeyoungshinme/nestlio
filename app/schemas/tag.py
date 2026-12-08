@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.tag import TAG_NAME_MAX
@@ -28,3 +30,15 @@ class TagRenameIn(BaseModel):
 class TagMergeIn(BaseModel):
     # 이 태그로 합친다 — 원래 태그는 지워진다
     target_id: DbInt
+
+
+class TagSummaryOut(TagOut):
+    """기간 안 태그별 합. 한 거래에 태그가 여럿이면 각 태그에 모두 더한다(태그끼리 더하면 겹친다)."""
+
+    # 지출 순액(환불 차감, 저축·투자 제외 — 음수일 수 있다)
+    expense: Decimal
+    # 저축·투자
+    savings: Decimal
+    income: Decimal
+    # 붙은 거래 수(환불 제외)
+    transaction_count: int

@@ -65,3 +65,20 @@ def test_linked_refund_cannot_take_other_tags(client, seeded_db):
     assert [t["name"] for t in refund["tags"]] == ["여행"]
     body = {"amount": "1000", "type": "expense", "category_id": seeded_db["food"].id, "transaction_date": "2026-08-02"}
     assert client.put(f"/api/v1/transactions/{refund['id']}", json=body | {"tags": ["딴것"]}).status_code == 409
+
+
+def test_summary_and_tag_filter(client, seeded_db):
+    tx = _expense(client, seeded_db, tags=["여행"])
+    _expense(client, seeded_db, tags=["병원"], amount="5000")
+    trip = next(t["id"] for t in tx["tags"])
+
+    resp = client.get("/api/v1/tags/summary", params={"date_from": "2026-08-01", "date_to": "2026-08-31"})
+    assert resp.status_code == 200
+    assert [(r["name"], r["expense"], r["transaction_count"]) for r in resp.json()] == [("여행", "10000.00", 1), ("병원", "5000.00", 1)]
+    assert client.get("/api/v1/tags/summary", params={"date_from": "2026-09-01"}).json() == []
+
+    listed = client.get(
+        "/api/v1/transactions", params={"date_from": "2026-08-01", "date_to": "2026-08-31", "tag_id": trip}
+    ).json()
+    assert [t["id"] for t in listed["items"]] == [tx["id"]]
+    assert listed["totals"]["expense"] == "10000.00"

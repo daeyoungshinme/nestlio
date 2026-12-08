@@ -115,6 +115,14 @@ export default function TransactionsPage() {
       filters.onChangeCategoryFilter(categoryId);
     },
     onRecurringManage: () => setShowRecurringSheet(true),
+    onTag: (tagId, query) => {
+      setSelectedDate(null);
+      filters.onChangeTagFilter(tagId);
+      if (query) {
+        setSearchInput(query);
+        setSearchScope("all");
+      }
+    },
   });
 
   const userOptions = useMemo(() => {

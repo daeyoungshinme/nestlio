@@ -46,6 +46,7 @@ export const QUERY_KEYS = {
   cards: ["cards"] as const,
   /** 거래 태그 목록 — 거래 저장이 새 태그를 만들 수 있어 거래 묶음(`TRANSACTION_RELATED_KEYS`)에 든다 */
   tags: ["tags"] as const,
+  tagSummary: (params: { date_from?: string; date_to?: string }) => ["tags", "summary", params] as const,
   yearlyReport: (year: number, owner?: string) => ["yearly-report", year, owner ?? "all"] as const,
   /** Prefix for invalidating every yearly-report year/owner variant at once. */
   yearlyReportAll: ["yearly-report"] as const,
@@ -136,7 +137,7 @@ export const ASSET_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.cardDeductionAll,
   // 통장 구성 — 계좌 용도·카드 결제계좌·비상금 잔액을 읽는다
   QUERY_KEYS.accountStructureAll,
-  // 거래를 저장하며 새 태그가 생기고, 지우면 사용 건수가 바뀐다
+  // 거래를 저장하며 새 태그가 생기고, 지우면 사용 건수·태그별 합계가 바뀐다(tagSummary는 tags 하위)
   QUERY_KEYS.tags,
 ];
 

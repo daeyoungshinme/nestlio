@@ -158,3 +158,30 @@ def test_delete_tag_keeps_transactions(seeded_db):
     assert db.get(Transaction, tx.id).tags == []
     with pytest.raises(tag_service.TagNotFoundError):
         tag_service.delete_tag(db, 999)
+
+
+def test_summary_nets_refunds_separates_savings_and_counts_each_tag(seeded_db):
+    from app.models.category import Category
+
+    db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
+    savings = Category(name="적금", type="fixed", is_savings=True, color="#000", sort_order=9)
+    db.add(savings)
+    db.commit()
+    original = make_transaction(db, user, food, "10000", date(2026, 8, 1), tags=["여행", "가족"])
+    transaction_refund_service.create_refund(
+        db, original.id, user_id=user.id, amount=Decimal("3000"), transaction_date=date(2026, 8, 2)
+    )
+    make_transaction(db, user, savings, "50000", date(2026, 8, 3), tags=["여행"])
+    make_transaction(db, user, salary, "20000", date(2026, 8, 4), type_="income", tags=["여행"])
+    make_transaction(db, user, food, "99000", date(2026, 7, 31), tags=["여행"])  # 기간 밖
+    tag_service.resolve_tags(db, ["안씀"])
+    db.commit()
+
+    rows = tag_service.summary(db, date(2026, 8, 1), date(2026, 8, 31))
+
+    assert [(r["name"], r["expense"], r["savings"], r["income"], r["transaction_count"]) for r in rows] == [
+        ("가족", Decimal("7000"), 0, 0, 1),
+        ("여행", Decimal("7000"), Decimal("50000"), Decimal("20000"), 3),
+    ]
+    assert {r["name"] for r in tag_service.summary(db)} == {"가족", "여행"}  # 기간을 비우면 전체 기간
+    assert next(r for r in tag_service.summary(db) if r["name"] == "여행")["expense"] == Decimal("106000")
