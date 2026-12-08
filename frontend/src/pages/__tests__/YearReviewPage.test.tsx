@@ -36,9 +36,9 @@ function review(overrides: Partial<YearReviewOut> = {}): YearReviewOut {
     top_tags: [{ id: 7, name: "제주여행", expense: "1500000", savings: "0", income: "0", transaction_count: 12 }],
     goals_achieved: [{ goal_id: 3, name: "비상금", kind: "goal", required_amount: "10000000", achieved_on: `${THIS_YEAR - 1}-05-02` }],
     net_worth: {
-      start_month: `${THIS_YEAR - 2}-12`,
+      start_date: `${THIS_YEAR - 1}-01-01`,
       start: "50000000",
-      end_month: `${THIS_YEAR - 1}-12`,
+      end_date: `${THIS_YEAR}-01-01`,
       end: "62000000",
       change: "12000000",
     },
@@ -71,6 +71,7 @@ describe("YearReviewPage", () => {
     expect(screen.getByRole("link", { name: "비상금" })).toHaveAttribute("href", "/goals/3");
     expect(screen.getByRole("heading", { name: "함께 이룬 목표 1개" })).toBeInTheDocument();
     expect(screen.getByText(/부부 정산 10번/)).toBeInTheDocument();
+    expect(screen.getByText(`${THIS_YEAR - 1}-01-01 ~ ${THIS_YEAR}-01-01 기록 기준`)).toBeInTheDocument();
   });
 
   it("기록이 없는 해는 빈 상태, 앞으로의 해로는 넘어가지 않는다", async () => {

@@ -172,7 +172,7 @@ function YearReview({ data }: { data: YearReviewOut }) {
             </span>
           </p>
           <p className={MUTED}>
-            {data.net_worth.start_month} ~ {data.net_worth.end_month} 월말 기록 기준
+            {data.net_worth.start_date} ~ {data.net_worth.end_date} 기록 기준
           </p>
         </section>
       )}

@@ -44,7 +44,7 @@ paths:
 
 ## 연말 부부 결산 (`/year-review`)
 
-- `GET /reports/year-review?year=`(`year_review_service.build`) 한 번으로 그린다 — 한 해 수입·지출·저축률, 각자 한 해(`owner_totals`, 나 먼저 + 공통 지출), 가장 많이 쓴 달·월평균·많이 쓴 카테고리·태그(태그는 가계부 `ledgerTagLink`로), 그해 이룬 목표(`achieved_on`), 순자산 변화(지난해 12월 → 그해 마지막 스냅샷), 정산한 달·보낸 돈. 올해면 오늘까지(`in_progress`). 기록이 없는 해는 빈 상태.
+- `GET /reports/year-review?year=`(`year_review_service.build`) 한 번으로 그린다 — 한 해 수입·지출·저축률, 각자 한 해(`owner_totals`, 나 먼저 + 공통 지출), 가장 많이 쓴 달·월평균·많이 쓴 카테고리·태그(태그는 가계부 `ledgerTagLink`로), 그해 이룬 목표(`achieved_on`), 순자산 변화(스냅샷은 그달 1일 값이라 연초 1월 → 이듬해 1월 스냅샷, 연말 기록이 없으면 마지막 기록까지), 정산한 달·보낸 돈. 올해면 오늘까지(`in_progress`). 기록이 없는 해는 빈 상태.
 - `?year=`는 올해를 넘지 않게 자른다(`RangeStepper`).
 - 진입: 결산 철(12월 = 올해, 1월 = 지난해 — `yearReviewSeasonYear`)에 `SavingsReviewLinkCard`가 결산 줄을 먼저 보여 주고, 계획 "실적 분석"은 보고 있는 해의 `YearReviewLink`를 둔다(결산 철의 그해면 카드 줄과 겹쳐 생략).
 - 컴포넌트는 `components/review/`(보험 계약 폼 `InsurancePolicyFormModal` + 순수 변환 `insurancePolicyDraft.ts`, 특약 `RiderListEditor`, 보장 현황 `CoverageStatusTable`·적정 기준 `InsuranceTargetsModal`).

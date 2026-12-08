@@ -27,10 +27,12 @@ def _savings_rate(income: Decimal, expense: Decimal) -> Decimal | None:
 
 
 def _net_worth_change(db: Session, year: int) -> dict | None:
-    """그해 순자산 변화 — 시작은 지난해 12월 스냅샷(없으면 그해 첫 스냅샷), 끝은 그해 마지막 스냅샷. 둘이 같거나 없으면 None."""
+    """그해 순자산 변화. 스냅샷 `YYYY-MM`은 그달 1일에 찍은 값(`monthly-net-worth-snapshot` — 전달 말 잔액)이라 한 해는
+    그해 1월 스냅샷(연초)부터 이듬해 1월 스냅샷(연말)까지다. 연초 기록이 없으면 그해 첫 스냅샷, 연말 기록이 아직 없으면
+    (올해·1월 1일 아침) 마지막 스냅샷. 둘이 같거나 없으면 None."""
     snapshots = (
         db.query(NetWorthSnapshot)
-        .filter(NetWorthSnapshot.year_month >= f"{year - 1}-12", NetWorthSnapshot.year_month <= f"{year}-12")
+        .filter(NetWorthSnapshot.year_month >= f"{year}-01", NetWorthSnapshot.year_month <= f"{year + 1}-01")
         .order_by(NetWorthSnapshot.year_month)
         .all()
     )
@@ -38,9 +40,9 @@ def _net_worth_change(db: Session, year: int) -> dict | None:
         return None
     first, last = snapshots[0], snapshots[-1]
     return {
-        "start_month": first.year_month,
+        "start_date": first.snapshot_date,
         "start": first.net_worth,
-        "end_month": last.year_month,
+        "end_date": last.snapshot_date,
         "end": last.net_worth,
         "change": last.net_worth - first.net_worth,
     }

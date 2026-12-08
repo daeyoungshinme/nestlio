@@ -483,7 +483,7 @@ def _year_review_highlights(r: dict) -> list[str]:
     if nw:
         sign = "+" if nw["change"] > 0 else ""
         lines.append(
-            f"순자산 {format_won(nw['start'])}({nw['start_month']}) → {format_won(nw['end'])}({nw['end_month']}), "
+            f"순자산 {format_won(nw['start'])}({nw['start_date']}) → {format_won(nw['end'])}({nw['end_date']}), "
             f"{sign}{format_won(nw['change'])}"
         )
     if r["settled_months"]:
