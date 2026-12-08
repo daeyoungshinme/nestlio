@@ -5,9 +5,9 @@ import pytest
 
 from app.errors import InvalidInputError
 from app.models.category import Category
-from app.services import annual_plan_service, cashflow_plan_service, recurring_service
+from app.services import annual_plan_service, cashflow_plan_service, recurring_service, user_service
 from app.utils.dates import year_month_str
-from tests.factories import make_transaction
+from tests.factories import make_transaction, make_user
 
 
 def _income_category(db):
@@ -452,6 +452,37 @@ def test_copy_from_previous_month_carries_recurring_link_forward(seeded_db):
     august_items = cashflow_plan_service.list_items(db, "2026-08")
     rent_item = next(i for i in august_items if i.name == "월세")
     assert rent_item.recurring_expense_id == recurring.id
+
+
+@pytest.mark.parametrize("ended", ["deactivated", "past_end_date"])
+def test_copy_from_previous_month_skips_items_linked_to_finished_recurring(seeded_db, ended):
+    """연동 금액은 반복거래 read-through — 꺼졌거나 끝난 반복거래의 항목을 다음 달로 옮기면 끝난 월세가 계획에 남는다."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    item = cashflow_plan_service.upsert_item(
+        db, None, "fixed", None, "월세", Decimal("800000"), 0, "2026-07", user.id, category_id=rent.id
+    )
+    recurring = recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"), frequency="monthly",
+        start_date=date(2026, 1, 5), end_date=date(2026, 7, 31) if ended == "past_end_date" else None, created_by=user.id,
+    )
+    cashflow_plan_service.link_recurring(db, item.id, recurring.id)
+    if ended == "deactivated":
+        recurring_service.deactivate_recurring(db, recurring.id)
+
+    assert cashflow_plan_service.copy_from_previous_month(db, "2026-08", user.id) == 0
+    assert cashflow_plan_service.list_items(db, "2026-08") == []
+
+
+def test_copy_into_january_drops_a_removed_spouse_as_owner(seeded_db):
+    """1월로 넘기며 새로 만드는 항목은 제거된 배우자를 소유자로 두지 않는다(저장 경로라면 400)."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db)
+    cashflow_plan_service.upsert_item(db, None, "variable", spouse.id, "용돈", Decimal("300000"), 0, "2026-12", user.id)
+    user_service.remove_user(db, spouse, user)
+
+    assert cashflow_plan_service.copy_from_previous_month(db, "2027-01", user.id) == 1
+    [item] = annual_plan_service.list_items(db, 2027)
+    assert item.name == "용돈" and item.owner_user_id is None
 
 
 def test_annual_item_appears_in_month_list_with_its_own_id(seeded_db):

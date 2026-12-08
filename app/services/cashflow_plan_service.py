@@ -271,7 +271,9 @@ def _budget_line_key(section: str, category_id: int | None, name: str) -> tuple:
 def copy_from_previous_month(db: Session, year_month: str, updated_by: uuid.UUID) -> int:
     """전월에 금액이 있고 이번 달엔 같은 줄(_budget_line_key)이 없는 항목의 금액을 이번 달로 복사한다. 같은 해면 같은 항목에 이번 달
     금액만 더하고, 1월로 복사할 때(전월이 작년)는 올해의 같은 항목(_item_key)을 찾아 쓰거나 새로 만든다
-    (반복거래 연동도 이어받는다). 할부 항목은 복사하지 않는다. 복사한 항목 수를 반환한다."""
+    (반복거래 연동도 이어받는다). 할부 항목은 복사하지 않는다. 연동된 반복거래가 꺼졌거나 이번 달이 그 기간 밖이면
+    복사하지 않는다 — 금액이 반복거래에서 read-through라 끝난 월세·할부금이 계획에 계속 남는다(새해 마법사와 같은 기준).
+    새로 만드는 항목의 소유자가 그새 제거된 배우자면 비운다. 복사한 항목 수를 반환한다."""
     this_month_start = parse_year_month(year_month)
     prev_month_str = year_month_str(shift_month(this_month_start, -1))
     year = this_month_start.year
@@ -281,6 +283,11 @@ def copy_from_previous_month(db: Session, year_month: str, updated_by: uuid.UUID
     for prev_item, _ in annual_plan_service.monthly_targets_for_month(db, prev_month_str):
         # 할부는 정해진 회차만 — 다음 달로 복사하면 끝난 할부가 한 회차 늘거나(7/6) 새해에 다시 생긴다.
         if prev_item.installment_total:
+            continue
+        recurring = prev_item.recurring_expense
+        if recurring is not None and (
+            not recurring.is_active or not annual_plan_service.in_recurring_period(recurring, year_month)
+        ):
             continue
         line_key = _budget_line_key(prev_item.section, prev_item.effective_category_id, prev_item.name)
         if line_key in this_month_keys:
@@ -296,7 +303,7 @@ def copy_from_previous_month(db: Session, year_month: str, updated_by: uuid.UUID
                     section=prev_item.section,
                     start_month=year_month,
                     end_month=year_month,
-                    owner_user_id=prev_item.owner_user_id,
+                    owner_user_id=annual_plan_service.copyable_owner(db, prev_item.owner_user_id),
                     name=prev_item.name,
                     category_id=prev_item.category_id,
                     sort_order=prev_item.sort_order,
