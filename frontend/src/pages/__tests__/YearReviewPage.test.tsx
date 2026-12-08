@@ -72,6 +72,18 @@ describe("YearReviewPage", () => {
     expect(screen.getByRole("heading", { name: "함께 이룬 목표 1개" })).toBeInTheDocument();
     expect(screen.getByText(/부부 정산 10번/)).toBeInTheDocument();
     expect(screen.getByText(`${THIS_YEAR - 1}-01-01 ~ ${THIS_YEAR}-01-01 기록 기준`)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: new RegExp(`${THIS_YEAR}년 계획 세우기`) })).toHaveAttribute(
+      "href",
+      `/plan?view=연간&year=${THIS_YEAR}`,
+    );
+  });
+
+  it("몇 해 전 결산에는 새해 계획 링크를 두지 않는다", async () => {
+    mockApi({ ...REFERENCE_ROUTES, "GET /reports/year-review": ({ year }: { year: number }) => review({ year }) });
+    renderPage(<YearReviewPage />, { route: `/year-review?year=${THIS_YEAR - 3}` });
+
+    expect(await screen.findByRole("heading", { name: `${THIS_YEAR - 3}년 한눈에` })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /계획 세우기/ })).not.toBeInTheDocument();
   });
 
   it("기록이 없는 해는 빈 상태, 앞으로의 해로는 넘어가지 않는다", async () => {

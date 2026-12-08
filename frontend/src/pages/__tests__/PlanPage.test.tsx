@@ -120,6 +120,12 @@ describe("PlanPage", () => {
     expect(screen.getByText(/실적 분석/)).toBeInTheDocument();
   });
 
+  it("연말 결산의 새해 계획 링크(?year=)로 들어오면 그해를 연다", async () => {
+    renderPage(<PlanPage />, { route: "/plan?view=연간&year=2030" });
+
+    expect(await screen.findByText("2030년 계획을 시작해요")).toBeInTheDocument();
+  });
+
   it("연간 계획을 못 불러오면 다시 시도할 수 있는 에러 상태를 보인다", async () => {
     mockApi({ "GET /annual-plan": httpError(500) });
     renderPage(<PlanPage />, { route: "/plan?view=연간" });

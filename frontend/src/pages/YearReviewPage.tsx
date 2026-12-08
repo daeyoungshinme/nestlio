@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import { CalendarRange } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import EmptyState from "@/components/common/EmptyState";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import RangeStepper from "@/components/common/RangeStepper";
 import SkeletonCard from "@/components/common/SkeletonCard";
+import { ReviewLink } from "@/components/review/SavingsReviewLinkCard";
 import { fetchYearReview } from "@/api/reports";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import { goalDetailLink, ledgerTagLink } from "@/constants/routes";
+import { annualPlanLink, goalDetailLink, ledgerTagLink } from "@/constants/routes";
 import { useMe } from "@/hooks/useReferenceData";
 import { amountToneClass } from "@/utils/colors";
 import { currentYearMonth } from "@/utils/date";
@@ -48,7 +50,18 @@ export default function YearReviewPage() {
           data.months_with_records === 0 ? (
             <EmptyState title={`${year}년에는 기록이 없어요`} description="가계부에 적은 수입·지출로 한 해를 돌아봐요." />
           ) : (
-            <YearReview data={data} />
+            <>
+              <YearReview data={data} />
+              {/* 돌아본 해의 다음 해가 올해·내년일 때만 — 지난 몇 해 전 결산에서 그다음 해 계획으로 갈 일은 없다 */}
+              {year + 1 >= thisYear && (
+                <ReviewLink
+                  to={annualPlanLink(year + 1)}
+                  icon={CalendarRange}
+                  title={`${year + 1}년 계획 세우기`}
+                  hint="돌아본 한 해를 바탕으로 새해 수입·지출 계획을 함께 세워요"
+                />
+              )}
+            </>
           )
         }
       </QueryBoundary>

@@ -40,11 +40,17 @@ interface ItemModalState {
  * 수입/고정/변동/비정기는 항목마다 12개월 목표금액, 저축·투자는 SavingsProduct에 붙인 연도별 월 계획 —
  * SavingsInvestmentPlanPanel), 맨 아래 실적 분석(YearlyReportSection, 구 연간리포트)이다. 이번 달 보기
  * (CashflowPlanTab)는 이 계획의 한 달 단면이다. 개별 재무목표(목표 탭)와는 별개 개념이다. */
+/** `?year=`(annualPlanLink)이 계획 범위의 해면 그해, 아니면 올해. 처음 그릴 때만 읽고 이후 이동은 화면 안에서 한다. */
+function initialYear(raw: string | null): number {
+  const year = Number(raw);
+  return raw && Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : currentYear();
+}
+
 export default function AnnualPlanPanel() {
-  const [year, setYear] = useState(currentYear());
+  const [searchParams] = useSearchParams();
+  const [year, setYear] = useState(() => initialYear(searchParams.get("year")));
   const [itemModal, setItemModal] = useState<ItemModalState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
-  const [searchParams] = useSearchParams();
   const analysisRef = useRef<HTMLElement>(null);
   const scrollToAnalysis = searchParams.get("section") === PLAN_ANALYSIS_SECTION;
 
