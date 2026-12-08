@@ -68,4 +68,20 @@ describe("Header 알림함", () => {
     await user.click(await screen.findByRole("button", { name: "알림" }));
     expect(screen.getByText("알림이 없습니다")).toBeInTheDocument();
   });
+
+  it("지난달 정산 알림은 그 달 가계부 정산 창으로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "settlement_reminder", year_month: "2026-07", detail: "7월 부부 정산" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    const inbox = screen.getByRole("dialog", { name: "알림" });
+    expect(within(inbox).getByText("부부 정산")).toBeInTheDocument();
+    expect(within(inbox).getByRole("link", { name: "정산하기" })).toHaveAttribute("href", "/transactions?settlement=2026-07");
+  });
 });

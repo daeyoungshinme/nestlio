@@ -30,6 +30,7 @@ NOTIF_TYPES = (
     "challenge_success",
     "event_reminder",
     "savings_pace_reminder",
+    "settlement_reminder",
     "partner_saving",
     "partner_daily_spending",
     "todo",

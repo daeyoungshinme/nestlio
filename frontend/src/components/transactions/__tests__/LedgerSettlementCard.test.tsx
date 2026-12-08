@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,10 +44,15 @@ function settlement(overrides: Partial<SettlementOut> = {}): SettlementOut {
   };
 }
 
-function renderCard() {
+function Harness({ initiallyOpen }: { initiallyOpen: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return <LedgerSettlementCard yearMonth="2026-07" users={[ME, PARTNER]} meId={ME.id} open={open} onOpenChange={setOpen} />;
+}
+
+function renderCard({ open = false }: { open?: boolean } = {}) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <LedgerSettlementCard yearMonth="2026-07" users={[ME, PARTNER]} meId={ME.id} />
+      <Harness initiallyOpen={open} />
     </QueryClientProvider>,
   );
 }
@@ -101,5 +107,14 @@ describe("LedgerSettlementCard", () => {
     const { container } = renderCard();
     await waitFor(() => expect(fetchSettlement).toHaveBeenCalledWith("2026-07"));
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("알림 링크로 열면 정산할 게 없어도 창을 띄우고, 닫으면 다시 숨는다", async () => {
+    fetchSettlement.mockResolvedValue(settlement({ transfer: null, items: [] }));
+    renderCard({ open: true });
+
+    expect(await screen.findByText("보낼 돈이 없어요")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /닫기/ }));
+    await waitFor(() => expect(screen.queryByText("보낼 돈이 없어요")).not.toBeInTheDocument());
   });
 });

@@ -50,6 +50,7 @@ export const SETTINGS: SettingsOut = {
     challenge_success: true,
     event_reminder: true,
     savings_pace_reminder: true,
+    settlement_reminder: true,
     partner_saving: true,
     partner_daily_spending: false,
     todo: true,

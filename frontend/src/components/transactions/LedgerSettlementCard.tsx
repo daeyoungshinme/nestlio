@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "@/components/common/Button";
 import Modal from "@/components/common/Modal";
@@ -14,6 +13,12 @@ interface Props {
   meId?: string;
 }
 
+interface CardProps extends Props {
+  /** 정산 창 — 가계부가 쥔다(알림의 `?settlement=` 딥링크가 바로 연다). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
 function nameOf(users: readonly UserOut[], id: string, meId?: string): string {
   const user = users.find((u) => u.id === id);
   return user ? personLabel(user, meId) : "떠난 사람";
@@ -25,11 +30,15 @@ function transferLabel(t: SettlementTransferOut, users: readonly UserOut[], meId
 
 /** 그 달 부부 정산 한 줄 — 공통 지출을 한 사람 돈으로 냈거나 배우자 카드·계좌로 내 지출을 냈으면 누가 얼마를 보내면 되는지.
  * 보낼 돈·정산 기록·누가 냈는지 모르는 공통 지출이 모두 없으면 그리지 않는다. */
-export default function LedgerSettlementCard({ yearMonth, users, meId }: Props) {
-  const [open, setOpen] = useState(false);
+export default function LedgerSettlementCard({ yearMonth, users, meId, open, onOpenChange: setOpen }: CardProps) {
   const query = useQuery({ queryKey: QUERY_KEYS.settlement(yearMonth), queryFn: () => fetchSettlement(yearMonth) });
   const data = query.data;
-  if (!data?.available || (!data.transfer && !data.settled && data.unknown_count === 0)) return null;
+  if (!data?.available) return null;
+  const modal = open && (
+    <SettlementModal data={data} yearMonth={yearMonth} users={users} meId={meId} onClose={() => setOpen(false)} />
+  );
+  // 알림 링크로 열었는데 그사이 정산할 게 없어졌어도 창은 띄운다("보낼 돈이 없어요") — 닫으면 상태도 풀린다.
+  if (!data.transfer && !data.settled && data.unknown_count === 0) return modal || null;
 
   let summary: string;
   if (data.settled && !data.remaining) summary = `정산 끝 · ${transferLabel(data.settled, users, meId)}`;
@@ -46,9 +55,7 @@ export default function LedgerSettlementCard({ yearMonth, users, meId }: Props) 
       >
         {summary}
       </button>
-      {open && (
-        <SettlementModal data={data} yearMonth={yearMonth} users={users} meId={meId} onClose={() => setOpen(false)} />
-      )}
+      {modal}
     </>
   );
 }
