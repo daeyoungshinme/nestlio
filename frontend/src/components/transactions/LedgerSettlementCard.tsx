@@ -6,7 +6,7 @@ import { fetchSettlement, settleMonth, unsettleMonth } from "@/api/settlement";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { accountsSectionLink } from "@/constants/routes";
 import { formatDate, formatKrw } from "@/utils/format";
-import { personLabel } from "@/utils/ownerSpending";
+import { nameOf, transferLabel } from "@/utils/settlement";
 import type { SettlementOut, SettlementTransferOut, UserOut } from "@/types";
 
 interface Props {
@@ -19,15 +19,6 @@ interface CardProps extends Props {
   /** 정산 창 — 가계부가 쥔다(알림의 `?settlement=` 딥링크가 바로 연다). */
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-function nameOf(users: readonly UserOut[], id: string, meId?: string): string {
-  const user = users.find((u) => u.id === id);
-  return user ? personLabel(user, meId) : "떠난 사람";
-}
-
-function transferLabel(t: SettlementTransferOut, users: readonly UserOut[], meId?: string): string {
-  return `${nameOf(users, t.from_user_id, meId)} → ${nameOf(users, t.to_user_id, meId)} ${formatKrw(t.amount)}`;
 }
 
 /** 그 달 부부 정산 한 줄 — 공통 지출을 한 사람 돈으로 냈거나 배우자 카드·계좌로 내 지출을 냈으면 누가 얼마를 보내면 되는지.
