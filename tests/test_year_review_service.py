@@ -49,10 +49,12 @@ def test_year_review_goals_net_worth_and_settlements(seeded_db):
         FinancialGoal(name="비상금", required_amount=Decimal("5000000"), achieved_on=date(2026, 5, 2)),
         FinancialGoal(name="작년 목표", required_amount=Decimal("1000000"), achieved_on=date(2025, 11, 1)),
         FinancialGoal(name="진행 중", required_amount=Decimal("9000000")),
-        NetWorthSnapshot(year_month="2025-11", snapshot_date=date(2025, 11, 1), net_worth=Decimal("1")),
-        NetWorthSnapshot(year_month="2025-12", snapshot_date=date(2025, 12, 1), net_worth=Decimal("50000000")),
-        NetWorthSnapshot(year_month="2026-06", snapshot_date=date(2026, 6, 1), net_worth=Decimal("56000000")),
-        NetWorthSnapshot(year_month="2026-12", snapshot_date=date(2026, 12, 1), net_worth=Decimal("62000000")),
+        # 스냅샷은 그달 1일 값 — 2026년은 2026-01(연초)부터 2027-01(연말)까지
+        NetWorthSnapshot(year_month="2025-12", snapshot_date=date(2025, 12, 1), net_worth=Decimal("1")),
+        NetWorthSnapshot(year_month="2026-01", snapshot_date=date(2026, 1, 1), net_worth=Decimal("50000000")),
+        NetWorthSnapshot(year_month="2026-12", snapshot_date=date(2026, 12, 1), net_worth=Decimal("60000000")),
+        NetWorthSnapshot(year_month="2027-01", snapshot_date=date(2027, 1, 1), net_worth=Decimal("62000000")),
+        NetWorthSnapshot(year_month="2027-02", snapshot_date=date(2027, 2, 1), net_worth=Decimal("99")),
     ])
     db.commit()
     mine = account_service.create_account(db, "내 통장", "bank", Decimal("0"), owner_user_id=me.id)
@@ -68,9 +70,12 @@ def test_year_review_goals_net_worth_and_settlements(seeded_db):
 
     assert [g["name"] for g in result["goals_achieved"]] == ["비상금"]
     assert result["net_worth"] == {
-        "start_month": "2025-12", "start": Decimal("50000000"),
-        "end_month": "2026-12", "end": Decimal("62000000"), "change": Decimal("12000000"),
+        "start_date": date(2026, 1, 1), "start": Decimal("50000000"),
+        "end_date": date(2027, 1, 1), "end": Decimal("62000000"), "change": Decimal("12000000"),
     }
+    # 연말 기록이 아직 없으면(올해) 마지막 기록까지
+    in_progress = year_review_service.build(db, 2027, today=date(2027, 1, 20))["net_worth"]
+    assert (in_progress["start_date"], in_progress["end_date"]) == (date(2027, 1, 1), date(2027, 2, 1))
     assert (result["settled_months"], result["settled_total"]) == (1, Decimal("10000"))
 
 

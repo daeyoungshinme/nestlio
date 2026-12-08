@@ -151,10 +151,10 @@ class YearReviewGoalOut(BaseModel):
 
 
 class YearReviewNetWorthOut(BaseModel):
-    # 시작은 지난해 12월(없으면 그해 첫 달) 스냅샷, 끝은 그해 마지막 스냅샷
-    start_month: str
+    # 기록한 날 — 연초(그해 1월 1일) 스냅샷부터 연말(이듬해 1월 1일) 스냅샷까지, 없으면 그 사이 가장 가까운 기록
+    start_date: date
     start: Decimal
-    end_month: str
+    end_date: date
     end: Decimal
     change: Decimal
 

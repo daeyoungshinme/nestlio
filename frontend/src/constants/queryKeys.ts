@@ -184,6 +184,8 @@ export const USER_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.dashboardAll,
   QUERY_KEYS.dashboardBootstrap,
   QUERY_KEYS.monthlyRetrospectiveAll,
+  // 연말 결산 "각자 한 해"(OwnerTotalsOut) — 연간 리포트 하위
+  QUERY_KEYS.yearlyReportAll,
   // 통합 목표 구성 이름("{표시 이름}의 growlio 투자목표")
   QUERY_KEYS.financialGoals,
   // 설정 › 각자 용돈 목록 — 사람별 행·이름이라 제거된 배우자 줄이 남지 않게

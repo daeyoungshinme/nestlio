@@ -6201,12 +6201,18 @@ export interface components {
         };
         /** YearReviewNetWorthOut */
         YearReviewNetWorthOut: {
-            /** Start Month */
-            start_month: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
             /** Start */
             start: string;
-            /** End Month */
-            end_month: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
             /** End */
             end: string;
             /** Change */

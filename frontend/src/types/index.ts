@@ -1915,9 +1915,10 @@ export interface YearReviewGoalOut {
 
 /** 시작은 지난해 12월(없으면 그해 첫 달) 스냅샷, 끝은 그해 마지막 스냅샷 */
 export interface YearReviewNetWorthOut {
-  start_month: string;
+  /** 기록한 날 — 연초(그해 1월 1일)부터 연말(이듬해 1월 1일) 스냅샷, 없으면 그 사이 가장 가까운 기록 */
+  start_date: string;
   start: string;
-  end_month: string;
+  end_date: string;
   end: string;
   change: string;
 }
