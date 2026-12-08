@@ -9,7 +9,9 @@ import type { SettlementOut } from "@/types";
 const fetchSettlement = vi.fn();
 const settleMonth = vi.fn();
 const unsettleMonth = vi.fn();
+const setSettlementShare = vi.fn();
 vi.mock("@/api/settlement", () => ({
+  setSettlementShare: (...args: unknown[]) => setSettlementShare(...args),
   fetchSettlement: (...args: unknown[]) => fetchSettlement(...args),
   settleMonth: (...args: unknown[]) => settleMonth(...args),
   unsettleMonth: (...args: unknown[]) => unsettleMonth(...args),
@@ -40,6 +42,11 @@ function settlement(overrides: Partial<SettlementOut> = {}): SettlementOut {
     unknown_count: 0,
     unknown_amount: "0",
     joint_sources: [],
+    shares: [
+      { user_id: ME.id, pct: 50 },
+      { user_id: PARTNER.id, pct: 50 },
+    ],
+    share_since: null,
     settled: null,
     remaining: null,
     ...overrides,
@@ -143,5 +150,43 @@ describe("LedgerSettlementCard", () => {
       "href",
       "/accounts?section=계좌",
     );
+  });
+
+  it("부담 비율을 바꾸면 그 달부터 적용하고 새 정산을 그린다", async () => {
+    fetchSettlement.mockResolvedValue(settlement());
+    setSettlementShare.mockResolvedValue(
+      settlement({
+        transfer: { ...TRANSFER, amount: "12000" },
+        shares: [
+          { user_id: ME.id, pct: 60 },
+          { user_id: PARTNER.id, pct: 40 },
+        ],
+        share_since: "2026-07",
+        items: [{ ...settlement().items[0], owed_amount: "12000" }],
+      }),
+    );
+    renderCard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /정산 · 지영 → 나 15,000원/ }));
+    expect(screen.getByText("부담 비율 · 나 50% : 지영 50% (기본)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "비율 바꾸기" }));
+    fireEvent.change(screen.getByLabelText("나 부담 %"), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: "7월부터 적용" }));
+
+    await waitFor(() =>
+      expect(setSettlementShare).toHaveBeenCalledWith({ year_month: "2026-07", user_id: ME.id, pct: 60 }),
+    );
+    expect(await screen.findByText("부담 비율 · 나 60% : 지영 40% (7월부터)")).toBeInTheDocument();
+    expect(screen.getByText(/공통 · 지영 40%/)).toBeInTheDocument();
+  });
+
+  it("비율은 0부터 100 사이 정수만 저장한다", async () => {
+    fetchSettlement.mockResolvedValue(settlement());
+    renderCard({ open: true });
+
+    fireEvent.click(await screen.findByRole("button", { name: "비율 바꾸기" }));
+    fireEvent.change(screen.getByLabelText("나 부담 %"), { target: { value: "120" } });
+    expect(screen.getByText("0부터 100 사이의 정수로 적어 주세요.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "7월부터 적용" })).toBeDisabled();
   });
 });

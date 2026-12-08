@@ -5,7 +5,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import YearMonth
-from app.schemas.settlement import SettlementOut, SettlementSettleIn
+from app.schemas.settlement import SettlementOut, SettlementSettleIn, SettlementShareIn
 from app.services import settlement_service
 from app.utils.dates import now_kst, today_kst, year_month_str
 
@@ -31,6 +31,16 @@ def settle(
     """"정산했어요" — 화면이 본 금액이 지금 계산과 다르면 409."""
     seen = settlement_service.Transfer(payload.from_user_id, payload.to_user_id, payload.amount)
     return settlement_service.settle(db, payload.year_month, seen, user_id=current_user.id, now=now_kst())
+
+
+@router.put("/share", response_model=SettlementOut)
+def set_share(
+    payload: SettlementShareIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """공통 지출 부담 비율을 그 달부터 바꾼다 — 그 달의 정산을 돌려준다."""
+    return settlement_service.set_share(db, payload.year_month, payload.user_id, payload.pct, user_id=current_user.id)
 
 
 @router.delete("/settle", response_model=SettlementOut)

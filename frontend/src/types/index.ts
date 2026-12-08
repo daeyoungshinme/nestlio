@@ -313,6 +313,12 @@ export interface SettlementJointSourceOut {
   amount: string;
 }
 
+/** 공통 지출 중 그 사람이 부담하는 % (두 사람 합 100) */
+export interface SettlementShareOut {
+  user_id: string;
+  pct: number;
+}
+
 export interface SettlementOut {
   year_month: string;
   /** 가구가 두 사람일 때만 — 아니면 나머지는 비어 있다 */
@@ -324,9 +330,20 @@ export interface SettlementOut {
   unknown_amount: string;
   /** 명의자 없는 계좌·카드로 낸 지출(정산에서 빠진다) — 금액 큰 순 */
   joint_sources: SettlementJointSourceOut[];
+  /** 그 달 공통 지출 부담 비율(기본 반반) */
+  shares: SettlementShareOut[];
+  /** 그 비율을 정한 달(YYYY-MM) — null이면 정한 적 없음(반반) */
+  share_since: string | null;
   settled: SettlementSettledOut | null;
   /** 정산한 뒤 그 달 거래가 바뀌어 더 보낼 돈 */
   remaining: SettlementTransferOut | null;
+}
+
+/** 공통 지출 부담 비율을 그 달부터 바꾼다 — user_id의 부담 %, 상대는 100 - pct */
+export interface SettlementShareIn {
+  year_month: string;
+  user_id: string;
+  pct: number;
 }
 
 /** 화면이 본 금액으로 "정산했어요" — 지금 계산과 다르면 409 */

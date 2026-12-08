@@ -2306,6 +2306,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settlement/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Share
+         * @description 공통 지출 부담 비율을 그 달부터 바꾼다 — 그 달의 정산을 돌려준다.
+         */
+        put: operations["set_share_api_v1_settlement_share_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/jobs/tick": {
         parameters: {
             query?: never;
@@ -5592,6 +5612,13 @@ export interface components {
              * @default []
              */
             joint_sources: components["schemas"]["SettlementJointSourceOut"][];
+            /**
+             * Shares
+             * @default []
+             */
+            shares: components["schemas"]["SettlementShareOut"][];
+            /** Share Since */
+            share_since?: string | null;
             settled?: components["schemas"]["SettlementSettledOut"] | null;
             remaining?: components["schemas"]["SettlementTransferOut"] | null;
         };
@@ -5636,6 +5663,28 @@ export interface components {
             settled_at: string;
             /** Settled By User Id */
             settled_by_user_id?: string | null;
+        };
+        /** SettlementShareIn */
+        SettlementShareIn: {
+            /** Year Month */
+            year_month: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Pct */
+            pct: number;
+        };
+        /** SettlementShareOut */
+        SettlementShareOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Pct */
+            pct: number;
         };
         /** SettlementTransferOut */
         SettlementTransferOut: {
@@ -11244,6 +11293,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_share_api_v1_settlement_share_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettlementShareIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

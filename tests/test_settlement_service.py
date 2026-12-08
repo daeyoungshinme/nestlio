@@ -1,5 +1,6 @@
 """부부 정산 — 누가 냈나(결제계좌 → 카드 명의자), 공통 반반·개인 전액, 공동·모름 제외, 환불 차감, 정산 기록·차액."""
 
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -187,3 +188,50 @@ def test_record_from_a_previous_spouse_is_ignored(household):
     # 공통 20,000원을 내가 냈다 → 새 배우자가 10,000원. 옛 기록을 섞으면 방향이 뒤집힌 "차액"이 나온다.
     assert _transfer(result) == (newcomer.id, me.id, Decimal("10000"))
     assert result["settled"] is None and result["remaining"] is None
+
+
+def test_share_applies_from_its_month_until_the_next_change(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    for day_month in (date(2026, 6, 5), date(2026, 7, 5), date(2026, 9, 5)):
+        make_transaction(h["db"], me, h["food"], "10000", day_month, account_id=h["mine"].id)  # 공통을 내가 냄
+
+    # 7월부터 내가 60%, 배우자 40% → 배우자 몫 4,000원
+    result = settlement_service.set_share(h["db"], "2026-07", me.id, 60, user_id=me.id)
+    assert _transfer(result) == (spouse.id, me.id, Decimal("4000"))
+    assert {s["user_id"]: s["pct"] for s in result["shares"]} == {me.id: 60, spouse.id: 40}
+    assert result["share_since"] == "2026-07"
+
+    june = settlement_service.build(h["db"], "2026-06")  # 정하기 전 달은 반반 그대로
+    assert _transfer(june)[2] == Decimal("5000") and june["share_since"] is None
+
+    # 9월부터는 배우자가 70% 부담 — 8월까지는 7월 비율, 9월부터 새 비율
+    settlement_service.set_share(h["db"], "2026-09", spouse.id, 70, user_id=spouse.id)
+    assert settlement_service.build(h["db"], "2026-08")["share_since"] == "2026-07"
+    assert _transfer(settlement_service.build(h["db"], "2026-09")) == (spouse.id, me.id, Decimal("7000"))
+
+
+def test_share_changes_settled_month_into_remaining_and_rejects_outsiders(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    _spend(h, 20000, account=h["mine"])
+    settlement_service.settle(h["db"], YM, settlement_service.Transfer(spouse.id, me.id, Decimal("10000")), user_id=me.id, now=NOW)
+
+    after = settlement_service.set_share(h["db"], YM, spouse.id, 70, user_id=me.id)
+    remaining = after["remaining"]
+    assert (remaining.from_user_id, remaining.to_user_id, remaining.amount) == (spouse.id, me.id, Decimal("4000"))
+
+    with pytest.raises(settlement_service.SettlementShareUserError):  # 가구 밖 사람
+        settlement_service.set_share(h["db"], YM, uuid.uuid4(), 50, user_id=me.id)
+
+
+def test_share_of_a_previous_spouse_is_ignored(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    settlement_service.set_share(h["db"], YM, spouse.id, 80, user_id=me.id)
+    user_service.remove_user(h["db"], spouse, me, now=NOW)
+    make_user(h["db"], email="new@example.com")
+    _spend(h, 10000, account=h["mine"])
+
+    result = settlement_service.build(h["db"], YM)
+    assert result["share_since"] is None and _transfer(result)[2] == Decimal("5000")
