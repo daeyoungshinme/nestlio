@@ -267,6 +267,8 @@ export interface TagOut {
 /** 설정 › 태그 목록 — 붙은 거래 수(환불 제외). */
 export interface TagListItemOut extends TagOut {
   transaction_count: number;
+  /** 붙은 반복거래 수(끈 것 포함) — 삭제·합치기가 함께 떼고 옮긴다 */
+  recurring_count: number;
 }
 
 export interface TagRenameIn {

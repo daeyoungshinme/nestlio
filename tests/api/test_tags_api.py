@@ -47,7 +47,7 @@ def test_list_rename_merge_delete(client, seeded_db):
 
     resp = client.post(f"/api/v1/tags/{vacation}/merge", json={"target_id": trip})
     assert resp.status_code == 200 and resp.json()["name"] == "제주"
-    assert client.get("/api/v1/tags").json() == [{"id": trip, "name": "제주", "transaction_count": 2}]
+    assert client.get("/api/v1/tags").json() == [{"id": trip, "name": "제주", "transaction_count": 2, "recurring_count": 0}]
     assert client.post(f"/api/v1/tags/{trip}/merge", json={"target_id": trip}).status_code == 400
     assert client.post(f"/api/v1/tags/{vacation}/merge", json={"target_id": trip}).status_code == 404
 

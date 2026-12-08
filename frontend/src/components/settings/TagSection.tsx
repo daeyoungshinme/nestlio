@@ -50,7 +50,8 @@ export default function TagSection() {
   return (
     <SettingsSectionCard title="태그">
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        여행·병원처럼 카테고리를 가로지르는 지출을 묶어 봐요. 거래를 적을 때 태그 칸에 이름을 넣으면 생겨요.
+        여행·병원처럼 카테고리를 가로지르는 지출을 묶어 봐요. 거래를 적을 때 태그 칸에 이름을 넣으면 생기고, 어디에도 안
+        붙은 태그는 다음 날 저절로 정리돼요.
       </p>
       <QueryBoundary query={tagsQuery} compact loadingFallback={<SkeletonCard bare rows={2} />}>
         {(tags) =>
@@ -103,7 +104,7 @@ function TagList({
             >
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-gray-900 dark:text-gray-50 truncate">#{tag.name}</span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400">전체 {tag.transaction_count}건</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{usageLabel(tag)}</span>
               </span>
               <span className="flex items-center gap-1 shrink-0 text-right">
                 {sum && <TagAmounts sum={sum.s} />}
@@ -115,6 +116,18 @@ function TagList({
       </ul>
     </>
   );
+}
+
+/** "전체 3건 · 반복거래 1개" — 반복거래에만 붙은 태그가 "0건"으로만 보이지 않게. */
+function usageLabel(tag: TagListItemOut): string {
+  const parts = [`전체 ${tag.transaction_count}건`];
+  if (tag.recurring_count > 0) parts.push(`반복거래 ${tag.recurring_count}개`);
+  return parts.join(" · ");
+}
+
+/** 확인 문구의 "거래·반복거래" — 반복거래가 없으면 거래만. */
+function linkedLabel(tag: TagListItemOut): string {
+  return tag.recurring_count > 0 ? "거래·반복거래" : "거래";
 }
 
 function TagAmounts({ sum }: { sum: TagSummaryOut }) {
@@ -216,7 +229,7 @@ function TagEditModal({ tag, others, onClose }: { tag: TagListItemOut; others: T
 
       {confirm === "merge" && target && (
         <ConfirmModal
-          message={`#${tag.name} 태그를 #${target.name}(으)로 합칠까요? #${tag.name}이 붙은 거래에 #${target.name}이 붙고 #${tag.name}은 사라져요.`}
+          message={`#${tag.name} 태그를 #${target.name}(으)로 합칠까요? #${tag.name}이 붙은 ${linkedLabel(tag)}에 #${target.name}이 붙고 #${tag.name}은 사라져요.`}
           confirmLabel="합치기"
           loading={merge.isPending}
           onConfirm={() => merge.mutate(target.id)}
@@ -226,7 +239,9 @@ function TagEditModal({ tag, others, onClose }: { tag: TagListItemOut; others: T
       {confirm === "delete" && (
         <ConfirmModal
           danger
-          message={`#${tag.name} 태그를 지울까요? 거래 ${tag.transaction_count}건은 그대로 두고 태그만 떼요.`}
+          message={`#${tag.name} 태그를 지울까요? 거래 ${tag.transaction_count}건${
+            tag.recurring_count > 0 ? `·반복거래 ${tag.recurring_count}개` : ""
+          }는 그대로 두고 태그만 떼요.`}
           confirmLabel="삭제"
           loading={remove.isPending}
           onConfirm={() => remove.mutate()}
