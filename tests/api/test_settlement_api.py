@@ -29,3 +29,18 @@ def test_get_settle_and_unsettle(client, seeded_db, frozen_today):
 
     assert client.get("/api/v1/settlement", params={"year_month": "2026-13"}).status_code == 422
     assert client.delete("/api/v1/settlement/settle").status_code == 422
+
+
+def test_put_share(client, seeded_db, frozen_today):
+    db, me = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db)
+    mine = account_service.create_account(db, "내 통장", "bank", Decimal("0"), owner_user_id=me.id)
+    make_transaction(db, me, seeded_db["food"], "20000", date(2026, 7, 3), account_id=mine.id)
+
+    body = client.put("/api/v1/settlement/share", json={"year_month": "2026-07", "user_id": str(me.id), "pct": 75}).json()
+    assert body["share_since"] == "2026-07"
+    assert {s["user_id"]: s["pct"] for s in body["shares"]} == {str(me.id): 75, str(spouse.id): 25}
+    assert body["transfer"]["amount"] == "5000"
+
+    bad = client.put("/api/v1/settlement/share", json={"year_month": "2026-07", "user_id": str(me.id), "pct": 101})
+    assert bad.status_code == 422

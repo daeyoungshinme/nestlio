@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import Button from "@/components/common/Button";
+import FormInput from "@/components/common/FormInput";
 import Modal from "@/components/common/Modal";
-import { fetchSettlement, settleMonth, unsettleMonth } from "@/api/settlement";
+import { fetchSettlement, setSettlementShare, settleMonth, unsettleMonth } from "@/api/settlement";
 import { QUERY_KEYS } from "@/constants/queryKeys";
+import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { accountsSectionLink } from "@/constants/routes";
-import { formatDate, formatKrw } from "@/utils/format";
+import { formatDate, formatKrw, formatMonthOnly } from "@/utils/format";
 import { nameOf, transferLabel } from "@/utils/settlement";
 import type { SettlementOut, SettlementTransferOut, UserOut } from "@/types";
 
@@ -75,6 +78,8 @@ function SettlementModal({
   const unsettle = useMutation({ mutationFn: () => unsettleMonth(yearMonth), onSuccess: onDone });
   const name = (id: string) => nameOf(users, id, meId);
   const busy = settle.isPending || unsettle.isPending;
+  const pctOf = (id: string) => data.shares.find((s) => s.user_id === id)?.pct ?? 50;
+  const halves = data.shares.every((s) => s.pct === 50);
   // 정산 기록이 있고 그 뒤 바뀐 게 없으면 "정산 끝" — 바뀌었으면 지금 금액으로 다시 정산할 수 있다.
   const canSettle = data.transfer !== null && (!data.settled || data.remaining !== null);
 
@@ -85,9 +90,10 @@ function SettlementModal({
           {data.transfer ? transferLabel(data.transfer, users, meId) : "보낼 돈이 없어요"}
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          공통 지출을 한 사람 돈으로 냈으면 절반을, 내 지출을 배우자 카드·계좌로 냈으면 전액을 돌려줘요. 명의자가 없는
-          계좌·카드(공동 통장)로 낸 지출과 저축은 빠져요.
+          공통 지출을 한 사람 돈으로 냈으면 상대가 부담 비율만큼을, 내 지출을 배우자 카드·계좌로 냈으면 전액을 돌려줘요.
+          명의자가 없는 계좌·카드(공동 통장)로 낸 지출과 저축은 빠져요.
         </p>
+        <ShareEditor data={data} yearMonth={yearMonth} users={users} meId={meId} onSaved={onDone} />
         {data.settled && (
           <p className="rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-2">
             {formatDate(data.settled.settled_at.slice(0, 10))}에 정산했어요 · {transferLabel(data.settled, users, meId)}
@@ -136,7 +142,11 @@ function SettlementModal({
                   <p className="truncate">{item.description || item.category_name}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {formatDate(item.transaction_date)} · {name(item.payer_user_id)} 결제 ·{" "}
-                    {item.owner_user_id === null ? "공통 반반" : `${name(item.owner_user_id)} 지출`}
+                    {item.owner_user_id === null
+                      ? halves
+                        ? "공통 반반"
+                        : `공통 · ${name(item.owed_by_user_id)} ${pctOf(item.owed_by_user_id)}%`
+                      : `${name(item.owner_user_id)} 지출`}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -174,5 +184,83 @@ function SettlementModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** 공통 지출 부담 비율 한 줄 + 바꾸기 — 내 부담 %를 적으면 배우자는 나머지. 이 달부터(다음에 정한 달 전까지) 적용된다. */
+function ShareEditor({
+  data,
+  yearMonth,
+  users,
+  meId,
+  onSaved,
+}: Props & { data: SettlementOut; onSaved: (next: SettlementOut) => void }) {
+  const [editing, setEditing] = useState(false);
+  // 비율을 적는 사람 — 나(없으면 첫 사람). 배우자는 나머지
+  const subject = data.shares.find((s) => s.user_id === meId) ?? data.shares[0];
+  const partner = data.shares.find((s) => s.user_id !== subject?.user_id);
+  const [pct, setPct] = useState(String(subject?.pct ?? 50));
+  const save = useMutation({
+    mutationFn: () => setSettlementShare({ year_month: yearMonth, user_id: subject!.user_id, pct: Number(pct) }),
+    onSuccess: (next) => {
+      onSaved(next);
+      setEditing(false);
+    },
+  });
+  if (!subject || !partner) return null;
+  const name = (id: string) => nameOf(users, id, meId);
+  const value = Number(pct);
+  const invalid = pct === "" || !Number.isInteger(value) || value < 0 || value > 100;
+  const since = data.share_since ? `${formatMonthOnly(data.share_since)}부터` : "기본";
+
+  if (!editing) {
+    return (
+      <div className="flex items-center justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
+        <span>
+          부담 비율 · {name(subject.user_id)} {subject.pct}% : {name(partner.user_id)} {partner.pct}% ({since})
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setPct(String(subject.pct));
+            setEditing(true);
+          }}
+          className={`shrink-0 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} font-medium text-primary-600 dark:text-primary-400 hover:underline`}
+        >
+          비율 바꾸기
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="space-y-2 rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <FormInput
+        label={`${name(subject.user_id)} 부담 %`}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={100}
+        step={1}
+        value={pct}
+        onChange={(e) => setPct(e.target.value)}
+        error={pct !== "" && invalid ? "0부터 100 사이의 정수로 적어 주세요." : undefined}
+        hint={`${name(partner.user_id)} ${invalid ? "-" : 100 - value}% · ${formatMonthOnly(yearMonth)}부터 적용돼요. 이미 정산한 달은 다시 계산돼 차액이 생길 수 있어요.`}
+        className="w-full"
+      />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" loading={save.isPending} disabled={invalid} className="flex-1 justify-center">
+          {formatMonthOnly(yearMonth)}부터 적용
+        </Button>
+        <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(false)} className="flex-1 justify-center">
+          취소
+        </Button>
+      </div>
+    </form>
   );
 }

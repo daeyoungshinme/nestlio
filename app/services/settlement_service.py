@@ -7,7 +7,8 @@
 누구 몫이었나는 쓴 사람(`Transaction.owner_user_id`, 비면 공통). 정산하는 경우는 둘이다.
   - 공통 지출을 한 사람이 자기 돈으로 냈다 → 배우자가 절반(반반 부담)
   - 한 사람의 개인 지출을 배우자 돈으로 냈다 → 그 사람이 전액
-저축·투자는 빼고, 환불(음수 지출)은 원래 지출처럼 같은 규칙으로 차감된다. "정산했어요"는 가구 설정
+공통 지출의 부담 비율은 기본 반반이고, 부부가 정한 비율(`settlement_share:YYYY-MM` — 그 달부터 다음 변경 전까지)이 있으면
+그 비율로 나눈다. 저축·투자는 빼고, 환불(음수 지출)은 원래 지출처럼 같은 규칙으로 차감된다. "정산했어요"는 가구 설정
 (`user_settings` 키 `settlement:YYYY-MM`)에 그때 보낸 금액으로 남기고, 그 뒤 그 달 거래가 바뀌면 차액(`remaining`)을 알린다.
 
 계산만 하는 읽기 함수(`build`)는 DB를 쓰지 않는다. 사람이 둘이 아니면(배우자 초대 전·제거 뒤) 정산할 상대가 없다."""
@@ -30,8 +31,9 @@ from app.utils.dates import month_bounds, parse_year_month
 from app.utils.money import format_won, whole_won
 
 SETTLED_KEY_PREFIX = "settlement:"
-# 공통 지출을 나누는 비율 — 반반(2026-12-08 부부 결정)
-COMMON_SHARE = Decimal("0.5")
+# 공통 지출 부담 비율 — 정하지 않았으면 반반. `settlement_share:YYYY-MM` = "<사용자 id>:<그 사람 부담 %>"(그 달부터 적용)
+SHARE_KEY_PREFIX = "settlement_share:"
+DEFAULT_SHARE_PCT = 50
 
 
 class SettlementChangedError(ConflictError):
@@ -39,6 +41,10 @@ class SettlementChangedError(ConflictError):
 
 
 class SettlementUnavailableError(ConflictError):
+    pass
+
+
+class SettlementShareUserError(ConflictError):
     pass
 
 
@@ -109,6 +115,26 @@ def _payer(account_id, account_owner_id, card_id, card_owner_id):
     return _UNKNOWN
 
 
+def _shares(db: Session, year_month: str, pair: tuple[uuid.UUID, uuid.UUID]) -> tuple[dict[uuid.UUID, int], str | None]:
+    """그 달의 공통 지출 부담 % (사람별)와 그 비율이 시작된 달 — 그 달 이전(포함)에 정한 마지막 비율, 없으면 반반.
+    지금 두 사람이 아닌 사람의 비율(배우자가 바뀌기 전)은 무시한다."""
+    saved = user_setting_service.get_shared_settings_with_prefix(db, SHARE_KEY_PREFIX)
+    for key in sorted(saved, reverse=True):
+        since = key.removeprefix(SHARE_KEY_PREFIX)
+        if since > year_month:
+            continue
+        user_id, _, pct = saved[key].partition(":")
+        try:
+            uid, value = uuid.UUID(user_id), int(pct)
+        except ValueError:
+            continue
+        if uid not in pair or not 0 <= value <= 100:
+            continue
+        other = pair[1] if uid == pair[0] else pair[0]
+        return {uid: value, other: 100 - value}, since
+    return {pair[0]: DEFAULT_SHARE_PCT, pair[1]: 100 - DEFAULT_SHARE_PCT}, None
+
+
 def _settled(db: Session, year_month: str) -> dict | None:
     raw = user_setting_service.get_shared_setting(db, _settled_key(year_month))
     if not raw:
@@ -132,12 +158,15 @@ def build(db: Session, year_month: str) -> dict:
         "unknown_count": 0,
         "unknown_amount": Decimal("0"),
         "joint_sources": [],
+        "shares": [],
+        "share_since": None,
         "settled": None,
         "remaining": None,
     }
     if len(users) != 2:
         return empty
     pair = (users[0].id, users[1].id)
+    shares, share_since = _shares(db, year_month, pair)
 
     items: list[dict] = []
     signed = Decimal("0")  # > 0: pair[1]이 pair[0]에게 보낼 돈
@@ -168,7 +197,7 @@ def build(db: Session, year_month: str) -> dict:
             continue  # 가구에서 제거된 사람의 돈 — 정산할 상대가 없다
         other = pair[1] if payer == pair[0] else pair[0]
         if owner_id is None:
-            owed = whole_won(amount * COMMON_SHARE)
+            owed = whole_won(amount * shares[other] / 100)  # 낸 사람이 아닌 쪽의 부담 몫
         elif owner_id == other:
             owed = amount
         else:
@@ -205,6 +234,8 @@ def build(db: Session, year_month: str) -> dict:
         "unknown_count": unknown_count,
         "unknown_amount": unknown_amount,
         "joint_sources": sorted(joint.values(), key=lambda s: (-s["amount"], s["name"])),
+        "shares": [{"user_id": uid, "pct": shares[uid]} for uid in pair],
+        "share_since": share_since,
         "settled": None
         if settled is None
         else {
@@ -256,6 +287,18 @@ def settle(
         }
     )
     user_setting_service.set_shared_setting(db, _settled_key(year_month), value, user_id)
+    return build(db, year_month)
+
+
+def set_share(db: Session, year_month: str, share_user_id: uuid.UUID, pct: int, *, user_id: uuid.UUID) -> dict:
+    """공통 지출 부담 비율을 그 달부터 바꾼다(`share_user_id`의 부담 %, 상대는 나머지) — 그 뒤 달에 이미 정한 비율이 있으면
+    거기까지만. 이미 정산한 달이면 새 비율로 다시 계산해 차액(`remaining`)이 생길 수 있다."""
+    users = user_service.list_users(db)
+    if len(users) != 2:
+        raise SettlementUnavailableError("정산할 배우자가 없어요.")
+    if share_user_id not in {u.id for u in users}:
+        raise SettlementShareUserError("가구 구성원의 비율만 정할 수 있어요.")
+    user_setting_service.set_shared_setting(db, f"{SHARE_KEY_PREFIX}{year_month}", f"{share_user_id}:{pct}", user_id)
     return build(db, year_month)
 
 

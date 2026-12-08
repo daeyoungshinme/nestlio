@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import KrwAmount, YearMonth
 
@@ -52,6 +52,12 @@ class SettlementJointSourceOut(BaseModel):
     amount: Decimal
 
 
+class SettlementShareOut(BaseModel):
+    user_id: uuid.UUID
+    # 공통 지출 중 이 사람이 부담하는 % (두 사람 합 100)
+    pct: int
+
+
 class SettlementOut(BaseModel):
     year_month: str
     # 가구가 두 사람일 때만 — 아니면 나머지는 비어 있다
@@ -63,9 +69,20 @@ class SettlementOut(BaseModel):
     unknown_amount: Decimal
     # 명의자 없는 계좌·카드로 낸 지출(정산에서 빠진다) — 금액 큰 순
     joint_sources: list[SettlementJointSourceOut] = []
+    # 그 달 공통 지출 부담 비율(기본 반반)과 그 비율을 정한 달(null = 정한 적 없음, 반반)
+    shares: list[SettlementShareOut] = []
+    share_since: str | None = None
     settled: SettlementSettledOut | None = None
     # 정산한 뒤 그 달 거래가 바뀌어 더 보낼 돈(없으면 null)
     remaining: SettlementTransferOut | None = None
+
+
+class SettlementShareIn(BaseModel):
+    # 이 달부터(다음에 정한 달 전까지) 적용
+    year_month: YearMonth
+    user_id: uuid.UUID
+    # 그 사람의 공통 지출 부담 % — 상대는 100 - pct
+    pct: int = Field(ge=0, le=100)
 
 
 class SettlementSettleIn(BaseModel):

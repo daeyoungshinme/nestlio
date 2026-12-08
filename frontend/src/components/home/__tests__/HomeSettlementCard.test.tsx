@@ -21,6 +21,11 @@ function settlement(overrides: Partial<SettlementOut> = {}): SettlementOut {
     unknown_count: 0,
     unknown_amount: "0",
     joint_sources: [],
+    shares: [
+      { user_id: ME.id, pct: 50 },
+      { user_id: PARTNER.id, pct: 50 },
+    ],
+    share_since: null,
     settled: null,
     remaining: null,
     ...overrides,

@@ -30,6 +30,14 @@ def get_shared_settings(db: Session, keys: list[str]) -> dict[str, str]:
     return {row.key: row.value for row in rows}
 
 
+def get_shared_settings_with_prefix(db: Session, prefix: str) -> dict[str, str]:
+    """`prefix`로 시작하는 키 전부 — 달별로 쌓이는 설정(정산 비율 `settlement_share:YYYY-MM` 등)."""
+    if request_cache.active():
+        return {key: value for key, value in _all_shared_settings(db).items() if key.startswith(prefix)}
+    rows = db.query(UserSetting).filter(UserSetting.key.startswith(prefix, autoescape=True)).all()
+    return {row.key: row.value for row in rows}
+
+
 @request_cache.memoized
 def _all_shared_settings(db: Session) -> dict[str, str]:
     """화면 응답 하나를 만드는 동안(`request_cache.scope()`)엔 설정 행 전체를 한 번만 읽는다 — 홈 bootstrap이 알림
