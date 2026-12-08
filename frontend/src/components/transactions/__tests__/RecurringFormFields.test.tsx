@@ -142,4 +142,19 @@ describe("RecurringForm 결제·쓴 사람 칸", () => {
     await screen.findByRole("option", { name: "생활카드 (신용카드)" });
     expect(screen.queryByText("누가 썼나요")).not.toBeInTheDocument();
   });
+
+  it("태그를 보여 주고 고친 태그로 저장한다", async () => {
+    const { user, onSubmit } = setup({ initial: { ...EXISTING, tags: [{ id: 1, name: "집" }] }, editing: true });
+    expect(screen.getByRole("button", { name: "집 태그 빼기" })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("태그"), "주거{Enter}");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ tags: ["집", "주거"] });
+  });
+
+  it("태그를 모르는 옛 응답으로 연 수정 폼은 태그 칸을 숨긴다", () => {
+    setup({ initial: EXISTING, editing: true });
+    expect(screen.queryByLabelText("태그")).not.toBeInTheDocument();
+  });
 });

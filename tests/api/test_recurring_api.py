@@ -262,3 +262,28 @@ def test_skip_next_api(client, seeded_db, frozen_today):
     assert resp.status_code == 409
     resp = client.post("/api/v1/recurring/999/skip-next", json={"due_date": "2026-07-25"})
     assert resp.status_code == 404
+
+
+def test_recurring_tags_in_and_out_and_put_omission_keeps(client, seeded_db, frozen_today):
+    resp = client.post(
+        "/api/v1/recurring",
+        json={
+            "name": "넷플릭스",
+            "category_id": seeded_db["food"].id,
+            "amount": "17000",
+            "frequency": "monthly",
+            "start_date": "2026-07-01",
+            "tags": ["구독", "#여가"],
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert [t["name"] for t in body["tags"]] == ["구독", "여가"]
+
+    kept = client.put(f"/api/v1/recurring/{body['id']}", json={"amount": "18000"})
+    assert [t["name"] for t in kept.json()["tags"]] == ["구독", "여가"]
+    cleared = client.put(f"/api/v1/recurring/{body['id']}", json={"tags": []})
+    assert cleared.json()["tags"] == []
+
+    too_many = client.put(f"/api/v1/recurring/{body['id']}", json={"tags": [f"t{i}" for i in range(11)]})
+    assert too_many.status_code == 422

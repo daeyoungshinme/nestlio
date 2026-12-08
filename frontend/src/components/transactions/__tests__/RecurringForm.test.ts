@@ -23,6 +23,7 @@ const base: RecurringFormValues = {
   account_id: "",
   payment_method: "",
   owner_user_id: "",
+  tags: [],
 };
 
 // 저축 카테고리 반복거래만 상품을 보낸다 — 카테고리를 바꾼 뒤 남은 상품 id가 따라가면 서버가 400을 낸다.
@@ -67,5 +68,11 @@ describe("buildRecurringPayload payment fields", () => {
       categories,
     );
     expect(payload).toMatchObject({ card_id: null, payment_method: null, account_id: 7 });
+  });
+
+  it("sends tags, and omits them when the form never knew them (null)", () => {
+    expect(buildRecurringPayload({ ...base, tags: ["집"] }, categories).tags).toEqual(["집"]);
+    expect(buildRecurringPayload({ ...base, tags: [] }, categories).tags).toEqual([]);
+    expect(buildRecurringPayload({ ...base, tags: null }, categories)).not.toHaveProperty("tags");
   });
 });

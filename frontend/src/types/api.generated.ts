@@ -5040,6 +5040,8 @@ export interface components {
             owner_user_id?: string | null;
             /** Payment Method */
             payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
+            /** Tags */
+            tags?: string[] | null;
         };
         /** RecurringListOut */
         RecurringListOut: {
@@ -5109,6 +5111,11 @@ export interface components {
             owner_user_id?: string | null;
             /** Payment Method */
             payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: components["schemas"]["TagOut"][];
             category: components["schemas"]["CategoryOut"];
         };
         /** RecurringSkipIn */
@@ -5149,6 +5156,8 @@ export interface components {
             owner_user_id?: string | null;
             /** Payment Method */
             payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
+            /** Tags */
+            tags?: string[] | null;
         };
         /** RefundCreateIn */
         RefundCreateIn: {

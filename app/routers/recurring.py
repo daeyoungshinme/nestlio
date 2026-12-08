@@ -56,6 +56,7 @@ def create_recurring(
         card_id=payload.card_id,
         owner_user_id=payload.owner_user_id,
         payment_method=payload.payment_method,
+        tags=payload.tags,
     )
 
 

@@ -6,6 +6,7 @@ import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
 import CategoryPicker from "@/components/common/CategoryPicker";
+import TagInput from "@/components/common/TagInput";
 import {
   AccountSelect,
   OwnerSegment,
@@ -18,7 +19,7 @@ import {
   paymentMethodOptions,
   paymentSelectValue,
 } from "@/components/transactions/transactionPayment";
-import { useAccounts, useCards, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
+import { useAccounts, useCards, useSavingsProducts, useTags, useUsers } from "@/hooks/useReferenceData";
 import { useAuthStore } from "@/stores/authStore";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
@@ -49,6 +50,9 @@ export interface RecurringFormValues {
   payment_method: PaymentMethod | "";
   /** 쓴 사람 — 비우면 공통. 부부별 집계가 이 값을 본다. */
   owner_user_id: string;
+  /** 자동 생성 거래에 붙일 태그. `null`이면(태그가 없던 옛 캐시 응답으로 연 수정 폼) 칸을 숨기고 보내지 않는다 —
+   * 서버가 기존 태그를 유지한다. */
+  tags: string[] | null;
 }
 
 function isSavingsCategory(categories: CategoryOut[], categoryId: string): boolean {
@@ -75,6 +79,7 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     payment_method: values.type === "expense" && values.payment_method ? values.payment_method : null,
     account_id: values.account_id ? Number(values.account_id) : null,
     owner_user_id: values.owner_user_id || null,
+    ...(values.tags !== null && { tags: values.tags }),
   };
 }
 
@@ -92,7 +97,7 @@ type RecurringPrefill = Partial<
   Pick<
     RecurringOut,
     "name" | "category_id" | "amount" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id"
-    | "card_id" | "account_id" | "payment_method" | "owner_user_id"
+    | "card_id" | "account_id" | "payment_method" | "owner_user_id" | "tags"
   >
 >;
 
@@ -123,12 +128,14 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
     account_id: initial?.account_id != null ? String(initial.account_id) : "",
     payment_method: initial?.payment_method ?? "",
     owner_user_id: initial?.owner_user_id ?? "",
+    tags: initial?.tags ? initial.tags.map((t) => t.name) : editing ? null : [],
   });
   const [initialPayment] = useState(() => ({ card_id: values.card_id, account_id: values.account_id }));
   const { data: cardRows, isError: cardsError } = useCards();
   const cardOptions = (cardRows ?? []).map((row) => row.card);
   const { data: accounts } = useAccounts();
   const { data: users } = useUsers();
+  const { data: tagRows } = useTags();
   // '나'는 로그인 정보로 바로 안다(거래 폼과 같음 — /me를 기다리지 않는다).
   const currentUserId = useAuthStore((s) => s.userId) ?? undefined;
   const selectedCard = values.card_id ? cardOptions.find((c) => String(c.id) === values.card_id) : undefined;
@@ -219,6 +226,13 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
         lockedByCard={values.type === "expense" && Boolean(selectedCard)}
         onChange={(accountId) => setValues((v) => ({ ...v, account_id: accountId }))}
       />
+      {values.tags !== null && (
+        <TagInput
+          value={values.tags}
+          onChange={(names) => setValues((v) => ({ ...v, tags: names }))}
+          suggestions={tagRows?.map((t) => t.name)}
+        />
+      )}
       <div>
         <label htmlFor={`${fieldId}-0`} className={`block mb-1 font-medium ${LABEL_SM}`}>주기</label>
         <select

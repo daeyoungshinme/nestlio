@@ -10,6 +10,7 @@ from app.errors import ConflictError, InvalidInputError, PartialFailureError
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
+from app.services import tag_service
 from app.services.transaction_service import apply_card, create_transaction, validate_references
 from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import advance_recurring_date, first_monthly_date_on_or_after, today_kst
@@ -210,6 +211,7 @@ def create_recurring(
     card_id: int | None = None,
     owner_user_id: uuid.UUID | None = None,
     payment_method: str | None = None,
+    tags: list[str] | None = None,
 ) -> RecurringExpense:
     # 어긋난 채 등록되면 generate_due_transactions가 예외를 삼키고 매번 거래를 만들지 못한다.
     validate_category_kind(db, category_id, type_)
@@ -236,6 +238,7 @@ def create_recurring(
         card_id=card_id,
         owner_user_id=owner_user_id,
         payment_method=payment_method,
+        tags=tag_service.resolve_tags(db, tags or []),
     )
     db.add(recurring)
     db.commit()
@@ -253,6 +256,7 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
     category_id = fields.get("category_id", recurring.category_id)
     type_ = fields.get("type", recurring.type)
     validate_category_kind(db, category_id, type_)
+    tag_names = fields.pop("tags", None)  # None(생략·null)이면 기존 태그 유지
     if "savings_product_id" in fields and fields["savings_product_id"] != recurring.savings_product_id:
         _validate_savings_product(db, category_id, type_, fields["savings_product_id"])
     else:
@@ -269,6 +273,8 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
     schedule_changed = any(key in fields and fields[key] != getattr(recurring, key) for key in _SCHEDULE_FIELDS)
     for key, value in fields.items():
         setattr(recurring, key, value)
+    if tag_names is not None:
+        recurring.tags = tag_service.resolve_tags(db, tag_names)
     if schedule_changed:
         recurring.next_due_date = _advance_until(
             db, recurring, _first_due_date(recurring.start_date, recurring.days_of_month), today
@@ -377,6 +383,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                     savings_product_id=recurring.savings_product_id
                     if recurring.savings_product is not None and recurring.savings_product.is_active
                     else None,
+                    tags=[tag.name for tag in recurring.tags],
                     **_payment_for_generation(recurring),
                 )
                 created.append(tx)
