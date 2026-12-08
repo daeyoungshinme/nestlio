@@ -187,7 +187,8 @@ export default function HouseholdSection() {
         >
           <div className="mt-3">
             <FormInput
-              label={`확인을 위해 "${spouse.display_name}"을 입력하세요`}
+              // 이름 뒤에 바로 조사를 붙이면 받침 여부에 따라 "을/를"이 틀린다 — "이름(…)"으로 받는다
+              label={`확인을 위해 배우자 이름(${spouse.display_name})을 입력하세요`}
               value={removeSpouseConfirmText}
               onChange={(e) => setRemoveSpouseConfirmText(e.target.value)}
               autoComplete="off"
