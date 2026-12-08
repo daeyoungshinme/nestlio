@@ -10,6 +10,7 @@ import { fetchNetWorth } from "@/api/netWorth";
 import { fetchRecurring } from "@/api/recurring";
 import { fetchSavingsProducts } from "@/api/savingsProducts";
 import { fetchSettings } from "@/api/settings";
+import { fetchTags } from "@/api/tags";
 import { fetchMe, fetchUsers } from "@/api/users";
 import { STALE_TIME } from "@/constants/queryConfig";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -47,6 +48,16 @@ export function useExpenseProjects(options?: RefDataOptions) {
   return useQuery({
     queryKey: QUERY_KEYS.expenseProjects,
     queryFn: fetchExpenseProjects,
+    staleTime: STALE_TIME.MEDIUM,
+    ...options,
+  });
+}
+
+/** 거래 태그(자동완성·설정 관리). */
+export function useTags(options?: RefDataOptions) {
+  return useQuery({
+    queryKey: QUERY_KEYS.tags,
+    queryFn: fetchTags,
     staleTime: STALE_TIME.MEDIUM,
     ...options,
   });

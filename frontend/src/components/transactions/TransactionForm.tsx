@@ -7,6 +7,7 @@ import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import CategoryChipPicker from "@/components/common/CategoryChipPicker";
 import FormInput from "@/components/common/FormInput";
+import TagInput from "@/components/common/TagInput";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
 import {
   AccountSelect,
@@ -23,7 +24,7 @@ import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { formatKrw } from "@/utils/format";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useExpenseProjects } from "@/hooks/useReferenceData";
+import { useExpenseProjects, useTags } from "@/hooks/useReferenceData";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import type {
   AccountWithBalanceOut,
@@ -93,6 +94,7 @@ export default function TransactionForm({
   const form = useTransactionForm({ categories, initialValues, isNew, currentUserId, editingCard, onSubmit, accounts });
   const { values, setField, uiType, payment } = form;
   const { data: expenseProjects } = useExpenseProjects();
+  const { data: tags } = useTags();
 
   /** 결제·계좌 접기/펼치기. 프리필로 값이 들어온 상태(수정 모드 포함)로 시작하면 숨겨져 놀라지 않도록 펼친 채로 시작한다.
    * 마지막 결제를 기억해 채운 값은 접힌 채로 두고 버튼에 요약을 보여준다. */
@@ -146,7 +148,7 @@ export default function TransactionForm({
       {editingRefund ? (
         <p className="text-sm text-gray-600 dark:text-gray-300">
           돌려받은 돈이에요. 이 날짜가 있는 달의 지출에서 빠져요.
-          {followsOriginal && " 카테고리·쓴 사람·결제수단·지출 묶음은 원래 지출을 따라가요."}
+          {followsOriginal && " 카테고리·쓴 사람·결제수단·지출 묶음·태그는 원래 지출을 따라가요."}
         </p>
       ) : (
         <TransactionTypeToggle
@@ -232,6 +234,15 @@ export default function TransactionForm({
           projects={expenseProjects}
           editingItem={editingProjectItem}
           onChange={(itemId) => setField("expense_project_item_id", itemId)}
+        />
+      )}
+
+      {/* 연결된 환불은 원 거래의 태그를 따라간다(서버가 다른 값이면 409) — 숨기고 지금 값을 그대로 보낸다. 모르는 값(null)이면 숨긴다. */}
+      {!followsOriginal && values.tags !== null && (
+        <TagInput
+          value={values.tags}
+          onChange={(names) => setField("tags", names)}
+          suggestions={tags?.map((t) => t.name)}
         />
       )}
 

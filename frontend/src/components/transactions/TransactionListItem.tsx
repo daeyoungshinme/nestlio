@@ -22,6 +22,8 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
   const refund = isRefund(tx);
   const title = tx.description || tx.category.name;
   const meta = [
+    // 영속 캐시의 옛 응답엔 tags가 없을 수 있다
+    tx.tags?.length ? tx.tags.map((t) => `#${t.name}`).join(" ") : null,
     hasRefunds(tx) ? `환불 ${formatKrw(tx.refunded_amount)}` : null,
     !hideCategoryBadge && tx.description ? tx.category.name : null,
     tx.savings_product ? `→ ${tx.savings_product.name}` : null,

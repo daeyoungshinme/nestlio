@@ -37,6 +37,8 @@ export interface TransactionFormValues {
   card_id: string;
   /** 지출 묶음 항목 — 지출(저축 제외)에만 보낸다. */
   expense_project_item_id: string;
+  /** 태그 이름. null이면 모른다(태그가 없던 옛 응답으로 연 수정 폼) — 보내지 않아 서버가 기존 태그를 유지한다. */
+  tags: string[] | null;
 }
 
 export { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/transactionPayment";
@@ -55,6 +57,7 @@ function buildPayload(v: TransactionFormValues, forSavings: boolean): Transactio
     expense_project_item_id:
       v.type === "expense" && !forSavings && v.expense_project_item_id ? Number(v.expense_project_item_id) : null,
     owner_user_id: v.owner_user_id || null,
+    ...(v.tags !== null && { tags: v.tags }),
   };
 }
 
@@ -116,6 +119,7 @@ export function useTransactionForm({
     owner_user_id: initialValues?.owner_user_id ?? (isNew ? (currentUserId ?? "") : ""),
     card_id: initialValues?.card_id ?? lastPayment?.card_id ?? "",
     expense_project_item_id: initialValues?.expense_project_item_id ?? "",
+    tags: initialValues?.tags === undefined ? [] : initialValues.tags,
   });
   // 결제·계좌를 사람이 직접 골랐는지 — 고른 뒤엔 '누가 썼나'를 바꿔도 덮어쓰지 않는다.
   const paymentTouched = useRef(false);
@@ -204,6 +208,8 @@ export function useTransactionForm({
           // 그 사이 비활성화된 카드면 빼고 넣는다(handleSubmit과 같은 기준 — 목록을 아직 못 받았으면 그대로)
           card_id: tx.card_id && !isStaleCard(tx.card_id, cardRows && activeCards) ? String(tx.card_id) : "",
           expense_project_item_id: "",
+          // 자주 쓰는 항목은 내용만 다시 적는다 — 여행 같은 태그는 그때그때 다르다
+          tags: [],
         },
         Boolean(tx.savings_product_id),
       ),
