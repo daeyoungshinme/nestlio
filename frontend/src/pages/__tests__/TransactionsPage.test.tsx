@@ -31,6 +31,7 @@ vi.mock("@/hooks/useReferenceData", () => {
     useSavingsProducts: () => ok([]),
     useCards: () => ok([]),
     useExpenseProjects: () => ok([]),
+    useTags: () => ok([]),
     useMe: () => ok(ME),
     useUsers: () => ok([ME]),
   };
