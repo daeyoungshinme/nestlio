@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { httpError, mockApi, resetApiMock } from "@/test/apiMock";
+import { apiWrites, httpError, mockApi, resetApiMock } from "@/test/apiMock";
 import { goal, REFERENCE_ROUTES } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
 
@@ -42,6 +42,37 @@ describe("GoalsPage", () => {
     await user.click(other);
 
     expect(other).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("보관한 목표는 접힌 보관함에만 있고, 진행 중 목표가 없으면 다 달성했다고 알린다", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /financial-goals": [goal({ id: 4, name: "지난 여행", archived_at: "2026-07-01T00:00:00" })] });
+    renderPage(<GoalsPage />, { route: "/goals" });
+
+    expect(await screen.findByText(/모든 목표를 달성했어요/)).toBeInTheDocument();
+    expect(screen.queryByText("지난 여행")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /보관함/ }));
+    expect(screen.getByText("지난 여행")).toBeInTheDocument();
+  });
+
+  it("목표 상세의 '다음 목표 만들기'(?new=goal)는 새 목표 폼을 바로 연다", async () => {
+    mockApi({ "GET /financial-goals": [goal({ id: 1, name: "내 집 마련" })] });
+    renderPage(<GoalsPage />, { route: "/goals?new=goal" });
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText("목표 추가")).toBeInTheDocument();
+  });
+
+  it("삭제는 확인을 거쳐 그 목표만 지운다", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /financial-goals": [goal({ id: 7, name: "내 집 마련" })] });
+    renderPage(<GoalsPage />, { route: "/goals" });
+    await screen.findByText("내 집 마련");
+
+    await user.click(screen.getByRole("button", { name: "삭제" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /삭제|확인/ }));
+
+    await waitFor(() => expect(apiWrites).toEqual([{ method: "DELETE", url: "/financial-goals/7", data: undefined }]));
   });
 
   it("목표가 없으면 빈 상태를 보이고 목표 추가 폼을 연다", async () => {
