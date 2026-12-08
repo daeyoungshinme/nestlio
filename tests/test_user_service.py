@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 
 import pytest
@@ -65,3 +66,12 @@ def test_ensure_mirrored_user_creates_until_household_full(db_session):
 
     with pytest.raises(user_service.HouseholdCapacityError):
         user_service.ensure_mirrored_user(db_session, uuid.uuid4(), "c@example.com")
+
+
+def test_numeric_looking_uuid_roundtrips_on_test_db(db_session):
+    # hex가 숫자와 `e` 하나뿐이면 SQLite NUMERIC 친화도가 실수로 바꿔 저장했다(conftest `_uuid_as_text_on_sqlite`).
+    uid = uuid.UUID("12345678123e41231234123412341234")
+    db_session.add(User(id=uid, email="numeric@example.com", display_name="숫자"))
+    db_session.commit()
+    db_session.expire_all()
+    assert db_session.get(User, uid).id == uid

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import String, create_engine, event
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -37,6 +38,13 @@ def _enforce_string_lengths(mapper, connection, target):
                 raise AssertionError(
                     f"{mapper.class_.__name__}.{attr.key}: {len(value)}자 > String({length}) — Postgres에서 실패한다"
                 )
+
+
+@compiles(postgresql.UUID, "sqlite")
+def _uuid_as_text_on_sqlite(type_, compiler, **kw):
+    """SQLite에선 `UUID` 컬럼 타입명이 NUMERIC 친화도라, 숫자와 `e` 하나로만 된 hex(예: `123e4567…`)를
+    실수로 바꿔 저장한다 — 읽을 때 `UUID(inf)`로 실패하는 드문 플래키. TEXT 친화도(`CHAR(32)`)로 만든다."""
+    return "CHAR(32)"
 
 
 event.listen(Base, "before_insert", _enforce_string_lengths, propagate=True)
