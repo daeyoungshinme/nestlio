@@ -11,6 +11,7 @@ from app.errors import InvalidInputError
 from app.models.account import Account
 from app.models.card import Card
 from app.models.expense_project import ExpenseProjectItem
+from app.models.tag import TAG_NAME_MAX
 from app.models.user import User
 
 # 부분 일치로 쓸 학습 메모의 최소 길이 — 한 글자("커")는 거의 모든 메모에 들어가 엉뚱하게 매칭된다.
@@ -154,6 +155,24 @@ def match_owner(raw: str, users: list[User]) -> User | None:
     )
 
 
+# 태그 칸 — 쉼표로 나누거나 "#여행 #가족"처럼 #로 시작해 적는다. 한 거래에 붙일 수 있는 수(`tag_service.MAX_TAGS_PER_TRANSACTION`).
+MAX_IMPORT_TAGS = 10
+_TAG_SPLIT = re.compile(r"[,，#]")
+
+
+def parse_tags(raw: str) -> list[str]:
+    """태그 칸 → 이름 목록(쉼표·`#`로 나눔, 공백 정리, 대소문자 무시 중복 제거, 30자로 자름, 앞에서 10개). 이름에 쉼표·`#`는
+    못 쓴다 — 화면 입력도 쉼표로 태그를 나누고 앞의 `#`를 뗀다."""
+    names: list[str] = []
+    seen: set[str] = set()
+    for part in _TAG_SPLIT.split(raw):
+        name = " ".join(part.split())[:TAG_NAME_MAX].strip()
+        if name and name.casefold() not in seen:
+            seen.add(name.casefold())
+            names.append(name)
+    return names[:MAX_IMPORT_TAGS]
+
+
 # 헤더가 있으면 이름으로 칸을 찾는다(순서가 달라도 됨). 없으면 CSV_HEADER 순서로 읽는다.
 COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "date": ("날짜", "거래일", "거래일자", "이용일", "이용일자"),
@@ -167,6 +186,7 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "owner": ("소유자", "사용자"),
     "project": ("지출묶음", "묶음"),
     "project_item": ("묶음항목",),
+    "tags": ("태그", "tags", "해시태그"),
 }
 REQUIRED_COLUMNS = ("date", "type", "amount")
 
@@ -190,5 +210,5 @@ def column_map(header: list[str]) -> dict[str, int] | None:
 
 POSITIONAL_COLUMNS = {
     "date": 0, "type": 1, "category": 2, "amount": 3, "description": 4, "account": 6, "payment_method": 7, "owner": 8,
-    "card": 9, "project": 10, "project_item": 11,
+    "card": 9, "project": 10, "project_item": 11, "tags": 12,
 }
