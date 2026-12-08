@@ -1,16 +1,19 @@
 """거래 태그 — 이름 정리·저장할 때 만들기·목록·이름 바꾸기·합치기·삭제.
 
 태그는 따로 만드는 화면이 없고 거래를 저장할 때 이름으로 만든다(`resolve_tags` — 빈 태그가 쌓이지 않게). 같은 태그
-판정은 `name_key`(앞뒤 공백·앞의 `#`를 떼고 대소문자 무시)다. 모델만 import하는 말단 모듈이다 — 거래·환불·휴지통이
-함께 부른다."""
+판정은 `name_key`(앞뒤 공백·앞의 `#`를 떼고 대소문자 무시)다. 거래·환불·휴지통이 함께 부르므로 `transaction_service`
+계열을 import하지 않는다(저축 판정 조각만 `transaction_report_service`에서 가져온다)."""
 
-from sqlalchemy import and_, delete, func, insert, select
+from datetime import date
+
+from sqlalchemy import and_, case, delete, func, insert, not_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError, NotFoundError
 from app.models.tag import Tag, transaction_tags
 from app.models.transaction import Transaction
+from app.services.transaction_report_service import is_savings_transaction
 
 # 거래 하나에 붙일 수 있는 태그 수 — 입력 스키마(`TransactionCreateIn.tags`)가 막는다
 MAX_TAGS_PER_TRANSACTION = 10
@@ -87,6 +90,34 @@ def list_tags(db: Session) -> list[dict]:
         .order_by(Tag.name, Tag.id)
     ).all()
     return [{"id": tag.id, "name": tag.name, "transaction_count": count} for tag, count in rows]
+
+
+def summary(db: Session, date_from: date | None = None, date_to: date | None = None) -> list[dict]:
+    """기간(비우면 전체 기간) 안 태그별 합 — 지출 순액(환불 차감, 저축·투자 제외 — 가계부 지출과 같은 기준)·저축·투자·
+    수입·건수(환불 제외). 그 기간에 붙은 거래가 없는 태그는 뺀다. 지출 큰 순.
+
+    한 거래가 태그 여럿을 가지면 각 태그에 모두 더한다(태그끼리 합치면 겹친다 — 태그는 가로지르는 묶음이다)."""
+    savings = is_savings_transaction()
+    is_refund = (Transaction.type == "expense") & (Transaction.amount < 0)
+    expense = func.sum(case(((Transaction.type == "expense") & not_(savings), Transaction.amount), else_=0))
+    saved = func.sum(case(((Transaction.type == "expense") & savings, Transaction.amount), else_=0))
+    income = func.sum(case((Transaction.type == "income", Transaction.amount), else_=0))
+    count = func.count(case((not_(is_refund), Transaction.id)))
+    query = (
+        select(Tag.id, Tag.name, expense, saved, income, count)
+        .join(transaction_tags, transaction_tags.c.tag_id == Tag.id)
+        .join(Transaction, Transaction.id == transaction_tags.c.transaction_id)
+        .group_by(Tag.id, Tag.name)
+    )
+    if date_from is not None:
+        query = query.where(Transaction.transaction_date >= date_from)
+    if date_to is not None:
+        query = query.where(Transaction.transaction_date <= date_to)
+    rows = [
+        {"id": tag_id, "name": name, "expense": e or 0, "savings": s or 0, "income": i or 0, "transaction_count": c}
+        for tag_id, name, e, s, i, c in db.execute(query).all()
+    ]
+    return sorted(rows, key=lambda r: (-r["expense"], r["name"]))
 
 
 def _get(db: Session, tag_id: int) -> Tag:

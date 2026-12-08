@@ -60,4 +60,4 @@ paths:
 
 ## 설정 (`/settings`)
 
-헤더 톱니 아이콘으로 진입. 순서: 계정(화면 모드 시스템 설정/밝게/어둡게) → 가구·초대 → 각자 용돈(`AllowanceSection`) → 알림(Gmail 연결 상태 배지 포함) → 부부 사진 → 고급(카테고리·거래 데이터 링크, 코칭 민감도 — 코칭 기준값 전부, 프리셋은 비율·가이드라인 16칸만 바꾸고 목표 페이스·남은 돈 저축·비상금 개월은 그대로 둔다) → 데이터 지키기(`DataSafetySection` — 전체 JSON 내려받기 `GET /settings/export`, 최근 30일 지운 거래 되돌리기, 예약 작업 기록 `JobStatusList`, 최근 오류 `ErrorEventList` — `GET /settings/errors`, 같은 오류는 한 줄에 횟수) → 로그아웃. 켜고 끄는 항목은 `settings/shared.tsx`의 `ToggleRow`
+헤더 톱니 아이콘으로 진입. 순서: 계정(화면 모드 시스템 설정/밝게/어둡게) → 가구·초대 → 각자 용돈(`AllowanceSection`) → 알림(Gmail 연결 상태 배지 포함) → 부부 사진 → 고급(카테고리·거래 데이터 링크, 코칭 민감도 — 코칭 기준값 전부, 프리셋은 비율·가이드라인 16칸만 바꾸고 목표 페이스·남은 돈 저축·비상금 개월은 그대로 둔다) → 태그(`TagSection` — 이번 달/올해/전체 태그별 지출 순액·건수 `GET /tags/summary`, 그 기간에 쓴 태그가 지출 큰 순으로 먼저; 태그를 누르면 거래 보기(`ledgerTagLink`)·이름 바꾸기(같은 이름이면 서버 409 → 합치기)·합치기·삭제(확인 모달) — 이름이 거래 행에도 실려 있어 저장 뒤 `tags`와 `transactionsAll`을 함께 무효화) → 데이터 지키기(`DataSafetySection` — 전체 JSON 내려받기 `GET /settings/export`, 최근 30일 지운 거래 되돌리기, 예약 작업 기록 `JobStatusList`, 최근 오류 `ErrorEventList` — `GET /settings/errors`, 같은 오류는 한 줄에 횟수) → 로그아웃. 켜고 끄는 항목은 `settings/shared.tsx`의 `ToggleRow`

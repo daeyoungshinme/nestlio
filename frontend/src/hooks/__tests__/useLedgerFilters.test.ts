@@ -117,6 +117,22 @@ describe("useLedgerFilters 금액·결제·출처", () => {
     expect(result.current.isFiltered).toBe(false);
     expect(result.current.filteredTransactions).toHaveLength(4);
   });
+
+  it("태그 필터는 그 태그가 붙은 거래만 — 태그가 없는 옛 캐시 응답은 걸리지 않는다", () => {
+    const tagged = [
+      tx(FOOD, { amount: "1000.00", tags: [{ id: 1, name: "여행" }, { id: 2, name: "가족" }] }),
+      tx(RENT, { amount: "2000.00", tags: [{ id: 2, name: "가족" }] }),
+      tx(FOOD, { amount: "3000.00", tags: [] }),
+      tx(FOOD, { amount: "4000.00" }), // 옛 응답(tags 없음)
+    ];
+    const { result } = renderHook(() => useLedgerFilters(tagged));
+
+    act(() => result.current.onChangeTagFilter(2));
+    expect(result.current.filteredTransactions.map((t) => t.amount).sort()).toEqual(["1000.00", "2000.00"]);
+    expect(result.current.activeCount).toBe(1);
+    act(() => result.current.onChangeTagFilter(1));
+    expect(result.current.filteredTransactions.map((t) => t.amount)).toEqual(["1000.00"]);
+  });
 });
 
 describe("ledgerServerFilters", () => {
@@ -129,6 +145,7 @@ describe("ledgerServerFilters", () => {
     amountMax: "",
     paymentFilter: "all",
     sourceFilter: "all",
+    tagFilter: "all",
   } as const;
 
   it("전체면 아무것도 보내지 않는다", () => {
@@ -146,6 +163,7 @@ describe("ledgerServerFilters", () => {
         amountMin: "1000",
         paymentFilter: "card:7",
         sourceFilter: "recurring",
+        tagFilter: 9,
       }),
     ).toMatchObject({
       type: "expense",
@@ -156,6 +174,7 @@ describe("ledgerServerFilters", () => {
       min_amount: "1000",
       card_id: 7,
       source: "recurring",
+      tag_id: 9,
     });
     expect(ledgerServerFilters({ ...base, topFilter: "savings", paymentFilter: "account:3" })).toMatchObject({
       type: undefined,

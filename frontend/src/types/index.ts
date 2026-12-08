@@ -278,6 +278,16 @@ export interface TagMergeIn {
   target_id: number;
 }
 
+/** 기간 안 태그별 합(`GET /tags/summary`). 한 거래에 태그가 여럿이면 각 태그에 모두 더한다. */
+export interface TagSummaryOut extends TagOut {
+  /** 지출 순액(환불 차감, 저축·투자 제외 — 음수일 수 있다) */
+  expense: string;
+  savings: string;
+  income: string;
+  /** 붙은 거래 수(환불 제외) */
+  transaction_count: number;
+}
+
 export interface TransactionOut {
   id: number;
   type: TransactionType;
@@ -415,6 +425,8 @@ export interface TransactionFilters {
   savings?: boolean;
   /** 카테고리 유형(고정·변동·비정기) */
   category_type?: CategoryType;
+  /** 이 태그가 붙은 거래 */
+  tag_id?: number;
 }
 
 export interface SkippedRowOut {

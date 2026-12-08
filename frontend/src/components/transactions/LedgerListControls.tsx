@@ -9,7 +9,7 @@ import TransactionFilterBar from "@/components/transactions/TransactionFilterBar
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { ACCOUNT_FILTER_PREFIX, CARD_FILTER_PREFIX, type LedgerFilterState } from "@/hooks/useLedgerFilters";
-import { useAccounts, useCards } from "@/hooks/useReferenceData";
+import { useAccounts, useCards, useTags } from "@/hooks/useReferenceData";
 import type { SourceFilter, UserFilter } from "@/types/ledgerFilters";
 import type { CategoryOut } from "@/types";
 import { activeOutlineClass } from "@/utils/colors";
@@ -41,7 +41,7 @@ interface Props {
   userOptions: { value: UserFilter; label: string }[];
 }
 
-/** 가계부 목록 위에 붙는 sticky 컨트롤 바 — 검색 입력 + "필터" 버튼. 필터(구분/지출유형/카테고리/사람/금액/결제/출처)는
+/** 가계부 목록 위에 붙는 sticky 컨트롤 바 — 검색 입력 + "필터" 버튼. 필터(구분/지출유형/카테고리/사람/금액/결제/출처/태그)는
  * 바텀시트로 접고 버튼에 적용 개수만 보여준다. 검색어가 있으면 범위(이 달 / 전체 기간)를 고른다. */
 export default function LedgerListControls({ search, filters, categoryOptions, userOptions }: Props) {
   const [showSheet, setShowSheet] = useState(false);
@@ -99,6 +99,7 @@ function LedgerFilterSheet({
   const fieldId = useId();
   const { data: cardRows } = useCards();
   const { data: accounts } = useAccounts();
+  const { data: tags } = useTags();
   const cards = (cardRows ?? []).map((row) => row.card);
 
   return (
@@ -167,6 +168,28 @@ function LedgerFilterSheet({
             )}
           </select>
         </div>
+
+        {/* 태그가 하나도 없으면 칸을 숨긴다. 고른 태그가 그 사이 지워졌어도 "전체"로 돌아갈 수 있게 선택지는 목록대로 */}
+        {(tags?.length ?? 0) > 0 && (
+          <div>
+            <label htmlFor={`${fieldId}-tag`} className={`block mb-1 font-medium ${LABEL_SM}`}>
+              태그
+            </label>
+            <select
+              id={`${fieldId}-tag`}
+              className={`${INPUT_SM} w-full`}
+              value={filters.tagFilter}
+              onChange={(e) => filters.onChangeTagFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
+            >
+              <option value="all">전체</option>
+              {tags?.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  #{tag.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <p id={`${fieldId}-source`} className={`block mb-1 font-medium ${LABEL_SM}`}>

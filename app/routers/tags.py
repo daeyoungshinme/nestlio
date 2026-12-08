@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
@@ -5,7 +7,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import DbIntPath
-from app.schemas.tag import TagListItemOut, TagMergeIn, TagOut, TagRenameIn
+from app.schemas.tag import TagListItemOut, TagMergeIn, TagOut, TagRenameIn, TagSummaryOut
 from app.services import tag_service
 
 # 태그는 거래를 저장할 때 이름으로 만든다 — 여기엔 만들기가 없다.
@@ -15,6 +17,17 @@ router = APIRouter(prefix="/tags", tags=["tags"])
 @router.get("", response_model=list[TagListItemOut])
 def list_tags(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return tag_service.list_tags(db)
+
+
+@router.get("/summary", response_model=list[TagSummaryOut])
+def tag_summary(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """기간(비우면 전체 기간) 안 태그별 지출·저축·수입·건수 — 그 기간에 거래가 없는 태그는 빠진다."""
+    return tag_service.summary(db, date_from, date_to)
 
 
 @router.put("/{tag_id}", response_model=TagOut)

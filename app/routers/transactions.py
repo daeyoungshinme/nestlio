@@ -66,10 +66,12 @@ def list_transactions(
     source: Literal[TRANSACTION_SOURCES] | None = None,
     savings: bool | None = Query(default=None, description="true면 저축·투자 거래만, false면 저축·투자를 뺀다"),
     category_type: CategoryType | None = None,
+    tag_id: OptionalDbIntQuery = None,
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`)."""
+    """기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`). 검색어는 메모·카테고리
+    이름·태그 이름에 걸린다."""
     return transaction_service.list_with_totals(
         db,
         today_kst(),
@@ -87,6 +89,7 @@ def list_transactions(
         source=source,
         savings=savings,
         category_type=category_type,
+        tag_id=tag_id,
     )
 
 

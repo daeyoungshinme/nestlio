@@ -55,6 +55,12 @@ export function ledgerCategoryLink(categoryId: number, yearMonth?: string | null
   return `${ROUTES.transactions}?${params.toString()}`;
 }
 
+/** 설정 › 태그의 "이 태그 거래 보기" — 전체 기간에서 태그 이름으로 찾고 그 태그로 거른다(`useLedgerDeepLinks`). */
+export function ledgerTagLink(tag: { id: number; name: string }): string {
+  const params = new URLSearchParams({ tag: String(tag.id), q: tag.name });
+  return `${ROUTES.transactions}?${params.toString()}`;
+}
+
 export function expenseProjectLink(projectId: number): string {
   return `${ROUTES.expenseProjects}/${projectId}`;
 }

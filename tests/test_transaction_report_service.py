@@ -104,3 +104,23 @@ def test_search_without_period_filters_savings_and_category_type_before_cap(seed
     savings = transaction_service.list_with_totals(db, today, q="커피", savings=True)
     assert {t.category_id for t in savings["items"]} == {savings_cat.id}
     assert savings["truncated"] is True
+
+
+def test_tag_filter_and_search_by_tag_name_match_list_and_totals(seeded_db):
+    """태그 필터와 태그 이름 검색(앞의 #은 떼고)도 목록과 합계가 같은 집합을 본다 — 태그가 여럿인 거래도 한 번만."""
+    db, me, food, rent = (seeded_db[k] for k in ("db", "user", "food", "rent"))
+    trip = make_transaction(db, me, food, "10000", tags=["제주여행", "가족"])
+    make_transaction(db, me, rent, "500000", description="여행 아님", tags=["가족"])
+    make_transaction(db, me, food, "3000")
+    trip_id = next(t.id for t in trip.tags if t.name == "제주여행")
+
+    for filters, expense in (
+        ({"tag_id": trip_id}, "10000"),
+        ({"q": "#제주"}, "10000"),
+        ({"q": "가족"}, "510000"),
+        ({"q": "여행"}, "510000"),  # 태그 이름과 메모 둘 다에 걸린다
+    ):
+        totals = transaction_report_service.period_totals(db, *AUG, **filters)
+        listed = transaction_service.list_transactions(db, *AUG, **filters)
+        assert totals["expense"] == Decimal(expense), filters
+        assert sum(t.amount for t in listed) == Decimal(expense), filters

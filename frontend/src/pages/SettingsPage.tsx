@@ -8,6 +8,7 @@ import DataSafetySection from "@/components/settings/DataSafetySection";
 import AllowanceSection from "@/components/settings/AllowanceSection";
 import HouseholdSection from "@/components/settings/HouseholdSection";
 import NotificationSettingsSection from "@/components/settings/NotificationSettingsSection";
+import TagSection from "@/components/settings/TagSection";
 import { useLogout } from "@/hooks/useLogout";
 import { useSettings } from "@/hooks/useReferenceData";
 import { dangerActionClass } from "@/utils/colors";
@@ -33,7 +34,7 @@ export default function SettingsPage() {
       >
         {(settings) => (
           <>
-            {/* 자주 쓰는 순서: 계정(+화면) → 가구·초대 → 각자 용돈 → 알림(메일 연결 상태 포함) → 부부 사진 → 고급 → 데이터 지키기 */}
+            {/* 자주 쓰는 순서: 계정(+화면) → 가구·초대 → 각자 용돈 → 알림(메일 연결 상태 포함) → 부부 사진 → 고급 → 태그 → 데이터 지키기 */}
             <AccountSection />
             <HouseholdSection />
             <AllowanceSection />
@@ -44,6 +45,7 @@ export default function SettingsPage() {
             />
             <CouplePhotoSection photoUrl={settings.couple_photo_url} />
             <CoachingThresholdsSection thresholds={settings.coaching_thresholds} />
+            <TagSection />
             <DataSafetySection />
           </>
         )}

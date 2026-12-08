@@ -5,7 +5,7 @@ import { currentYearMonth } from "@/utils/date";
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 가계부가 읽고 지우는 일회성 파라미터 전부 — 한 replace로 함께 지운다. */
-const LEDGER_LINK_PARAMS = ["date", "category", "month", "recurring"] as const;
+const LEDGER_LINK_PARAMS = ["date", "category", "month", "recurring", "tag", "q"] as const;
 
 export interface LedgerDeepLinkHandlers {
   /** `?date=YYYY-MM-DD` — 옛 일정 경로 리다이렉트·알림 딥링크. 그 날을 고른다. */
@@ -14,6 +14,9 @@ export interface LedgerDeepLinkHandlers {
   onCategory: (categoryId: number, yearMonth: string | null) => void;
   /** `?recurring=manage` — 계획 탭의 "반복 거래 규칙 수정하기"(`recurringManageLink`). */
   onRecurringManage: () => void;
+  /** `?tag=<id>[&q=<태그 이름>]` — 설정 › 태그의 "거래 보기"(`ledgerTagLink`). 그 태그로 거르고, 이름이 있으면 전체 기간에서
+   * 찾는다(한 달 보기로는 다른 달에 붙은 태그를 못 본다). */
+  onTag: (tagId: number, query: string | null) => void;
 }
 
 /** 첫 렌더의 달 — 딥링크가 가리키는 달을 처음부터 받는다(이번 달을 먼저 받았다가 바꾸지 않게). */
@@ -43,7 +46,7 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
   useEffect(() => {
     const params = searchParamsRef.current;
     if (!LEDGER_LINK_PARAMS.some((n) => params.has(n))) return;
-    const { onDate, onCategory, onRecurringManage } = handlersRef.current;
+    const { onDate, onCategory, onRecurringManage, onTag } = handlersRef.current;
 
     const date = params.get("date");
     if (date && ISO_DATE_RE.test(date)) onDate(date);
@@ -54,6 +57,11 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
       if (Number.isInteger(categoryId) && categoryId > 0) onCategory(categoryId, ym && YEAR_MONTH_RE.test(ym) ? ym : null);
     }
     if (params.get("recurring") === "manage") onRecurringManage();
+    const rawTag = params.get("tag");
+    if (rawTag !== null) {
+      const tagId = Number(rawTag);
+      if (Number.isInteger(tagId) && tagId > 0) onTag(tagId, params.get("q")?.trim() || null);
+    }
 
     setSearchParamsRef.current(
       (prev) => {
