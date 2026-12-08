@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import Button from "@/components/common/Button";
 import Modal from "@/components/common/Modal";
 import { fetchSettlement, settleMonth, unsettleMonth } from "@/api/settlement";
 import { QUERY_KEYS } from "@/constants/queryKeys";
+import { accountsSectionLink } from "@/constants/routes";
 import { formatDate, formatKrw } from "@/utils/format";
 import { personLabel } from "@/utils/ownerSpending";
 import type { SettlementOut, SettlementTransferOut, UserOut } from "@/types";
@@ -38,13 +40,16 @@ export default function LedgerSettlementCard({ yearMonth, users, meId, open, onO
     <SettlementModal data={data} yearMonth={yearMonth} users={users} meId={meId} onClose={() => setOpen(false)} />
   );
   // 알림 링크로 열었는데 그사이 정산할 게 없어졌어도 창은 띄운다("보낼 돈이 없어요") — 닫으면 상태도 풀린다.
-  if (!data.transfer && !data.settled && data.unknown_count === 0) return modal || null;
+  const jointCount = data.joint_sources.reduce((sum, s) => sum + s.count, 0);
+  if (!data.transfer && !data.settled && data.unknown_count === 0 && jointCount === 0) return modal || null;
 
   let summary: string;
   if (data.settled && !data.remaining) summary = `정산 끝 · ${transferLabel(data.settled, users, meId)}`;
   else if (data.settled && data.remaining) summary = `정산 뒤 바뀜 · ${transferLabel(data.remaining, users, meId)} 더`;
   else if (data.transfer) summary = `정산 · ${transferLabel(data.transfer, users, meId)}`;
-  else summary = `정산 · 누가 냈는지 모르는 공통 지출 ${data.unknown_count}건`;
+  else if (data.unknown_count > 0) summary = `정산 · 누가 냈는지 모르는 공통 지출 ${data.unknown_count}건`;
+  // 명의자를 안 정한 계좌·카드로만 냈으면 보낼 돈이 0 — 정산이 안 되는 이유를 보이게 한 줄은 남긴다.
+  else summary = `정산 · 보낼 돈 없음 · 명의자 없는 계좌·카드 지출 ${jointCount}건`;
 
   return (
     <>
@@ -89,8 +94,8 @@ function SettlementModal({
           {data.transfer ? transferLabel(data.transfer, users, meId) : "보낼 돈이 없어요"}
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          공통 지출을 한 사람 돈으로 냈으면 절반을, 내 지출을 배우자 카드·계좌로 냈으면 전액을 돌려줘요. 공동 통장으로
-          낸 지출과 저축은 빠져요.
+          공통 지출을 한 사람 돈으로 냈으면 절반을, 내 지출을 배우자 카드·계좌로 냈으면 전액을 돌려줘요. 명의자가 없는
+          계좌·카드(공동 통장)로 낸 지출과 저축은 빠져요.
         </p>
         {data.settled && (
           <p className="rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-2">
@@ -107,6 +112,30 @@ function SettlementModal({
             카드·계좌를 안 적은 공통 지출 {data.unknown_count}건({formatKrw(data.unknown_amount)})은 누가 냈는지 몰라
             정산에서 뺐어요.
           </p>
+        )}
+        {data.joint_sources.length > 0 && (
+          <div className="space-y-1 rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-2">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              명의자가 없는 계좌·카드로 낸 지출은 공동 돈으로 보고 정산하지 않았어요. 실제로는 한 사람 돈이면 명의자를
+              정해 주세요.
+            </p>
+            <ul aria-label="명의자 없는 계좌·카드" className="text-xs">
+              {data.joint_sources.map((s) => (
+                <li key={`${s.kind}-${s.id}`} className="flex justify-between gap-3">
+                  <span className="truncate">
+                    {s.name}
+                    <span className="text-gray-500 dark:text-gray-400"> · {s.kind === "card" ? "카드" : "계좌"}</span>
+                  </span>
+                  <span className="shrink-0">
+                    {s.count}건 {formatKrw(s.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link to={accountsSectionLink("계좌")} className="inline-block text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline">
+              자산에서 명의자 정하기
+            </Link>
+          </div>
         )}
         {data.items.length > 0 && (
           <ul aria-label="정산 근거 거래" className="divide-y divide-gray-100 dark:divide-gray-800">

@@ -82,8 +82,10 @@ def _rows(db: Session, year_month: str):
             Transaction.owner_user_id,
             Transaction.account_id,
             account_owner.owner_user_id,
+            account_owner.name,
             Transaction.card_id,
             card_owner.owner_user_id,
+            card_owner.name,
         )
         .join(Category, Transaction.category_id == Category.id)
         .outerjoin(account_owner, Transaction.account_id == account_owner.id)
@@ -129,6 +131,7 @@ def build(db: Session, year_month: str) -> dict:
         "items": [],
         "unknown_count": 0,
         "unknown_amount": Decimal("0"),
+        "joint_sources": [],
         "settled": None,
         "remaining": None,
     }
@@ -139,17 +142,30 @@ def build(db: Session, year_month: str) -> dict:
     items: list[dict] = []
     signed = Decimal("0")  # > 0: pair[1]이 pair[0]에게 보낼 돈
     unknown_count, unknown_amount = 0, Decimal("0")
-    for tx_id, tx_date, description, category_name, amount, owner_id, account_id, account_owner_id, card_id, card_owner_id in _rows(
-        db, year_month
-    ):
+    # 명의자 없는 계좌·카드별 지출 — 공동 돈으로 보고 빼지만, 실제론 한 사람 돈인데 명의자를 안 정했을 수 있어 알린다
+    joint: dict[tuple[str, int], dict] = {}
+    for row in _rows(db, year_month):
+        (tx_id, tx_date, description, category_name, amount, owner_id,
+         account_id, account_owner_id, account_name, card_id, card_owner_id, card_name) = row
         payer = _payer(account_id, account_owner_id, card_id, card_owner_id)
         if payer is _UNKNOWN:
             if owner_id is None:
                 unknown_count += 1
                 unknown_amount += amount
             continue
-        if payer is _JOINT or payer not in pair:
-            continue  # 공동 통장으로 냈다 — 또는 가구에서 제거된 사람의 돈(정산할 상대가 없다)
+        if payer is _JOINT:
+            # 결제계좌가 있으면 그 계좌가 낸 것(카드 거래도 카드의 결제계좌가 복사돼 있다), 없으면 카드
+            key = ("account", account_id) if account_id is not None else ("card", card_id)
+            source = joint.setdefault(
+                key,
+                {"kind": key[0], "id": key[1], "name": account_name if key[0] == "account" else card_name,
+                 "count": 0, "amount": Decimal("0")},
+            )
+            source["count"] += 1
+            source["amount"] += amount
+            continue
+        if payer not in pair:
+            continue  # 가구에서 제거된 사람의 돈 — 정산할 상대가 없다
         other = pair[1] if payer == pair[0] else pair[0]
         if owner_id is None:
             owed = whole_won(amount * COMMON_SHARE)
@@ -184,6 +200,7 @@ def build(db: Session, year_month: str) -> dict:
         "items": items,
         "unknown_count": unknown_count,
         "unknown_amount": unknown_amount,
+        "joint_sources": sorted(joint.values(), key=lambda s: (-s["amount"], s["name"])),
         "settled": None
         if settled is None
         else {
