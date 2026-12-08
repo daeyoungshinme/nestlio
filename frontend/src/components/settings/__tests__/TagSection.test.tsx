@@ -13,9 +13,9 @@ vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) 
 const { default: TagSection } = await import("@/components/settings/TagSection");
 
 const TAGS: TagListItemOut[] = [
-  { id: 1, name: "가족", transaction_count: 4 },
-  { id: 2, name: "병원", transaction_count: 1 },
-  { id: 3, name: "여행", transaction_count: 7 },
+  { id: 1, name: "가족", transaction_count: 4, recurring_count: 0 },
+  { id: 2, name: "병원", transaction_count: 1, recurring_count: 0 },
+  { id: 3, name: "여행", transaction_count: 7, recurring_count: 2 },
 ];
 
 function summary(id: number, name: string, expense: string, count: number): TagSummaryOut {
@@ -57,6 +57,8 @@ describe("TagSection", () => {
 
     expect(await screen.findByText("12만원")).toBeInTheDocument();
     expect(rowNames()).toEqual(["#여행", "#가족", "#병원"]);
+    expect(screen.getByText("전체 7건 · 반복거래 2개")).toBeInTheDocument();
+    expect(screen.getByText("전체 1건")).toBeInTheDocument();
     expect(summaryParams[0]).toMatchObject({ date_from: expect.stringMatching(/-01$/) });
 
     await user.click(screen.getByRole("button", { name: "전체" }));
@@ -109,7 +111,8 @@ describe("TagSection", () => {
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: /#여행/ }));
     await user.click(screen.getByRole("button", { name: "태그 삭제" }));
-    expect(screen.getByText(/거래 7건은 그대로 두고 태그만 떼요/)).toBeInTheDocument();
+    // 반복거래에서도 떼어진다는 것을 알린다
+    expect(screen.getByText(/거래 7건·반복거래 2개는 그대로 두고 태그만 떼요/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "삭제" }));
     await waitFor(() => expect(apiWrites).toEqual([{ method: "DELETE", url: "/tags/3", data: undefined }]));

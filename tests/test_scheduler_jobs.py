@@ -325,3 +325,22 @@ def test_daily_due_date_check_still_posts_recurring_when_purge_fails(seeded_db, 
     db.expire_all()
     posted = db.query(Transaction).filter(Transaction.recurring_expense_id.isnot(None)).all()
     assert [t.description for t in posted] == ["월세"]
+
+
+def test_daily_due_date_check_purges_unused_tags(seeded_db, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from app.models.tag import Tag
+    from app.services import tag_service
+
+    db = seeded_db["db"]
+    now = datetime(2026, 9, 1, 7, 0)
+    [tag] = tag_service.resolve_tags(db, ["오타"])
+    tag.created_at = now - timedelta(days=2)
+    db.commit()
+    monkeypatch.setattr(jobs, "now_kst", lambda: now)
+    monkeypatch.setattr(jobs, "today_kst", lambda: now.date())
+
+    jobs.daily_due_date_check()
+
+    assert db.query(Tag).count() == 0

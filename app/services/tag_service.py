@@ -4,7 +4,7 @@
 판정은 `name_key`(앞뒤 공백·앞의 `#`를 떼고 대소문자 무시)다. 거래·환불·휴지통이 함께 부르므로 `transaction_service`
 계열을 import하지 않는다(저축 판정 조각만 `transaction_report_service`에서 가져온다)."""
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import and_, case, delete, func, insert, not_, select
 from sqlalchemy.exc import IntegrityError
@@ -83,7 +83,8 @@ def same_tags(a: list[Tag], b: list[Tag]) -> bool:
 
 
 def list_tags(db: Session) -> list[dict]:
-    """모든 태그와 붙은 거래 수(환불 제외 — 지출 묶음 건수와 같은 기준), 이름순."""
+    """모든 태그와 붙은 거래 수(환불 제외 — 지출 묶음 건수와 같은 기준)·반복거래 수(끈 것 포함 — 삭제·합치기가 함께
+    옮기고 떼므로), 이름순."""
     is_refund = (Transaction.type == "expense") & (Transaction.amount < 0)
     counted = and_(Transaction.id == transaction_tags.c.transaction_id, ~is_refund)
     rows = db.execute(
@@ -93,7 +94,15 @@ def list_tags(db: Session) -> list[dict]:
         .group_by(Tag.id)
         .order_by(Tag.name, Tag.id)
     ).all()
-    return [{"id": tag.id, "name": tag.name, "transaction_count": count} for tag, count in rows]
+    recurring = dict(
+        db.execute(
+            select(recurring_expense_tags.c.tag_id, func.count()).group_by(recurring_expense_tags.c.tag_id)
+        ).all()
+    )
+    return [
+        {"id": tag.id, "name": tag.name, "transaction_count": count, "recurring_count": recurring.get(tag.id, 0)}
+        for tag, count in rows
+    ]
 
 
 def summary(db: Session, date_from: date | None = None, date_to: date | None = None) -> list[dict]:
@@ -176,6 +185,23 @@ def delete_tag(db: Session, tag_id: int) -> None:
     db.delete(tag)
     db.commit()
     db.expire_all()
+
+
+# 막 만든 태그는 정리하지 않는다 — 다른 요청이 `resolve_tags`로 만들고 아직 거래에 잇기 전일 수 있다
+UNUSED_TAG_GRACE = timedelta(days=1)
+
+
+def purge_unused(db: Session, *, now: datetime) -> int:
+    """거래·반복거래 어디에도 안 붙은 태그를 지운다(daily-due-date-check, 멱등) — 오타로 만들었다 고친 태그가 자동완성에
+    계속 남지 않게. 지운 거래를 되살리면 이름으로 다시 만들므로(`transaction_trash_service`) 잃는 것이 없다."""
+    in_use = [select(table.c.tag_id) for table, _ in _LINK_TABLES]
+    count = (
+        db.query(Tag)
+        .filter(Tag.created_at < now - UNUSED_TAG_GRACE, *(Tag.id.not_in(used) for used in in_use))
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return count
 
 
 def _delete_links(db: Session, tag_id: int) -> None:

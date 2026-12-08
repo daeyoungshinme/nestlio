@@ -21,6 +21,8 @@ class TagOut(BaseModel):
 class TagListItemOut(TagOut):
     # 붙은 거래 수(환불 제외)
     transaction_count: int
+    # 붙은 반복거래 수(끈 것 포함) — 삭제·합치기가 함께 떼고 옮긴다
+    recurring_count: int = 0
 
 
 class TagRenameIn(BaseModel):

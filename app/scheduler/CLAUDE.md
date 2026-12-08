@@ -17,7 +17,7 @@
 
 | id (JOB_REGISTRY 키) | 스케줄 (KST) | 호출 |
 |---|---|---|
-| `daily-due-date-check` | 매일 07:00 | `transaction_trash_service.purge_deleted`(30일 지난 지운 거래 스냅샷 정리 — 실패해도 아래는 돌고 잡은 실패) + `recurring_service.generate_due_transactions` |
+| `daily-due-date-check` | 매일 07:00 | `transaction_trash_service.purge_deleted`(30일 지난 지운 거래 스냅샷 정리) + `tag_service.purge_unused`(거래·반복거래 어디에도 안 붙은 태그, 만든 지 하루 안 된 것 제외 — 둘 다 실패해도 아래는 돌고 잡은 실패) + `recurring_service.generate_due_transactions` |
 | `weekly-summary-email` | 매주 월 08:00 | `notification_service.send_weekly_summary(db, today=today_kst())` — 방금 끝난 지난주를 요약한다(dedup 키는 발송한 주의 월요일) |
 | `monthly-summary-email` | 매월 1일 08:00 | `notification_service.send_monthly_summary(db, today=today_kst())` |
 | `daily-threshold-safety-net` | 매일 20:00 | `notification_service.check_all_categories_threshold` + `goal_service.sync_challenge_statuses` + `check_all_goal_milestones` + `check_savings_pace_reminder`(월말 3일 전 저축 계획 미달 알림, 월 1회) + `notification_inbox_service.log_missed_partner_daily_spending`(각자 기록한 손 입력 지출의 하루 요약을 알림함에, (날짜, 사람)당 1회, 최근 3일 중 빠진 날을 채움). 예산 확인의 달과 하루 요약은 "가장 최근에 지난 20:00"의 날짜 기준이다(새벽에 밀려 돌면 어제분) (실시간 체크 누락 대비 백스톱, 저장 이벤트 없이 연동 잔액만 자연 증가한 챌린지 상태 전환 포함) |

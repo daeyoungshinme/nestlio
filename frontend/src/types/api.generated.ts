@@ -5487,6 +5487,11 @@ export interface components {
             name: string;
             /** Transaction Count */
             transaction_count: number;
+            /**
+             * Recurring Count
+             * @default 0
+             */
+            recurring_count: number;
         };
         /** TagMergeIn */
         TagMergeIn: {
