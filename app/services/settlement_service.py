@@ -190,6 +190,10 @@ def build(db: Session, year_month: str) -> dict:
 
     transfer = _transfer_from_signed(pair, signed)
     settled = _settled(db, year_month)
+    recorded = settled and settled["transfer"]
+    if recorded and {recorded.from_user_id, recorded.to_user_id} != set(pair):
+        # 배우자를 제거하고 새 배우자가 들어오기 전 부부의 기록 — 지금 두 사람의 차액 계산에 섞지 않는다
+        settled = None
     remaining = None
     if settled is not None:
         remaining = _transfer_from_signed(pair, signed - _signed(pair, settled["transfer"]))

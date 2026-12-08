@@ -172,3 +172,18 @@ def test_joint_sources_group_ownerless_accounts_and_cards(household):
         ("card", loose_card.id, "체크카드", 1, Decimal("2000")),
     ]
     assert _transfer(result)[2] == Decimal("15000")
+
+
+def test_record_from_a_previous_spouse_is_ignored(household):
+    h = household
+    me, spouse = h["me"], h["spouse"]
+    _spend(h, 20000, account=h["mine"])
+    settlement_service.settle(h["db"], YM, settlement_service.Transfer(spouse.id, me.id, Decimal("10000")), user_id=me.id, now=NOW)
+
+    user_service.remove_user(h["db"], spouse, me, now=NOW)
+    newcomer = make_user(h["db"], email="new@example.com")
+    result = settlement_service.build(h["db"], YM)
+
+    # 공통 20,000원을 내가 냈다 → 새 배우자가 10,000원. 옛 기록을 섞으면 방향이 뒤집힌 "차액"이 나온다.
+    assert _transfer(result) == (newcomer.id, me.id, Decimal("10000"))
+    assert result["settled"] is None and result["remaining"] is None
