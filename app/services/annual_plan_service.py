@@ -20,7 +20,7 @@ from app.services import (
     user_service,
 )
 from app.utils.dates import parse_year_month, year_bounds, year_month_of, year_month_str
-from app.utils.money import monthly_equivalent
+from app.utils.money import monthly_equivalent, whole_won
 from app.utils.plan_status import pct_of
 
 
@@ -285,7 +285,7 @@ def category_budget_vs_actual(
     return budget_service.build_category_rows(db, actuals, budgets, warn_pct, critical_pct)
 
 
-SEED_SOURCES = ("previous_year", "recurring", "recent_average")
+SEED_SOURCES = ("previous_year", "recurring", "recent_average", "recent_year_average")
 
 
 class PlanAlreadyExistsError(ConflictError):
@@ -336,22 +336,22 @@ def _recurring_monthly_amounts(recurring, year: int) -> tuple[dict[str, Decimal]
     return dict.fromkeys(months, recurring.amount * times), times == 1
 
 
-def seed_year(db: Session, year: int, source: str, updated_by: uuid.UUID, today: date) -> int:
-    """빈 해의 연간계획을 한 번에 채운다(계획 탭의 "새해 계획 시작" 마법사). 이미 항목이 있으면
-    PlanAlreadyExistsError — 덮어쓰기/중복 생성을 막는다. 만든 항목 수를 반환한다.
+def _seed_candidates(
+    db: Session, year: int, source: str, updated_by: uuid.UUID, today: date
+) -> list[tuple[str, AnnualPlanItem]]:
+    """새해 마법사가 만들 항목들 — (고르기 키, 저장 전 항목). 미리보기(`seed_preview`)와 저장(`seed_year`)이 같은
+    목록을 쓴다. 키는 출처 안에서 고유하다(작년 항목 `plan:<id>`, 반복거래 `recurring:<id>`, 평균 `category:<id>`).
       - previous_year: 작년 항목을 월만 올해로 옮겨 그대로 복사(반복거래 연동 포함). 할부 항목은 뺀다 — 할부는
         한 해 안에서 끝나므로(split_item_into_months) 올해로 옮기면 끝난 할부가 "1/4"부터 다시 생긴다. 연동된
         반복거래가 꺼졌으면 빼고, 그 기간(시작일~종료일) 밖 달은 채우지 않는다 — 금액이 반복거래에서 read-through라
         작년에 끝난 할부금이 올해 12개월 계획에 그대로 잡힌다(recurring 경로와 같은 기준)
       - recurring: 활성 반복거래(수입·지출)로 항목 생성 — 저축 카테고리는 저축·투자 계획이 따로 있어 제외
-      - recent_average: today 기준 직전 3개월 카테고리별 평균 실적으로 매달 같은 금액의 항목 생성
+      - recent_average / recent_year_average: today 기준 직전 3개월 / 12개월(이번 달 제외, 기록이 있는 달만 나눔)
+        카테고리별 평균 실적으로 매달 같은 금액의 항목 생성 — 12개월은 경조사·연 1회 지출 같은 비정기 지출까지 담는다
     """
     if source not in SEED_SOURCES:
         raise InvalidInputError(f"알 수 없는 source: {source}")
-    if list_items(db, year):
-        raise PlanAlreadyExistsError(f"{year}년 연간계획에 이미 항목이 있습니다.")
-
-    created: list[AnnualPlanItem] = []
+    created: list[tuple[str, AnnualPlanItem]] = []
     if source == "previous_year":
         for prev in list_items(db, year - 1):
             if prev.installment_total:
@@ -372,7 +372,7 @@ def seed_year(db: Session, year: int, source: str, updated_by: uuid.UUID, today:
                 owner_user_id=prev.owner_user_id,
                 recurring_expense_id=prev.recurring_expense_id,
             )
-            created.append(item)
+            created.append((f"plan:{prev.id}", item))
     elif source == "recurring":
         for order, recurring in enumerate(recurring_service.list_recurring(db, active_only=True)):
             category = recurring.category
@@ -381,19 +381,19 @@ def seed_year(db: Session, year: int, source: str, updated_by: uuid.UUID, today:
             monthly, linkable = _recurring_monthly_amounts(recurring, year)
             if not monthly:  # 그 해에 해당하는 달이 없다(이미 끝났거나 아직 시작 전)
                 continue
-            created.append(
-                _seed_item(
-                    year, _section_for(category), recurring.name, category.id, order, updated_by, monthly,
-                    recurring_expense_id=recurring.id if linkable else None,
-                )
+            item = _seed_item(
+                year, _section_for(category), recurring.name, category.id, order, updated_by, monthly,
+                recurring_expense_id=recurring.id if linkable else None,
             )
+            created.append((f"recurring:{recurring.id}", item))
     else:
+        months = 12 if source == "recent_year_average" else 3
         averages = {
             **transaction_trend_service.trailing_average_by_category(
-                db, today, months=3, type_="expense", active_months_only=True
+                db, today, months=months, type_="expense", active_months_only=True
             ),
             **transaction_trend_service.trailing_average_by_category(
-                db, today, months=3, type_="income", active_months_only=True
+                db, today, months=months, type_="income", active_months_only=True
             ),
         }
         categories = {c.id: c for c in db.query(Category).filter(Category.id.in_(list(averages))).all()}
@@ -403,10 +403,46 @@ def seed_year(db: Session, year: int, source: str, updated_by: uuid.UUID, today:
             if category is None or category.is_savings or amount <= 0:
                 continue
             monthly = {year_month_of(year, m): amount for m in range(1, 13)}
-            created.append(
-                _seed_item(year, _section_for(category), category.name, category.id, order, updated_by, monthly)
-            )
+            item = _seed_item(year, _section_for(category), category.name, category.id, order, updated_by, monthly)
+            created.append((f"category:{category.id}", item))
+    return created
 
+
+def seed_preview(db: Session, year: int, source: str, today: date) -> dict:
+    """새해 마법사 미리보기 — 저장하지 않고 만들 항목을 보여 준다(부부가 고른 것만 `seed_year(keys=)`로 넣는다).
+    이미 항목이 있는 해면 `has_items`(저장은 409)."""
+    rows = []
+    for key, item in _seed_candidates(db, year, source, uuid.UUID(int=0), today):
+        total = sum((mt.target_amount for mt in item.monthly_targets), Decimal("0"))
+        rows.append({
+            "key": key,
+            "section": item.section,
+            "name": item.name,
+            "category_id": item.category_id,
+            "owner_user_id": item.owner_user_id,
+            "recurring_linked": item.recurring_expense_id is not None,
+            "months": len(item.monthly_targets),
+            "monthly_average": whole_won(total / len(item.monthly_targets)),
+            "year_total": total,
+        })
+    return {"year": year, "source": source, "has_items": bool(list_items(db, year)), "items": rows}
+
+
+def seed_year(
+    db: Session, year: int, source: str, updated_by: uuid.UUID, today: date, keys: list[str] | None = None
+) -> int:
+    """빈 해의 연간계획을 한 번에 채운다(계획 탭의 "새해 계획 시작" 마법사). 이미 항목이 있으면
+    PlanAlreadyExistsError — 덮어쓰기/중복 생성을 막는다. `keys`를 주면 미리보기에서 고른 항목만(모르는 키는 무시,
+    하나도 안 남으면 InvalidInputError), 없으면 전부. 만든 항목 수를 반환한다. 출처별 규칙은 `_seed_candidates`."""
+    candidates = _seed_candidates(db, year, source, updated_by, today)
+    if list_items(db, year):
+        raise PlanAlreadyExistsError(f"{year}년 연간계획에 이미 항목이 있습니다.")
+    if keys is not None:
+        chosen = set(keys)
+        candidates = [(key, item) for key, item in candidates if key in chosen]
+        if not candidates:
+            raise InvalidInputError("계획에 넣을 항목을 하나 이상 골라 주세요.")
+    created = [item for _, item in candidates]
     db.add_all(created)
     db.commit()
     return len(created)

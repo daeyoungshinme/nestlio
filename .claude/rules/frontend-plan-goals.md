@@ -23,7 +23,7 @@ paths:
 
 ## 계획 화면 (`/plan`)과 목표 폼
 
-- 두 뷰 모두 `PlanBalanceSummary` → `PlanSectionAccordion`(수입/고정/변동/비정기/저축·투자 섹션, 펼치면 편집 패널) 골격. `CashflowPlanTab`이 `view: "monthly" | "annual"`로 그리고(이번 달 본문은 `CashflowPlanMonthView` — 상태·뮤테이션 `useCashflowMonthActions`, 모달 `CashflowPlanMonthOverlays`), 연간은 `AnnualPlanPanel`(항목이 없으면 `PlanYearStartWizard`, 맨 아래 `YearlyReportSection` "실적 분석").
+- 두 뷰 모두 `PlanBalanceSummary` → `PlanSectionAccordion`(수입/고정/변동/비정기/저축·투자 섹션, 펼치면 편집 패널) 골격. `CashflowPlanTab`이 `view: "monthly" | "annual"`로 그리고(이번 달 본문은 `CashflowPlanMonthView` — 상태·뮤테이션 `useCashflowMonthActions`, 모달 `CashflowPlanMonthOverlays`), 연간은 `AnnualPlanPanel`(항목이 없으면 `PlanYearStartWizard` — 방법을 고르면 미리보기 체크리스트(섹션별, 기본 전부 선택, 고른 항목 한 달 평균 수입·지출)에서 고른 항목만 넣는다, 맨 아래 `YearlyReportSection` "실적 분석").
 - **이번 달 뷰는 연간계획의 한 달 단면이다** — `CashflowPlanItemOut.id`가 연간 항목 id이고, 금액 수정은 연간계획의 그 달 값을, 삭제는 그 달 금액만 바꾼다(`deleteCashflowPlanItem({id, yearMonth})`).
   - 저장 후 `PLAN_RELATED_KEYS`(`cashflowPlanAll`·`annualPlanAll`·`dashboardAll`)를 **함께** 무효화한다.
   - 항목 행(`CashflowPlanItemRow`/`AnnualPlanItemRow`)은 이름 영역을 누르면 바로 수정 폼, 연간 월별 입력(`AnnualPlanMonthlyGrid`)은 2열(sm 3열) 격자 + "매달 같은 금액"/"총액 균등분배" 프리셋.

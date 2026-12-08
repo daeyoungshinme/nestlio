@@ -1,6 +1,9 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from tests.factories import make_transaction
 
 
 def test_create_and_list_items(client):
@@ -262,5 +265,29 @@ def test_seed_from_previous_year_then_409_when_year_has_items(client, frozen_tod
     assert len(client.get("/api/v1/annual-plan", params={"year": 2026}).json()["items"]) == 1
 
 
+def test_seed_preview_then_seed_only_the_chosen_items(client, seeded_db, frozen_today):
+    """미리보기는 저장하지 않고, 고른 key만 계획에 들어간다."""
+    db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
+    make_transaction(db, user, food, "300000", date(2026, 6, 5))
+    make_transaction(db, user, rent, "800000", date(2026, 6, 5))
+
+    preview = client.get("/api/v1/annual-plan/seed-preview", params={"year": 2027, "source": "recent_year_average"})
+
+    assert preview.status_code == 200
+    body = preview.json()
+    assert body["has_items"] is False and {row["name"] for row in body["items"]} == {food.name, rent.name}
+    assert client.get("/api/v1/annual-plan", params={"year": 2027}).json()["items"] == []
+    rent_key = next(row["key"] for row in body["items"] if row["name"] == rent.name)
+
+    resp = client.post("/api/v1/annual-plan/seed", json={"year": 2027, "source": "recent_year_average", "keys": [rent_key]})
+
+    assert resp.status_code == 200
+    assert [item["name"] for item in resp.json()["items"]] == [rent.name]
+    assert client.post(
+        "/api/v1/annual-plan/seed", json={"year": 2028, "source": "recent_year_average", "keys": []}
+    ).status_code == 400
+
+
 def test_seed_rejects_unknown_source(client):
     assert client.post("/api/v1/annual-plan/seed", json={"year": 2026, "source": "magic"}).status_code == 422
+    assert client.get("/api/v1/annual-plan/seed-preview", params={"year": 2026, "source": "magic"}).status_code == 422
