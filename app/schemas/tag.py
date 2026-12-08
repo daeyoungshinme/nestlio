@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,6 +28,23 @@ class TagListItemOut(TagOut):
 
 class TagRenameIn(BaseModel):
     name: TagName
+
+
+# 한 번에 붙이거나 뗄 수 있는 거래 수 — 일괄 삭제·지출 묶음 일괄 묶기와 같은 상한
+TAG_ASSIGN_MAX = 500
+
+
+class TagAssignIn(BaseModel):
+    transaction_ids: list[DbInt] = Field(min_length=1, max_length=TAG_ASSIGN_MAX)
+    # 이 이름의 태그를 붙인다(없으면 만든다) / 뗀다(없으면 404)
+    name: TagName
+    action: Literal["add", "remove"]
+
+
+class TagAssignOut(BaseModel):
+    # 실제로 바뀐 거래 수(이미 붙어 있거나 없던 거래는 세지 않는다 — 따라간 환불도 세지 않는다)
+    updated: int
+    tag: TagOut
 
 
 class TagMergeIn(BaseModel):

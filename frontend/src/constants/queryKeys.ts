@@ -47,6 +47,8 @@ export const QUERY_KEYS = {
   /** 거래 태그 목록 — 거래 저장이 새 태그를 만들 수 있어 거래 묶음(`TRANSACTION_RELATED_KEYS`)에 든다 */
   tags: ["tags"] as const,
   tagSummary: (params: { date_from?: string; date_to?: string }) => ["tags", "summary", params] as const,
+  /** 태그 일괄 붙이기 후보 — 1년치 거래라 localStorage에 남는 transactions 키를 쓰지 않는다(tags 하위라 거래 저장 때 함께 무효화). */
+  tagAssignCandidates: (filters: Record<string, string | undefined>) => ["tags", "candidates", filters] as const,
   yearlyReport: (year: number, owner?: string) => ["yearly-report", year, owner ?? "all"] as const,
   /** Prefix for invalidating every yearly-report year/owner variant at once. */
   yearlyReportAll: ["yearly-report"] as const,
