@@ -48,7 +48,8 @@ export function YearReviewLink({ year }: { year: number }) {
   );
 }
 
-function ReviewLink({ to, icon: Icon, title, hint }: { to: string; icon: LucideIcon; title: string; hint: string }) {
+/** 화면으로 가는 카드형 한 줄 — 절감 점검·연말정산·연말 결산·새해 계획 진입이 같은 모양을 쓴다. */
+export function ReviewLink({ to, icon: Icon, title, hint }: { to: string; icon: LucideIcon; title: string; hint: string }) {
   return (
     <Link
       to={to}

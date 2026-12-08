@@ -37,6 +37,11 @@ export function planViewLink(view: PlanView): string {
   return `${ROUTES.plan}?view=${view}`;
 }
 
+/** 계획 › 연간을 그해로 연다 — AnnualPlanPanel이 처음 그릴 해를 `?year=`에서 읽는다(연말 결산의 "새해 계획 세우기"). */
+export function annualPlanLink(year: number): string {
+  return `${planViewLink("연간")}&year=${year}`;
+}
+
 /** 계획 › 연간 하단 "실적 분석"(구 연간리포트 `/reports/yearly`) 앵커. AnnualPlanPanel이 `section=분석`을 보고 스크롤한다. */
 export const PLAN_ANALYSIS_SECTION = "분석";
 
