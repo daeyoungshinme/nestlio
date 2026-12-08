@@ -2262,6 +2262,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settlement
+         * @description 그 달(기본 이번 달) 부부 정산 — 누가 누구에게 얼마를 보내면 되는지와 근거 거래.
+         */
+        get: operations["get_settlement_api_v1_settlement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlement/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle
+         * @description "정산했어요" — 화면이 본 금액이 지금 계산과 다르면 409.
+         */
+        post: operations["settle_api_v1_settlement_settle_post"];
+        /**
+         * Unsettle
+         * @description 정산 기록 지우기(잘못 누른 경우).
+         */
+        delete: operations["unsettle_api_v1_settlement_settle_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/jobs/tick": {
         parameters: {
             query?: never;
@@ -5467,6 +5511,112 @@ export interface components {
             insurance_over_coverage_tolerance_pct: number;
             /** Couple Photo Url */
             couple_photo_url?: string | null;
+        };
+        /**
+         * SettlementItemOut
+         * @description 정산 근거 거래 하나 — 누가 냈고(payer) 누가 얼마를 갚을지(owed_by).
+         */
+        SettlementItemOut: {
+            /** Transaction Id */
+            transaction_id: number;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /** Description */
+            description?: string | null;
+            /** Category Name */
+            category_name: string;
+            /** Amount */
+            amount: string;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /**
+             * Payer User Id
+             * Format: uuid
+             */
+            payer_user_id: string;
+            /**
+             * Owed By User Id
+             * Format: uuid
+             */
+            owed_by_user_id: string;
+            /** Owed Amount */
+            owed_amount: string;
+        };
+        /** SettlementOut */
+        SettlementOut: {
+            /** Year Month */
+            year_month: string;
+            /** Available */
+            available: boolean;
+            transfer?: components["schemas"]["SettlementTransferOut"] | null;
+            /** Items */
+            items: components["schemas"]["SettlementItemOut"][];
+            /** Unknown Count */
+            unknown_count: number;
+            /** Unknown Amount */
+            unknown_amount: string;
+            settled?: components["schemas"]["SettlementSettledOut"] | null;
+            remaining?: components["schemas"]["SettlementTransferOut"] | null;
+        };
+        /** SettlementSettleIn */
+        SettlementSettleIn: {
+            /** Year Month */
+            year_month: string;
+            /**
+             * From User Id
+             * Format: uuid
+             */
+            from_user_id: string;
+            /**
+             * To User Id
+             * Format: uuid
+             */
+            to_user_id: string;
+            /** Amount */
+            amount: number | string;
+        };
+        /**
+         * SettlementSettledOut
+         * @description "정산했어요"를 누를 때의 금액(그 뒤 거래가 바뀌면 `SettlementOut.remaining`에 차액).
+         */
+        SettlementSettledOut: {
+            /**
+             * From User Id
+             * Format: uuid
+             */
+            from_user_id: string;
+            /**
+             * To User Id
+             * Format: uuid
+             */
+            to_user_id: string;
+            /** Amount */
+            amount: string;
+            /**
+             * Settled At
+             * Format: date-time
+             */
+            settled_at: string;
+            /** Settled By User Id */
+            settled_by_user_id?: string | null;
+        };
+        /** SettlementTransferOut */
+        SettlementTransferOut: {
+            /**
+             * From User Id
+             * Format: uuid
+             */
+            from_user_id: string;
+            /**
+             * To User Id
+             * Format: uuid
+             */
+            to_user_id: string;
+            /** Amount */
+            amount: string;
         };
         /** SkippedRowOut */
         SkippedRowOut: {
@@ -10967,6 +11117,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settlement_api_v1_settlement_get: {
+        parameters: {
+            query?: {
+                year_month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_api_v1_settlement_settle_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettlementSettleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsettle_api_v1_settlement_settle_delete: {
+        parameters: {
+            query: {
+                year_month: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
                 };
             };
             /** @description Validation Error */

@@ -31,6 +31,7 @@ import { netExpenseCompactLabel } from "@/utils/refund";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 import { useAuthStore } from "@/stores/authStore";
 import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
+import LedgerSettlementCard from "@/components/transactions/LedgerSettlementCard";
 import type { TransactionOut } from "@/types";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
@@ -189,6 +190,7 @@ export default function TransactionsPage() {
             onChangeUserFilter={filters.onChangeUserFilter}
           />
         )}
+        {showUser && users && <LedgerSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />}
 
         <Tabs tabs={LEDGER_VIEWS} activeTab={view} onChange={changeView} variant="pill" fullWidth />
 

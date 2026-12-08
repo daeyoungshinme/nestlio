@@ -29,6 +29,7 @@ from app.routers import (
     reports,
     savings_products,
     settings,
+    settlement,
     tags,
     todos,
     transactions,
@@ -63,6 +64,7 @@ API_ROUTERS = (
     annual_plan.router,
     expense_projects.router,
     tags.router,
+    settlement.router,
 )
 
 

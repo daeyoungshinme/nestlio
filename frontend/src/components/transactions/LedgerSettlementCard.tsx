@@ -1,0 +1,151 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Button from "@/components/common/Button";
+import Modal from "@/components/common/Modal";
+import { fetchSettlement, settleMonth, unsettleMonth } from "@/api/settlement";
+import { QUERY_KEYS } from "@/constants/queryKeys";
+import { formatDate, formatKrw } from "@/utils/format";
+import { personLabel } from "@/utils/ownerSpending";
+import type { SettlementOut, SettlementTransferOut, UserOut } from "@/types";
+
+interface Props {
+  yearMonth: string;
+  users: readonly UserOut[];
+  meId?: string;
+}
+
+function nameOf(users: readonly UserOut[], id: string, meId?: string): string {
+  const user = users.find((u) => u.id === id);
+  return user ? personLabel(user, meId) : "떠난 사람";
+}
+
+function transferLabel(t: SettlementTransferOut, users: readonly UserOut[], meId?: string): string {
+  return `${nameOf(users, t.from_user_id, meId)} → ${nameOf(users, t.to_user_id, meId)} ${formatKrw(t.amount)}`;
+}
+
+/** 그 달 부부 정산 한 줄 — 공통 지출을 한 사람 돈으로 냈거나 배우자 카드·계좌로 내 지출을 냈으면 누가 얼마를 보내면 되는지.
+ * 보낼 돈·정산 기록·누가 냈는지 모르는 공통 지출이 모두 없으면 그리지 않는다. */
+export default function LedgerSettlementCard({ yearMonth, users, meId }: Props) {
+  const [open, setOpen] = useState(false);
+  const query = useQuery({ queryKey: QUERY_KEYS.settlement(yearMonth), queryFn: () => fetchSettlement(yearMonth) });
+  const data = query.data;
+  if (!data?.available || (!data.transfer && !data.settled && data.unknown_count === 0)) return null;
+
+  let summary: string;
+  if (data.settled && !data.remaining) summary = `정산 끝 · ${transferLabel(data.settled, users, meId)}`;
+  else if (data.settled && data.remaining) summary = `정산 뒤 바뀜 · ${transferLabel(data.remaining, users, meId)} 더`;
+  else if (data.transfer) summary = `정산 · ${transferLabel(data.transfer, users, meId)}`;
+  else summary = `정산 · 누가 냈는지 모르는 공통 지출 ${data.unknown_count}건`;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="w-full rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"
+      >
+        {summary}
+      </button>
+      {open && (
+        <SettlementModal data={data} yearMonth={yearMonth} users={users} meId={meId} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
+
+function SettlementModal({
+  data,
+  yearMonth,
+  users,
+  meId,
+  onClose,
+}: Props & { data: SettlementOut; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const onDone = (next: SettlementOut) => queryClient.setQueryData(QUERY_KEYS.settlement(yearMonth), next);
+  // 409(그 사이 거래가 바뀜)면 전역 토스트가 알리고 여기선 새 금액을 다시 받아 보여 준다.
+  const refetch = () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.settlement(yearMonth) });
+  const settle = useMutation({
+    mutationFn: (t: SettlementTransferOut) => settleMonth({ year_month: yearMonth, ...t }),
+    onSuccess: onDone,
+    onSettled: (_data, error) => (error ? refetch() : undefined),
+  });
+  const unsettle = useMutation({ mutationFn: () => unsettleMonth(yearMonth), onSuccess: onDone });
+  const name = (id: string) => nameOf(users, id, meId);
+  const busy = settle.isPending || unsettle.isPending;
+  // 정산 기록이 있고 그 뒤 바뀐 게 없으면 "정산 끝" — 바뀌었으면 지금 금액으로 다시 정산할 수 있다.
+  const canSettle = data.transfer !== null && (!data.settled || data.remaining !== null);
+
+  return (
+    <Modal onClose={onClose} title="부부 정산">
+      <div className="space-y-4 overflow-y-auto p-6 text-sm text-gray-700 dark:text-gray-200">
+        <p className="text-base font-semibold">
+          {data.transfer ? transferLabel(data.transfer, users, meId) : "보낼 돈이 없어요"}
+        </p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          공통 지출을 한 사람 돈으로 냈으면 절반을, 내 지출을 배우자 카드·계좌로 냈으면 전액을 돌려줘요. 공동 통장으로
+          낸 지출과 저축은 빠져요.
+        </p>
+        {data.settled && (
+          <p className="rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-2">
+            {formatDate(data.settled.settled_at.slice(0, 10))}에 정산했어요 · {transferLabel(data.settled, users, meId)}
+            {data.remaining && (
+              <>
+                <br />그 뒤 거래가 바뀌어 더 보낼 돈: {transferLabel(data.remaining, users, meId)}
+              </>
+            )}
+          </p>
+        )}
+        {data.unknown_count > 0 && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            카드·계좌를 안 적은 공통 지출 {data.unknown_count}건({formatKrw(data.unknown_amount)})은 누가 냈는지 몰라
+            정산에서 뺐어요.
+          </p>
+        )}
+        {data.items.length > 0 && (
+          <ul aria-label="정산 근거 거래" className="divide-y divide-gray-100 dark:divide-gray-800">
+            {data.items.map((item) => (
+              <li key={item.transaction_id} className="flex items-start justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate">{item.description || item.category_name}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {formatDate(item.transaction_date)} · {name(item.payer_user_id)} 결제 ·{" "}
+                    {item.owner_user_id === null ? "공통 반반" : `${name(item.owner_user_id)} 지출`}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p>{formatKrw(item.amount)}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {name(item.owed_by_user_id)} 몫 {formatKrw(item.owed_amount)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex gap-2">
+          {canSettle && data.transfer && (
+            <Button
+              onClick={() => settle.mutate(data.transfer as SettlementTransferOut)}
+              loading={settle.isPending}
+              disabled={busy}
+              className="flex-1 justify-center"
+            >
+              정산했어요
+            </Button>
+          )}
+          {data.settled && (
+            <Button
+              variant="secondary"
+              onClick={() => unsettle.mutate()}
+              loading={unsettle.isPending}
+              disabled={busy}
+              className="flex-1 justify-center"
+            >
+              정산 취소
+            </Button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
