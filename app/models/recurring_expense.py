@@ -11,6 +11,7 @@ from app.models.account import Account
 from app.models.card import Card
 from app.models.category import Category
 from app.models.savings_product import SavingsProduct
+from app.models.tag import Tag, recurring_expense_tags
 from app.models.user import User
 
 
@@ -58,3 +59,5 @@ class RecurringExpense(Base):
     account: Mapped["Account | None"] = relationship(lazy="joined")
     card: Mapped["Card | None"] = relationship(lazy="joined")
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_user_id], lazy="joined")
+    # 자동 생성 거래에 붙일 태그. 거래와 같이 selectin(joined면 행이 곱해진다)
+    tags: Mapped[list["Tag"]] = relationship(secondary=recurring_expense_tags, lazy="selectin", order_by=Tag.name)

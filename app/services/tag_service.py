@@ -11,9 +11,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError, NotFoundError
-from app.models.tag import Tag, transaction_tags
+from app.models.tag import Tag, recurring_expense_tags, transaction_tags
 from app.models.transaction import Transaction
 from app.services.transaction_report_service import is_savings_transaction
+
+# 태그를 가리키는 연결 표와 그 상대 칸 — 합치기·삭제가 모두 옮기고 지운다
+_LINK_TABLES = ((transaction_tags, "transaction_id"), (recurring_expense_tags, "recurring_expense_id"))
 
 # 거래 하나에 붙일 수 있는 태그 수 — 입력 스키마(`TransactionCreateIn.tags`)가 막는다
 MAX_TAGS_PER_TRANSACTION = 10
@@ -144,20 +147,20 @@ def rename_tag(db: Session, tag_id: int, name: str) -> Tag:
 
 
 def merge_tag(db: Session, source_id: int, target_id: int) -> Tag:
-    """`source` 태그가 붙은 거래에 `target`을 붙이고(이미 있으면 그대로) `source`를 지운다."""
+    """`source` 태그가 붙은 거래·반복거래에 `target`을 붙이고(이미 있으면 그대로) `source`를 지운다."""
     if source_id == target_id:
         raise InvalidTagNameError("같은 태그로는 합칠 수 없습니다.")
     source = _get(db, source_id)
     target = _get(db, target_id)
-    already = select(transaction_tags.c.transaction_id).where(transaction_tags.c.tag_id == target.id)
-    db.execute(
-        insert(transaction_tags).from_select(
-            ["transaction_id", "tag_id"],
-            select(transaction_tags.c.transaction_id, target.id).where(
-                transaction_tags.c.tag_id == source.id, transaction_tags.c.transaction_id.not_in(already)
-            ),
+    for table, owner in _LINK_TABLES:
+        owner_col = table.c[owner]
+        already = select(owner_col).where(table.c.tag_id == target.id)
+        db.execute(
+            insert(table).from_select(
+                [owner, "tag_id"],
+                select(owner_col, target.id).where(table.c.tag_id == source.id, owner_col.not_in(already)),
+            )
         )
-    )
     _delete_links(db, source.id)
     db.delete(source)
     db.commit()
@@ -166,7 +169,7 @@ def merge_tag(db: Session, source_id: int, target_id: int) -> Tag:
 
 
 def delete_tag(db: Session, tag_id: int) -> None:
-    """태그를 지운다 — 거래는 그대로 두고 연결만 사라진다."""
+    """태그를 지운다 — 거래·반복거래는 그대로 두고 연결만 사라진다."""
     tag = _get(db, tag_id)
     _delete_links(db, tag.id)
     db.delete(tag)
@@ -176,4 +179,5 @@ def delete_tag(db: Session, tag_id: int) -> None:
 
 def _delete_links(db: Session, tag_id: int) -> None:
     # FK가 CASCADE지만 SQLite 테스트·ORM 세션 상태와 무관하게 명시적으로 지운다.
-    db.execute(delete(transaction_tags).where(transaction_tags.c.tag_id == tag_id))
+    for table, _ in _LINK_TABLES:
+        db.execute(delete(table).where(table.c.tag_id == tag_id))

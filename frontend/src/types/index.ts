@@ -518,6 +518,8 @@ export interface RecurringOut {
   /** 쓴 사람(null = 공통) */
   owner_user_id: string | null;
   payment_method: PaymentMethod | null;
+  /** 자동 생성 거래에 붙일 태그(이름순) */
+  tags: TagOut[];
   category: CategoryOut;
 }
 
@@ -541,6 +543,7 @@ export interface RecurringCreateIn {
   card_id?: number | null;
   owner_user_id?: string | null;
   payment_method?: PaymentMethod | null;
+  tags?: string[] | null;
 }
 
 /** 다음 회차 건너뛰기 — 화면이 본 회차(서버의 다음 기한과 다르면 409) */
@@ -563,6 +566,8 @@ export interface RecurringUpdateIn {
   card_id?: number | null;
   owner_user_id?: string | null;
   payment_method?: PaymentMethod | null;
+  /** 생략하거나 null이면 기존 태그 유지, []이면 모두 뗀다 */
+  tags?: string[] | null;
 }
 
 export interface YearlyMonthRowOut {

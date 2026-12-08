@@ -30,3 +30,12 @@ transaction_tags = Table(
     Column("transaction_id", ForeignKey("transactions.id", ondelete="CASCADE"), primary_key=True),
     Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True, index=True),
 )
+
+
+# 반복거래 ↔ 태그. 자동 생성 거래에 같은 태그를 붙인다(`recurring_service.generate_due_transactions`).
+recurring_expense_tags = Table(
+    "recurring_expense_tags",
+    Base.metadata,
+    Column("recurring_expense_id", ForeignKey("recurring_expenses.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True, index=True),
+)

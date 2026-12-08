@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from app.constants.payment_methods import PaymentMethod
 from app.schemas.category import CategoryOut
 from app.schemas.common import DbInt, KrwAmount, bounded_str, reject_explicit_nulls
+from app.schemas.tag import TagName, TagNames, TagOut
 from app.schemas.transaction import PaymentMethodOut
 
 
@@ -44,6 +45,7 @@ class RecurringOut(BaseModel):
     card_id: int | None = None
     owner_user_id: uuid.UUID | None = None
     payment_method: PaymentMethodOut | None = None
+    tags: list[TagOut] = []
     category: CategoryOut
 
 
@@ -68,6 +70,8 @@ class RecurringCreateIn(BaseModel):
     card_id: DbInt | None = None
     owner_user_id: uuid.UUID | None = None  # 쓴 사람(비우면 공통)
     payment_method: PaymentMethod | None = None
+    # 자동 생성 거래에 붙일 태그 이름 — 없는 이름은 저장할 때 만든다
+    tags: list[TagName] | None = TagNames
 
     _validate_days_of_month = field_validator("days_of_month")(_validate_days_of_month)
 
@@ -92,6 +96,8 @@ class RecurringUpdateIn(BaseModel):
     card_id: DbInt | None = None
     owner_user_id: uuid.UUID | None = None
     payment_method: PaymentMethod | None = None
+    # 생략하거나 null이면 기존 태그 유지, []이면 모두 뗀다(칸을 모르는 옛 화면의 저장이 태그를 지우지 않게)
+    tags: list[TagName] | None = TagNames
 
     _validate_days_of_month = field_validator("days_of_month")(_validate_days_of_month)
 
