@@ -17,6 +17,7 @@ from app.services import (
     card_service,
     growlio_push_service,
     savings_product_service,
+    tag_service,
     transaction_refund_service,
     transaction_report_service,
     transaction_trash_service,
@@ -96,6 +97,7 @@ def create_transaction(
     owner_user_id: uuid.UUID | None = None,
     bearer_token: str | None = None,
     source: str = "manual",
+    tags: list[str] | None = None,
 ) -> Transaction:
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
@@ -120,6 +122,7 @@ def create_transaction(
         expense_project_item_id=expense_project_item_id,
         owner_user_id=owner_user_id,
         source=source,
+        tags=tag_service.resolve_tags(db, tags or []),
     )
     db.add(tx)
     # 거래 저장·저축상품 잔액 조정·growlio 큐 행은 한 커밋으로 묶는다 — 따로 커밋하면 뒤쪽이 실패했을 때
@@ -137,11 +140,11 @@ def create_transaction(
     return tx
 
 
-def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
+def _apply_refund_rules(db: Session, tx: Transaction, fields: dict, new_tags: list | None) -> None:
     """수정에서 환불이 지켜야 할 것. 환불을 고칠 때: 화면은 금액을 양수로 보내므로 부호를 여기서 붙이고, 지출(저축 제외)로
     남아야 하며 원 거래 금액을 넘을 수 없다. 환불이 달린 원 거래를 고칠 때: 환불 합보다 작게 줄이거나 수입·저축으로
     바꿀 수 없고, 날짜는 가장 이른 환불 뒤로 옮길 수 없으며, 따라가는 칸(`FOLLOWED_FIELDS`)은 같은 값이던 환불도
-    함께 옮긴다. 연결된 환불은 그 칸을 원 거래와 다르게 바꿀 수 없다."""
+    함께 옮긴다. 연결된 환불은 그 칸을 원 거래와 다르게 바꿀 수 없다. 태그(`new_tags`, None이면 그대로)도 같다."""
     refund = transaction_refund_service.is_refund(tx)
     refunded = Decimal("0") if refund else transaction_refund_service.refunded_total(db, tx.id)
     if not refund and refunded == 0:
@@ -157,6 +160,8 @@ def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
         original = db.get(Transaction, tx.refund_of_id) if tx.refund_of_id is not None else None
         if original is not None:
             transaction_refund_service.ensure_follows_original(tx, original, fields)
+            if new_tags is not None:
+                transaction_refund_service.ensure_tags_follow_original(tx, original, new_tags)
             if fields.get("transaction_date", tx.transaction_date) != tx.transaction_date:
                 transaction_refund_service.ensure_not_before_original(original, fields["transaction_date"])
         if "amount" not in fields:
@@ -178,6 +183,8 @@ def _apply_refund_rules(db: Session, tx: Transaction, fields: dict) -> None:
         transaction_refund_service.follow_original(
             db, tx.id, field, getattr(tx, field), fields.get(field, getattr(tx, field))
         )
+    if new_tags is not None:
+        transaction_refund_service.follow_original_tags(db, tx.id, list(tx.tags), new_tags)
 
 
 def update_transaction(
@@ -221,13 +228,18 @@ def update_transaction(
         # 실제로 나간 계좌에 남아야 하고, 비활성화한 카드의 거래도 메모 등은 고칠 수 있어야 한다.
         fields["account_id"], fields["payment_method"] = tx.account_id, tx.payment_method
 
-    _apply_refund_rules(db, tx, fields)
+    # 태그는 칼럼이 아니라 연결 표라 따로 다룬다 — 생략(None)이면 그대로 둔다(옛 화면이 태그를 지우지 않게)
+    tag_names = fields.pop("tags", None)
+    new_tags = tag_service.resolve_tags(db, tag_names) if tag_names is not None else None
+    _apply_refund_rules(db, tx, fields, new_tags)
 
     old_amount = tx.amount
     old_savings_product_id = tx.savings_product_id
     old_transaction_date = tx.transaction_date
     for key, value in fields.items():
         setattr(tx, key, value)
+    if new_tags is not None:
+        tx.tags = new_tags
 
     # 라우터는 수정 폼의 모든 필드를 보내므로, 메모만 고쳐도 아래 -old/+new 잔액조정과 growlio
     # 출금+입금 한 쌍이 나간다(growlio 원장에 의미 없는 내역이 쌓이고, 반쪽 실패 시 잔액이 어긋남).

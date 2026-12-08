@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base
 from app.models.invite import Invite
 from app.models.user import User
-from app.services import backup_restore_service, backup_service, todo_service, transaction_refund_service
+from app.services import backup_restore_service, backup_service, tag_service, todo_service, transaction_refund_service
 from tests.factories import make_transaction
 
 NOW = datetime(2026, 8, 10, 3, 0)
@@ -46,6 +46,8 @@ def _household(seeded_db):
     db.add_all([remover, removed])
     db.commit()
     original = make_transaction(db, user, food, "12000.50", date(2026, 8, 1), owner_user_id=remover.id)
+    original.tags = tag_service.resolve_tags(db, ["여행", "제주"])  # 복합 PK 연결 표도 되살아나야 한다
+    db.commit()
     transaction_refund_service.create_refund(
         db, original.id, user_id=user.id, amount=Decimal("2000"), transaction_date=date(2026, 8, 3)
     )
@@ -64,6 +66,7 @@ def test_restored_household_exports_the_same(seeded_db, empty_target):
     empty_target.commit()
 
     assert result.inserted["users"] == 3 and result.inserted["transactions"] == 2
+    assert (result.inserted["tags"], result.inserted["transaction_tags"]) == (2, 4)  # 환불도 원 거래 태그를 따라 받는다
     assert result.skipped_tables == [] and result.dropped_columns == {}
     restored = backup_service.export_household(empty_target, now=NOW)
     assert restored["tables"] == data["tables"]

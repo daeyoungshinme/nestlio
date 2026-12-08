@@ -114,6 +114,7 @@ def create_transaction(
         expense_project_item_id=payload.expense_project_item_id,
         owner_user_id=payload.owner_user_id,
         bearer_token=bearer_token,
+        tags=payload.tags,
     )
     notification_service.alert_budget_after_transaction_save(db, tx, background_tasks)
     notification_inbox_service.log_partner_saving_best_effort(db, current_user, tx)
@@ -277,12 +278,14 @@ def update_transaction(
     current_user: User = Depends(get_current_user),
     bearer_token: str = Depends(get_bearer_token),
 ):
-    # 칸을 모르는 옛 화면(배포 때 열려 있던 탭)의 저장이 묶음 연결을 지우지 않게, 보낸 경우에만 넘긴다.
-    project_fields = (
+    # 칸을 모르는 옛 화면(배포 때 열려 있던 탭)의 저장이 묶음 연결·태그를 지우지 않게, 보낸 경우에만 넘긴다.
+    optional_fields = (
         {"expense_project_item_id": payload.expense_project_item_id}
         if "expense_project_item_id" in payload.model_fields_set
         else {}
     )
+    if payload.tags is not None:
+        optional_fields["tags"] = payload.tags
     tx = transaction_service.update_transaction(
         db,
         tx_id,
@@ -298,7 +301,7 @@ def update_transaction(
         savings_product_id=payload.savings_product_id,
         card_id=payload.card_id,
         owner_user_id=payload.owner_user_id,
-        **project_fields,
+        **optional_fields,
     )
     if tx is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")

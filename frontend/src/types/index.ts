@@ -258,6 +258,26 @@ export interface TransactionProjectItemOut {
 
 export type TransactionSource = "manual" | "import" | "recurring";
 
+/** 거래 태그. 따로 만들지 않고 거래를 저장할 때 이름으로 만든다. */
+export interface TagOut {
+  id: number;
+  name: string;
+}
+
+/** 설정 › 태그 목록 — 붙은 거래 수(환불 제외). */
+export interface TagListItemOut extends TagOut {
+  transaction_count: number;
+}
+
+export interface TagRenameIn {
+  name: string;
+}
+
+/** 이 태그로 합친다 — 원래 태그는 지워진다. */
+export interface TagMergeIn {
+  target_id: number;
+}
+
 export interface TransactionOut {
   id: number;
   type: TransactionType;
@@ -282,6 +302,8 @@ export interface TransactionOut {
   refunded_amount: string;
   /** 어디서 생겼나 — 화면 입력·CSV 가져오기·반복거래 자동 생성 */
   source: TransactionSource;
+  /** 이름순. 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
+  tags?: TagOut[];
   created_at: string;
   updated_at: string;
 }
@@ -307,6 +329,8 @@ export interface TransactionCreateIn {
   /** 지출 묶음 항목. 수정에서 생략하면 기존 연결 유지, null이면 푼다 */
   expense_project_item_id?: number | null;
   owner_user_id?: string | null;
+  /** 태그 이름(없으면 만든다, 최대 10개·30자). 수정에서 생략하면 기존 태그 유지, []이면 모두 뗀다 */
+  tags?: string[] | null;
 }
 
 export type TransactionUpdateIn = TransactionCreateIn;

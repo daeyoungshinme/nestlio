@@ -1,0 +1,36 @@
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.dependencies import get_current_user
+from app.models.user import User
+from app.schemas.common import DbIntPath
+from app.schemas.tag import TagListItemOut, TagMergeIn, TagOut, TagRenameIn
+from app.services import tag_service
+
+# 태그는 거래를 저장할 때 이름으로 만든다 — 여기엔 만들기가 없다.
+router = APIRouter(prefix="/tags", tags=["tags"])
+
+
+@router.get("", response_model=list[TagListItemOut])
+def list_tags(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    return tag_service.list_tags(db)
+
+
+@router.put("/{tag_id}", response_model=TagOut)
+def rename_tag(
+    tag_id: DbIntPath, payload: TagRenameIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+):
+    return tag_service.rename_tag(db, tag_id, payload.name)
+
+
+@router.post("/{tag_id}/merge", response_model=TagOut)
+def merge_tag(
+    tag_id: DbIntPath, payload: TagMergeIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+):
+    return tag_service.merge_tag(db, tag_id, payload.target_id)
+
+
+@router.delete("/{tag_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_tag(tag_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    tag_service.delete_tag(db, tag_id)

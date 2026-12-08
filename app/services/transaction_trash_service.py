@@ -20,7 +20,7 @@ from app.models.expense_project import ExpenseProjectItem
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.services import growlio_push_service, savings_product_service, transaction_refund_service
+from app.services import growlio_push_service, savings_product_service, tag_service, transaction_refund_service
 from app.services.transaction_validation import lock_transactions, project_item_allowed, savings_link_allowed
 from app.utils.dates import now_kst
 
@@ -70,9 +70,11 @@ def _from_json(column, raw):
 
 def snapshot_of(db: Session, tx: Transaction) -> dict:
     """거래 칸 값(JSON으로 바꾼 값) + 목록 표시용 `category_name` + 연결된 환불 id `refund_ids`(지우면 FK가 환불의
-    연결을 비우므로, 되살릴 때 다시 잇는다 — `_relink_refunds`)."""
+    연결을 비우므로, 되살릴 때 다시 잇는다 — `_relink_refunds`) + 태그 이름 `tag_names`(연결 표는 거래와 함께
+    지워지므로 이름으로 남겨 되살릴 때 다시 붙인다 — 그 사이 지운 태그는 다시 만든다)."""
     snap = {c.key: _to_json(getattr(tx, c.key)) for c in _snapshot_columns()}
     snap["category_name"] = tx.category.name if tx.category is not None else None
+    snap["tag_names"] = [tag.name for tag in tx.tags]
     snap["refund_ids"] = list(
         db.scalars(select(Transaction.id).where(Transaction.refund_of_id == tx.id).order_by(Transaction.id))
     )
@@ -340,7 +342,12 @@ def restore_deleted(
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
     values.update(followed)
-    tx = Transaction(id=tx_id, **values)
+    # 다시 잇는 환불은 원 거래의 지금 태그로(다른 따라가는 칸과 같다), 아니면 지울 때 이름으로 — 지운 태그는 다시 만든다.
+    tx = Transaction(
+        id=tx_id,
+        tags=list(original.tags) if original is not None else tag_service.resolve_tags(db, s.get("tag_names") or []),
+        **values,
+    )
     amount, transaction_date = tx.amount, tx.transaction_date
     db.add(tx)
     db.delete(snap_row)

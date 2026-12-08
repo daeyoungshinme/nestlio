@@ -1,0 +1,148 @@
+"""거래 태그 — 이름 정리·저장할 때 만들기·목록·이름 바꾸기·합치기·삭제.
+
+태그는 따로 만드는 화면이 없고 거래를 저장할 때 이름으로 만든다(`resolve_tags` — 빈 태그가 쌓이지 않게). 같은 태그
+판정은 `name_key`(앞뒤 공백·앞의 `#`를 떼고 대소문자 무시)다. 모델만 import하는 말단 모듈이다 — 거래·환불·휴지통이
+함께 부른다."""
+
+from sqlalchemy import and_, delete, func, insert, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.errors import ConflictError, InvalidInputError, NotFoundError
+from app.models.tag import Tag, transaction_tags
+from app.models.transaction import Transaction
+
+# 거래 하나에 붙일 수 있는 태그 수 — 입력 스키마(`TransactionCreateIn.tags`)가 막는다
+MAX_TAGS_PER_TRANSACTION = 10
+
+
+class TagNameConflictError(ConflictError):
+    pass
+
+
+class InvalidTagNameError(InvalidInputError):
+    pass
+
+
+class TagNotFoundError(NotFoundError):
+    pass
+
+
+def normalize_name(raw: str) -> str:
+    """"  #여행  " → "여행". 안쪽 공백은 한 칸으로 줄인다(같은 이름이 공백 수로 갈라지지 않게)."""
+    return " ".join(raw.strip().lstrip("#").split())
+
+
+def name_key(name: str) -> str:
+    return normalize_name(name).casefold()
+
+
+def clean_names(names: list[str]) -> list[str]:
+    """정리한 이름 — 빈 이름은 버리고, 같은 태그(`name_key`)는 처음 것 하나만 남긴다(순서 유지)."""
+    seen: set[str] = set()
+    cleaned = []
+    for raw in names:
+        name = normalize_name(raw)
+        key = name.casefold()
+        if name and key not in seen:
+            seen.add(key)
+            cleaned.append(name)
+    return cleaned
+
+
+def resolve_tags(db: Session, names: list[str]) -> list[Tag]:
+    """이름 → 태그(없으면 만든다, 커밋은 호출자). 두 사람이 같은 새 이름을 동시에 저장하면 한쪽이 고유 제약에
+    걸리므로 그 태그만 savepoint로 되돌리고 먼저 만든 것을 다시 읽는다."""
+    cleaned = clean_names(names)
+    if not cleaned:
+        return []
+    keys = [name.casefold() for name in cleaned]
+    found = {tag.name_key: tag for tag in db.scalars(select(Tag).where(Tag.name_key.in_(keys)))}
+    for name, key in zip(cleaned, keys, strict=True):
+        if key in found:
+            continue
+        try:
+            with db.begin_nested():
+                tag = Tag(name=name, name_key=key)
+                db.add(tag)
+            found[key] = tag
+        except IntegrityError:
+            found[key] = db.scalars(select(Tag).where(Tag.name_key == key)).one()
+    return [found[key] for key in keys]
+
+
+def same_tags(a: list[Tag], b: list[Tag]) -> bool:
+    return {tag.id for tag in a} == {tag.id for tag in b}
+
+
+def list_tags(db: Session) -> list[dict]:
+    """모든 태그와 붙은 거래 수(환불 제외 — 지출 묶음 건수와 같은 기준), 이름순."""
+    is_refund = (Transaction.type == "expense") & (Transaction.amount < 0)
+    counted = and_(Transaction.id == transaction_tags.c.transaction_id, ~is_refund)
+    rows = db.execute(
+        select(Tag, func.count(Transaction.id))
+        .outerjoin(transaction_tags, transaction_tags.c.tag_id == Tag.id)
+        .outerjoin(Transaction, counted)
+        .group_by(Tag.id)
+        .order_by(Tag.name, Tag.id)
+    ).all()
+    return [{"id": tag.id, "name": tag.name, "transaction_count": count} for tag, count in rows]
+
+
+def _get(db: Session, tag_id: int) -> Tag:
+    tag = db.get(Tag, tag_id)
+    if tag is None:
+        raise TagNotFoundError("태그를 찾을 수 없습니다.")
+    return tag
+
+
+def rename_tag(db: Session, tag_id: int, name: str) -> Tag:
+    """다른 태그와 같은 이름이면 409 — 둘을 하나로 만들려면 합치기를 쓴다(조용히 합치면 되돌릴 수 없다)."""
+    tag = _get(db, tag_id)
+    cleaned = normalize_name(name)
+    if not cleaned:
+        raise InvalidTagNameError("태그 이름을 입력해 주세요.")
+    key = cleaned.casefold()
+    other = db.scalars(select(Tag).where(Tag.name_key == key, Tag.id != tag_id)).first()
+    if other is not None:
+        raise TagNameConflictError(f"'{other.name}' 태그가 이미 있어요. 하나로 만들려면 합치기를 써 주세요.")
+    tag.name, tag.name_key = cleaned, key
+    db.commit()
+    db.refresh(tag)
+    return tag
+
+
+def merge_tag(db: Session, source_id: int, target_id: int) -> Tag:
+    """`source` 태그가 붙은 거래에 `target`을 붙이고(이미 있으면 그대로) `source`를 지운다."""
+    if source_id == target_id:
+        raise InvalidTagNameError("같은 태그로는 합칠 수 없습니다.")
+    source = _get(db, source_id)
+    target = _get(db, target_id)
+    already = select(transaction_tags.c.transaction_id).where(transaction_tags.c.tag_id == target.id)
+    db.execute(
+        insert(transaction_tags).from_select(
+            ["transaction_id", "tag_id"],
+            select(transaction_tags.c.transaction_id, target.id).where(
+                transaction_tags.c.tag_id == source.id, transaction_tags.c.transaction_id.not_in(already)
+            ),
+        )
+    )
+    _delete_links(db, source.id)
+    db.delete(source)
+    db.commit()
+    db.expire_all()  # 거래의 tags 관계가 옛 연결을 들고 있지 않게
+    return db.get(Tag, target_id)
+
+
+def delete_tag(db: Session, tag_id: int) -> None:
+    """태그를 지운다 — 거래는 그대로 두고 연결만 사라진다."""
+    tag = _get(db, tag_id)
+    _delete_links(db, tag.id)
+    db.delete(tag)
+    db.commit()
+    db.expire_all()
+
+
+def _delete_links(db: Session, tag_id: int) -> None:
+    # FK가 CASCADE지만 SQLite 테스트·ORM 세션 상태와 무관하게 명시적으로 지운다.
+    db.execute(delete(transaction_tags).where(transaction_tags.c.tag_id == tag_id))

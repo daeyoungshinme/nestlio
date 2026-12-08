@@ -37,12 +37,13 @@ paths:
   - 화면·CSV는 양수로 주고받고 서버가 부호를 붙인다(CSV 구분 라벨 `CSV_REFUND_LABEL`).
   - 저축 아닌 지출에만, 원 거래를 잠근 뒤 환불 합 ≤ 원 금액(생성·수정·복원 모두, 초과 409).
   - 원 거래의 카테고리·쓴 사람·계좌·카드·결제수단·묶음 항목(`FOLLOWED_FIELDS`)을 바꾸면 같은 값이던 환불도 따라간다(`follow_original` — 거래 수정과 지출 묶음 일괄 묶기 `assign_transactions` 공용). 거꾸로 연결된 환불은 그 칸을 원 거래와 다른 새 값으로 바꿀 수 없다(`ensure_follows_original` 409, 지금 값을 그대로 보내는 것은 허용). 연결이 없는 환불은 자유롭게 고친다.
+  - 태그도 따라가는 칸이다 — 연결 표라 `FOLLOWED_FIELDS`가 아니라 `follow_original_tags`·`ensure_tags_follow_original`가 같은 규칙(같은 태그 집합이던 환불만 따라감, 다른 새 태그로 바꾸면 409)을 따로 맡는다. 환불을 만들 때 원 거래 태그를 복사한다.
   - 날짜는 원 거래 날짜와 같거나 뒤(`ensure_not_before_original` 400 — 생성과 연결된 환불의 날짜 수정). 거꾸로 원 거래 날짜는 가장 이른 환불 날짜까지만 뒤로 옮길 수 있다(`ensure_not_after_refunds` 400).
   - 원 거래를 지우면 FK가 환불의 연결을 비운다. 스냅샷에 환불 id(`refund_ids`)를 남겨, 원 거래를 되살리면 아직 연결이 비어 있고 날짜가 원 거래보다 앞서지 않는 환불을 작은 금액부터 원 금액 안에서 다시 잇고(넘치거나 그 사이 날짜를 앞당긴 것은 경고 — `transaction_trash_service._relink_refunds`) 되살리며 비운 칸(비활성 계좌·카드 등)도 따라 비운다. 둘 다 휴지통에 있으면 상대 스냅샷을 고쳐 두어(`_patch_deleted_snapshot` — 잠근 뒤 읽는다) 어느 순서로 되살려도 다시 이어진다. 되살리기 전에 관련 스냅샷(자기·원 거래·환불)을 id 순으로 한꺼번에 잠근다(`_lock_snapshots` — 원 거래와 환불을 동시에 되살릴 때 교착 방지).
   - 지운 환불을 되살릴 때 원 거래가 그 사이 더 이상 환불을 받을 수 없게 됐으면(수입·저축으로 바뀜 — `accepts_refunds`, 날짜가 환불 뒤로 감) 연결 없이 되살리고 경고한다(원 거래를 되살릴 때와 같은 기준). 다시 이으면 따라가는 칸은 원 거래의 지금 값으로 맞춘다(환불 생성처럼 활성 여부는 다시 보지 않는다).
   - 가져오기 되돌리기(`bulk_delete_transactions(keep_snapshots=False)`)는 지울 거래에 연결된 환불도 함께 지우되 환불은 스냅샷을 남긴다(`refunds_deleted`) — 남기면 원 거래 없이 지출만 줄고, 같은 파일을 다시 올리면 같은 지출을 또 환불할 수 있다.
   - **지출을 건수·평균·최댓값·비중으로 세는 코드를 새로 쓰면 음수 행을 어떻게 할지 정한다**(자주 쓰는 항목·메모 추론·소액 반복·정기결제는 제외, 예산 알림은 건너뜀, 하루 요약은 따로 표시).
-- **지운 거래 되돌리기**(`transaction_trash_service`): 단건 삭제(`transaction_service._stage_delete`)는 삭제와 같은 커밋으로 `DeletedTransaction`(id = 거래 id, 컬럼 값 JSON 스냅샷 — `Transaction` 테이블 칸 전체를 순회하므로 새 칸도 자동 포함)을 남긴다(`stage_snapshot`).
+- **지운 거래 되돌리기**(`transaction_trash_service`): 단건 삭제(`transaction_service._stage_delete`)는 삭제와 같은 커밋으로 `DeletedTransaction`(id = 거래 id, 컬럼 값 JSON 스냅샷 — `Transaction` 테이블 칸 전체를 순회하므로 새 칸도 자동 포함)을 남긴다(`stage_snapshot`). 연결 표(태그)는 칸이 아니라 자동으로 담기지 않는다 — 태그는 이름 `tag_names`로 남겨 되살릴 때 다시 붙이고(그 사이 지운 태그는 다시 만든다), 다시 잇는 환불은 원 거래의 지금 태그를 받는다. 새 연결 표를 만들면 스냅샷에 따로 넣는다.
   - 복원 잠금은 id만 고른다(`deleted_by`가 `lazy="joined"`라 엔티티째 FOR UPDATE면 Postgres가 거부 — 잠금 일반 규칙은 tests/CLAUDE.md의 FOR UPDATE 가드).
   - 일괄 삭제는 CSV 가져오기 되돌리기 전용이라 라우터가 `keep_snapshots=False`로 부른다(같은 파일을 다시 올리면 돌아오고, 남기면 수백 건이 목록을 덮는다).
   - `restore_deleted`는 같은 id로 다시 만들고 저축상품 잔액·growlio 입금 큐를 생성과 같은 커밋으로 다시 반영한다 — 없어졌거나 비활성인 계좌·저축상품·카드는 비우고 경고(`warnings`), 카테고리가 그 사이 저축이 아니게 됐으면 상품 연결만 비우고 경고(생성 때 `validate_savings_link`와 같은 규칙), 카테고리가 없거나 구분이 어긋나면 `TransactionNotRestorableError` 409.

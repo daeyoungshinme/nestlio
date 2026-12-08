@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError
 from app.models.category import Category
+from app.models.tag import Tag
 from app.models.transaction import Transaction
+from app.services import tag_service
 from app.services.transaction_validation import lock_transactions
 from app.utils.money import format_won
 
@@ -41,7 +43,7 @@ class InvalidRefundDateError(InvalidInputError):
 FOLLOWED_FIELDS = (
     "category_id", "owner_user_id", "account_id", "card_id", "payment_method", "expense_project_item_id",
 )
-_FOLLOWED_LABEL = "환불의 카테고리·쓴 사람·결제수단·지출 묶음은 원래 지출을 따라가요. 원래 지출을 고쳐 주세요."
+_FOLLOWED_LABEL = "환불의 카테고리·쓴 사람·결제수단·지출 묶음·태그는 원래 지출을 따라가요. 원래 지출을 고쳐 주세요."
 
 
 def is_refund(tx: Transaction) -> bool:
@@ -73,6 +75,21 @@ def ensure_follows_original(refund: Transaction, original: Transaction, fields: 
         new = fields[field]
         if new != getattr(refund, field) and new != getattr(original, field):
             raise RefundNotAllowedError(_FOLLOWED_LABEL)
+
+
+def follow_original_tags(db: Session, original_id: int, old: list[Tag], new: list[Tag]) -> None:
+    """태그도 따라가는 칸이다(`FOLLOWED_FIELDS`는 칼럼만 담는다) — 원 거래의 태그가 바뀌면 같은 태그였던 환불도 옮긴다."""
+    if tag_service.same_tags(old, new):
+        return
+    for refund in db.query(Transaction).filter(Transaction.refund_of_id == original_id):
+        if tag_service.same_tags(refund.tags, old):
+            refund.tags = list(new)
+
+
+def ensure_tags_follow_original(refund: Transaction, original: Transaction, new: list[Tag]) -> None:
+    """연결된 환불의 태그를 원 거래와 다른 새 태그로 바꾸려 하면 409(`ensure_follows_original`과 같은 규칙)."""
+    if not tag_service.same_tags(new, refund.tags) and not tag_service.same_tags(new, original.tags):
+        raise RefundNotAllowedError(_FOLLOWED_LABEL)
 
 
 def ensure_not_before_original(original: Transaction, refund_date: date) -> None:
@@ -132,6 +149,7 @@ def create_refund(
         description=description or original.description,
         refund_of_id=original.id,
         source="manual",
+        tags=list(original.tags),
     )
     db.add(refund)
     db.commit()

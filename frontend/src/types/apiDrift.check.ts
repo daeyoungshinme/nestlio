@@ -190,6 +190,10 @@ import type {
   ExpenseProjectOwnerOut,
   ExpenseProjectDetailOut,
   TransactionProjectItemOut,
+  TagOut,
+  TagListItemOut,
+  TagRenameIn,
+  TagMergeIn,
 } from "./index";
 
 type Schemas = components["schemas"];
@@ -251,6 +255,10 @@ export type HandWrittenApiTypeChecks = [
   Expect<SameKeys<ExpenseProjectOwnerOut, Schemas["ExpenseProjectOwnerOut"]>>,
   Expect<SameKeys<ExpenseProjectDetailOut, Schemas["ExpenseProjectDetailOut"]>>,
   Expect<SameKeys<TransactionProjectItemOut, Schemas["TransactionProjectItemOut"]>>,
+  Expect<SameKeys<TagOut, Schemas["TagOut"]>>,
+  Expect<SameKeys<TagListItemOut, Schemas["TagListItemOut"]>>,
+  Expect<SameKeys<TagRenameIn, Schemas["TagRenameIn"]>>,
+  Expect<SameKeys<TagMergeIn, Schemas["TagMergeIn"]>>,
   Expect<SameKeys<TransactionCreateIn, Schemas["TransactionCreateIn"]>>,
   Expect<SameKeys<TransactionListOut, Schemas["TransactionListOut"]>>,
   Expect<SameKeys<SkippedRowOut, Schemas["SkippedRowOut"]>>,
