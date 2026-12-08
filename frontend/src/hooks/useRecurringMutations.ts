@@ -20,6 +20,8 @@ const RECURRING_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.cashflowPlanAll,
   QUERY_KEYS.annualPlanAll,
   QUERY_KEYS.dashboardAll,
+  // 반복거래를 저장하며 새 태그가 생긴다 — 자동완성·설정 › 태그 목록
+  QUERY_KEYS.tags,
 ];
 
 interface Options {

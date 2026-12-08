@@ -157,15 +157,17 @@ def match_owner(raw: str, users: list[User]) -> User | None:
 
 # 태그 칸 — 쉼표로 나누거나 "#여행 #가족"처럼 #로 시작해 적는다. 한 거래에 붙일 수 있는 수(`tag_service.MAX_TAGS_PER_TRANSACTION`).
 MAX_IMPORT_TAGS = 10
-_TAG_SPLIT = re.compile(r"[,，#]")
+_TAG_SPLIT = re.compile(r"[,，]")
+# `#`는 이름 앞에 올 때만 나눈다("#여행 #가족") — "C#"·"1#2"처럼 이름 안의 `#`는 그대로 둔다(내보낸 태그가 돌아오게)
+_HASH_PREFIX = re.compile(r"(?:^|\s)#+")
 
 
 def parse_tags(raw: str) -> list[str]:
-    """태그 칸 → 이름 목록(쉼표·`#`로 나눔, 공백 정리, 대소문자 무시 중복 제거, 30자로 자름, 앞에서 10개). 이름에 쉼표·`#`는
-    못 쓴다 — 화면 입력도 쉼표로 태그를 나누고 앞의 `#`를 뗀다."""
+    """태그 칸 → 이름 목록(쉼표와 이름 앞의 `#`로 나눔, 공백 정리, 대소문자 무시 중복 제거, 30자로 자름, 앞에서 10개).
+    이름에 쉼표는 못 쓴다(`tag_service.normalize_name`이 공백으로 바꾼다) — 화면 입력도 쉼표로 태그를 나눈다."""
     names: list[str] = []
     seen: set[str] = set()
-    for part in _TAG_SPLIT.split(raw):
+    for part in (piece for chunk in _TAG_SPLIT.split(raw) for piece in _HASH_PREFIX.split(chunk)):
         name = " ".join(part.split())[:TAG_NAME_MAX].strip()
         if name and name.casefold() not in seen:
             seen.add(name.casefold())

@@ -17,6 +17,29 @@ def test_normalize_and_clean_names():
     assert tag_service.normalize_name("  #제주   여행 ") == "제주 여행"
     # 빈 이름은 버리고, 대소문자·#만 다른 이름은 처음 것 하나
     assert tag_service.clean_names(["Trip", "#trip", " ", "#", "병원"]) == ["Trip", "병원"]
+    # 쉼표는 태그를 나누는 글자라 공백으로(남기면 CSV로 내보냈다 가져올 때 갈라진다), 이름 안의 #는 그대로
+    assert tag_service.normalize_name("가족,여행，C#") == "가족 여행 C#"
+
+
+def test_resolve_tags_rereads_a_tag_created_by_a_concurrent_save(seeded_db, monkeypatch):
+    db = seeded_db["db"]
+    [existing] = tag_service.resolve_tags(db, ["여행"])
+    db.commit()
+    # 처음 조회 때는 아직 없었고, 만들려는 순간 다른 저장이 먼저 만들어 고유 제약에 걸린 경우
+    real_scalars = db.scalars
+    calls = []
+
+    def first_lookup_misses(stmt, *args, **kwargs):
+        calls.append(stmt)
+        return [] if len(calls) == 1 else real_scalars(stmt, *args, **kwargs)
+
+    monkeypatch.setattr(db, "scalars", first_lookup_misses)
+
+    [tag] = tag_service.resolve_tags(db, ["#여행"])
+
+    assert tag.id == existing.id
+    db.commit()  # savepoint만 되돌려 세션은 계속 쓸 수 있다
+    assert db.query(Tag).count() == 1
 
 
 def test_create_attaches_tags_and_reuses_existing_case_insensitively(seeded_db):

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
 import { renderPage } from "@/test/renderPage";
+import { QUERY_KEYS } from "@/constants/queryKeys";
 import type { TagListItemOut, TagSummaryOut } from "@/types";
 
 vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
@@ -35,8 +36,9 @@ function setup(tags: TagListItemOut[] = TAGS) {
     "PUT /tags/2": { id: 2, name: "치과" },
     "POST /tags/2/merge": { id: 1, name: "가족" },
   });
-  renderPage(<TagSection />);
-  return { user: userEvent.setup(), summaryParams };
+  const { queryClient } = renderPage(<TagSection />);
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+  return { user: userEvent.setup(), summaryParams, invalidate };
 }
 
 const rowNames = () =>
@@ -71,7 +73,7 @@ describe("TagSection", () => {
   });
 
   it("태그를 눌러 거래 보기 링크·이름 바꾸기를 한다", async () => {
-    const { user } = setup();
+    const { user, invalidate } = setup();
     await user.click(await screen.findByRole("button", { name: /#병원/ }));
 
     expect(screen.getByRole("link", { name: /이 태그 거래 보기/ })).toHaveAttribute(
@@ -86,6 +88,9 @@ describe("TagSection", () => {
 
     await waitFor(() => expect(apiWrites).toEqual([{ method: "PUT", url: "/tags/2", data: { name: "#치과" } }]));
     expect(toast).toHaveBeenCalledWith("태그 이름을 바꿨어요.", "success");
+    // 거래·반복거래 행도 태그 이름을 싣는다 — 반복거래 수정 폼에 옛 이름이 남으면 저장하며 되살린다
+    const invalidated = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(invalidated).toEqual(expect.arrayContaining([QUERY_KEYS.tags, QUERY_KEYS.transactionsAll, QUERY_KEYS.recurring]));
   });
 
   it("다른 태그로 합치기는 확인 뒤에 보낸다", async () => {
