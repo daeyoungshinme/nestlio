@@ -152,3 +152,23 @@ def test_pending_message_names_who_sends_and_reports_change_after_settling(house
     assert settlement_service.pending_message(h["db"], YM) == (
         f"7월 정산 뒤 거래가 바뀌었어요 — {spouse.display_name}님이 {me.display_name}님에게 2,000원을 더 보내면 돼요."
     )
+
+
+def test_joint_sources_group_ownerless_accounts_and_cards(household):
+    h = household
+    # 결제계좌가 공동 통장인 카드 → 공동 통장으로 묶인다(카드가 아니라 결제계좌가 낸 것)
+    family_card = card_service.create_card(h["db"], "가족카드", "credit", h["joint"].id, owner_user_id=h["spouse"].id)
+    # 결제계좌도 명의자도 없는 카드 → 카드 자체
+    loose_card = card_service.create_card(h["db"], "체크카드", "debit", None)
+    _spend(h, 9000, account=h["joint"])
+    _spend(h, 6000, card=family_card, owner=h["me"])  # 개인 지출이어도 공동 돈이면 정산 밖
+    _spend(h, 2000, card=loose_card)
+    _spend(h, 30000, account=h["mine"])  # 정산 대상 — 공동 목록엔 없다
+
+    result = settlement_service.build(h["db"], YM)
+
+    assert [(s["kind"], s["id"], s["name"], s["count"], s["amount"]) for s in result["joint_sources"]] == [
+        ("account", h["joint"].id, "생활비 통장", 2, Decimal("15000")),
+        ("card", loose_card.id, "체크카드", 1, Decimal("2000")),
+    ]
+    assert _transfer(result)[2] == Decimal("15000")

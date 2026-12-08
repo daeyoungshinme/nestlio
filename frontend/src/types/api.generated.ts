@@ -5555,6 +5555,25 @@ export interface components {
             /** Owed Amount */
             owed_amount: string;
         };
+        /**
+         * SettlementJointSourceOut
+         * @description 명의자 없는 계좌·카드 하나 — 그걸로 낸 지출은 공동 돈으로 보고 정산하지 않는다(실제론 한 사람 돈이면 명의자 지정).
+         */
+        SettlementJointSourceOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "account" | "card";
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+            /** Amount */
+            amount: string;
+        };
         /** SettlementOut */
         SettlementOut: {
             /** Year Month */
@@ -5568,6 +5587,11 @@ export interface components {
             unknown_count: number;
             /** Unknown Amount */
             unknown_amount: string;
+            /**
+             * Joint Sources
+             * @default []
+             */
+            joint_sources: components["schemas"]["SettlementJointSourceOut"][];
             settled?: components["schemas"]["SettlementSettledOut"] | null;
             remaining?: components["schemas"]["SettlementTransferOut"] | null;
         };

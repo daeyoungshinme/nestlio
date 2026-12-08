@@ -304,6 +304,15 @@ export interface SettlementItemOut {
   owed_amount: string;
 }
 
+/** 명의자 없는 계좌·카드 하나 — 그걸로 낸 지출은 공동 돈으로 보고 정산하지 않는다. */
+export interface SettlementJointSourceOut {
+  kind: "account" | "card";
+  id: number;
+  name: string;
+  count: number;
+  amount: string;
+}
+
 export interface SettlementOut {
   year_month: string;
   /** 가구가 두 사람일 때만 — 아니면 나머지는 비어 있다 */
@@ -313,6 +322,8 @@ export interface SettlementOut {
   /** 카드·계좌를 안 적어 누가 냈는지 모르는 공통 지출(정산에서 빠진다) */
   unknown_count: number;
   unknown_amount: string;
+  /** 명의자 없는 계좌·카드로 낸 지출(정산에서 빠진다) — 금액 큰 순 */
+  joint_sources: SettlementJointSourceOut[];
   settled: SettlementSettledOut | null;
   /** 정산한 뒤 그 달 거래가 바뀌어 더 보낼 돈 */
   remaining: SettlementTransferOut | null;

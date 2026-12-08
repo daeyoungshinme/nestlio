@@ -1,6 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -40,6 +41,17 @@ class SettlementItemOut(BaseModel):
     owed_amount: Decimal
 
 
+class SettlementJointSourceOut(BaseModel):
+    """명의자 없는 계좌·카드 하나 — 그걸로 낸 지출은 공동 돈으로 보고 정산하지 않는다(실제론 한 사람 돈이면 명의자 지정)."""
+
+    kind: Literal["account", "card"]
+    id: int
+    name: str
+    count: int
+    # 그 달 그 계좌·카드로 낸 지출 순액(환불 차감)
+    amount: Decimal
+
+
 class SettlementOut(BaseModel):
     year_month: str
     # 가구가 두 사람일 때만 — 아니면 나머지는 비어 있다
@@ -49,6 +61,8 @@ class SettlementOut(BaseModel):
     # 카드·계좌를 안 적어 누가 냈는지 모르는 공통 지출(정산에서 빠진다)
     unknown_count: int
     unknown_amount: Decimal
+    # 명의자 없는 계좌·카드로 낸 지출(정산에서 빠진다) — 금액 큰 순
+    joint_sources: list[SettlementJointSourceOut] = []
     settled: SettlementSettledOut | None = None
     # 정산한 뒤 그 달 거래가 바뀌어 더 보낼 돈(없으면 null)
     remaining: SettlementTransferOut | None = None

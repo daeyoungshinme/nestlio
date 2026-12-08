@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ME, PARTNER } from "@/test/fixtures";
 import type { SettlementOut } from "@/types";
@@ -38,6 +39,7 @@ function settlement(overrides: Partial<SettlementOut> = {}): SettlementOut {
     ],
     unknown_count: 0,
     unknown_amount: "0",
+    joint_sources: [],
     settled: null,
     remaining: null,
     ...overrides,
@@ -51,9 +53,11 @@ function Harness({ initiallyOpen }: { initiallyOpen: boolean }) {
 
 function renderCard({ open = false }: { open?: boolean } = {}) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Harness initiallyOpen={open} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Harness initiallyOpen={open} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -116,5 +120,28 @@ describe("LedgerSettlementCard", () => {
     expect(await screen.findByText("보낼 돈이 없어요")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /닫기/ }));
     await waitFor(() => expect(screen.queryByText("보낼 돈이 없어요")).not.toBeInTheDocument());
+  });
+
+  it("명의자 없는 계좌·카드로만 냈으면 그 이유를 한 줄로 알리고 자산 화면으로 잇는다", async () => {
+    fetchSettlement.mockResolvedValue(
+      settlement({
+        transfer: null,
+        items: [],
+        joint_sources: [
+          { kind: "account", id: 3, name: "생활비 통장", count: 2, amount: "15000" },
+          { kind: "card", id: 9, name: "체크카드", count: 1, amount: "2000" },
+        ],
+      }),
+    );
+    renderCard();
+
+    fireEvent.click(await screen.findByRole("button", { name: "정산 · 보낼 돈 없음 · 명의자 없는 계좌·카드 지출 3건" }));
+    const list = screen.getByRole("list", { name: "명의자 없는 계좌·카드" });
+    expect(within(list).getByText("생활비 통장")).toBeInTheDocument();
+    expect(within(list).getByText("2건 15,000원")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "자산에서 명의자 정하기" })).toHaveAttribute(
+      "href",
+      "/accounts?section=계좌",
+    );
   });
 });
