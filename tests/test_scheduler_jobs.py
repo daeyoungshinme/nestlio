@@ -12,7 +12,7 @@ from app.models.notification_log import NotificationLog
 from app.models.transaction import Transaction
 from app.scheduler import jobs
 from app.services import recurring_service
-from tests.factories import make_user
+from tests.factories import make_transaction, make_user
 
 
 def test_job_wrapper_reraises_so_github_actions_marks_failure():
@@ -276,6 +276,20 @@ def test_summary_email_jobs_log_in_app_once_without_google(seeded_db, monkeypatc
 
     db.expire_all()
     assert db.query(NotificationLog).filter(NotificationLog.notif_type == notif_type).count() == 1
+
+
+def test_monthly_summary_job_in_january_also_sends_last_years_review(seeded_db, monkeypatch):
+    """1월 1일 월간 요약 잡이 지난해 연말 결산도 알림함에 남긴다 — 다시 돌아도 한 번."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    make_transaction(db, user, food, "100000", date(2026, 8, 5))
+    monkeypatch.setattr(jobs, "today_kst", lambda: date(2027, 1, 1))
+
+    jobs.monthly_summary_email()
+    jobs.monthly_summary_email()
+
+    db.expire_all()
+    logs = db.query(NotificationLog).filter(NotificationLog.notif_type == "year_review").all()
+    assert [log.year_month for log in logs] == ["2026"]
 
 
 def test_summary_email_job_passes_kst_today(seeded_db, monkeypatch):

@@ -1,7 +1,7 @@
 """알림 메일의 제목·본문 조립 — 발송·dedup은 notification_service, 여기는 문자열만 만든다.
 
 - 텍스트 본문: 모든 알림 메일의 기본 파트이자 인앱 알림(NotificationLog.detail)에 그대로 남는 문구.
-- HTML 본문: 주간/월간 요약만. 이메일 클라이언트 호환성을 위해 테이블 기반 레이아웃 +
+- HTML 본문: 주간/월간 요약과 연말 결산만. 이메일 클라이언트 호환성을 위해 테이블 기반 레이아웃 +
   인라인 스타일만 사용하고 외부 CSS에 의존하지 않는다.
 """
 import html
@@ -304,7 +304,7 @@ def _plan_section(plan_summary: dict | None, overspent: list[dict]) -> str:
     return _section_title("계획 대비 실적") + table + over
 
 
-def _link_buttons(links: list[tuple[str, str]]) -> str:
+def _link_buttons(links: list[tuple[str, str]], title: str = "이번 달에 해볼 것") -> str:
     if not links:
         return ""
     buttons = "".join(
@@ -312,7 +312,7 @@ def _link_buttons(links: list[tuple[str, str]]) -> str:
         f'background-color:{_PRIMARY}; color:#FFFFFF; font-size:13px; font-weight:600; text-decoration:none;">{_esc(label)}</a>'
         for label, url in links
     )
-    return _section_title("이번 달에 해볼 것") + f"<div>{buttons}</div>"
+    return _section_title(title) + f"<div>{buttons}</div>"
 
 
 def build_monthly_summary_html(
@@ -455,6 +455,108 @@ def _settlement_section(message: str | None) -> str:
     if not message:
         return ""
     return _section_title("부부 정산") + f'<div style="font-size:13px; color:{_TEXT};">{_esc(message)}</div>'
+
+
+def year_review_link(base_url: str, year: int) -> str:
+    """그해 연말 부부 결산 화면 — 프론트 `yearReviewLink`."""
+    return f"{base_url.rstrip('/')}/year-review?year={year}"
+
+
+def _year_review_highlights(r: dict) -> list[str]:
+    """연말 결산의 한 줄 요약들 — 텍스트 본문과 HTML이 같은 문장을 쓴다(없는 항목은 빠진다)."""
+    lines = []
+    if r["savings_investment"] > 0:
+        lines.append(f"저축·투자로 넣은 돈 {format_won(r['savings_investment'])}")
+    biggest = r["biggest_expense_month"]
+    if biggest:
+        month = int(biggest["year_month"][5:7])
+        line = f"가장 많이 쓴 달은 {month}월({format_won(biggest['expense'])})"
+        if r["monthly_average_expense"] is not None:
+            line += f", 한 달 평균 {format_won(r['monthly_average_expense'])}"
+        lines.append(line)
+    if r["top_tags"]:
+        lines.append("많이 쓴 태그: " + ", ".join(f"#{t['name']} {format_won(t['expense'])}" for t in r["top_tags"]))
+    if r["goals_achieved"]:
+        names = ", ".join(g["name"] for g in r["goals_achieved"])
+        lines.append(f"함께 이룬 목표 {len(r['goals_achieved'])}개: {names}")
+    nw = r["net_worth"]
+    if nw:
+        sign = "+" if nw["change"] > 0 else ""
+        lines.append(
+            f"순자산 {format_won(nw['start'])}({nw['start_month']}) → {format_won(nw['end'])}({nw['end_month']}), "
+            f"{sign}{format_won(nw['change'])}"
+        )
+    if r["settled_months"]:
+        lines.append(f"부부 정산 {r['settled_months']}번, 보낸 돈 {format_won(r['settled_total'])}")
+    return lines
+
+
+def _year_review_people(r: dict) -> list[tuple[str, str]]:
+    """(이름, "수입 · 지출 · 저축·투자") — 사람 먼저, 공통은 지출만. 기록이 없는 줄은 뺀다."""
+    rows = []
+    for o in sorted(r["owner_totals"], key=lambda o: o["owner_user_id"] is None):
+        if o["owner_user_id"] is None:
+            if o["expense"] != 0:
+                rows.append(("공통 지출", format_won(o["expense"])))
+            continue
+        if o["income"] == 0 and o["expense"] == 0 and o["savings_investment"] == 0:
+            continue
+        rows.append((
+            o["display_name"],
+            f"수입 {format_won(o['income'])} · 지출 {format_won(o['expense'])} · 저축·투자 {format_won(o['savings_investment'])}",
+        ))
+    return rows
+
+
+def year_review_message(r: dict, link: str) -> tuple[str, str, str]:
+    """(제목, 텍스트 본문, HTML 본문) — 연말 부부 결산(`year_review_service.build` 결과)."""
+    year, totals = r["year"], r["totals"]
+    headline = (
+        f"수입 {format_won(totals['income'])} · 지출 {format_won(totals['expense'])} · "
+        f"남긴 돈 {format_won(totals['savings'])}"
+    )
+    if r["savings_rate_pct"] is not None:
+        headline += f" (수입의 {r['savings_rate_pct']}%)"
+    people = _year_review_people(r)
+    highlights = _year_review_highlights(r)
+
+    lines = [f"{year}년 부부 결산", "", headline]
+    if people:
+        lines += ["", "각자 한 해:"] + [f"  - {name}: {value}" for name, value in people]
+    if r["top_categories"]:
+        lines += ["", "많이 쓴 카테고리:"] + [
+            f"  - {row['name']}: {format_won(row['amount'])}" for row in r["top_categories"]
+        ]
+    if highlights:
+        lines += [""] + highlights
+    lines += ["", f"결산 화면에서 함께 보기: {link}"]
+    body = "\n".join(lines)
+
+    html_body = _stat_row(totals["income"], totals["expense"], totals["savings"])
+    if r["savings_rate_pct"] is not None:
+        html_body += (
+            f'<div style="margin-top:10px; font-size:13px; color:{_TEXT};">'
+            f"수입의 {_esc(r['savings_rate_pct'])}%를 남겼어요</div>"
+        )
+    if people:
+        rows = "".join(
+            f'<tr><td style="padding:6px 0; font-size:13px; color:{_TEXT};">{_esc(name)}</td>'
+            f'<td align="right" style="padding:6px 0; font-size:13px; color:{_TEXT};">{_esc(value)}</td></tr>'
+            for name, value in people
+        )
+        html_body += _section_title("각자 한 해") + (
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>'
+        )
+    if r["top_categories"]:
+        html_body += _section_title("많이 쓴 카테고리") + _category_bars(r["top_categories"])
+    if highlights:
+        items = "".join(
+            f'<div style="font-size:13px; color:{_TEXT}; line-height:1.7;">· {_esc(line)}</div>' for line in highlights
+        )
+        html_body += _section_title("한 해를 돌아보면") + items
+    html_body += _link_buttons([("결산 화면에서 함께 보기", link)], title="함께 돌아보기")
+    html_doc = _shell(headline, f"{year}년 부부 결산", f"{year}-01-01 ~ {year}-12-31", html_body)
+    return f"[Nestlio] {year}년 부부 결산", body, html_doc
 
 
 def invite_message(accept_url: str, expiry_days: int) -> tuple[str, str]:

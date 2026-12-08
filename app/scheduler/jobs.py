@@ -70,8 +70,11 @@ def weekly_summary_email(db) -> None:
 
 @_job("월간 요약 알림 처리 실패")
 def monthly_summary_email(db) -> None:
-    """weekly_summary_email과 동일하게, Google 미연결이어도 인앱 알림은 항상 남는다."""
-    notification_service.send_monthly_summary(db, today=today_kst())
+    """weekly_summary_email과 동일하게, Google 미연결이어도 인앱 알림은 항상 남는다. 1월에는 지난해 연말 결산도
+    보낸다(`send_year_review` — 해마다 한 번)."""
+    today = today_kst()
+    notification_service.send_monthly_summary(db, today=today)
+    notification_service.send_year_review(db, today=today)
 
 
 def daily_threshold_safety_net() -> None:

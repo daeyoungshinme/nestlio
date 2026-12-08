@@ -84,4 +84,20 @@ describe("Header 알림함", () => {
     expect(within(inbox).getByText("부부 정산")).toBeInTheDocument();
     expect(within(inbox).getByRole("link", { name: "정산하기" })).toHaveAttribute("href", "/transactions?settlement=2026-07");
   });
+
+  it("연말 결산 알림은 그해 결산 화면으로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "year_review", year_month: "2026", detail: "2026년 부부 결산" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    const inbox = screen.getByRole("dialog", { name: "알림" });
+    expect(within(inbox).getByText("연말 부부 결산")).toBeInTheDocument();
+    expect(within(inbox).getByRole("link", { name: "결산 보기" })).toHaveAttribute("href", "/year-review?year=2026");
+  });
 });
