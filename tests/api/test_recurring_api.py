@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+import pytest
+
 
 def test_create_list_deactivate_recurring(client, seeded_db, frozen_today):
     food = seeded_db["food"]
@@ -126,7 +128,8 @@ def test_create_recurring_income_with_multiple_days_of_month(client, seeded_db):
     assert body["next_due_date"] == "2026-07-05"
 
 
-def test_create_recurring_rejects_invalid_days_of_month(client, seeded_db):
+@pytest.mark.parametrize("days", [[5, 35], [0], [], [5, 5]], ids=["over-31", "zero", "empty", "duplicate"])
+def test_create_recurring_rejects_invalid_days_of_month(client, seeded_db, days):
     food = seeded_db["food"]
     resp = client.post(
         "/api/v1/recurring",
@@ -136,7 +139,7 @@ def test_create_recurring_rejects_invalid_days_of_month(client, seeded_db):
             "amount": "1000",
             "frequency": "monthly",
             "start_date": "2026-07-01",
-            "days_of_month": [5, 35],
+            "days_of_month": days,
         },
     )
     assert resp.status_code == 422
