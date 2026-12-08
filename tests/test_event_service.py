@@ -544,3 +544,36 @@ def test_list_events_skips_past_one_off_events_in_sql(seeded_db):
     assert "지난 일정" not in titles
     assert titles.count("이번 달") == 1
     assert titles.count(weekly.title) == 5
+
+
+@patch(_SEND)
+def test_send_due_reminders_without_any_reminder_events_does_nothing(mock_send, seeded_db, gmail_connected):
+    db, user = seeded_db["db"], seeded_db["user"]
+    event_service.create_event(db, created_by=user.id, title="리마인더 없음", start_at=datetime(2026, 7, 15, 10, 0))
+
+    assert event_reminder_service.send_due_reminders(db, now=datetime(2026, 7, 15, 9, 0), window_minutes=15) == 0
+    mock_send.assert_not_called()
+
+
+@patch(_SEND)
+def test_send_due_reminders_is_off_when_reminder_notifications_are_disabled(mock_send, seeded_db, gmail_connected):
+    db, user = seeded_db["db"], seeded_db["user"]
+    _event_with_reminder(db, user)
+    with patch.object(event_reminder_service.notification_settings_service, "is_enabled", return_value=False):
+        assert event_reminder_service.send_due_reminders(db, now=datetime(2026, 7, 15, 9, 0), window_minutes=15) == 0
+    mock_send.assert_not_called()
+    assert db.query(NotificationLog).count() == 0
+
+
+@patch(_SEND)
+def test_notify_other_spouse_swallows_settings_lookup_failure(mock_send, seeded_db, gmail_connected):
+    """알림 설정을 못 읽어도 일정 저장 응답을 깨지 않는다 — 알림만 건너뛴다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    _spouse2(db)
+    event = event_service.create_event(db, created_by=user.id, title="여행", start_at=datetime(2026, 8, 1, 9, 0))
+    with patch.object(event_reminder_service.notification_settings_service, "is_enabled", side_effect=RuntimeError("db")):
+        event_reminder_service.notify_other_spouse_best_effort(
+            db, event, user.id, "새 일정이 등록되었습니다", now=datetime(2026, 7, 15, 9, 0)
+        )
+    mock_send.assert_not_called()
+    assert db.query(NotificationLog).count() == 0

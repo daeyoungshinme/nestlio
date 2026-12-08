@@ -221,3 +221,14 @@ def test_build_emergency_fund_gap(seeded_db):
 @pytest.mark.parametrize("ym", ["2026-01", "2026-12"])
 def test_build_handles_year_boundaries(seeded_db, ym):
     assert account_structure_service.build(seeded_db["db"], ym)["year_month"] == ym
+
+
+def test_split_without_weights_returns_nothing():
+    assert account_structure_service._split(Decimal("1000"), []) == []
+
+
+def test_split_with_zero_weights_divides_evenly_and_keeps_the_total():
+    """수입 근거가 모두 0원이면 똑같이 나누고, 반올림 차액은 앞사람이 맡아 합계가 정확히 맞는다."""
+    parts = account_structure_service._split(Decimal("1001"), [Decimal("0"), Decimal("0")])
+    assert parts == [Decimal("501"), Decimal("500")]
+    assert sum(parts) == Decimal("1001")
