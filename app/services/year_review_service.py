@@ -78,8 +78,18 @@ def _plan_vs_actual(db: Session, year: int, today: date) -> dict | None:
     """그해 연간계획 대비 실적 — 계획 › 연간과 같은 계산(`summary_for_year`·`category_budget_vs_actual`). 계획이 없으면 None.
     섹션은 지나간 달까지의 계획(`target_to_date`) 대비 실적. 카테고리는 한 해 예산 대비 실적이라, 진행 중인 해의 "덜 쓴 곳"은
     아직 남은 달 몫이 섞여 의미가 없어 끝난 해에만 준다(많이 쓴 곳 = 이미 한 해 예산을 넘긴 곳)."""
-    if not annual_plan_service.list_items(db, year):
+    items = annual_plan_service.list_items(db, year)
+    if not items:
         return None
+    # 카테고리 없이 이름만 적은 지출 항목("생활비" 등)이 있는 섹션은 그 섹션 카테고리 지출이 그 항목으로 계획돼 있다 —
+    # 카테고리 예산이 없다고 "계획에 없던 지출"로 부르지 않는다
+    free_sections = {
+        item.section
+        for item in items
+        if item.section != "income"
+        and item.effective_category_id is None
+        and any(mt.target_amount > 0 for mt in item.monthly_targets)
+    }
     summary = annual_plan_service.summary_for_year(db, year, today)
     sections = [
         {"section": section, "planned": summary[section]["target_to_date"], "actual": summary[section]["actual"]}
@@ -88,7 +98,7 @@ def _plan_vs_actual(db: Session, year: int, today: date) -> dict | None:
     ]
     rows = annual_plan_service.category_budget_vs_actual(db, year)
     over = [r for r in rows if r["budget"] > 0 and r["actual"] > r["budget"]]
-    unplanned = [r for r in rows if r["budget"] <= 0 and r["actual"] > 0]
+    unplanned = [r for r in rows if r["budget"] <= 0 and r["actual"] > 0 and r["type"] not in free_sections]
     under = [] if year >= today.year else [r for r in rows if r["budget"] > 0 and r["actual"] < r["budget"]]
     return {
         "sections": sections,

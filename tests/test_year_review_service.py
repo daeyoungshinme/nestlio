@@ -125,6 +125,21 @@ def test_year_review_compares_with_the_years_plan(seeded_db):
     assert [(c["name"], c["budget"] - c["actual"]) for c in plan["under_categories"]] == [(rent.name, Decimal("600000"))]
 
 
+def test_year_review_unplanned_skips_sections_planned_by_a_free_text_item(seeded_db):
+    """카테고리 없는 "생활비" 항목으로 변동지출을 계획했으면 변동 카테고리 지출은 계획에 없던 지출이 아니다."""
+    db, me, food, events = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["events"]
+    annual_plan_service.upsert_item(
+        db, None, 2025, "variable", None, "생활비", None, 0, me.id, "2025-01", "2025-12",
+        monthly_targets=[{"year_month": f"2025-{m:02d}", "target_amount": Decimal("500000")} for m in range(1, 13)],
+    )
+    make_transaction(db, me, food, "300000", date(2025, 5, 5))  # 변동 — 생활비로 계획됨
+    make_transaction(db, me, events, "200000", date(2025, 7, 5))  # 비정기 — 계획 없음
+
+    plan = year_review_service.build(db, 2025, today=TODAY)["plan"]
+
+    assert [c["name"] for c in plan["unplanned_categories"]] == [events.name]
+
+
 def test_year_review_plan_in_progress_counts_months_so_far_and_skips_under(seeded_db):
     db, me, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
     _plan(db, me, 2026, "fixed", rent, "800000")
