@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.schemas.cashflow_plan import CashflowSection
 from app.schemas.common import CategoryAmountOut, CategoryBenchmarkRowOut, OwnerTotalsOut, TotalsOut
 from app.schemas.tag import TagSummaryOut
 
@@ -159,6 +160,30 @@ class YearReviewNetWorthOut(BaseModel):
     change: Decimal
 
 
+class YearReviewPlanSectionOut(BaseModel):
+    section: CashflowSection
+    # 지나간 달까지의 계획(끝난 해면 한 해 전체)과 실적
+    planned: Decimal
+    actual: Decimal
+
+
+class YearReviewPlanCategoryOut(BaseModel):
+    category_id: int
+    name: str
+    # 한 해 예산(연간계획 카테고리 합)과 그해 실적
+    budget: Decimal
+    actual: Decimal
+
+
+class YearReviewPlanOut(BaseModel):
+    """그해 연간계획 대비 실적 — 계획 › 연간과 같은 계산. 많이 쓴 곳·계획 없이 쓴 곳·덜 쓴 곳(끝난 해만)은 각 3개까지."""
+
+    sections: list[YearReviewPlanSectionOut]
+    over_categories: list[YearReviewPlanCategoryOut]
+    unplanned_categories: list[YearReviewPlanCategoryOut]
+    under_categories: list[YearReviewPlanCategoryOut]
+
+
 class YearReviewPreviousOut(BaseModel):
     # 비교한 지난해 기간 — 진행 중인 올해면 1월 1일 ~ 1년 전 오늘(같은 기간), 아니면 지난해 한 해
     start: date
@@ -191,6 +216,8 @@ class YearReviewOut(BaseModel):
     net_worth: YearReviewNetWorthOut | None = None
     settled_months: int
     settled_total: Decimal
+    # 그해 연간계획 대비 실적 — 계획이 없으면 null
+    plan: YearReviewPlanOut | None = None
     # 지난해 같은 기간 — 그 기간 기록이 없으면 null
     previous_year: YearReviewPreviousOut | None = None
 

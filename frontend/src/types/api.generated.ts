@@ -6314,7 +6314,45 @@ export interface components {
             settled_months: number;
             /** Settled Total */
             settled_total: string;
+            plan?: components["schemas"]["YearReviewPlanOut"] | null;
             previous_year?: components["schemas"]["YearReviewPreviousOut"] | null;
+        };
+        /** YearReviewPlanCategoryOut */
+        YearReviewPlanCategoryOut: {
+            /** Category Id */
+            category_id: number;
+            /** Name */
+            name: string;
+            /** Budget */
+            budget: string;
+            /** Actual */
+            actual: string;
+        };
+        /**
+         * YearReviewPlanOut
+         * @description 그해 연간계획 대비 실적 — 계획 › 연간과 같은 계산. 많이 쓴 곳·계획 없이 쓴 곳·덜 쓴 곳(끝난 해만)은 각 3개까지.
+         */
+        YearReviewPlanOut: {
+            /** Sections */
+            sections: components["schemas"]["YearReviewPlanSectionOut"][];
+            /** Over Categories */
+            over_categories: components["schemas"]["YearReviewPlanCategoryOut"][];
+            /** Unplanned Categories */
+            unplanned_categories: components["schemas"]["YearReviewPlanCategoryOut"][];
+            /** Under Categories */
+            under_categories: components["schemas"]["YearReviewPlanCategoryOut"][];
+        };
+        /** YearReviewPlanSectionOut */
+        YearReviewPlanSectionOut: {
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "income" | "fixed" | "variable" | "irregular";
+            /** Planned */
+            planned: string;
+            /** Actual */
+            actual: string;
         };
         /** YearReviewPreviousOut */
         YearReviewPreviousOut: {

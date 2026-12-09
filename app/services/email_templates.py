@@ -496,6 +496,12 @@ def _year_review_highlights(r: dict) -> list[str]:
         if r["monthly_average_expense"] is not None:
             line += f", 한 달 평균 {format_won(r['monthly_average_expense'])}"
         lines.append(line)
+    plan = r.get("plan")
+    if plan and plan["over_categories"]:
+        lines.append(
+            "계획보다 많이 쓴 카테고리: "
+            + ", ".join(f"{c['name']} +{format_won(c['actual'] - c['budget'])}" for c in plan["over_categories"])
+        )
     if r["top_tags"]:
         lines.append("많이 쓴 태그: " + ", ".join(f"#{t['name']} {format_won(t['expense'])}" for t in r["top_tags"]))
     if r["goals_achieved"]:
