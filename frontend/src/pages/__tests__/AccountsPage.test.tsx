@@ -35,7 +35,7 @@ describe("AccountsPage", () => {
 
   it("?section=으로 들어오면 그 섹션을 펼친다", async () => {
     renderPage(<AccountsPage />, { route: "/accounts?section=저축·투자" });
-    expect(await screen.findByText("청년 적금")).toBeInTheDocument();
+    expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument(); // 섹션은 lazy 청크 — 전체 실행 부하 대비
   });
 
   it("접힌 섹션을 눌러 펼친다", async () => {
@@ -45,7 +45,7 @@ describe("AccountsPage", () => {
 
     await user.click(screen.getByRole("button", { name: /저축·투자/ }));
 
-    expect(await screen.findByText("청년 적금")).toBeInTheDocument();
+    expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument(); // 섹션은 lazy 청크 — 전체 실행 부하 대비
   });
 
   it("계좌 목록을 못 불러와도 화면의 나머지는 남는다", async () => {

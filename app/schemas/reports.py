@@ -159,6 +159,17 @@ class YearReviewNetWorthOut(BaseModel):
     change: Decimal
 
 
+class YearReviewPreviousOut(BaseModel):
+    # 비교한 지난해 기간 — 진행 중인 올해면 1월 1일 ~ 1년 전 오늘(같은 기간), 아니면 지난해 한 해
+    start: date
+    end: date
+    income: Decimal
+    expense: Decimal
+    savings: Decimal
+    savings_investment: Decimal
+    savings_rate_pct: Decimal | None = None
+
+
 class YearReviewOut(BaseModel):
     """연말 부부 결산 — 한 해 요약(`year_review_service.build`). 올해면 오늘까지(`in_progress`)."""
 
@@ -180,5 +191,7 @@ class YearReviewOut(BaseModel):
     net_worth: YearReviewNetWorthOut | None = None
     settled_months: int
     settled_total: Decimal
+    # 지난해 같은 기간 — 그 기간 기록이 없으면 null
+    previous_year: YearReviewPreviousOut | None = None
 
 

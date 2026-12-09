@@ -79,6 +79,24 @@ def test_year_review_goals_net_worth_and_settlements(seeded_db):
     assert (result["settled_months"], result["settled_total"]) == (1, Decimal("10000"))
 
 
+def test_year_review_compares_with_the_same_period_last_year(seeded_db):
+    """진행 중인 올해는 지난해 같은 기간(1월 1일 ~ 1년 전 오늘)과, 끝난 해는 지난해 한 해와 비교한다."""
+    db, me, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
+    make_transaction(db, me, salary, "2000000", date(2025, 3, 25), type_="income")
+    make_transaction(db, me, food, "500000", date(2025, 3, 5))
+    make_transaction(db, me, food, "700000", date(2025, 12, 25))  # 1년 전 오늘(12-20) 뒤 — 진행 중 비교엔 빠진다
+    make_transaction(db, me, salary, "3000000", date(2026, 3, 25), type_="income")
+    make_transaction(db, me, food, "450000", date(2026, 3, 5))
+
+    prev = year_review_service.build(db, 2026, today=TODAY)["previous_year"]
+
+    assert (prev["start"], prev["end"]) == (date(2025, 1, 1), date(2025, 12, 20))
+    assert (prev["income"], prev["expense"], prev["savings_rate_pct"]) == (Decimal("2000000"), Decimal("500000"), Decimal("75.0"))
+    full = year_review_service.build(db, 2026, today=date(2027, 1, 1))["previous_year"]
+    assert full["end"] == date(2025, 12, 31) and full["expense"] == Decimal("1200000")
+    assert year_review_service.build(db, 2025, today=TODAY)["previous_year"] is None  # 2024년 기록 없음
+
+
 def test_empty_past_year(seeded_db):
     result = year_review_service.build(seeded_db["db"], 2024, today=TODAY)
     assert result["in_progress"] is False and result["months_with_records"] == 0

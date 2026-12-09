@@ -62,6 +62,33 @@ def _goals_achieved(db: Session, start: date, end: date) -> list[dict]:
     ]
 
 
+def _same_day_last_year(day: date) -> date:
+    """1년 전 같은 날 — 2월 29일은 28일로."""
+    try:
+        return day.replace(year=day.year - 1)
+    except ValueError:
+        return day.replace(year=day.year - 1, day=28)
+
+
+def _previous_year(db: Session, year: int, end: date) -> dict | None:
+    """지난해 같은 기간(1월 1일 ~ 그해 `end`의 1년 전 날)의 합계 — 진행 중인 올해를 지난해 한 해 전체와 비교하면 늘 적어
+    보인다. 그 기간 수입·지출 기록이 없으면 None."""
+    start, prev_end = date(year - 1, 1, 1), _same_day_last_year(end)
+    totals = transaction_report_service.period_totals(db, start, prev_end)
+    if totals["income"] == 0 and totals["expense"] == 0:
+        return None
+    owner_totals = transaction_report_service.totals_by_owner(db, start, prev_end)
+    return {
+        "start": start,
+        "end": prev_end,
+        "income": totals["income"],
+        "expense": totals["expense"],
+        "savings": totals["savings"],
+        "savings_investment": sum((o["savings_investment"] for o in owner_totals), Decimal("0")),
+        "savings_rate_pct": _savings_rate(totals["income"], totals["expense"]),
+    }
+
+
 def build(db: Session, year: int, *, today: date) -> dict:
     """`year`의 결산. 올해면 오늘까지(`in_progress`)."""
     start, end = year_bounds(year)
@@ -93,4 +120,6 @@ def build(db: Session, year: int, *, today: date) -> dict:
         "net_worth": _net_worth_change(db, year),
         "settled_months": len(settled),
         "settled_total": sum((s["amount"] for s in settled), Decimal("0")),
+        # 올해(진행 중)면 지난해도 오늘의 1년 전 날까지
+        "previous_year": _previous_year(db, year, min(end, today) if year == today.year else end),
     }
