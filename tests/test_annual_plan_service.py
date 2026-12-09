@@ -752,3 +752,27 @@ def test_seed_year_from_previous_year_drops_ended_or_inactive_recurring_months(s
     [item] = annual_plan_service.list_items(db, 2027)
     assert item.name == "할부금"
     assert [mt.year_month for mt in item.monthly_targets] == ["2027-01", "2027-02", "2027-03"]
+
+
+def test_seed_preview_from_previous_year_uses_current_amount_of_linked_recurring(seeded_db):
+    """연동 금액은 read-through라 작년에 저장된 금액은 그새 오른 월세를 모른다 — 미리보기 합계가 저장 뒤 계획과 같아야 한다."""
+    from app.services import cashflow_plan_service, recurring_service
+
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    rec = recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"),
+        frequency="monthly", start_date=date(2026, 1, 5), created_by=user.id,
+    )
+    item = annual_plan_service.upsert_item(
+        db, None, 2026, "fixed", None, "월세", rent.id, 0, user.id, "2026-01", "2026-12",
+        monthly_targets=[{"year_month": f"2026-{m:02d}", "target_amount": Decimal("800000")} for m in range(1, 13)],
+    )
+    cashflow_plan_service.link_recurring(db, item.id, rec.id)
+    recurring_service.update_recurring(db, rec.id, today=date(2026, 12, 1), amount=Decimal("850000"))
+
+    [row] = annual_plan_service.seed_preview(db, 2027, "previous_year", date(2026, 12, 20))["items"]
+    assert row["monthly_average"] == Decimal("850000")
+    assert row["year_total"] == Decimal("10200000")
+    annual_plan_service.seed_year(db, 2027, "previous_year", user.id, date(2026, 12, 20))
+    view = annual_plan_service.plan_view(db, 2027, date(2026, 12, 20))
+    assert view["summary"]["fixed"]["annual_target"] == row["year_total"]
