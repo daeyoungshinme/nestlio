@@ -15,13 +15,15 @@ from app.utils.dates import recent_month_starts, span_bounds, today_kst, year_bo
 from app.utils.money import whole_won
 
 
-def _monthly_totals_map(db: Session, month_starts: list[date]) -> dict[str, dict]:
+def _monthly_totals_map(db: Session, month_starts: list[date], until: date | None = None) -> dict[str, dict]:
     """transaction_report_service.period_totals(), batched into a single query, grouped by calendar month.
-    `month_starts` must be the first-of-month dates to report on (need not be contiguous)."""
+    `month_starts` must be the first-of-month dates to report on (need not be contiguous). `until`을 주면 그날 뒤 거래는 뺀다."""
     result = {year_month_str(m): transaction_report_service.empty_totals() for m in month_starts}
     if not month_starts:
         return result
     range_start, range_end = span_bounds(month_starts)
+    if until is not None:
+        range_end = min(range_end, until)
     rows = (
         db.query(Transaction.transaction_date, Transaction.type, Category.type, Transaction.amount)
         .join(Category, Transaction.category_id == Category.id)
@@ -78,9 +80,9 @@ def monthly_trend(db: Session, months: int = 6, anchor: date | None = None) -> l
     return _monthly_rows(db, month_starts)
 
 
-def _monthly_rows(db: Session, month_starts: list[date]) -> list[dict]:
+def _monthly_rows(db: Session, month_starts: list[date], until: date | None = None) -> list[dict]:
     """month_starts 순서대로 월별 합계 행(year_month + income/expense/fixed/variable/irregular/savings)."""
-    totals_by_month = _monthly_totals_map(db, month_starts)
+    totals_by_month = _monthly_totals_map(db, month_starts, until)
     return [{"year_month": ym, **totals_by_month[ym]} for ym in (year_month_str(m) for m in month_starts)]
 
 
@@ -161,10 +163,10 @@ def category_monthly_trend(
     return {"months": month_keys, "series": series}
 
 
-def yearly_monthly_breakdown(db: Session, year: int) -> list[dict]:
+def yearly_monthly_breakdown(db: Session, year: int, *, until: date | None = None) -> list[dict]:
     """Jan-Dec totals for a specific calendar year (unlike monthly_trend, which is
-    a trailing window ending at an anchor date)."""
-    return _monthly_rows(db, [date(year, month, 1) for month in range(1, 13)])
+    a trailing window ending at an anchor date). `until`을 주면 그날 뒤 거래는 뺀다(진행 중인 해의 결산 — 미리 적은 거래)."""
+    return _monthly_rows(db, [date(year, month, 1) for month in range(1, 13)], until)
 
 
 def yearly_totals(db: Session, year: int) -> dict:

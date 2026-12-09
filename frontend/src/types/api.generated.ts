@@ -6291,6 +6291,11 @@ export interface components {
             year: number;
             /** In Progress */
             in_progress: boolean;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
             /** Months With Records */
             months_with_records: number;
             totals: components["schemas"]["TotalsOut"];

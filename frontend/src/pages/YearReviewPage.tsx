@@ -89,7 +89,7 @@ function YearReview({ data }: { data: YearReviewOut }) {
     <div className="space-y-4">
       <section className="card space-y-3" aria-labelledby="year-review-summary">
         <h2 id="year-review-summary" className={SECTION_TITLE}>
-          {data.year}년 한눈에{data.in_progress ? " (지금까지)" : ""}
+          {data.year}년 한눈에{data.in_progress ? ` (${Number(data.end.slice(5, 7))}월 ${Number(data.end.slice(8, 10))}일까지)` : ""}
         </h2>
         <InlineStatsBar
           columns={3}

@@ -18,6 +18,7 @@ function review(overrides: Partial<YearReviewOut> = {}): YearReviewOut {
   return {
     year: THIS_YEAR - 1,
     in_progress: false,
+    end: `${THIS_YEAR - 1}-12-31`,
     months_with_records: 12,
     totals: { income: "60000000", expense: "36000000", fixed: "0", variable: "0", irregular: "0", savings: "24000000" },
     savings_investment: "12000000",
@@ -108,6 +109,16 @@ describe("YearReviewPage", () => {
 
     expect(await screen.findByRole("heading", { name: `${THIS_YEAR - 3}년 한눈에` })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /계획 세우기/ })).not.toBeInTheDocument();
+  });
+
+  it("올해 결산 제목에는 집계한 마지막 날을 적는다", async () => {
+    mockApi({
+      ...REFERENCE_ROUTES,
+      "GET /reports/year-review": review({ year: THIS_YEAR, in_progress: true, end: `${THIS_YEAR}-12-09` }),
+    });
+    renderPage(<YearReviewPage />, { route: `/year-review?year=${THIS_YEAR}` });
+
+    expect(await screen.findByRole("heading", { name: `${THIS_YEAR}년 한눈에 (12월 9일까지)` })).toBeInTheDocument();
   });
 
   it("기록이 없는 해는 빈 상태, 앞으로의 해로는 넘어가지 않는다", async () => {

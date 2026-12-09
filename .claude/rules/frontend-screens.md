@@ -44,7 +44,7 @@ paths:
 
 ## 연말 부부 결산 (`/year-review`)
 
-- `GET /reports/year-review?year=`(`year_review_service.build`) 한 번으로 그린다 — 한 해 수입·지출·저축률, 각자 한 해(`owner_totals`, 나 먼저 + 공통 지출), 가장 많이 쓴 달·월평균·많이 쓴 카테고리·태그(태그는 가계부 `ledgerTagLink`로), 그해 이룬 목표(`achieved_on`), 순자산 변화(스냅샷은 그달 1일 값이라 연초 1월 → 이듬해 1월 스냅샷, 연말 기록이 없으면 마지막 기록까지), 정산한 달·보낸 돈. 올해면 오늘까지(`in_progress`). 기록이 없는 해는 빈 상태.
+- `GET /reports/year-review?year=`(`year_review_service.build`) 한 번으로 그린다 — 한 해 수입·지출·저축률, 각자 한 해(`owner_totals`, 나 먼저 + 공통 지출), 가장 많이 쓴 달·월평균·많이 쓴 카테고리·태그(태그는 가계부 `ledgerTagLink`로), 그해 이룬 목표(`achieved_on`), 순자산 변화(스냅샷은 그달 1일 값이라 연초 1월 → 이듬해 1월 스냅샷, 연말 기록이 없으면 마지막 기록까지), 정산한 달·보낸 돈. 올해면 1월 1일~오늘(`in_progress`, `end` — 미래 날짜로 미리 적은 거래는 합계·달·태그·지난해 비교에서 빠지고, 계획 대비만 계획 화면 기준 그대로). 기록이 없는 해는 빈 상태.
 - 지난해 비교(`previous_year`): 한눈에 아래 한 줄 — 수입·지출 증감과 저축률 변화. 진행 중인 올해는 지난해 같은 기간(1월 1일 ~ 1년 전 오늘), 끝난 해는 지난해 한 해. 그 기간 기록이 없으면 null(줄 없음). 1월 결산 메일도 같은 줄(`email_templates.year_review_compare_line`).
 - 계획 대비(`plan`, 그해 연간계획이 없으면 null): 계획 › 연간과 같은 계산(`annual_plan_service.summary_for_year`·`category_budget_vs_actual`) — 섹션은 지나간 달까지의 계획 대 실적, 카테고리는 한 해 예산 대비 많이 쓴 곳·계획에 없던 지출(카테고리 없는 지출 항목 — "생활비" 등 — 에 금액이 있는 섹션의 카테고리는 빼고)·덜 쓴 곳(진행 중인 해는 남은 달 몫이 섞여 덜 쓴 곳 없음), 각 3개. 1월 결산 메일엔 많이 쓴 곳 한 줄.
 - `?year=`는 올해를 넘지 않게 자른다(`RangeStepper`).
