@@ -142,18 +142,23 @@ def _previous_year(db: Session, year: int, end: date) -> dict | None:
 
 
 def build(db: Session, year: int, *, today: date) -> dict:
-    """`year`의 결산. 올해면 오늘까지(`in_progress`)."""
+    """`year`의 결산. 올해면 1월 1일 ~ 오늘(`in_progress`, `end`) — 미래 날짜로 미리 적은 거래는 합계·달·태그·지난해 비교에서
+    뺀다(지난해 쪽은 1년 전 오늘까지라 같은 기간끼리). 계획 대비(`plan`)만은 계획 › 연간과 숫자가 같도록 그 화면 기준 그대로다."""
+    in_progress = year == today.year
     start, end = year_bounds(year)
+    if in_progress:
+        end = min(end, today)
     snapshot = transaction_report_service.period_snapshot(db, start, end)
     totals, owner_totals = snapshot["totals"], snapshot["owner_totals"]
-    monthly = transaction_trend_service.yearly_monthly_breakdown(db, year)
+    monthly = transaction_trend_service.yearly_monthly_breakdown(db, year, until=end)
     active = [row for row in monthly if row["income"] != 0 or row["expense"] != 0]
     biggest = max(active, key=lambda row: row["expense"], default=None)
     tags = [row for row in tag_service.summary(db, start, end) if row["expense"] > 0]
     settled = settlement_service.settled_in_year(db, year)
     return {
         "year": year,
-        "in_progress": year == today.year,
+        "in_progress": in_progress,
+        "end": end,
         "months_with_records": len(active),
         "totals": totals,
         "savings_investment": sum((o["savings_investment"] for o in owner_totals), Decimal("0")),
@@ -172,7 +177,7 @@ def build(db: Session, year: int, *, today: date) -> dict:
         "net_worth": _net_worth_change(db, year),
         "settled_months": len(settled),
         "settled_total": sum((s["amount"] for s in settled), Decimal("0")),
-        # 올해(진행 중)면 지난해도 오늘의 1년 전 날까지
         "plan": _plan_vs_actual(db, year, today),
-        "previous_year": _previous_year(db, year, min(end, today) if year == today.year else end),
+        # 올해(진행 중)면 지난해도 오늘의 1년 전 날까지
+        "previous_year": _previous_year(db, year, end),
     }

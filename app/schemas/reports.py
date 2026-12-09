@@ -200,6 +200,8 @@ class YearReviewOut(BaseModel):
 
     year: int
     in_progress: bool
+    # 집계한 마지막 날 — 끝난 해는 12월 31일, 올해는 오늘(미래 날짜로 미리 적은 거래는 빠진다)
+    end: date
     months_with_records: int
     totals: TotalsOut
     # 저축·투자로 넣은 돈(저축 카테고리·상품 연결 거래 — 지출이 아니다)

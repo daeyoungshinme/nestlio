@@ -153,6 +153,24 @@ def test_year_review_plan_in_progress_counts_months_so_far_and_skips_under(seede
     assert year_review_service.build(db, 2024, today=TODAY)["plan"] is None  # 계획 없는 해
 
 
+def test_in_progress_year_counts_up_to_today_only(seeded_db):
+    """올해 결산은 오늘까지 — 미래 날짜로 미리 적은 거래는 합계·달·태그·지난해 비교에 섞이지 않는다."""
+    db, me, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    make_transaction(db, me, food, "100000", date(2026, 12, 5), tags=["연말"])
+    make_transaction(db, me, food, "900000", date(2026, 12, 25), tags=["연말"])  # 오늘(12-20) 뒤
+    make_transaction(db, me, food, "50000", date(2025, 12, 5))
+
+    result = year_review_service.build(db, 2026, today=TODAY)
+
+    assert result["end"] == TODAY
+    assert result["totals"]["expense"] == Decimal("100000")
+    assert result["biggest_expense_month"] == {"year_month": "2026-12", "expense": Decimal("100000")}
+    assert result["top_tags"][0]["expense"] == Decimal("100000")
+    assert result["previous_year"]["expense"] == Decimal("50000")
+    done = year_review_service.build(db, 2026, today=date(2027, 1, 1))
+    assert done["end"] == date(2026, 12, 31) and done["totals"]["expense"] == Decimal("1000000")
+
+
 def test_empty_past_year(seeded_db):
     result = year_review_service.build(seeded_db["db"], 2024, today=TODAY)
     assert result["in_progress"] is False and result["months_with_records"] == 0
