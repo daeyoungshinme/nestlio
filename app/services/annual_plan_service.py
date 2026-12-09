@@ -285,6 +285,19 @@ def category_budget_vs_actual(
     return budget_service.build_category_rows(db, actuals, budgets, warn_pct, critical_pct)
 
 
+def plan_year_to_start(db: Session, today: date) -> int | None:
+    """새해 계획 철(12월 → 이듬해, 1월 → 올해)에 그해 연간계획이 아직 비어 있으면 그 해, 아니면 None — 홈의 "계획 세우기"
+    줄(`GET /dashboard`)과 1월 결산 메일이 새해 마법사로 안내한다. 한 항목이라도 있으면 이미 시작한 것으로 본다."""
+    if today.month == 12:
+        year = today.year + 1
+    elif today.month == 1:
+        year = today.year
+    else:
+        return None
+    started = db.query(AnnualPlanItem.id).filter(AnnualPlanItem.year == year).first() is not None
+    return None if started else year
+
+
 SEED_SOURCES = ("previous_year", "recurring", "recent_average", "recent_year_average")
 
 

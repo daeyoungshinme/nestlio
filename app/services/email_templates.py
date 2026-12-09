@@ -8,6 +8,7 @@ import html
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from urllib.parse import quote
 
 from app.services import transaction_report_service
 from app.services.coaching_engine import Insight
@@ -462,6 +463,11 @@ def year_review_link(base_url: str, year: int) -> str:
     return f"{base_url.rstrip('/')}/year-review?year={year}"
 
 
+def annual_plan_link(base_url: str, year: int) -> str:
+    """그해 계획 › 연간(비어 있으면 새해 마법사) — 프론트 `annualPlanLink`."""
+    return f"{base_url.rstrip('/')}/plan?view={quote('연간')}&year={year}"
+
+
 def _signed_won(amount: Decimal) -> str:
     return ("+" if amount > 0 else "") + format_won(amount)
 
@@ -536,8 +542,9 @@ def _year_review_people(r: dict) -> list[tuple[str, str]]:
     return rows
 
 
-def year_review_message(r: dict, link: str) -> tuple[str, str, str]:
-    """(제목, 텍스트 본문, HTML 본문) — 연말 부부 결산(`year_review_service.build` 결과)."""
+def year_review_message(r: dict, link: str, plan_link: str | None = None) -> tuple[str, str, str]:
+    """(제목, 텍스트 본문, HTML 본문) — 연말 부부 결산(`year_review_service.build` 결과). `plan_link`를 주면(새해 연간계획이
+    아직 비어 있을 때) 새해 계획 세우기로 이어 준다."""
     year, totals = r["year"], r["totals"]
     headline = (
         f"수입 {format_won(totals['income'])} · 지출 {format_won(totals['expense'])} · "
@@ -558,6 +565,8 @@ def year_review_message(r: dict, link: str) -> tuple[str, str, str]:
     if highlights:
         lines += [""] + highlights
     lines += ["", f"결산 화면에서 함께 보기: {link}"]
+    if plan_link:
+        lines += [f"{year + 1}년 계획이 아직 비어 있어요 — 계획 세우기: {plan_link}"]
     body = "\n".join(lines)
 
     html_body = _stat_row(totals["income"], totals["expense"], totals["savings"])
@@ -582,7 +591,10 @@ def year_review_message(r: dict, link: str) -> tuple[str, str, str]:
             f'<div style="font-size:13px; color:{_TEXT}; line-height:1.7;">· {_esc(line)}</div>' for line in highlights
         )
         html_body += _section_title("한 해를 돌아보면") + items
-    html_body += _link_buttons([("결산 화면에서 함께 보기", link)], title="함께 돌아보기")
+    buttons = [("결산 화면에서 함께 보기", link)]
+    if plan_link:
+        buttons.append((f"{year + 1}년 계획 세우기", plan_link))
+    html_body += _link_buttons(buttons, title="함께 돌아보기")
     html_doc = _shell(headline, f"{year}년 부부 결산", f"{year}-01-01 ~ {year}-12-31", html_body)
     return f"[Nestlio] {year}년 부부 결산", body, html_doc
 

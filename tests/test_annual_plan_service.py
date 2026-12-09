@@ -776,3 +776,19 @@ def test_seed_preview_from_previous_year_uses_current_amount_of_linked_recurring
     annual_plan_service.seed_year(db, 2027, "previous_year", user.id, date(2026, 12, 20))
     view = annual_plan_service.plan_view(db, 2027, date(2026, 12, 20))
     assert view["summary"]["fixed"]["annual_target"] == row["year_total"]
+
+
+def test_plan_year_to_start_only_in_season_while_the_new_year_is_empty(seeded_db):
+    """12월엔 이듬해, 1월엔 올해 — 그해 계획이 비어 있을 때만. 다른 달은 안내하지 않는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    assert annual_plan_service.plan_year_to_start(db, date(2026, 12, 9)) == 2027
+    assert annual_plan_service.plan_year_to_start(db, date(2027, 1, 20)) == 2027
+    assert annual_plan_service.plan_year_to_start(db, date(2026, 11, 30)) is None
+    assert annual_plan_service.plan_year_to_start(db, date(2027, 2, 1)) is None
+
+    annual_plan_service.upsert_item(
+        db, None, 2027, "fixed", None, "월세", None, 0, user.id, "2027-01", "2027-01",
+        monthly_targets=[{"year_month": "2027-01", "target_amount": Decimal("1")}],
+    )
+    assert annual_plan_service.plan_year_to_start(db, date(2026, 12, 9)) is None
+    assert annual_plan_service.plan_year_to_start(db, date(2027, 1, 20)) is None

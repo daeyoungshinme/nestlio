@@ -206,6 +206,8 @@ export interface DashboardOut {
   savings_streak_months: number;
   investable_surplus: string;
   surplus_allocation: SurplusAllocationOut;
+  /** 12~1월에 새해(12월 → 이듬해, 1월 → 올해) 연간계획이 비어 있으면 그 해 — 홈 "계획 세우기" 줄. 옛 영속 캐시엔 없다(undefined). */
+  plan_year_to_start?: number | null;
 }
 
 export interface SurplusAllocationOut {

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.category import Category
 from app.services import (
+    annual_plan_service,
     cashflow_plan_service,
     coaching_engine,
     coaching_settings_service,
@@ -88,6 +89,8 @@ def build(db: Session, *, year_month: str | None = None, today: date | None = No
         "savings_streak_months": streak,
         "investable_surplus": investable_surplus,
         "surplus_allocation": surplus_allocation,
+        # 화면을 연 달과 무관하게 오늘 기준 — 12~1월에 새해 연간계획이 비어 있으면 그 해(홈 "계획 세우기" 줄)
+        "plan_year_to_start": annual_plan_service.plan_year_to_start(db, today),
     }
 
 
