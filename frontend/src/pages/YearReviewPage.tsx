@@ -9,13 +9,20 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import { ReviewLink } from "@/components/review/SavingsReviewLinkCard";
 import { fetchYearReview } from "@/api/reports";
 import { QUERY_KEYS } from "@/constants/queryKeys";
+import { SECTIONS } from "@/constants/planSections";
 import { annualPlanLink, goalDetailLink, ledgerTagLink } from "@/constants/routes";
 import { useMe } from "@/hooks/useReferenceData";
 import { amountToneClass } from "@/utils/colors";
 import { currentYearMonth } from "@/utils/date";
 import { formatDate, formatKrw, formatKrwCompact, formatMonthOnly } from "@/utils/format";
 import { netExpenseCompactLabel, netExpenseLabel } from "@/utils/refund";
-import type { OwnerTotalsOut, YearReviewOut } from "@/types";
+import type {
+  CashflowSection,
+  OwnerTotalsOut,
+  YearReviewOut,
+  YearReviewPlanCategoryOut,
+  YearReviewPlanOut,
+} from "@/types";
 
 const SECTION_TITLE = "text-sm font-semibold text-gray-700 dark:text-gray-300";
 const MUTED = "text-xs text-gray-500 dark:text-gray-400";
@@ -153,6 +160,8 @@ function YearReview({ data }: { data: YearReviewOut }) {
         )}
       </section>
 
+      {data.plan && <PlanSection plan={data.plan} inProgress={data.in_progress} />}
+
       {data.goals_achieved.length > 0 && (
         <section className="card space-y-2" aria-labelledby="year-review-goals">
           <h2 id="year-review-goals" className={SECTION_TITLE}>
@@ -197,6 +206,52 @@ function YearReview({ data }: { data: YearReviewOut }) {
         </p>
       )}
     </div>
+  );
+}
+
+const SECTION_LABEL = Object.fromEntries(SECTIONS.map((s) => [s.key, s.label])) as Record<CashflowSection, string>;
+
+/** 그해 연간계획 대비 실적 — 섹션별 계획·실제와, 계획보다 많이 쓴 곳·계획에 없던 지출·덜 쓴 곳(끝난 해만). */
+function PlanSection({ plan, inProgress }: { plan: YearReviewPlanOut; inProgress: boolean }) {
+  const groups: { title: string; rows: YearReviewPlanCategoryOut[]; amount: (r: YearReviewPlanCategoryOut) => string }[] = [
+    { title: "계획보다 많이 쓴 곳", rows: plan.over_categories, amount: (r) => signedCompact(Number(r.actual) - Number(r.budget)) },
+    { title: "계획에 없던 지출", rows: plan.unplanned_categories, amount: (r) => formatKrwCompact(Number(r.actual)) },
+    { title: "계획보다 덜 쓴 곳", rows: plan.under_categories, amount: (r) => signedCompact(Number(r.actual) - Number(r.budget)) },
+  ];
+  return (
+    <section className="card space-y-3" aria-labelledby="year-review-plan">
+      <h2 id="year-review-plan" className={SECTION_TITLE}>
+        계획 대비
+      </h2>
+      <ul className="space-y-1" aria-label="섹션별 계획 대비">
+        {plan.sections.map((s) => (
+          <li key={s.section} className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-gray-700 dark:text-gray-300">{SECTION_LABEL[s.section]}</span>
+            <span className={`text-right ${MUTED}`}>
+              {`계획 ${formatKrwCompact(Number(s.planned))} · 실제 ${formatKrwCompact(Number(s.actual))} (${signedCompact(Number(s.actual) - Number(s.planned))})`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {groups
+        .filter((g) => g.rows.length > 0)
+        .map((g) => (
+          <div key={g.title} className="space-y-1">
+            <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400">{g.title}</h3>
+            <ul className="space-y-1" aria-label={g.title}>
+              {g.rows.map((r) => (
+                <li key={r.category_id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-gray-700 dark:text-gray-300">{r.name}</span>
+                  <span className="text-gray-900 dark:text-gray-50 tabular-nums">{g.amount(r)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      <p className={MUTED}>
+        {inProgress ? "섹션은 지나간 달까지의 계획과, 카테고리는 한 해 예산과 비교했어요." : "카테고리는 한 해 예산과 비교했어요."}
+      </p>
+    </section>
   );
 }
 

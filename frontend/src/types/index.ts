@@ -1948,6 +1948,29 @@ export interface YearReviewNetWorthOut {
   change: string;
 }
 
+/** 결산의 계획 대비 섹션 한 줄 — 지나간 달까지의 계획(끝난 해면 한 해 전체)과 실적. */
+export interface YearReviewPlanSectionOut {
+  section: CashflowSection;
+  planned: string;
+  actual: string;
+}
+
+/** 결산의 계획 대비 카테고리 — 한 해 예산(연간계획 카테고리 합)과 그해 실적. */
+export interface YearReviewPlanCategoryOut {
+  category_id: number;
+  name: string;
+  budget: string;
+  actual: string;
+}
+
+/** 그해 연간계획 대비 실적 — 많이 쓴 곳·계획 없이 쓴 곳·덜 쓴 곳(끝난 해만)은 각 3개까지. */
+export interface YearReviewPlanOut {
+  sections: YearReviewPlanSectionOut[];
+  over_categories: YearReviewPlanCategoryOut[];
+  unplanned_categories: YearReviewPlanCategoryOut[];
+  under_categories: YearReviewPlanCategoryOut[];
+}
+
 /** 결산의 지난해 비교 — 진행 중인 올해면 지난해 1월 1일 ~ 1년 전 오늘(같은 기간), 아니면 지난해 한 해. */
 export interface YearReviewPreviousOut {
   start: string;
@@ -1979,6 +2002,8 @@ export interface YearReviewOut {
   net_worth: YearReviewNetWorthOut | null;
   settled_months: number;
   settled_total: string;
+  /** 그해 연간계획 대비 실적 — 계획이 없으면 null */
+  plan: YearReviewPlanOut | null;
   /** 지난해 같은 기간 — 그 기간 기록이 없으면 null */
   previous_year: YearReviewPreviousOut | null;
 }

@@ -6,7 +6,7 @@ from decimal import Decimal
 from app.models.category import Category
 from app.models.financial_goal import FinancialGoal
 from app.models.net_worth_snapshot import NetWorthSnapshot
-from app.services import account_service, settlement_service, year_review_service
+from app.services import account_service, annual_plan_service, settlement_service, year_review_service
 from tests.factories import make_transaction, make_user
 
 TODAY = date(2026, 12, 20)
@@ -95,6 +95,47 @@ def test_year_review_compares_with_the_same_period_last_year(seeded_db):
     full = year_review_service.build(db, 2026, today=date(2027, 1, 1))["previous_year"]
     assert full["end"] == date(2025, 12, 31) and full["expense"] == Decimal("1200000")
     assert year_review_service.build(db, 2025, today=TODAY)["previous_year"] is None  # 2024년 기록 없음
+
+
+def _plan(db, user, year, section, category, monthly):
+    annual_plan_service.upsert_item(
+        db, None, year, section, None, category.name, category.id, 0, user.id, f"{year}-01", f"{year}-12",
+        monthly_targets=[{"year_month": f"{year}-{m:02d}", "target_amount": Decimal(monthly)} for m in range(1, 13)],
+    )
+
+
+def test_year_review_compares_with_the_years_plan(seeded_db):
+    db, me = seeded_db["db"], seeded_db["user"]
+    food, rent, events = seeded_db["food"], seeded_db["rent"], seeded_db["events"]
+    _plan(db, me, 2025, "variable", food, "300000")  # 한 해 360만
+    _plan(db, me, 2025, "fixed", rent, "800000")  # 한 해 960만
+    make_transaction(db, me, food, "4000000", date(2025, 5, 5))
+    make_transaction(db, me, rent, "9000000", date(2025, 6, 5))
+    make_transaction(db, me, events, "200000", date(2025, 7, 5))  # 계획에 없던 지출
+
+    plan = year_review_service.build(db, 2025, today=TODAY)["plan"]
+
+    assert {(s["section"], s["planned"], s["actual"]) for s in plan["sections"]} == {
+        ("fixed", Decimal("9600000"), Decimal("9000000")),
+        ("variable", Decimal("3600000"), Decimal("4000000")),
+        ("irregular", Decimal("0"), Decimal("200000")),
+    }
+    assert [(c["name"], c["actual"] - c["budget"]) for c in plan["over_categories"]] == [(food.name, Decimal("400000"))]
+    assert [c["name"] for c in plan["unplanned_categories"]] == [events.name]
+    assert [(c["name"], c["budget"] - c["actual"]) for c in plan["under_categories"]] == [(rent.name, Decimal("600000"))]
+
+
+def test_year_review_plan_in_progress_counts_months_so_far_and_skips_under(seeded_db):
+    db, me, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    _plan(db, me, 2026, "fixed", rent, "800000")
+    make_transaction(db, me, rent, "800000", date(2026, 3, 5))
+
+    plan = year_review_service.build(db, 2026, today=TODAY)["plan"]
+
+    [fixed] = plan["sections"]
+    assert fixed["planned"] == Decimal("9600000")  # 12월 20일 — 12월까지 지나간 달
+    assert plan["under_categories"] == []  # 진행 중인 해는 남은 달 몫이 섞여 덜 쓴 곳을 말하지 않는다
+    assert year_review_service.build(db, 2024, today=TODAY)["plan"] is None  # 계획 없는 해
 
 
 def test_empty_past_year(seeded_db):

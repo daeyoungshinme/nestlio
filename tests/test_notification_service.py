@@ -8,6 +8,7 @@ import pytest
 from app.models.notification_log import NotificationLog
 from app.services import (
     account_service,
+    annual_plan_service,
     cashflow_plan_service,
     goal_service,
     notification_inbox_service,
@@ -725,6 +726,10 @@ def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seed
     make_transaction(db, user, food, "100000", date(2026, 8, 5), tags=["제주여행"])
     make_transaction(db, user, salary, "2000000", date(2025, 3, 25), type_="income")  # 지난해 — 비교 줄
     make_transaction(db, user, food, "500000", date(2025, 3, 5))
+    annual_plan_service.upsert_item(  # 식비 한 해 계획 1.2만 → 10만 썼다
+        db, None, 2026, "variable", None, food.name, food.id, 0, user.id, "2026-01", "2026-12",
+        monthly_targets=[{"year_month": f"2026-{m:02d}", "target_amount": Decimal("1000")} for m in range(1, 13)],
+    )
 
     assert notification_service.send_year_review(db, today=date(2026, 12, 31)) is False  # 1월이 아니다
     assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is True
@@ -735,6 +740,7 @@ def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seed
     assert subject == "[Nestlio] 2026년 부부 결산"
     assert "수입의 96.7%" in body and "가장 많이 쓴 달은 8월" in body and "#제주여행" in body
     assert "지난해 대비 수입 +1,000,000원 · 지출 -400,000원 · 저축률 75.0% → 96.7%" in body
+    assert f"계획보다 많이 쓴 카테고리: {food.name} +88,000원" in body
     assert "/year-review?year=2026" in body
     assert "/year-review?year=2026" in mock_send.call_args.kwargs["html_body"]
     [log] = db.query(NotificationLog).filter(NotificationLog.notif_type == notification_service.YEAR_REVIEW_NOTIF_TYPE)

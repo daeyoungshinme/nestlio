@@ -44,6 +44,15 @@ function review(overrides: Partial<YearReviewOut> = {}): YearReviewOut {
     },
     settled_months: 10,
     settled_total: "1350000",
+    plan: {
+      sections: [
+        { section: "fixed", planned: "9600000", actual: "9000000" },
+        { section: "variable", planned: "3600000", actual: "4000000" },
+      ],
+      over_categories: [{ category_id: 1, name: "식비", budget: "3600000", actual: "4000000" }],
+      unplanned_categories: [{ category_id: 5, name: "경조사", budget: "0", actual: "200000" }],
+      under_categories: [{ category_id: 2, name: "주거", budget: "9600000", actual: "9000000" }],
+    },
     previous_year: {
       start: `${THIS_YEAR - 2}-01-01`,
       end: `${THIS_YEAR - 2}-12-31`,
@@ -81,6 +90,11 @@ describe("YearReviewPage", () => {
     expect(screen.getByRole("link", { name: "비상금" })).toHaveAttribute("href", "/goals/3");
     expect(screen.getByRole("heading", { name: "함께 이룬 목표 1개" })).toBeInTheDocument();
     expect(screen.getByText(/부부 정산 10번/)).toBeInTheDocument();
+    const plan = screen.getByRole("region", { name: "계획 대비" });
+    expect(within(plan).getByText("계획 360만원 · 실제 400만원 (+40만원)")).toBeInTheDocument();
+    expect(within(within(plan).getByRole("list", { name: "계획보다 많이 쓴 곳" })).getByText("+40만원")).toBeInTheDocument();
+    expect(within(within(plan).getByRole("list", { name: "계획에 없던 지출" })).getByText("경조사")).toBeInTheDocument();
+    expect(within(within(plan).getByRole("list", { name: "계획보다 덜 쓴 곳" })).getByText("-60만원")).toBeInTheDocument();
     expect(screen.getByText(`${THIS_YEAR - 1}-01-01 ~ ${THIS_YEAR}-01-01 기록 기준`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: new RegExp(`${THIS_YEAR}년 계획 세우기`) })).toHaveAttribute(
       "href",

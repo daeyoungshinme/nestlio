@@ -10,13 +10,21 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.constants.sections import SECTIONS
 from app.models.financial_goal import FinancialGoal
 from app.models.net_worth_snapshot import NetWorthSnapshot
-from app.services import settlement_service, tag_service, transaction_report_service, transaction_trend_service
+from app.services import (
+    annual_plan_service,
+    settlement_service,
+    tag_service,
+    transaction_report_service,
+    transaction_trend_service,
+)
 from app.utils.dates import year_bounds
 
 TOP_CATEGORIES = 5
 TOP_TAGS = 5
+TOP_PLAN_CATEGORIES = 3
 
 
 def _savings_rate(income: Decimal, expense: Decimal) -> Decimal | None:
@@ -60,6 +68,40 @@ def _goals_achieved(db: Session, start: date, end: date) -> list[dict]:
         {"goal_id": g.id, "name": g.name, "kind": g.kind, "required_amount": g.required_amount, "achieved_on": g.achieved_on}
         for g in goals
     ]
+
+
+def _category_row(row: dict) -> dict:
+    return {"category_id": row["category_id"], "name": row["name"], "budget": row["budget"], "actual": row["actual"]}
+
+
+def _plan_vs_actual(db: Session, year: int, today: date) -> dict | None:
+    """그해 연간계획 대비 실적 — 계획 › 연간과 같은 계산(`summary_for_year`·`category_budget_vs_actual`). 계획이 없으면 None.
+    섹션은 지나간 달까지의 계획(`target_to_date`) 대비 실적. 카테고리는 한 해 예산 대비 실적이라, 진행 중인 해의 "덜 쓴 곳"은
+    아직 남은 달 몫이 섞여 의미가 없어 끝난 해에만 준다(많이 쓴 곳 = 이미 한 해 예산을 넘긴 곳)."""
+    if not annual_plan_service.list_items(db, year):
+        return None
+    summary = annual_plan_service.summary_for_year(db, year, today)
+    sections = [
+        {"section": section, "planned": summary[section]["target_to_date"], "actual": summary[section]["actual"]}
+        for section in SECTIONS
+        if summary[section]["annual_target"] or summary[section]["actual"]
+    ]
+    rows = annual_plan_service.category_budget_vs_actual(db, year)
+    over = [r for r in rows if r["budget"] > 0 and r["actual"] > r["budget"]]
+    unplanned = [r for r in rows if r["budget"] <= 0 and r["actual"] > 0]
+    under = [] if year >= today.year else [r for r in rows if r["budget"] > 0 and r["actual"] < r["budget"]]
+    return {
+        "sections": sections,
+        "over_categories": [
+            _category_row(r) for r in sorted(over, key=lambda r: r["actual"] - r["budget"], reverse=True)
+        ][:TOP_PLAN_CATEGORIES],
+        "unplanned_categories": [
+            _category_row(r) for r in sorted(unplanned, key=lambda r: r["actual"], reverse=True)
+        ][:TOP_PLAN_CATEGORIES],
+        "under_categories": [
+            _category_row(r) for r in sorted(under, key=lambda r: r["budget"] - r["actual"], reverse=True)
+        ][:TOP_PLAN_CATEGORIES],
+    }
 
 
 def _same_day_last_year(day: date) -> date:
@@ -121,5 +163,6 @@ def build(db: Session, year: int, *, today: date) -> dict:
         "settled_months": len(settled),
         "settled_total": sum((s["amount"] for s in settled), Decimal("0")),
         # 올해(진행 중)면 지난해도 오늘의 1년 전 날까지
+        "plan": _plan_vs_actual(db, year, today),
         "previous_year": _previous_year(db, year, min(end, today) if year == today.year else end),
     }
