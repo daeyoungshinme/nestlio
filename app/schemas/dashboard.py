@@ -36,6 +36,8 @@ class DashboardOut(BaseModel):
     savings_streak_months: int
     investable_surplus: Decimal
     surplus_allocation: SurplusAllocationOut
+    # 12~1월에 새해(12월 → 이듬해, 1월 → 올해) 연간계획이 아직 비어 있으면 그 해 — 홈이 "계획 세우기" 줄을 띄운다
+    plan_year_to_start: int | None = None
 
 
 class MonthOutlookOut(BaseModel):

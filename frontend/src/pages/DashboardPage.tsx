@@ -198,7 +198,7 @@ export default function DashboardPage() {
 
       <CoachingInsights insights={data.insights} ownerOverspend={data.owner_overspend_highlights} />
 
-      <SavingsReviewLinkCard />
+      <SavingsReviewLinkCard planYearToStart={data.plan_year_to_start ?? null} />
 
       <TodayScheduleCard day={today} users={users} />
 

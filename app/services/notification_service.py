@@ -11,6 +11,7 @@ from app.config import settings
 from app.errors import ConflictError, PartialFailureError
 from app.services import (
     allowance_service,
+    annual_plan_service,
     budget_service,
     coaching_settings_service,
     dashboard_service,
@@ -206,7 +207,13 @@ def send_year_review(db: Session, today: date | None = None) -> bool:
     if review["months_with_records"] == 0:
         return False
     link = email_templates.year_review_link(settings.app_base_url, year)
-    subject, body, html = email_templates.year_review_message(review, link)
+    # 1월인데 올해 연간계획이 비어 있으면 결산에서 새해 계획으로 이어 준다
+    plan_link = (
+        email_templates.annual_plan_link(settings.app_base_url, today.year)
+        if annual_plan_service.plan_year_to_start(db, today) == today.year
+        else None
+    )
+    subject, body, html = email_templates.year_review_message(review, link, plan_link)
     send_email_best_effort(db, subject, body, html_body=html, today=today)
     notification_log_service.log_sent(db, YEAR_REVIEW_NOTIF_TYPE, str(year), detail=body[:500])
     return True

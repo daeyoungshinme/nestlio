@@ -184,3 +184,13 @@ def test_month_outlook(client, seeded_db, frozen_today):
     assert body["year_month"] == "2026-07"
     assert body["days_left"] == 17
     assert Decimal(body["daily"]) == Decimal("1000")
+
+
+def test_dashboard_points_to_the_empty_new_year_plan_in_december(client):
+    from datetime import date
+    from unittest.mock import patch
+
+    with patch("app.routers.dashboard.today_kst", return_value=date(2026, 12, 9)):
+        assert client.get("/api/v1/dashboard").json()["plan_year_to_start"] == 2027
+    with patch("app.routers.dashboard.today_kst", return_value=date(2026, 6, 9)):
+        assert client.get("/api/v1/dashboard").json()["plan_year_to_start"] is None

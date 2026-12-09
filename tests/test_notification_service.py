@@ -743,6 +743,9 @@ def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seed
     assert f"계획보다 많이 쓴 카테고리: {food.name} +88,000원" in body
     assert "/year-review?year=2026" in body
     assert "/year-review?year=2026" in mock_send.call_args.kwargs["html_body"]
+    # 1월인데 올해(2027) 연간계획이 비어 있다 — 새해 계획으로 이어 준다
+    assert "2027년 계획이 아직 비어 있어요" in body
+    assert "/plan?view=%EC%97%B0%EA%B0%84&amp;year=2027" in mock_send.call_args.kwargs["html_body"]
     [log] = db.query(NotificationLog).filter(NotificationLog.notif_type == notification_service.YEAR_REVIEW_NOTIF_TYPE)
     assert log.year_month == "2026"
 
@@ -757,3 +760,18 @@ def test_year_review_mail_skips_empty_year_and_follows_monthly_toggle(mock_send,
     assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is False
     assert mock_send.call_count == 0
     assert db.query(NotificationLog).count() == 0
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_year_review_mail_skips_new_year_plan_link_once_the_plan_is_started(mock_send, seeded_db, gmail_connected):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    make_transaction(db, user, food, "100000", date(2026, 8, 5))
+    annual_plan_service.upsert_item(
+        db, None, 2027, "variable", None, food.name, food.id, 0, user.id, "2027-01", "2027-12",
+        monthly_targets=[{"year_month": "2027-01", "target_amount": Decimal("1000")}],
+    )
+
+    assert notification_service.send_year_review(db, today=date(2027, 1, 1)) is True
+
+    _subject, body = mock_send.call_args.args[:2]
+    assert "계획 세우기" not in body and "/plan?" not in mock_send.call_args.kwargs["html_body"]

@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react";
-import { CalendarCheck, ChevronRight, Receipt, Scissors } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChevronRight, Receipt, Scissors } from "lucide-react";
 import { Link } from "react-router-dom";
 import { isDeductionSeason } from "@/components/review/cardDeductionAdvice";
-import { savingsReviewLink, yearReviewLink } from "@/constants/routes";
+import { annualPlanLink, savingsReviewLink, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { currentYearMonth } from "@/utils/date";
 
@@ -17,12 +17,21 @@ export function yearReviewSeasonYear(yearMonth: string): number | null {
 
 /** 절감 점검(`/review`) 진입 카드 — 주 메뉴에 없는 화면이라 홈과 계획 › 실적 분석에 둔다.
  * 계산이 무거워(최근 몇 달 거래·예산·보험 — settings.spending_review_lookback_months) 홈에서 금액을 미리 불러오지 않고 링크만 둔다.
- * 11~2월에는 연말정산 탭으로, 12~1월에는 연말 부부 결산(`/year-review`)으로 바로 가는 줄을 하나씩 더 보여준다. */
-export default function SavingsReviewLinkCard() {
+ * 11~2월에는 연말정산 탭으로, 12~1월에는 연말 부부 결산(`/year-review`)으로 바로 가는 줄을 하나씩 더 보여준다.
+ * 홈은 새해 연간계획이 아직 비어 있으면(`DashboardOut.plan_year_to_start`) 결산 다음에 "계획 세우기" 줄도 넘긴다. */
+export default function SavingsReviewLinkCard({ planYearToStart = null }: { planYearToStart?: number | null }) {
   const reviewYear = yearReviewSeasonYear(currentYearMonth());
   return (
     <>
       {reviewYear !== null && <YearReviewLink year={reviewYear} />}
+      {planYearToStart !== null && (
+        <ReviewLink
+          to={annualPlanLink(planYearToStart)}
+          icon={CalendarPlus}
+          title={`${planYearToStart}년 계획 세우기`}
+          hint="아직 계획이 비어 있어요 — 지난해 계획·반복거래·평균으로 한 번에 채워요"
+        />
+      )}
       <ReviewLink to={savingsReviewLink()} icon={Scissors} title="절감 점검" hint="줄일 수 있는 지출과 보험료를 찾아봐요" />
       {isDeductionSeason(currentYearMonth()) && (
         <ReviewLink
