@@ -352,7 +352,8 @@ def _seed_candidates(
       - previous_year: 작년 항목을 월만 올해로 옮겨 그대로 복사(반복거래 연동 포함). 할부 항목은 뺀다 — 할부는
         한 해 안에서 끝나므로(split_item_into_months) 올해로 옮기면 끝난 할부가 "1/4"부터 다시 생긴다. 연동된
         반복거래가 꺼졌으면 빼고, 그 기간(시작일~종료일) 밖 달은 채우지 않는다 — 금액이 반복거래에서 read-through라
-        작년에 끝난 할부금이 올해 12개월 계획에 그대로 잡힌다(recurring 경로와 같은 기준)
+        작년에 끝난 할부금이 올해 12개월 계획에 그대로 잡힌다(recurring 경로와 같은 기준). 연동 항목의 금액·카테고리는
+        저장된 작년 값이 아니라 지금 반복거래 값(read-through와 같게)
       - recurring: 활성 반복거래(수입·지출)로 항목 생성 — 저축 카테고리는 저축·투자 계획이 따로 있어 제외
       - recent_average / recent_year_average: today 기준 직전 3개월 / 12개월(이번 달 제외, 기록이 있는 달만 나눔)
         카테고리별 평균 실적으로 매달 같은 금액의 항목 생성 — 12개월은 경조사·연 1회 지출 같은 비정기 지출까지 담는다
@@ -371,12 +372,16 @@ def _seed_candidates(
                 year_month_of(year, parse_year_month(mt.year_month).month): mt.target_amount
                 for mt in prev.monthly_targets
             }
+            category_id = prev.category_id
             if recurring is not None:
-                monthly = {ym: amount for ym, amount in monthly.items() if in_recurring_period(recurring, ym)}
+                # 연동 항목의 금액·카테고리는 반복거래에서 read-through — 저장된 작년 값은 그새 바뀐 금액(월세 인상 등)을
+                # 모른다. 미리보기 합계가 저장 뒤 계획 화면과 같도록 지금 반복거래 값으로 채운다
+                monthly = {ym: recurring.amount for ym in monthly if in_recurring_period(recurring, ym)}
+                category_id = recurring.category_id
             if not monthly:
                 continue
             item = _seed_item(
-                year, prev.section, prev.name, prev.category_id, prev.sort_order, updated_by, monthly,
+                year, prev.section, prev.name, category_id, prev.sort_order, updated_by, monthly,
                 owner_user_id=copyable_owner(db, prev.owner_user_id),
                 recurring_expense_id=prev.recurring_expense_id,
             )
