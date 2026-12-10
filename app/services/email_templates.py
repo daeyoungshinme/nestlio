@@ -305,6 +305,31 @@ def _plan_section(plan_summary: dict | None, overspent: list[dict]) -> str:
     return _section_title("계획 대비 실적") + table + over
 
 
+def annual_progress_line(progress: dict | None) -> str | None:
+    """월간 메일 "올해 계획 대비" 한 줄(`annual_plan_service.progress_to_date`) — 지난달까지 누적 수입·지출의 실적 / 계획(%).
+    계획이 0인 쪽은 뺀다. 계획이 없으면 None."""
+    if not progress:
+        return None
+    parts = []
+    for key, label in (("income", "수입"), ("expense", "지출")):
+        planned, actual = progress[key]["planned"], progress[key]["actual"]
+        if planned <= 0:
+            continue
+        pct = (actual / planned * 100).quantize(Decimal("1"))
+        parts.append(f"{label} {format_won(actual)} / {format_won(planned)}({pct}%)")
+    if not parts:
+        return None
+    month = progress["through_month"]
+    period = "1월" if month == 1 else f"1~{month}월"
+    return f"{progress['year']}년 계획 대비 {period} 누적: " + " · ".join(parts)
+
+
+def _annual_progress_section(line: str | None) -> str:
+    if not line:
+        return ""
+    return _section_title("올해 계획 대비") + f'<div style="font-size:13px; color:{_TEXT}; line-height:1.7;">{_esc(line)}</div>'
+
+
 def _link_buttons(links: list[tuple[str, str]], title: str = "이번 달에 해볼 것") -> str:
     if not links:
         return ""
@@ -328,9 +353,11 @@ def build_monthly_summary_html(
     overspent: list[dict] | None = None,
     links: list[tuple[str, str]] | None = None,
     settlement: str | None = None,
+    annual_progress: str | None = None,
 ) -> str:
     body = _summary_body(totals, breakdown, owner_totals, streak)
     body += _plan_section(plan_summary, overspent or [])
+    body += _annual_progress_section(annual_progress)
     body += _settlement_section(settlement)
     if insights:
         body += _section_title("자산증식 코칭") + _insight_cards(insights)

@@ -161,6 +161,10 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
         "월간 가계부 요약", start, end, totals, breakdown, owner_totals=owner_totals, streak=streak, insights=insights
     )
     overspent = r["overspent_categories"]
+    # 지난달까지 올해 누적 — 1월 1일 메일은 지난해 한 해(12월까지)
+    annual_progress = email_templates.annual_progress_line(annual_plan_service.progress_to_date(db, end))
+    if annual_progress:
+        body += f"\n\n{annual_progress}"
     links = email_templates.retrospective_links(period_key, overspent, settings.app_base_url)
     settlement = settlement_service.pending_message(db, period_key)
     if settlement:
@@ -178,6 +182,7 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
         overspent=overspent,
         links=links,
         settlement=settlement,
+        annual_progress=annual_progress,
     )
     return f"[Nestlio] {period_key} 월간 요약", body, html
 

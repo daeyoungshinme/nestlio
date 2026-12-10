@@ -199,3 +199,22 @@ def test_monthly_summary_html_plan_section_and_next_step_links():
     assert "12만원 더 썼어요" in html or "120,000원 더 썼어요" in html
     assert "<i>식비</i>" not in html and "&lt;i&gt;식비&lt;/i&gt;" in html
     assert 'href="https://app.example.com/transactions?category=7&amp;month=2026-09"' in html
+
+
+def test_annual_progress_line_shows_cumulative_actual_over_plan_and_skips_unplanned_side():
+    from app.services import email_templates
+
+    progress = {
+        "year": 2026,
+        "through_month": 7,
+        "income": {"planned": Decimal("21000000"), "actual": Decimal("19950000")},
+        "expense": {"planned": Decimal("14000000"), "actual": Decimal("14280000")},
+    }
+    assert email_templates.annual_progress_line(progress) == (
+        "2026년 계획 대비 1~7월 누적: 수입 19,950,000원 / 21,000,000원(95%) · 지출 14,280,000원 / 14,000,000원(102%)"
+    )
+    january = {**progress, "through_month": 1, "income": {"planned": Decimal("0"), "actual": Decimal("100")}}
+    assert email_templates.annual_progress_line(january) == (
+        "2026년 계획 대비 1월 누적: 지출 14,280,000원 / 14,000,000원(102%)"
+    )
+    assert email_templates.annual_progress_line(None) is None
