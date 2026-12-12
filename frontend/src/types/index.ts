@@ -996,6 +996,7 @@ export interface NotificationPrefsOut {
   settlement_reminder: boolean;
   insurance_renewal: boolean;
   savings_maturity: boolean;
+  loan_maturity: boolean;
   partner_saving: boolean;
   partner_daily_spending: boolean;
   todo: boolean;
@@ -1156,6 +1157,7 @@ export type NotifType =
   | "settlement_reminder"
   | "insurance_renewal"
   | "savings_maturity"
+  | "loan_maturity"
   | "loan_paid_off"
   | "partner_daily_spending"
   | "todo"

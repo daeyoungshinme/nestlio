@@ -88,6 +88,7 @@ class NotificationPrefsOut(BaseModel):
     settlement_reminder: bool = True
     insurance_renewal: bool = True
     savings_maturity: bool = True
+    loan_maturity: bool = True
     partner_saving: bool = True
     partner_daily_spending: bool = True
     todo: bool = True

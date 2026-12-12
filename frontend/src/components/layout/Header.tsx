@@ -37,6 +37,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   settlement_reminder: "부부 정산",
   insurance_renewal: "보험 갱신",
   savings_maturity: "예적금 만기",
+  loan_maturity: "대출 만기",
   loan_paid_off: "대출 완납",
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
@@ -69,6 +70,9 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   }
   if (n.notif_type === "savings_maturity") {
     return { to: accountsSectionLink("저축·투자"), label: "저축·투자 보기" };
+  }
+  if (n.notif_type === "loan_maturity") {
+    return { to: accountsSectionLink("대출"), label: "대출 보기" };
   }
   if (n.notif_type === "loan_paid_off") {
     return { to: recurringManageLink(), label: "반복 내역 관리" };

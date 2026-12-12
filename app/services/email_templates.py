@@ -523,6 +523,23 @@ def savings_maturity_message(
     return f"[가계부] {title}", f"{detail}\n\n저축·투자 보기: {link}", detail
 
 
+def loans_section_link(base_url: str) -> str:
+    """자산 › 대출 — 프론트 `accountsSectionLink("대출")`."""
+    return f"{base_url.rstrip('/')}/accounts?section={quote('대출')}"
+
+
+def loan_maturity_message(
+    name: str, maturity_month: date, months_left: int, balance: Decimal, link: str
+) -> tuple[str, str, str]:
+    """대출 만기 알림의 (제목, 메일 본문, 알림함 문구). 만기는 달까지만 안다."""
+    title = f"{name} 만기가 {months_left}개월 남았어요" if months_left > 0 else f"{name} 만기가 이번 달이에요"
+    detail = (
+        f"{title}({maturity_month.year}년 {maturity_month.month}월). 지금 잔액은 {format_won(balance)}이에요. "
+        "연장할지, 갚을 돈을 어떻게 마련할지 은행에 미리 확인해 주세요. 연장했으면 대출기간을 고쳐 주세요."
+    )
+    return f"[가계부] {title}", f"{detail}\n\n대출 보기: {link}", detail
+
+
 def recurring_manage_link(base_url: str) -> str:
     """가계부의 반복 내역 관리 시트 — 프론트 `recurringManageLink`."""
     return f"{base_url.rstrip('/')}/transactions?recurring=manage"

@@ -25,6 +25,8 @@ from app.services import (
     goal_progress_service,
     goal_service,
     insurance_service,
+    loan_projection_service,
+    loan_service,
     notification_log_service,
     notification_settings_service,
     savings_coaching_service,
@@ -496,9 +498,30 @@ def check_savings_maturity(db: Session, today: date | None = None) -> int:
     return _notify_each_once(db, "savings_maturity", "예적금 만기 알림", "savings_product", items, today)
 
 
+def check_loan_maturity(db: Session, today: date | None = None) -> int:
+    """만기에 원금을 한꺼번에 갚거나 연장해야 하는 대출을 `settings.loan_maturity_alert_months`달 전부터 한 번, 한 달
+    전부터 또 한 번 알린다. 키가 만기 달 + 단계라 연장해서 대출기간을 고치면 새 만기도 알린다."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, "loan_maturity"):
+        return 0
+    link = email_templates.loans_section_link(settings.app_base_url)
+    items = []
+    for loan in loan_service.list_loans(db):
+        months_left = loan_projection_service.remaining_months(loan, today)
+        if months_left is None or not loan_projection_service.has_lump_at_maturity(loan):
+            continue
+        if not 0 <= months_left <= settings.loan_maturity_alert_months:
+            continue
+        maturity_month = shift_month(today, months_left)
+        stage = "soon" if months_left > 1 else "near"
+        message = email_templates.loan_maturity_message(loan.name, maturity_month, months_left, loan.balance, link)
+        items.append((loan.id, f"{year_month_str(maturity_month)}:{stage}", message))
+    return _notify_each_once(db, "loan_maturity", "대출 만기 알림", "loan", items, today)
+
+
 def check_loan_paid_off(db: Session, today: date | None = None) -> int:
     """잔액이 0이 된 대출에 켜진 상환 반복거래가 남아 있으면 한 번 알린다 — 그대로 두면 갚지 않는 돈이 계속 지출로
-    적힌다. 키가 마지막 상환 날짜라 잔액을 고쳐 다시 갚아 나가다 또 0이 되면 그때도 알린다. 설정 토글은 없다(고쳐야
+    적힌다. 대출을 이미 비활성화했어도 알린다(반복거래는 따로 남는다). 키가 마지막 상환 날짜라 잔액을 고쳐 다시 갚아 나가다 또 0이 되면 그때도 알린다. 설정 토글은 없다(고쳐야
     할 기록이라 `app_error`처럼 항상)."""
     today = today or today_kst()
     link = email_templates.recurring_manage_link(settings.app_base_url)
@@ -506,7 +529,7 @@ def check_loan_paid_off(db: Session, today: date | None = None) -> int:
     for recurring in (
         db.query(RecurringExpense)
         .join(Loan, RecurringExpense.loan_id == Loan.id)
-        .filter(RecurringExpense.is_active.is_(True), Loan.is_active.is_(True), Loan.balance <= 0)
+        .filter(RecurringExpense.is_active.is_(True), Loan.balance <= 0)
         .order_by(RecurringExpense.id)
     ):
         names[(recurring.loan_id, recurring.loan.name)].append(recurring.name)

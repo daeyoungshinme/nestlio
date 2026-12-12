@@ -45,6 +45,13 @@ def test_alerts_once_when_repayments_clear_the_loan(seeded_db, gmail_disconnecte
     assert check(db, today=date(2027, 2, 5)) == 1
 
 
+def test_alerts_even_if_loan_was_deactivated_right_after_payoff(seeded_db, gmail_disconnected):
+    db, loan, _ = _setup(seeded_db, "500000")
+    recurring_service.generate_due_transactions(db, today=date(2026, 11, 5))
+    loan_service.deactivate_loan(db, loan.id)
+    assert notification_service.check_loan_paid_off(db, today=date(2026, 11, 5)) == 1
+
+
 def test_silent_when_nothing_left_to_turn_off(seeded_db, gmail_disconnected):
     db, loan, recurring = _setup(seeded_db, "500000")
     recurring_service.generate_due_transactions(db, today=date(2026, 11, 5))

@@ -99,6 +99,20 @@ describe("Header 알림함", () => {
     expect(screen.getByRole("link", { name: "보험 점검 보기" })).toHaveAttribute("href", "/review?tab=보험");
   });
 
+  it("대출 만기 알림은 자산의 대출로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "loan_maturity", year_month: "2027-03:soon", detail: "전세대출 만기" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByRole("link", { name: "대출 보기" })).toHaveAttribute("href", "/accounts?section=대출");
+  });
+
   it("대출 완납 알림은 반복 내역 관리로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({
