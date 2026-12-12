@@ -1,14 +1,19 @@
 import logging
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
 from fastapi import BackgroundTasks
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.errors import ConflictError, PartialFailureError
+from app.models.loan import Loan
+from app.models.recurring_expense import RecurringExpense
+from app.models.transaction import Transaction
 from app.services import (
     allowance_service,
     annual_plan_service,
@@ -489,6 +494,34 @@ def check_savings_maturity(db: Session, today: date | None = None) -> int:
         message = email_templates.savings_maturity_message(row["name"], row["maturity_date"], days_left, total, link)
         items.append((row["product_id"], f"{row['maturity_date'].isoformat()}:{stage}", message))
     return _notify_each_once(db, "savings_maturity", "예적금 만기 알림", "savings_product", items, today)
+
+
+def check_loan_paid_off(db: Session, today: date | None = None) -> int:
+    """잔액이 0이 된 대출에 켜진 상환 반복거래가 남아 있으면 한 번 알린다 — 그대로 두면 갚지 않는 돈이 계속 지출로
+    적힌다. 키가 마지막 상환 날짜라 잔액을 고쳐 다시 갚아 나가다 또 0이 되면 그때도 알린다. 설정 토글은 없다(고쳐야
+    할 기록이라 `app_error`처럼 항상)."""
+    today = today or today_kst()
+    link = email_templates.recurring_manage_link(settings.app_base_url)
+    names: dict[tuple[int, str], list[str]] = defaultdict(list)
+    for recurring in (
+        db.query(RecurringExpense)
+        .join(Loan, RecurringExpense.loan_id == Loan.id)
+        .filter(RecurringExpense.is_active.is_(True), Loan.is_active.is_(True), Loan.balance <= 0)
+        .order_by(RecurringExpense.id)
+    ):
+        names[(recurring.loan_id, recurring.loan.name)].append(recurring.name)
+    items = []
+    for (loan_id, loan_name), recurring_names in names.items():
+        last_paid = (
+            db.query(func.max(Transaction.transaction_date))
+            .filter(Transaction.loan_id == loan_id, Transaction.loan_principal > 0)
+            .scalar()
+        )
+        if last_paid is None:  # 상환이 아니라 처음부터 0원으로 적은 대출
+            continue
+        message = email_templates.loan_paid_off_message(loan_name, recurring_names, link)
+        items.append((loan_id, last_paid.isoformat(), message))
+    return _notify_each_once(db, "loan_paid_off", "대출 완납 알림", "loan", items, today)
 
 
 ALLOWANCE_ALERT_NOTIF_TYPE = "allowance_alert"
