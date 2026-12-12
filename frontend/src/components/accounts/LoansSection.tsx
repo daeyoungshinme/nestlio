@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Link2 } from "lucide-react";
+import { CalendarClock, Link2 } from "lucide-react";
 import AssetRow from "@/components/accounts/AssetRow";
 import AssetSectionShell from "@/components/accounts/AssetSectionShell";
 import LoanFormModal, {
@@ -9,6 +10,7 @@ import LoanFormModal, {
   toLoanPayload,
   type LoanDraft,
 } from "@/components/accounts/LoanFormModal";
+import LoanProjectionModal from "@/components/accounts/LoanProjectionModal";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
 import { createLoan, deactivateLoan, updateLoan } from "@/api/loans";
@@ -27,6 +29,7 @@ interface Props {
  * 없어서 공용 골격(useAssetSection + AssetSectionShell)에서 가져오기·동기화만 뺀다. */
 export default function LoansSection({ users }: Props) {
   const loansQuery = useLoans();
+  const [projectionLoan, setProjectionLoan] = useState<LoanOut | null>(null);
   const section = useAssetSection<LoanOut, LoanCreateIn, LoanUpdateIn>({
     api: { create: createLoan, update: updateLoan, deactivate: deactivateLoan },
     getId: (loan) => loan.id,
@@ -52,17 +55,29 @@ export default function LoansSection({ users }: Props) {
           deactivating={section.deactivating}
           onCancelDeactivate={section.cancelDeactivate}
           overlays={
-            section.formTarget && (
-              <LoanFormModal
-                initial={section.editing ? draftFromLoan(section.editing) : EMPTY_LOAN_DRAFT}
-                title={section.isNew ? "대출 추가" : "대출 수정"}
-                submitLabel={section.isNew ? "추가" : "저장"}
-                submitting={section.isSaving}
-                users={users}
-                onClose={section.closeForm}
-                onSubmit={handleSubmit}
-              />
-            )
+            <>
+              {section.formTarget && (
+                <LoanFormModal
+                  initial={section.editing ? draftFromLoan(section.editing) : EMPTY_LOAN_DRAFT}
+                  title={section.isNew ? "대출 추가" : "대출 수정"}
+                  submitLabel={section.isNew ? "추가" : "저장"}
+                  submitting={section.isSaving}
+                  users={users}
+                  onClose={section.closeForm}
+                  onSubmit={handleSubmit}
+                />
+              )}
+              {projectionLoan && (
+                <LoanProjectionModal
+                  loan={projectionLoan}
+                  onClose={() => setProjectionLoan(null)}
+                  onEdit={() => {
+                    setProjectionLoan(null);
+                    section.openEdit(projectionLoan);
+                  }}
+                />
+              )}
+            </>
           }
         >
           <div className="space-y-4">
@@ -77,6 +92,7 @@ export default function LoansSection({ users }: Props) {
                   key={loan.id}
                   loan={loan}
                   users={users}
+                  onShowProjection={() => setProjectionLoan(loan)}
                   onEdit={() => section.openEdit(loan)}
                   onDelete={() => section.askDeactivate(loan)}
                 />
@@ -92,11 +108,13 @@ export default function LoansSection({ users }: Props) {
 function LoanRow({
   loan,
   users,
+  onShowProjection,
   onEdit,
   onDelete,
 }: {
   loan: LoanOut;
   users: UserOut[] | undefined;
+  onShowProjection: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -120,11 +138,12 @@ function LoanRow({
       }
       lastSyncedAt={loan.last_synced_at}
       // 담보대출은 짝 부동산 동기화가 함께 갱신한다 — 행에서는 부동산 섹션으로 보낸다.
-      actions={
-        loan.growlio_account_id
+      actions={[
+        { icon: <CalendarClock size={16} />, label: "상환 전망", onClick: onShowProjection },
+        ...(loan.growlio_account_id
           ? [{ icon: <Link2 size={16} />, label: "부동산에서 동기화", onClick: () => navigate(accountsSectionLink("부동산")) }]
-          : []
-      }
+          : []),
+      ]}
       onEdit={onEdit}
       onDelete={onDelete}
       deleteLabel="비활성화"

@@ -1,12 +1,15 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
-from app.schemas.common import DbIntPath
-from app.schemas.loan import LoanCreateIn, LoanOut, LoanUpdateIn
-from app.services import loan_service
+from app.schemas.common import DbIntPath, OptionalKrwAmountQuery
+from app.schemas.loan import LoanCreateIn, LoanOut, LoanProjectionOut, LoanUpdateIn
+from app.services import loan_projection_service, loan_service
+from app.utils.dates import today_kst
 
 router = APIRouter(prefix="/loans", tags=["loans"])
 
@@ -29,6 +32,19 @@ def create_loan(payload: LoanCreateIn, db: Session = Depends(get_db), _: User = 
         payload.repayment_method,
         payload.owner_user_id,
     )
+
+
+@router.get("/{loan_id}/projection", response_model=LoanProjectionOut)
+def get_projection(
+    loan_id: DbIntPath,
+    extra_monthly: OptionalKrwAmountQuery = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    projection = loan_projection_service.get_projection(db, loan_id, today_kst(), extra_monthly or Decimal("0"))
+    if projection is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="대출을 찾을 수 없습니다.")
+    return projection
 
 
 @router.put("/{loan_id}", response_model=LoanOut)

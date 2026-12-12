@@ -49,3 +49,26 @@ class LoanUpdateIn(BaseModel):
     repayment_method: RepaymentMethod | None
     owner_user_id: uuid.UUID | None = None
 
+
+class LoanScheduleOut(BaseModel):
+    payoff_month: str
+    months: int
+    total_interest: Decimal
+    balloon: Decimal
+
+
+class LoanExtraScheduleOut(LoanScheduleOut):
+    months_saved: int
+    interest_saved: Decimal
+
+
+class LoanProjectionOut(BaseModel):
+    """상환 전망(추정). 계산할 수 없으면 `unavailable_reason`만 있고 나머지는 null이다."""
+
+    loan_id: int
+    unavailable_reason: Literal["missing_fields", "grace_period", "matured", "payment_too_small", "paid_off"] | None
+    missing_fields: list[Literal["interest_rate", "monthly_payment", "origination_year_month", "term_months"]]
+    next_interest: Decimal | None = None
+    next_principal: Decimal | None = None
+    base: LoanScheduleOut | None = None
+    with_extra: LoanExtraScheduleOut | None = None

@@ -1658,6 +1658,38 @@ export interface LoanOut {
   owner_user_id: string | null;
 }
 
+export interface LoanScheduleOut {
+  payoff_month: string;
+  months: number;
+  total_interest: string;
+  /** 만기에 한꺼번에 갚을 원금 — 없으면 0 */
+  balloon: string;
+}
+
+export interface LoanExtraScheduleOut extends LoanScheduleOut {
+  months_saved: number;
+  interest_saved: string;
+}
+
+export type LoanProjectionUnavailableReason =
+  | "missing_fields"
+  | "grace_period"
+  | "matured"
+  | "payment_too_small"
+  | "paid_off";
+export type LoanProjectionField = "interest_rate" | "monthly_payment" | "origination_year_month" | "term_months";
+
+/** 상환 전망(추정) — 계산할 수 없으면 `unavailable_reason`만 있고 나머지는 null. */
+export interface LoanProjectionOut {
+  loan_id: number;
+  unavailable_reason: LoanProjectionUnavailableReason | null;
+  missing_fields: LoanProjectionField[];
+  next_interest: string | null;
+  next_principal: string | null;
+  base: LoanScheduleOut | null;
+  with_extra: LoanExtraScheduleOut | null;
+}
+
 export interface LoanCreateIn {
   name: string;
   balance: string;
