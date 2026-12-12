@@ -10,6 +10,7 @@ from app.database import Base
 from app.models.account import Account
 from app.models.card import Card
 from app.models.category import Category
+from app.models.loan import Loan
 from app.models.savings_product import SavingsProduct
 from app.models.tag import Tag, recurring_expense_tags
 from app.models.user import User
@@ -48,6 +49,10 @@ class RecurringExpense(Base):
     card_id: Mapped[int | None] = mapped_column(
         ForeignKey("cards.id", name="fk_recurring_expenses_card_id_cards"), nullable=True
     )
+    # 대출 상환 반복거래 — 자동 생성 거래가 이 대출의 잔액을 원금만큼 줄인다(loan_repayment_service).
+    loan_id: Mapped[int | None] = mapped_column(
+        ForeignKey("loans.id", name="fk_recurring_expenses_loan_id_loans"), nullable=True
+    )
     # 실제로 쓰는 사람(NULL = 공통). 기록자(created_by)와 다른 축 — 부부별 집계는 이 값으로 간다.
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", name="fk_recurring_expenses_owner_user_id_users"), nullable=True
@@ -58,6 +63,7 @@ class RecurringExpense(Base):
     savings_product: Mapped["SavingsProduct | None"] = relationship(lazy="joined")
     account: Mapped["Account | None"] = relationship(lazy="joined")
     card: Mapped["Card | None"] = relationship(lazy="joined")
+    loan: Mapped["Loan | None"] = relationship(lazy="joined")
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_user_id], lazy="joined")
     # 자동 생성 거래에 붙일 태그. 거래와 같이 selectin(joined면 행이 곱해진다)
     tags: Mapped[list["Tag"]] = relationship(secondary=recurring_expense_tags, lazy="selectin", order_by=Tag.name)

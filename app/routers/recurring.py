@@ -52,6 +52,7 @@ def create_recurring(
         type_=payload.type,
         days_of_month=payload.days_of_month,
         savings_product_id=payload.savings_product_id,
+        loan_id=payload.loan_id,
         account_id=payload.account_id,
         card_id=payload.card_id,
         owner_user_id=payload.owner_user_id,

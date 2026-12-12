@@ -38,7 +38,9 @@ export default function LoansSection({ users }: Props) {
 
   const handleSubmit = (draft: LoanDraft) => {
     const payload = toLoanPayload(draft);
-    section.submit(payload, payload);
+    // 잔액을 고치지 않았으면 보내지 않는다 — 폼을 연 사이 상환 거래가 줄인 잔액을 되돌리지 않게.
+    const balanceChanged = !section.editing || draft.balance !== draftFromLoan(section.editing).balance;
+    section.submit(payload, balanceChanged ? payload : { ...payload, balance: null });
   };
 
   return (

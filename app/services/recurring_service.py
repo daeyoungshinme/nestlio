@@ -7,10 +7,11 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError, PartialFailureError
+from app.models.category import Category
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.services import tag_service
+from app.services import loan_repayment_service, tag_service
 from app.services.transaction_service import apply_card, create_transaction, validate_references
 from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import advance_recurring_date, first_monthly_date_on_or_after, today_kst
@@ -212,10 +213,12 @@ def create_recurring(
     owner_user_id: uuid.UUID | None = None,
     payment_method: str | None = None,
     tags: list[str] | None = None,
+    loan_id: int | None = None,
 ) -> RecurringExpense:
     # 어긋난 채 등록되면 generate_due_transactions가 예외를 삼키고 매번 거래를 만들지 못한다.
     validate_category_kind(db, category_id, type_)
     _validate_savings_product(db, category_id, type_, savings_product_id)
+    loan_repayment_service.validate_link(db, category_id, type_, loan_id)
     account_id, payment_method = _payment_fields_for_new(db, account_id, card_id, owner_user_id, payment_method)
     day_of_month = min(days_of_month) if days_of_month else start_date.day
     next_due_date = first_monthly_date_on_or_after(start_date, days_of_month) if days_of_month else start_date
@@ -234,6 +237,7 @@ def create_recurring(
         created_by=created_by,
         is_active=True,
         savings_product_id=savings_product_id,
+        loan_id=loan_id,
         account_id=account_id,
         card_id=card_id,
         owner_user_id=owner_user_id,
@@ -262,6 +266,12 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
     else:
         # 카테고리·유형만 바뀌어도 기존 연결이 여전히 유효한지 본다(비활성 상품은 그대로 둬도 된다).
         validate_savings_link(db, category_id, type_, fields.get("savings_product_id", recurring.savings_product_id))
+    if "loan_id" in fields:
+        loan_repayment_service.validate_link(
+            db, category_id, type_, fields["loan_id"], new_link=fields["loan_id"] != recurring.loan_id
+        )
+    elif not loan_repayment_service.link_allowed(db.get(Category, category_id), type_):
+        fields["loan_id"] = None  # 이 칸을 모르는 옛 화면이 수입·저축으로 바꾼 경우
     if fields.keys() & _PAYMENT_FIELDS:
         _apply_payment_update(db, recurring, fields)
     # day_of_month(단일 앵커 일자)는 days_of_month/start_date에서 파생된다 — create_recurring과
@@ -383,6 +393,8 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                     savings_product_id=recurring.savings_product_id
                     if recurring.savings_product is not None and recurring.savings_product.is_active
                     else None,
+                    # 비활성이 됐거나 이자율을 지운 대출도 같다 — 연결 없이 만든다.
+                    loan_id=recurring.loan_id if loan_repayment_service.is_linkable(recurring.loan) else None,
                     tags=[tag.name for tag in recurring.tags],
                     **_payment_for_generation(recurring),
                 )

@@ -19,6 +19,7 @@ const base: RecurringFormValues = {
   end_date: "",
   reminder_days_before: "3",
   savings_product_id: "4",
+  loan_id: "",
   card_id: "",
   account_id: "",
   payment_method: "",
@@ -74,5 +75,15 @@ describe("buildRecurringPayload payment fields", () => {
     expect(buildRecurringPayload({ ...base, tags: ["집"] }, categories).tags).toEqual(["집"]);
     expect(buildRecurringPayload({ ...base, tags: [] }, categories).tags).toEqual([]);
     expect(buildRecurringPayload({ ...base, tags: null }, categories)).not.toHaveProperty("tags");
+  });
+});
+
+// 대출 상환 — 저축·수입으로 바꾼 뒤 남은 대출 id가 따라가면 서버가 400을 낸다.
+describe("buildRecurringPayload loan link", () => {
+  it("sends the loan only for non-savings expenses", () => {
+    const rent = { ...base, category_id: "1", savings_product_id: "", loan_id: "5" };
+    expect(buildRecurringPayload(rent, categories).loan_id).toBe(5);
+    expect(buildRecurringPayload({ ...rent, type: "income" }, categories).loan_id).toBeNull();
+    expect(buildRecurringPayload({ ...rent, category_id: "9" }, categories).loan_id).toBeNull();
   });
 });

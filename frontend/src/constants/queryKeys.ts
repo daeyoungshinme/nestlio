@@ -205,6 +205,8 @@ export const USER_RELATED_KEYS: QueryKey[] = [
  * 순자산, 계좌 잔액·연결 목표 진행률(백엔드가 거래에서 파생), 연간 리포트·추이·월간 회고, 그리고
  * summary.actual·category_budgets를 거래에서 계산하는 현금흐름/연간 계획 응답. */
 export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
+  // 대출 상환으로 연결한 거래가 잔액을 바꾼다
+  QUERY_KEYS.loans,
   QUERY_KEYS.transactionsAll,
   QUERY_KEYS.expenseProjectsAll,
   QUERY_KEYS.dashboardAll,

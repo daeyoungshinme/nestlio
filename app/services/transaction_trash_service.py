@@ -17,10 +17,17 @@ from app.models.card import Card
 from app.models.category import Category
 from app.models.deleted_transaction import DeletedTransaction
 from app.models.expense_project import ExpenseProjectItem
+from app.models.loan import Loan
 from app.models.recurring_expense import RecurringExpense
 from app.models.savings_product import SavingsProduct
 from app.models.transaction import Transaction
-from app.services import growlio_push_service, savings_product_service, tag_service, transaction_refund_service
+from app.services import (
+    growlio_push_service,
+    loan_repayment_service,
+    savings_product_service,
+    tag_service,
+    transaction_refund_service,
+)
 from app.services.transaction_validation import lock_transactions, project_item_allowed, savings_link_allowed
 from app.utils.dates import now_kst
 
@@ -279,7 +286,7 @@ def restore_deleted(
     caller_id: uuid.UUID | None = None,
     now: datetime | None = None,
 ) -> tuple[Transaction, list[str]] | None:
-    """지운 거래를 같은 id로 다시 만든다 — 저축상품 잔액·growlio 입금 큐도 생성과 같은 커밋으로 다시 반영한다.
+    """지운 거래를 같은 id로 다시 만든다 — 저축상품·대출 잔액·growlio 입금 큐도 생성과 같은 커밋으로 다시 반영한다.
     없어졌거나 비활성인 계좌·저축상품·카드는 비우고 경고로 알린다. 저축상품 연결은 생성 때와 같은 규칙(저축 카테고리
     지출에만 — `transaction_validation.savings_link_allowed`)을 다시 보고, 그 사이 카테고리가 저축이 아니게 바뀌었으면
     연결만 비운다(상품 잔액에 다시 더하지 않는다). 카테고리가 없어졌거나 구분이 어긋나면 409.
@@ -321,6 +328,10 @@ def restore_deleted(
         if item is None or not item.project.is_active or not project_item_allowed(category, s["type"]):
             warnings.append("지출 묶음에 더 이상 넣을 수 없어 묶음 없이 되돌렸어요.")
             expense_project_item_id = None
+    loan_id = _restorable_ref(db, Loan, s.get("loan_id"), "대출", warnings)
+    if loan_id is not None and not loan_repayment_service.link_allowed(category, s["type"]):
+        warnings.append("카테고리가 바뀌어 대출 연결 없이 되돌렸어요.")
+        loan_id = None
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
@@ -338,10 +349,13 @@ def restore_deleted(
         savings_product_id=savings_product_id,
         card_id=card_id,
         expense_project_item_id=expense_project_item_id,
+        loan_id=loan_id,
         refund_of_id=original.id if original is not None else None,
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
     values.update(followed)
+    if loan_id is None:
+        values["loan_principal"] = None
     # 다시 잇는 환불은 원 거래의 지금 태그로(다른 따라가는 칸과 같다), 아니면 지울 때 이름으로 — 지운 태그는 다시 만든다.
     tx = Transaction(
         id=tx_id,
@@ -361,6 +375,8 @@ def restore_deleted(
         pushes.append(
             growlio_push_service.stage(db, savings_product_id, "DEPOSIT", amount, transaction_date, transaction_id=tx.id)
         )
+    if loan_id is not None:
+        loan_repayment_service.reapply(db, tx)
     db.commit()
     db.refresh(tx)
     growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id=caller_id)

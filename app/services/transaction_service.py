@@ -16,6 +16,7 @@ from app.models.transaction import Transaction
 from app.services import (
     card_service,
     growlio_push_service,
+    loan_repayment_service,
     savings_product_service,
     tag_service,
     transaction_refund_service,
@@ -94,6 +95,7 @@ def create_transaction(
     savings_product_id: int | None = None,
     card_id: int | None = None,
     expense_project_item_id: int | None = None,
+    loan_id: int | None = None,
     owner_user_id: uuid.UUID | None = None,
     bearer_token: str | None = None,
     source: str = "manual",
@@ -102,6 +104,7 @@ def create_transaction(
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
     validate_project_item(db, category_id, type_, expense_project_item_id)
+    loan_repayment_service.validate_link(db, category_id, type_, loan_id)
     # 카드가 있으면 계좌는 카드의 결제계좌로 덮인다 — 버려질 클라이언트 계좌(낡은 비활성 id 등)로 400을 내지 않게
     # 카드를 먼저 적용하고 계좌 검사는 카드가 없을 때만 한다.
     if card_id is not None:
@@ -120,6 +123,7 @@ def create_transaction(
         savings_product_id=savings_product_id,
         card_id=card_id,
         expense_project_item_id=expense_project_item_id,
+        loan_id=loan_id,
         owner_user_id=owner_user_id,
         source=source,
         tags=tag_service.resolve_tags(db, tags or []),
@@ -134,6 +138,8 @@ def create_transaction(
         pushes.append(
             growlio_push_service.stage(db, savings_product_id, "DEPOSIT", amount, transaction_date, transaction_id=tx.id)
         )
+    if loan_id is not None:
+        loan_repayment_service.apply(db, tx)
     db.commit()
     db.refresh(tx)
     growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id=user_id)
@@ -209,6 +215,12 @@ def update_transaction(
     elif not project_item_allowed(db.get(Category, new_category_id), new_type):
         # 이 칸을 모르는 옛 화면이 수입·저축으로 바꾼 경우 — 고칠 방법이 없는 400 대신 연결만 푼다.
         fields["expense_project_item_id"] = None
+    if "loan_id" in fields:
+        loan_repayment_service.validate_link(
+            db, new_category_id, new_type, fields["loan_id"], new_link=fields["loan_id"] != tx.loan_id
+        )
+    elif not loan_repayment_service.link_allowed(db.get(Category, new_category_id), new_type):
+        fields["loan_id"] = None  # 묶음 항목과 같은 이유
     new_account_id = fields.get("account_id", tx.account_id)
     new_card_id = fields.get("card_id", tx.card_id)
     validate_references(
@@ -236,6 +248,7 @@ def update_transaction(
     old_amount = tx.amount
     old_savings_product_id = tx.savings_product_id
     old_transaction_date = tx.transaction_date
+    old_loan_id, old_loan_principal = tx.loan_id, tx.loan_principal
     for key, value in fields.items():
         setattr(tx, key, value)
     if new_tags is not None:
@@ -267,6 +280,13 @@ def update_transaction(
                     db, new_savings_product_id, "DEPOSIT", tx.amount, tx.transaction_date, transaction_id=tx.id
                 )
             )
+    # 대출이나 금액이 그대로면 잔액을 건드리지 않는다 — 메모만 고쳐도 이자가 지금 잔액으로 다시 계산되지 않게.
+    if (tx.loan_id, tx.amount) != (old_loan_id, old_amount):
+        if old_loan_id is not None:
+            loan_repayment_service.revert(db, old_loan_id, old_loan_principal)
+            tx.loan_principal = None
+        if tx.loan_id is not None:
+            loan_repayment_service.apply(db, tx)
     db.commit()
     db.refresh(tx)
     growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id)
@@ -276,7 +296,7 @@ def update_transaction(
 def _stage_delete(
     db: Session, tx: Transaction, deleted_by_id: uuid.UUID | None = None, *, keep_snapshot: bool = True
 ) -> GrowlioPushQueue | None:
-    """커밋하지 않고 삭제·저축잔액 롤백·growlio 출금 큐 행·되돌리기 스냅샷(`keep_snapshot`)만 세션에 올린다. 큐 행은
+    """커밋하지 않고 삭제·저축잔액·대출잔액 롤백·growlio 출금 큐 행·되돌리기 스냅샷(`keep_snapshot`)만 세션에 올린다. 큐 행은
     삭제와 같은 커밋으로 남고 전송은 커밋 뒤에 한다 — 먼저 보내고 삭제가 실패하면 growlio만 빠진다. 큐 행은 거래와
     FK로 묶이지 않아 거래가 지워져도 남는다."""
     if keep_snapshot:
@@ -288,6 +308,8 @@ def _stage_delete(
             db, tx.savings_product_id, "WITHDRAWAL", tx.amount, tx.transaction_date,
             transaction_id=tx.id, transaction_created_at=tx.created_at,
         )
+    if tx.loan_id is not None:
+        loan_repayment_service.revert(db, tx.loan_id, tx.loan_principal)
     db.delete(tx)
     return row
 
@@ -457,7 +479,7 @@ def frequent_unique_transactions(
     )
     groups: dict[tuple, dict] = {}
     for tx in rows:
-        key = (tx.category_id, tx.description, tx.amount, tx.account_id, tx.savings_product_id, tx.card_id)
+        key = (tx.category_id, tx.description, tx.amount, tx.account_id, tx.savings_product_id, tx.card_id, tx.loan_id)
         group = groups.setdefault(key, {"count": 0, "tx": tx})
         group["count"] += 1
     ranked = sorted(

@@ -41,6 +41,7 @@ class RecurringOut(BaseModel):
     next_due_date: date
     is_active: bool
     savings_product_id: int | None = None
+    loan_id: int | None = None
     account_id: int | None = None
     card_id: int | None = None
     owner_user_id: uuid.UUID | None = None
@@ -65,6 +66,7 @@ class RecurringCreateIn(BaseModel):
     end_date: date | None = None
     reminder_days_before: DbInt = 3
     savings_product_id: DbInt | None = None
+    loan_id: DbInt | None = None
     # 자동 생성 거래에 넘긴다. 카드를 고르면 계좌·결제수단은 카드의 결제계좌·종류로 저장한다(거래 입력과 같음).
     account_id: DbInt | None = None
     card_id: DbInt | None = None
@@ -92,6 +94,7 @@ class RecurringUpdateIn(BaseModel):
     end_date: date | None = None
     reminder_days_before: DbInt | None = None
     savings_product_id: DbInt | None = None
+    loan_id: DbInt | None = None
     account_id: DbInt | None = None
     card_id: DbInt | None = None
     owner_user_id: uuid.UUID | None = None
@@ -104,7 +107,7 @@ class RecurringUpdateIn(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _reject_nulls(cls, data):
-        # null로 비울 수 있는 건 종료일·지정일(→ 시작일 기준)·저축상품·결제 칸(계좌·카드·쓴 사람·결제수단)뿐
+        # null로 비울 수 있는 건 종료일·지정일(→ 시작일 기준)·저축상품·대출·결제 칸(계좌·카드·쓴 사람·결제수단)뿐
         return reject_explicit_nulls(
             data, ("name", "category_id", "amount", "type", "frequency", "start_date", "reminder_days_before")
         )

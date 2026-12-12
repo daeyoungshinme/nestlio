@@ -31,6 +31,7 @@ function formValuesOf(tx: TransactionOut): Partial<TransactionFormValues> {
     owner_user_id: tx.owner_user_id ?? "",
     card_id: tx.card_id ? String(tx.card_id) : "",
     expense_project_item_id: tx.expense_project_item ? String(tx.expense_project_item.id) : "",
+    loan_id: tx.loan_id ? String(tx.loan_id) : "",
     // 영속 캐시의 옛 응답엔 tags가 없다 — 빈 목록으로 보내면 기존 태그가 지워지므로 모름(null)으로 둔다
     tags: tx.tags ? tx.tags.map((t) => t.name) : null,
   };
@@ -108,6 +109,7 @@ export function useTransactionActions({
       onRefund={target !== "new" && refundableAmount(target) > 0 ? () => setRefundTarget(target) : undefined}
       editingRefund={target === "new" || !isRefund(target) ? undefined : isLinkedRefund(target) ? "linked" : "unlinked"}
       refundedAmount={target !== "new" && hasRefunds(target) ? target.refunded_amount : undefined}
+      loanPrincipal={target === "new" || !target.loan_id ? undefined : target.loan_principal}
       submitLabel={target === "new" ? "추가" : "저장"}
       submitting={createMutation.isPending || updateMutation.isPending}
       // 묶음에서 연 폼 — "자주 쓰는 항목" 즉시 등록은 묶음을 싣지 않으므로 숨긴다.

@@ -41,7 +41,8 @@ class LoanCreateIn(BaseModel):
 
 class LoanUpdateIn(BaseModel):
     name: bounded_str(100)
-    balance: KrwBalance
+    # 생략·null이면 그대로 — 수정 폼을 연 사이 상환 거래가 줄인 잔액을 되돌리지 않게
+    balance: KrwBalance | None = None
     monthly_payment: KrwAmount
     origination_year_month: YearMonth | None
     term_months: DbInt | None

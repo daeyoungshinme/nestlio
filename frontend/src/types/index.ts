@@ -398,6 +398,9 @@ export interface TransactionOut {
   savings_product: SavingsProductOut | null;
   /** 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
   expense_project_item?: TransactionProjectItemOut | null;
+  /** 상환한 대출과 이 거래로 줄어든 원금 */
+  loan_id?: number | null;
+  loan_principal?: string | null;
   user: UserOut;
   owner_user_id: string | null;
   /** 환불(금액이 음수인 지출)의 원 거래. CSV 환불·원 거래를 지운 환불은 null. */
@@ -432,6 +435,8 @@ export interface TransactionCreateIn {
   card_id?: number | null;
   /** 지출 묶음 항목. 수정에서 생략하면 기존 연결 유지, null이면 푼다 */
   expense_project_item_id?: number | null;
+  /** 상환한 대출 — 이자를 뺀 원금만큼 잔액이 준다. 수정에서 생략하면 유지, null이면 풀고 잔액을 되돌린다 */
+  loan_id?: number | null;
   owner_user_id?: string | null;
   /** 태그 이름(없으면 만든다, 최대 10개·30자). 수정에서 생략하면 기존 태그 유지, []이면 모두 뗀다 */
   tags?: string[] | null;
@@ -606,6 +611,7 @@ export interface RecurringOut {
   next_due_date: string;
   is_active: boolean;
   savings_product_id: number | null;
+  loan_id?: number | null;
   /** 자동 생성 거래에 넘기는 결제 칸 — 카드가 있으면 계좌·결제수단은 카드의 결제계좌·종류로 저장된다. */
   account_id: number | null;
   card_id: number | null;
@@ -633,6 +639,7 @@ export interface RecurringCreateIn {
   end_date?: string | null;
   reminder_days_before?: number;
   savings_product_id?: number | null;
+  loan_id?: number | null;
   account_id?: number | null;
   card_id?: number | null;
   owner_user_id?: string | null;
@@ -656,6 +663,7 @@ export interface RecurringUpdateIn {
   end_date?: string | null;
   reminder_days_before?: number;
   savings_product_id?: number | null;
+  loan_id?: number | null;
   account_id?: number | null;
   card_id?: number | null;
   owner_user_id?: string | null;
@@ -1732,7 +1740,8 @@ export interface LoanCreateIn {
   owner_user_id?: string | null;
 }
 
-export type LoanUpdateIn = LoanCreateIn;
+/** balance는 직접 고쳤을 때만 보낸다(생략·null이면 그대로) — 폼을 연 사이 상환 거래가 줄인 잔액을 되돌리지 않게. */
+export type LoanUpdateIn = Omit<LoanCreateIn, "balance"> & { balance?: string | null };
 
 export interface NetWorthBreakdownOut {
   accounts_total: string;
