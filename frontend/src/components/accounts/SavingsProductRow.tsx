@@ -1,16 +1,18 @@
 import { ArrowRight, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import AssetRow from "@/components/accounts/AssetRow";
-import { ProductBadges, ReturnAmountText } from "@/components/accounts/productRowParts";
+import { MaturityText, ProductBadges, ReturnAmountText } from "@/components/accounts/productRowParts";
 import { GROWLIO_APP_URL, growlioPortfolioUrl, isGrowlioLinkedInvestment } from "@/constants/growlio";
 import { planViewLink } from "@/constants/routes";
 import { formatKrw, resolveOwnerLabel } from "@/utils/format";
-import type { FinancialGoalOut, SavingsProductOut, UserOut } from "@/types";
+import type { FinancialGoalOut, SavingsProductMaturityOut, SavingsProductOut, UserOut } from "@/types";
 
 interface Props {
   product: SavingsProductOut;
   /** 이번 달 계획액 — 계획을 불러오기 전이면 null(표시 안 함). */
   monthlyPlan: string | null;
+  /** 만기일을 넣은 예적금만 — 없거나 아직 못 불러왔으면 null. */
+  maturity: SavingsProductMaturityOut | null;
   users: UserOut[] | undefined;
   linkedGoals: FinancialGoalOut[];
   syncPending: boolean;
@@ -23,6 +25,7 @@ interface Props {
 export default function SavingsProductRow({
   product,
   monthlyPlan,
+  maturity,
   users,
   linkedGoals,
   syncPending,
@@ -44,6 +47,7 @@ export default function SavingsProductRow({
             {monthlyPlan !== null && ` · 월 ${formatKrw(monthlyPlan)}`}
             <ReturnAmountText product={product} label="원금" />
           </p>
+          {maturity && <MaturityText maturity={maturity} />}
           {(product.product_type === "savings" || product.product_type === "investment") && (
             <Link
               to={planViewLink("이번 달")}

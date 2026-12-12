@@ -14,7 +14,7 @@ import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
-import { ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
+import { accountsSectionLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { unreadCountBadgeClass } from "@/utils/colors";
 import { formatDate } from "@/utils/format";
@@ -36,6 +36,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   allowance_alert: "용돈 사용",
   settlement_reminder: "부부 정산",
   insurance_renewal: "보험 갱신",
+  savings_maturity: "예적금 만기",
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
   google_reauth: "Gmail 연동 만료",
@@ -64,6 +65,9 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   }
   if (n.notif_type === "insurance_renewal") {
     return { to: savingsReviewLink("보험"), label: "보험 점검 보기" };
+  }
+  if (n.notif_type === "savings_maturity") {
+    return { to: accountsSectionLink("저축·투자"), label: "저축·투자 보기" };
   }
   // 연말 결산 — 키가 그해(YYYY)
   if (n.notif_type === "year_review" && n.year_month && YEAR.test(n.year_month)) {

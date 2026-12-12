@@ -31,6 +31,15 @@ def get_emergency_fund_balance(db: Session) -> Decimal | None:
     return sum((p.current_balance for p in funds), Decimal("0"))
 
 
+# 예적금 만기 칸 — 저축(savings) 유형에서만 저장한다.
+MATURITY_FIELDS = ("opened_on", "maturity_date", "interest_rate", "deposit_kind")
+
+
+def _apply_maturity(product: SavingsProduct, values: dict | None) -> None:
+    for name in MATURITY_FIELDS:
+        setattr(product, name, (values or {}).get(name) if product.product_type == "savings" else None)
+
+
 def create_product(
     db: Session,
     name: str,
@@ -39,6 +48,7 @@ def create_product(
     product_type: str = "savings",
     principal_amount: Decimal | None = None,
     owner_user_id: uuid.UUID | None = None,
+    maturity: dict | None = None,
 ) -> SavingsProduct:
     user_service.validate_owner(db, owner_user_id)
     product = SavingsProduct(
@@ -50,6 +60,7 @@ def create_product(
         sort_order=DEFAULT_SORT_ORDER,
         owner_user_id=owner_user_id,
     )
+    _apply_maturity(product, maturity)
     db.add(product)
     db.commit()
     db.refresh(product)
@@ -65,6 +76,7 @@ def update_product(
     product_type: str,
     principal_amount: Decimal | None = None,
     owner_user_id: uuid.UUID | None = None,
+    maturity: dict | None = None,
 ) -> SavingsProduct | None:
     """`current_balance=None`이면 잔액은 그대로 — 수정 폼을 연 사이 배우자가 기록한 납입(adjust_balance)을
     폼의 옛 잔액으로 덮지 않게, 프론트는 잔액을 직접 바꿨을 때만 보낸다."""
@@ -85,6 +97,7 @@ def update_product(
     product.product_type = product_type
     product.principal_amount = principal_amount
     product.owner_user_id = owner_user_id
+    _apply_maturity(product, maturity)
     db.commit()
     db.refresh(product)
     return product

@@ -1,7 +1,8 @@
 import StatusBadge from "@/components/common/StatusBadge";
-import { linkedGoalBadgeStyle, returnRateTextColor, savingsProductTypeBadgeStyle, savingsProductTypeLabel } from "@/utils/colors";
-import { formatKrw, formatReturnPct } from "@/utils/format";
-import type { FinancialGoalOut, SavingsProductOut } from "@/types";
+import { cautionTextClass, linkedGoalBadgeStyle, returnRateTextColor, savingsProductTypeBadgeStyle, savingsProductTypeLabel } from "@/utils/colors";
+import { formatDate, formatKrw, formatReturnPct } from "@/utils/format";
+import { isMaturityNear, maturityLabel } from "@/utils/maturity";
+import type { FinancialGoalOut, SavingsProductMaturityOut, SavingsProductOut } from "@/types";
 
 /** 저축·투자/부동산 행이 함께 쓰는 조각 — 두 섹션이 같은 마크업을 복붙하던 것을 모았다. */
 
@@ -52,5 +53,27 @@ export function ReturnAmountText({ product, label }: { product: SavingsProductOu
       · {label} {formatKrw(product.principal_amount)} ({Number(product.return_amount) > 0 ? "+" : ""}
       {formatKrw(product.return_amount)})
     </span>
+  );
+}
+
+/** 예적금 만기 한 줄 — 남은 날과 예상 수령액(추정). 만기가 됐으면 할 일을 안내한다. */
+export function MaturityText({ maturity }: { maturity: SavingsProductMaturityOut }) {
+  const { estimate, days_left } = maturity;
+  return (
+    <div className="mt-1 text-xs">
+      <p className={isMaturityNear(days_left) ? cautionTextClass() : "text-gray-500 dark:text-gray-400"}>
+        {maturityLabel(days_left)} · {formatDate(maturity.maturity_date)}
+      </p>
+      {estimate && (
+        <p className="text-gray-500 dark:text-gray-400">
+          받을 돈 약 {formatKrw(estimate.total_after_tax)} (세후 이자 {formatKrw(estimate.interest_after_tax)} · 단리·일반과세 추정)
+        </p>
+      )}
+      {days_left <= 0 && (
+        <p className="text-gray-500 dark:text-gray-400">
+          다시 맡겼으면 만기일을 새로 넣고, 찾았으면 비활성화해 주세요.
+        </p>
+      )}
+    </div>
   );
 }

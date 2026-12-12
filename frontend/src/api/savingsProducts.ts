@@ -8,12 +8,15 @@ import type {
   SavingsProductCreateIn,
   GrowlioImportIn,
   SavingsProductGrowlioLinkIn,
+  SavingsProductMaturityOut,
   SavingsProductOut,
   SavingsProductPlanListOut,
   SavingsProductUpdateIn,
 } from "@/types";
 
 export const fetchSavingsProducts = () => apiGet<SavingsProductOut[]>("/savings-products");
+
+export const fetchSavingsMaturities = () => apiGet<SavingsProductMaturityOut[]>("/savings-products/maturity");
 
 export const fetchSavingsProductsPlan = (yearMonth: string) =>
   apiGet<SavingsProductPlanListOut>("/savings-products/plan", { params: { year_month: yearMonth } });

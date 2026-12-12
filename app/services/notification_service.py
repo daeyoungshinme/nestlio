@@ -23,6 +23,7 @@ from app.services import (
     notification_log_service,
     notification_settings_service,
     savings_coaching_service,
+    savings_maturity_service,
     savings_product_plan_service,
     settlement_service,
     transaction_report_service,
@@ -420,45 +421,74 @@ def check_settlement_reminder(db: Session, today: date | None = None) -> bool:
     return True
 
 
-INSURANCE_RENEWAL_NOTIF_TYPE = "insurance_renewal"
-
-
-def check_insurance_renewals(db: Session, today: date | None = None) -> int:
-    """갱신일이 `settings.insurance_renewal_alert_days`일 안으로 들어온 갱신형 계약을 계약마다 한 번 알린다. 키가
-    갱신일이라 다음 해 날짜로 고치면 그때 다시 알린다. 메일은 Google 연결 시에만, 인앱 알림은 항상 남는다."""
-    today = today or today_kst()
-    if not notification_settings_service.is_enabled(db, INSURANCE_RENEWAL_NOTIF_TYPE):
-        return 0
-    # 한 계약이 실패해 롤백하면 나머지 행이 만료되므로 필요한 값만 먼저 꺼낸다.
-    due = [
-        (policy.id, policy.name, policy.next_renewal_date, policy.policy_type == "auto")
-        for policy in insurance_service.list_policies(db)
-        if policy.is_renewable
-        and policy.next_renewal_date is not None
-        and 0 <= (policy.next_renewal_date - today).days <= settings.insurance_renewal_alert_days
-    ]
-    link = email_templates.insurance_review_link(settings.app_base_url)
+def _notify_each_once(
+    db: Session,
+    notif_type: str,
+    label: str,
+    related_type: str,
+    items: list[tuple[int, str, tuple[str, str, str]]],
+    today: date,
+) -> int:
+    """(대상 id, 기간 키, (제목, 메일 본문, 알림함 문구))마다 한 번 알린다 — 메일은 Google 연결 시에만, 인앱 알림은 항상.
+    하나가 실패해도 나머지를 보내고 끝에 PartialFailureError. 중간에 롤백하면 ORM 행이 만료되므로 값만 받는다."""
     sent = failed = 0
-    for policy_id, name, renewal_date, is_auto in due:
+    for related_id, period_key, (subject, body, detail) in items:
         try:
-            period_key = renewal_date.isoformat()
-            if notification_log_service.already_sent(db, INSURANCE_RENEWAL_NOTIF_TYPE, period_key, policy_id):
+            if notification_log_service.already_sent(db, notif_type, period_key, related_id):
                 continue
-            subject, body, detail = email_templates.insurance_renewal_message(
-                name, renewal_date, (renewal_date - today).days, is_auto, link
-            )
             send_email_best_effort(db, subject, body, today=today)
-            notification_log_service.log_sent(
-                db, INSURANCE_RENEWAL_NOTIF_TYPE, period_key, policy_id, "insurance_policy", detail
-            )
+            notification_log_service.log_sent(db, notif_type, period_key, related_id, related_type, detail)
             sent += 1
         except Exception:
             db.rollback()
             failed += 1
-            logger.exception("insurance_renewal_alert_failed policy_id=%s", policy_id)
+            logger.exception("%s_alert_failed related_id=%s", notif_type, related_id)
     if failed:
-        raise PartialFailureError("보험 갱신 알림", failed, sent)
+        raise PartialFailureError(label, failed, sent)
     return sent
+
+
+def check_insurance_renewals(db: Session, today: date | None = None) -> int:
+    """갱신일이 `settings.insurance_renewal_alert_days`일 안으로 들어온 갱신형 계약을 계약마다 한 번 알린다. 키가
+    갱신일이라 다음 해 날짜로 고치면 그때 다시 알린다."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, "insurance_renewal"):
+        return 0
+    link = email_templates.insurance_review_link(settings.app_base_url)
+    items = []
+    for policy in insurance_service.list_policies(db):
+        if not policy.is_renewable or policy.next_renewal_date is None:
+            continue
+        days_left = (policy.next_renewal_date - today).days
+        if 0 <= days_left <= settings.insurance_renewal_alert_days:
+            message = email_templates.insurance_renewal_message(
+                policy.name, policy.next_renewal_date, days_left, policy.policy_type == "auto", link
+            )
+            items.append((policy.id, policy.next_renewal_date.isoformat(), message))
+    return _notify_each_once(db, "insurance_renewal", "보험 갱신 알림", "insurance_policy", items, today)
+
+
+# 잡이 며칠 밀려도 만기 당일 알림은 이 기간까지 보낸다. 더 오래된 만기(처음부터 지난 날짜로 넣은 것)는 화면 안내로 충분하다.
+MATURITY_CATCH_UP_DAYS = 7
+
+
+def check_savings_maturity(db: Session, today: date | None = None) -> int:
+    """예적금 만기를 `settings.savings_maturity_alert_days`일 전과 만기일에 한 번씩 알린다. 키가 만기일 + 단계라 다시
+    맡기고 만기일을 새로 넣으면 그 만기도 알린다."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, "savings_maturity"):
+        return 0
+    link = email_templates.savings_section_link(settings.app_base_url)
+    items = []
+    for row in savings_maturity_service.list_maturities(db, today):
+        days_left = row["days_left"]
+        if not -MATURITY_CATCH_UP_DAYS <= days_left <= settings.savings_maturity_alert_days:
+            continue
+        stage = "soon" if days_left > 0 else "due"
+        total = row["estimate"].total_after_tax if row["estimate"] else None
+        message = email_templates.savings_maturity_message(row["name"], row["maturity_date"], days_left, total, link)
+        items.append((row["product_id"], f"{row['maturity_date'].isoformat()}:{stage}", message))
+    return _notify_each_once(db, "savings_maturity", "예적금 만기 알림", "savings_product", items, today)
 
 
 ALLOWANCE_ALERT_NOTIF_TYPE = "allowance_alert"

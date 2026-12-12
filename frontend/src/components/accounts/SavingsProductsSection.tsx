@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import SavingsProductRow from "@/components/accounts/SavingsProductRow";
 import { goalsLinkedToProduct, growlioIdSet } from "@/components/accounts/productRowParts";
 import AssetSectionShell from "@/components/accounts/AssetSectionShell";
@@ -11,6 +12,7 @@ import {
   createSavingsProduct,
   deactivateSavingsProduct,
   fetchGrowlioAccounts,
+  fetchSavingsMaturities,
   importGrowlioAccounts,
   syncSavingsProduct,
   updateSavingsProduct,
@@ -58,6 +60,13 @@ export default function SavingsProductsSection({ users }: Props) {
   const monthlyPlanOf = (product: SavingsProductOut): string | null =>
     productPlan ? (plannedById.get(product.id) ?? product.monthly_saving_amount) : null;
 
+  const hasMaturity = savingsProductsQuery.data?.some((p) => p.maturity_date !== null) ?? false;
+  const { data: maturities } = useQuery({
+    queryKey: QUERY_KEYS.savingsMaturities,
+    queryFn: fetchSavingsMaturities,
+    enabled: hasMaturity,
+  });
+
   const section = useAssetSection<SavingsProductOut, SavingsProductCreateIn, SavingsProductUpdateIn>({
     api: {
       create: createSavingsProduct,
@@ -98,6 +107,7 @@ export default function SavingsProductsSection({ users }: Props) {
             key={product.id}
             product={product}
             monthlyPlan={monthlyPlanOf(product)}
+            maturity={maturities?.find((m) => m.product_id === product.id) ?? null}
             users={users}
             linkedGoals={goalsLinkedToProduct(goals, product.id)}
             syncPending={section.syncPending}

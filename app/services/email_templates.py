@@ -502,6 +502,27 @@ def insurance_renewal_message(name: str, renewal_date: date, days_left: int, is_
     return f"[가계부] {name} 갱신이 {when}", f"{detail}\n\n보험 점검 보기: {link}", detail
 
 
+def savings_section_link(base_url: str) -> str:
+    """자산 › 저축·투자 — 프론트 `accountsSectionLink("저축·투자")`."""
+    return f"{base_url.rstrip('/')}/accounts?section={quote('저축·투자')}"
+
+
+def savings_maturity_message(
+    name: str, maturity_date: date, days_left: int, total_after_tax: Decimal | None, link: str
+) -> tuple[str, str, str]:
+    """예적금 만기 알림의 (제목, 메일 본문, 알림함 문구)."""
+    when = f"{maturity_date.month}월 {maturity_date.day}일"
+    if days_left > 0:
+        title = f"{name} 만기가 {days_left}일 남았어요"
+        advice = "만기 뒤에는 이자가 크게 줄어요. 다시 맡길 곳을 미리 정해 두세요."
+    else:
+        title = f"{name} 만기가 됐어요"
+        advice = "다시 맡겼으면 만기일을 새로 넣고, 찾았으면 상품을 비활성화해 주세요."
+    amount = f" 받을 돈은 세후 약 {format_won(total_after_tax)}(추정)이에요." if total_after_tax is not None else ""
+    detail = f"{title}({when}).{amount} {advice}"
+    return f"[가계부] {title}", f"{detail}\n\n저축·투자 보기: {link}", detail
+
+
 def year_review_link(base_url: str, year: int) -> str:
     """그해 연말 부부 결산 화면 — 프론트 `yearReviewLink`."""
     return f"{base_url.rstrip('/')}/year-review?year={year}"

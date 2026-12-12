@@ -1535,6 +1535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/savings-products/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Maturities */
+        get: operations["list_maturities_api_v1_savings_products_maturity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/savings-products/annual-plan": {
         parameters: {
             query?: never;
@@ -4883,6 +4900,20 @@ export interface components {
             /** Marked */
             marked: number;
         };
+        /**
+         * MaturityEstimateOut
+         * @description 단리·일반과세 기준 추정. principal은 만기까지 넣을 돈을 포함한 원금.
+         */
+        MaturityEstimateOut: {
+            /** Principal */
+            principal: string;
+            /** Interest */
+            interest: string;
+            /** Interest After Tax */
+            interest_after_tax: string;
+            /** Total After Tax */
+            total_after_tax: string;
+        };
         /** MergedRowsOut */
         MergedRowsOut: {
             /** Lines */
@@ -5007,7 +5038,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "savings_maturity" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -5059,6 +5090,11 @@ export interface components {
              */
             insurance_renewal: boolean;
             /**
+             * Savings Maturity
+             * @default true
+             */
+            savings_maturity: boolean;
+            /**
              * Partner Saving
              * @default true
              */
@@ -5103,6 +5139,11 @@ export interface components {
              * @default true
              */
             insurance_renewal: boolean;
+            /**
+             * Savings Maturity
+             * @default true
+             */
+            savings_maturity: boolean;
             /**
              * Partner Saving
              * @default true
@@ -5483,6 +5524,14 @@ export interface components {
         };
         /** SavingsProductCreateIn */
         SavingsProductCreateIn: {
+            /** Opened On */
+            opened_on?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
+            /** Interest Rate */
+            interest_rate?: number | string | null;
+            /** Deposit Kind */
+            deposit_kind?: ("lump" | "installment") | null;
             /** Name */
             name: string;
             /**
@@ -5516,6 +5565,21 @@ export interface components {
              */
             auto_sync_enabled: boolean;
         };
+        /** SavingsProductMaturityOut */
+        SavingsProductMaturityOut: {
+            /** Product Id */
+            product_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Maturity Date
+             * Format: date
+             */
+            maturity_date: string;
+            /** Days Left */
+            days_left: number;
+            estimate: components["schemas"]["MaturityEstimateOut"] | null;
+        };
         /** SavingsProductOut */
         SavingsProductOut: {
             /** Id */
@@ -5538,6 +5602,14 @@ export interface components {
             return_amount?: string | null;
             /** Return Rate Pct */
             return_rate_pct?: string | null;
+            /** Opened On */
+            opened_on?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
+            /** Interest Rate */
+            interest_rate?: string | null;
+            /** Deposit Kind */
+            deposit_kind?: ("lump" | "installment") | null;
             /** Sort Order */
             sort_order: number;
             /** Is Active */
@@ -5605,6 +5677,14 @@ export interface components {
         };
         /** SavingsProductUpdateIn */
         SavingsProductUpdateIn: {
+            /** Opened On */
+            opened_on?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
+            /** Interest Rate */
+            interest_rate?: number | string | null;
+            /** Deposit Kind */
+            deposit_kind?: ("lump" | "installment") | null;
             /** Name */
             name: string;
             /** Current Balance */
@@ -9875,6 +9955,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavingsProductPlanListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_maturities_api_v1_savings_products_maturity_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavingsProductMaturityOut"][];
                 };
             };
             /** @description Validation Error */
