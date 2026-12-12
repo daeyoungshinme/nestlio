@@ -115,6 +115,7 @@ def create_transaction(
         savings_product_id=payload.savings_product_id,
         card_id=payload.card_id,
         expense_project_item_id=payload.expense_project_item_id,
+        loan_id=payload.loan_id,
         owner_user_id=payload.owner_user_id,
         bearer_token=bearer_token,
         tags=payload.tags,
@@ -282,11 +283,11 @@ def update_transaction(
     bearer_token: str = Depends(get_bearer_token),
 ):
     # 칸을 모르는 옛 화면(배포 때 열려 있던 탭)의 저장이 묶음 연결·태그를 지우지 않게, 보낸 경우에만 넘긴다.
-    optional_fields = (
-        {"expense_project_item_id": payload.expense_project_item_id}
-        if "expense_project_item_id" in payload.model_fields_set
-        else {}
-    )
+    optional_fields = {
+        key: getattr(payload, key)
+        for key in ("expense_project_item_id", "loan_id")
+        if key in payload.model_fields_set
+    }
     if payload.tags is not None:
         optional_fields["tags"] = payload.tags
     tx = transaction_service.update_transaction(

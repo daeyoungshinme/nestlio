@@ -4942,7 +4942,7 @@ export interface components {
             /** Name */
             name: string;
             /** Balance */
-            balance: number | string;
+            balance?: (number | string) | null;
             /** Monthly Payment */
             monthly_payment: number | string;
             /** Origination Year Month */
@@ -5330,6 +5330,8 @@ export interface components {
             reminder_days_before: number;
             /** Savings Product Id */
             savings_product_id?: number | null;
+            /** Loan Id */
+            loan_id?: number | null;
             /** Account Id */
             account_id?: number | null;
             /** Card Id */
@@ -5401,6 +5403,8 @@ export interface components {
             is_active: boolean;
             /** Savings Product Id */
             savings_product_id?: number | null;
+            /** Loan Id */
+            loan_id?: number | null;
             /** Account Id */
             account_id?: number | null;
             /** Card Id */
@@ -5446,6 +5450,8 @@ export interface components {
             reminder_days_before?: number | null;
             /** Savings Product Id */
             savings_product_id?: number | null;
+            /** Loan Id */
+            loan_id?: number | null;
             /** Account Id */
             account_id?: number | null;
             /** Card Id */
@@ -6222,6 +6228,8 @@ export interface components {
             card_id?: number | null;
             /** Expense Project Item Id */
             expense_project_item_id?: number | null;
+            /** Loan Id */
+            loan_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
             /** Tags */
@@ -6269,6 +6277,10 @@ export interface components {
             card?: components["schemas"]["CardOut"] | null;
             savings_product?: components["schemas"]["SavingsProductOut"] | null;
             expense_project_item?: components["schemas"]["TransactionProjectItemOut"] | null;
+            /** Loan Id */
+            loan_id?: number | null;
+            /** Loan Principal */
+            loan_principal?: string | null;
             user: components["schemas"]["UserOut"];
             /** Owner User Id */
             owner_user_id?: string | null;
@@ -6349,6 +6361,8 @@ export interface components {
             card_id?: number | null;
             /** Expense Project Item Id */
             expense_project_item_id?: number | null;
+            /** Loan Id */
+            loan_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
             /** Tags */

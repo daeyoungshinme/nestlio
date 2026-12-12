@@ -64,6 +64,11 @@ class Transaction(Base):
     refund_of_id: Mapped[int | None] = mapped_column(
         ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # 대출 상환이면 그 대출과, 이 거래로 줄인 원금(되돌릴 때 이 값을 쓴다) — loan_repayment_service
+    loan_id: Mapped[int | None] = mapped_column(
+        ForeignKey("loans.id", name="fk_transactions_loan_id_loans"), nullable=True, index=True
+    )
+    loan_principal: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")  # TRANSACTION_SOURCES
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

@@ -12,11 +12,13 @@ import type {
   CategoryOut,
   CategorySuggestionOut,
   ExpenseProjectOut,
+  LoanOut,
   PaymentMethod,
   SavingsProductOut,
   TransactionProjectItemOut,
   UserOut,
 } from "@/types";
+import { isLoanLinkable } from "@/utils/loanLink";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
 
 const TYPE_TOGGLE_LABEL: Record<UiType, string> = { expense: "지출", income: "수입", savings: "저축/투자" };
@@ -156,6 +158,47 @@ export function SavingsProductSelect({
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/** 대출 상환 선택 — 고르면 이자를 뺀 원금만큼 그 대출 잔액이 준다. 직접 등록한 대출이 없고 이미 연결된 거래도 아니면
+ * 그리지 않는다. 이자율이 없는 대출은 왜 못 고르는지 보이게 비활성 선택지로 남긴다. */
+export function LoanSelect({
+  id,
+  value,
+  initialValue,
+  loans,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  /** 수정 폼을 열 때의 대출 — 그 사이 비활성이 됐거나 이자율을 지웠어도 그대로 저장할 수 있게 남긴다. */
+  initialValue?: string;
+  loans: LoanOut[] | undefined;
+  onChange: (loanId: string) => void;
+}) {
+  const options = (loans ?? []).filter((l) => l.growlio_account_id === null);
+  const missingInitial = Boolean(initialValue) && !options.some((l) => String(l.id) === initialValue);
+  if (options.length === 0 && !missingInitial) return null;
+  return (
+    <div>
+      <label htmlFor={id} className={`block mb-1 font-medium ${LABEL_SM}`}>대출 상환</label>
+      <select id={id} className={`${INPUT_SM} w-full`} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">해당 없음</option>
+        {options.map((loan) => (
+          <option key={loan.id} value={loan.id} disabled={!isLoanLinkable(loan) && String(loan.id) !== initialValue}>
+            {loan.name}
+            {loan.interest_rate === null && " (이자율을 먼저 입력)"}
+          </option>
+        ))}
+        {missingInitial && <option value={initialValue}>지금 연결된 대출</option>}
+      </select>
+      {value && (
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          그달 이자를 뺀 원금만큼 대출 잔액이 줄어요. 잔액에 이미 반영한 상환이면 고르지 마세요.
+        </p>
+      )}
     </div>
   );
 }

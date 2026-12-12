@@ -74,7 +74,7 @@ export default function LoanProjectionModal({ loan, onClose, onEdit }: { loan: L
                   <ul className="list-disc space-y-1 pl-4">
                     <li>금리가 바뀌거나 은행의 날짜 계산 방식에 따라 실제와 다를 수 있어요.</li>
                     <li>중도상환수수료는 빠져 있어요. 더 갚기 전에 은행에서 확인해 주세요.</li>
-                    <li>잔액이 오래됐으면 먼저 고쳐 주세요. 상환 거래를 적어도 이 잔액은 저절로 줄지 않아요.</li>
+                    <li>잔액이 오래됐으면 먼저 고쳐 주세요. 가계부나 반복 거래에서 '대출 상환'으로 이 대출을 고르면 원금만큼 저절로 줄어요.</li>
                   </ul>
                 </CollapsibleHint>
               </>

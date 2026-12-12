@@ -13,6 +13,8 @@ vi.mock("@/api/transactions", () => ({
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan: vi.fn().mockResolvedValue({ items: [] }) }));
 const { fetchExpenseProjects } = vi.hoisted(() => ({ fetchExpenseProjects: vi.fn() }));
 vi.mock("@/api/expenseProjects", () => ({ fetchExpenseProjects }));
+const { fetchLoans } = vi.hoisted(() => ({ fetchLoans: vi.fn() }));
+vi.mock("@/api/loans", () => ({ fetchLoans }));
 vi.mock("@/api/cards", () => ({
   fetchCards: vi.fn().mockResolvedValue([
     {
@@ -65,6 +67,7 @@ function renderForm(
 beforeEach(() => {
   window.localStorage.clear();
   fetchExpenseProjects.mockResolvedValue([]);
+  fetchLoans.mockResolvedValue([]);
 });
 
 // 신규 입력에 카테고리를 미리 골라 두면 바꾸지 않고 저장해 오분류된다 — 고르기 전엔 제출되지 않아야 한다.
@@ -421,5 +424,40 @@ describe("TransactionForm refund", () => {
     renderRefund("unlinked");
     expect(screen.queryByText(/원래 지출을 따라가요/)).toBeNull();
     expect(screen.getByRole("button", { name: "식비" })).toBeInTheDocument();
+  });
+});
+
+describe("TransactionForm loan repayment", () => {
+  const loan = { id: 5, name: "전세자금대출", interest_rate: "4", growlio_account_id: null, is_active: true };
+
+  it("sends the chosen loan and blocks loans without a rate", async () => {
+    fetchLoans.mockResolvedValue([
+      loan,
+      { ...loan, id: 6, name: "이율없음", interest_rate: null },
+      { ...loan, id: 8, name: "담보대출", growlio_account_id: "g" },
+    ]);
+    const { onSubmit } = renderForm();
+    const select = await screen.findByLabelText("대출 상환");
+    expect(screen.getByRole("option", { name: /이율없음/ })).toBeDisabled();
+    expect(screen.queryByRole("option", { name: "담보대출" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "1000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.change(select, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ loan_id: 5 }));
+
+    // 수입으로 바꾸면 칸이 사라지고 보내지 않는다
+    fireEvent.click(screen.getByRole("button", { name: "수입" }));
+    expect(screen.queryByLabelText("대출 상환")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "급여" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ loan_id: null }));
+  });
+
+  it("hides the field when there is no loan to link", async () => {
+    renderForm();
+    await waitFor(() => expect(fetchLoans).toHaveBeenCalled());
+    expect(screen.queryByLabelText("대출 상환")).toBeNull();
   });
 });

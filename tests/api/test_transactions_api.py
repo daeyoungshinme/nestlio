@@ -528,3 +528,19 @@ def test_list_transactions_new_filters_and_validation(client, seeded_db):
         {"savings": "maybe"},
     ):
         assert client.get("/api/v1/transactions", params=params | bad).status_code == 422, bad
+
+
+def test_loan_link_round_trip_and_omitted_field_keeps_it(client, seeded_db):
+    loan = client.post("/api/v1/loans", json={"name": "대출", "balance": "12000000", "interest_rate": "6"}).json()
+    payload = {
+        "amount": "1000000", "type": "expense", "category_id": seeded_db["rent"].id, "transaction_date": "2026-12-05",
+    }
+    created = client.post("/api/v1/transactions", json={**payload, "loan_id": loan["id"]})
+    assert created.status_code == 201
+    assert (created.json()["loan_id"], Decimal(created.json()["loan_principal"])) == (loan["id"], Decimal("940000"))
+
+    url = f"/api/v1/transactions/{created.json()['id']}"
+    assert client.put(url, json=payload).json()["loan_id"] == loan["id"]
+    assert client.put(url, json={**payload, "loan_id": None}).json()["loan_id"] is None
+    assert Decimal(client.get("/api/v1/loans").json()[0]["balance"]) == Decimal("12000000")
+    assert client.post("/api/v1/transactions", json={**payload, "loan_id": 9999}).status_code == 400

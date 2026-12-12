@@ -9,6 +9,7 @@ import CategoryPicker from "@/components/common/CategoryPicker";
 import TagInput from "@/components/common/TagInput";
 import {
   AccountSelect,
+  LoanSelect,
   OwnerSegment,
   PaymentSelect,
   SavingsProductSelect,
@@ -19,7 +20,7 @@ import {
   paymentMethodOptions,
   paymentSelectValue,
 } from "@/components/transactions/transactionPayment";
-import { useAccounts, useCards, useSavingsProducts, useTags, useUsers } from "@/hooks/useReferenceData";
+import { useAccounts, useCards, useLoans, useSavingsProducts, useTags, useUsers } from "@/hooks/useReferenceData";
 import { useAuthStore } from "@/stores/authStore";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
@@ -44,6 +45,8 @@ export interface RecurringFormValues {
   reminder_days_before: string;
   /** 저축 카테고리 지출일 때만 — 자동 생성 거래가 이 상품의 잔액을 올린다. */
   savings_product_id: string;
+  /** 대출 상환 — 자동 생성 거래가 이 대출의 잔액을 원금만큼 줄인다. */
+  loan_id: string;
   /** 자동 생성 거래에 넘기는 결제 칸 — 카드를 고르면 서버가 계좌·결제수단을 카드의 결제계좌·종류로 저장한다. */
   card_id: string;
   account_id: string;
@@ -74,6 +77,7 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     end_date: values.end_date || null,
     reminder_days_before: Number(values.reminder_days_before),
     savings_product_id: forSavings && values.savings_product_id ? Number(values.savings_product_id) : null,
+    loan_id: values.type === "expense" && !forSavings && values.loan_id ? Number(values.loan_id) : null,
     // 결제(카드·결제수단)는 지출만 — 수입은 들어올 계좌만 고른다.
     card_id: values.type === "expense" && values.card_id ? Number(values.card_id) : null,
     payment_method: values.type === "expense" && values.payment_method ? values.payment_method : null,
@@ -96,7 +100,7 @@ const DAYS_IN_MONTH = Array.from({ length: 31 }, (_, i) => i + 1);
 type RecurringPrefill = Partial<
   Pick<
     RecurringOut,
-    "name" | "category_id" | "amount" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id"
+    "name" | "category_id" | "amount" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id" | "loan_id"
     | "card_id" | "account_id" | "payment_method" | "owner_user_id" | "tags"
   >
 >;
@@ -124,6 +128,7 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
     end_date: initial?.end_date ?? "",
     reminder_days_before: String(initial?.reminder_days_before ?? 3),
     savings_product_id: initial?.savings_product_id != null ? String(initial.savings_product_id) : "",
+    loan_id: initial?.loan_id != null ? String(initial.loan_id) : "",
     card_id: initial?.card_id != null ? String(initial.card_id) : "",
     account_id: initial?.account_id != null ? String(initial.account_id) : "",
     payment_method: initial?.payment_method ?? "",
@@ -134,6 +139,7 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
   const { data: cardRows, isError: cardsError } = useCards();
   const cardOptions = (cardRows ?? []).map((row) => row.card);
   const { data: accounts } = useAccounts();
+  const { data: loans } = useLoans();
   const { data: users } = useUsers();
   const { data: tagRows } = useTags();
   // '나'는 로그인 정보로 바로 안다(거래 폼과 같음 — /me를 기다리지 않는다).
@@ -191,6 +197,15 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
           value={values.savings_product_id}
           savingsProducts={activeProducts}
           onChange={(productId) => setValues((v) => ({ ...v, savings_product_id: productId }))}
+        />
+      )}
+      {values.type === "expense" && !forSavings && (
+        <LoanSelect
+          id={`${fieldId}-loan`}
+          value={values.loan_id}
+          initialValue={initial?.loan_id != null ? String(initial.loan_id) : undefined}
+          loans={loans}
+          onChange={(loanId) => setValues((v) => ({ ...v, loan_id: loanId }))}
         />
       )}
       <AmountInput

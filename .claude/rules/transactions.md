@@ -51,4 +51,9 @@ paths:
   - 보관은 `DELETED_RETENTION_DAYS`(30일 — 복원 잠금도 이 기간 안의 스냅샷만 고른다, 정리 잡이 실패해 남은 행 포함), 정리는 `daily-due-date-check`의 `purge_deleted`(실패해도 반복거래 생성은 계속, 잡은 실패).
   - 커밋 뒤 growlio 전송은 `growlio_push_service.send_staged_for`(거래 생성·수정·삭제와 공용).
   - `transaction_service` → `transaction_trash_service` 단방향.
+- **대출 상환 연결**(`loan_repayment_service`): 거래·반복거래의 `loan_id`를 고르면 그달 이자(잔액 × 이율 ÷ 12 추정, 같은 달에 이미 낸 이자는 뺌)를 뺀 원금만큼 대출 잔액을 줄이고 `Transaction.loan_principal`에 남긴다 — 수정·삭제는 이 값으로 되돌리고, 휴지통 복원은 다시 계산하지 않고 이 값을 뺀다.
+  - 저축 아닌 지출에만, 활성·직접 등록·이자율 있는 대출만 새로 연결한다(`is_linkable` — 프론트 `utils/loanLink.ts`와 같은 기준). growlio 담보대출은 동기화가 잔액을 덮어써서 안 된다.
+  - 대출이나 금액이 바뀔 때만 다시 계산한다. 잔액 조정은 거래 저장과 같은 커밋, 대출 행을 잠근 뒤.
+  - 반복거래 자동 생성 때 연결할 수 없게 된 대출은 연결 없이 만든다(비활성 상품과 같은 규칙).
+  - CSV에는 싣지 않는다. 대출 수정은 잔액을 직접 고쳤을 때만 보낸다(`balance=None`이면 유지).
 - **거래 출처(`Transaction.source`)**: `manual`(화면 입력 — `create_transaction` 기본값) · `import`(`transaction_import_service._create_group`) · `recurring`(`recurring_service.generate_due_transactions`). 되돌리기는 스냅샷 값을 유지한다. 새 생성 경로를 만들면 값을 정한다. 2026-11 이전 가져오기분은 구분할 수 없어 `manual`이다(마이그레이션 `b9d3f6a2c8e5`).

@@ -12,6 +12,7 @@ import TransactionQuickPicks from "@/components/transactions/TransactionQuickPic
 import {
   AccountSelect,
   CategorySuggestionChip,
+  LoanSelect,
   OwnerSegment,
   PaymentSelect,
   ProjectItemSelect,
@@ -63,6 +64,8 @@ interface Props {
   editingRefund?: "linked" | "unlinked";
   /** 수정 중인 지출에 기록된 환불 합 — 그보다 작게 줄이거나 수입·저축으로 바꿀 수 없다고 미리 알린다. */
   refundedAmount?: string;
+  /** 수정 중인 거래로 줄어든 대출 원금 — 연결이 그대로일 때 알려 준다. */
+  loanPrincipal?: string | null;
   /** 수정 중인 거래의 카드 — 비활성화된 카드여도 선택지에 남겨 그대로 저장할 수 있게. */
   editingCard?: CardOut | null;
   /** 수정 중인 거래의 지출 묶음 항목 — 보관한 묶음이어도 선택지에 남긴다. */
@@ -86,6 +89,7 @@ export default function TransactionForm({
   onRefund,
   editingRefund,
   refundedAmount,
+  loanPrincipal,
   editingCard,
   editingProjectItem,
 }: Props) {
@@ -235,6 +239,21 @@ export default function TransactionForm({
           editingItem={editingProjectItem}
           onChange={(itemId) => setField("expense_project_item_id", itemId)}
         />
+      )}
+
+      {uiType === "expense" && !editingRefund && (
+        <LoanSelect
+          id={`${fieldId}-6`}
+          value={values.loan_id}
+          initialValue={initialValues?.loan_id}
+          loans={form.loans}
+          onChange={(loanId) => setField("loan_id", loanId)}
+        />
+      )}
+      {loanPrincipal && values.loan_id === initialValues?.loan_id && (
+        <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+          이 거래로 대출 원금 {formatKrw(loanPrincipal)}이 줄었어요.
+        </p>
       )}
 
       {/* 연결된 환불은 원 거래의 태그를 따라간다(서버가 다른 값이면 409) — 숨기고 지금 값을 그대로 보낸다. 모르는 값(null)이면 숨긴다. */}

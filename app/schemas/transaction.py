@@ -57,6 +57,9 @@ class TransactionOut(BaseModel):
     card: CardOut | None = None
     savings_product: SavingsProductOut | None = None
     expense_project_item: TransactionProjectItemOut | None = None
+    # 상환한 대출과 이 거래로 줄어든 원금
+    loan_id: int | None = None
+    loan_principal: Decimal | None = None
     user: UserOut
     owner_user_id: uuid.UUID | None = None
     # 환불은 amount가 음수인 지출이다. refund_of_id는 원 거래(CSV 환불·원 거래를 지운 환불은 null)
@@ -85,6 +88,8 @@ class TransactionCreateIn(BaseModel):
     card_id: DbInt | None = None
     # 지출 묶음 항목. 수정(PUT)에서 이 칸을 생략하면 기존 연결을 유지하고, null이면 푼다
     expense_project_item_id: DbInt | None = None
+    # 상환한 대출 — 이자를 뺀 원금만큼 잔액이 준다. 수정에서 생략하면 유지, null이면 풀고 잔액을 되돌린다
+    loan_id: DbInt | None = None
     owner_user_id: uuid.UUID | None = None
     # 태그 이름(없으면 만든다, 앞의 #·대소문자 무시). 수정(PUT)에서 생략하면 기존 태그 유지, []이면 모두 뗀다
     tags: list[TagName] | None = TagNames

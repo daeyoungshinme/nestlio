@@ -48,7 +48,7 @@ def update_loan(
     db: Session,
     loan_id: int,
     name: str,
-    balance: Decimal,
+    balance: Decimal | None,
     monthly_payment: Decimal,
     origination_year_month: str | None,
     term_months: int | None,
@@ -56,12 +56,14 @@ def update_loan(
     repayment_method: str | None,
     owner_user_id: uuid.UUID | None = None,
 ) -> Loan | None:
+    """`balance=None`이면 잔액은 그대로 — 수정 폼을 연 사이 상환 거래(loan_repayment_service)가 줄인 값을 지킨다."""
     loan = db.get(Loan, loan_id)
     if loan is None:
         return None
     user_service.validate_owner(db, owner_user_id, current=loan.owner_user_id)
     loan.name = name
-    loan.balance = balance
+    if balance is not None:
+        loan.balance = balance
     loan.monthly_payment = monthly_payment
     loan.origination_year_month = origination_year_month
     loan.term_months = term_months
