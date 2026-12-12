@@ -21,6 +21,7 @@ NotifType = Literal[
     "partner_saving",
     "allowance_alert",
     "settlement_reminder",
+    "insurance_renewal",
     "partner_daily_spending",
     "todo",
     "google_reauth",

@@ -51,6 +51,7 @@ export const SETTINGS: SettingsOut = {
     event_reminder: true,
     savings_pace_reminder: true,
     settlement_reminder: true,
+    insurance_renewal: true,
     partner_saving: true,
     partner_daily_spending: false,
     todo: true,

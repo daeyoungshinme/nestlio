@@ -4487,7 +4487,7 @@ export interface components {
              * Rule Code
              * @enum {string}
              */
-            rule_code: "insurance_ratio" | "indemnity_duplicate" | "coverage_overlap" | "renewal_soon" | "auto_renewal_soon" | "savings_type" | "payment_ending" | "unregistered_premium" | "over_coverage" | "coverage_gap" | "renewable_rider_share" | "rider_premium_mismatch";
+            rule_code: "insurance_ratio" | "indemnity_duplicate" | "coverage_overlap" | "renewal_soon" | "auto_renewal_soon" | "renewal_date_passed" | "savings_type" | "payment_ending" | "unregistered_premium" | "over_coverage" | "coverage_gap" | "renewable_rider_share" | "rider_premium_mismatch";
             /**
              * Severity
              * @enum {string}
@@ -5001,7 +5001,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -5048,6 +5048,11 @@ export interface components {
              */
             settlement_reminder: boolean;
             /**
+             * Insurance Renewal
+             * @default true
+             */
+            insurance_renewal: boolean;
+            /**
              * Partner Saving
              * @default true
              */
@@ -5087,6 +5092,11 @@ export interface components {
              * @default true
              */
             settlement_reminder: boolean;
+            /**
+             * Insurance Renewal
+             * @default true
+             */
+            insurance_renewal: boolean;
             /**
              * Partner Saving
              * @default true

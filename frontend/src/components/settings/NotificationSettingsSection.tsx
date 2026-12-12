@@ -32,6 +32,11 @@ const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string; hint:
     hint: "매달 3일까지 지난달 부부 정산이 남아 있으면 누가 얼마를 보내면 되는지 알려줘요",
   },
   {
+    key: "insurance_renewal",
+    label: "보험 갱신 알림",
+    hint: "갱신형·자동차보험 갱신일 30일 전에 알림함과 이메일로 알려줘요(절감 점검 › 보험에 갱신일을 넣은 계약만)",
+  },
+  {
     key: "partner_saving",
     label: "배우자 저축 소식",
     hint: "한 사람이 저축·투자 내역을 기록하면 알림함에 알려줘요 — 바로 응원 반응을 남길 수 있어요",

@@ -19,6 +19,7 @@ from app.services import (
     gmail_service,
     goal_progress_service,
     goal_service,
+    insurance_service,
     notification_log_service,
     notification_settings_service,
     savings_coaching_service,
@@ -412,6 +413,47 @@ def check_settlement_reminder(db: Session, today: date | None = None) -> bool:
     send_email_best_effort(db, subject, body, today=today)
     notification_log_service.log_sent(db, "settlement_reminder", year_month, detail=message)
     return True
+
+
+INSURANCE_RENEWAL_NOTIF_TYPE = "insurance_renewal"
+
+
+def check_insurance_renewals(db: Session, today: date | None = None) -> int:
+    """갱신일이 `settings.insurance_renewal_alert_days`일 안으로 들어온 갱신형 계약을 계약마다 한 번 알린다. 키가
+    갱신일이라 다음 해 날짜로 고치면 그때 다시 알린다. 메일은 Google 연결 시에만, 인앱 알림은 항상 남는다."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, INSURANCE_RENEWAL_NOTIF_TYPE):
+        return 0
+    # 한 계약이 실패해 롤백하면 나머지 행이 만료되므로 필요한 값만 먼저 꺼낸다.
+    due = [
+        (policy.id, policy.name, policy.next_renewal_date, policy.policy_type == "auto")
+        for policy in insurance_service.list_policies(db)
+        if policy.is_renewable
+        and policy.next_renewal_date is not None
+        and 0 <= (policy.next_renewal_date - today).days <= settings.insurance_renewal_alert_days
+    ]
+    link = email_templates.insurance_review_link(settings.app_base_url)
+    sent = failed = 0
+    for policy_id, name, renewal_date, is_auto in due:
+        try:
+            period_key = renewal_date.isoformat()
+            if notification_log_service.already_sent(db, INSURANCE_RENEWAL_NOTIF_TYPE, period_key, policy_id):
+                continue
+            subject, body, detail = email_templates.insurance_renewal_message(
+                name, renewal_date, (renewal_date - today).days, is_auto, link
+            )
+            send_email_best_effort(db, subject, body, today=today)
+            notification_log_service.log_sent(
+                db, INSURANCE_RENEWAL_NOTIF_TYPE, period_key, policy_id, "insurance_policy", detail
+            )
+            sent += 1
+        except Exception:
+            db.rollback()
+            failed += 1
+            logger.exception("insurance_renewal_alert_failed policy_id=%s", policy_id)
+    if failed:
+        raise PartialFailureError("보험 갱신 알림", failed, sent)
+    return sent
 
 
 ALLOWANCE_ALERT_NOTIF_TYPE = "allowance_alert"

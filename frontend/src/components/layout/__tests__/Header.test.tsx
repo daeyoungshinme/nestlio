@@ -85,6 +85,20 @@ describe("Header 알림함", () => {
     expect(within(inbox).getByRole("link", { name: "정산하기" })).toHaveAttribute("href", "/transactions?settlement=2026-07");
   });
 
+  it("보험 갱신 알림은 보험 점검으로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "insurance_renewal", year_month: "2026-08-14", detail: "자동차보험 갱신" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByRole("link", { name: "보험 점검 보기" })).toHaveAttribute("href", "/review?tab=보험");
+  });
+
   it("연말 결산 알림은 그해 결산 화면으로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({
