@@ -59,3 +59,29 @@ def test_create_loan_with_unknown_owner_is_400(client):
               "owner_user_id": "00000000-0000-0000-0000-000000000001"},
     )
     assert resp.status_code == 400
+
+
+def test_loan_projection(client):
+    loan = client.post(
+        "/api/v1/loans",
+        json={"name": "신용대출", "balance": "10000000", "monthly_payment": "1000000", "interest_rate": "6"},
+    ).json()
+    url = f"/api/v1/loans/{loan['id']}/projection"
+
+    plain = client.get(url).json()
+    assert plain["unavailable_reason"] is None
+    assert plain["base"]["months"] == 11 and plain["with_extra"] is None
+
+    faster = client.get(url, params={"extra_monthly": "1000000"}).json()["with_extra"]
+    assert faster["months"] == 6 and faster["months_saved"] == 5
+
+    assert client.get("/api/v1/loans/99999/projection").status_code == 404
+    assert client.get(url, params={"extra_monthly": "-1"}).status_code == 422
+
+
+def test_loan_projection_reports_missing_fields(client):
+    loan = client.post("/api/v1/loans", json={"name": "전세대출", "balance": "10000000", "repayment_method": "bullet"}).json()
+    body = client.get(f"/api/v1/loans/{loan['id']}/projection").json()
+    assert body["unavailable_reason"] == "missing_fields"
+    assert body["missing_fields"] == ["interest_rate", "origination_year_month", "term_months"]
+    assert body["base"] is None

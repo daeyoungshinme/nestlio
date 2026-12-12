@@ -91,6 +91,8 @@ export const QUERY_KEYS = {
   growlioBankAccounts: ["growlio-accounts", "accounts"] as const,
   growlioRealEstateAccounts: ["growlio-accounts", "real-estate"] as const,
   loans: ["loans"] as const,
+  /** 상환 전망 — loans 하위라 대출 저장·부동산 동기화가 함께 무효화한다. */
+  loanProjection: (loanId: number, extraMonthly: string) => ["loans", loanId, "projection", extraMonthly] as const,
   netWorth: (months = 12) => ["net-worth", months] as const,
   /** Prefix for invalidating every net-worth months variant at once. */
   netWorthAll: ["net-worth"] as const,

@@ -1798,6 +1798,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/loans/{loan_id}/projection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Projection */
+        get: operations["get_projection_api_v1_loans__loan_id__projection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/loans/{loan_id}": {
         parameters: {
             query?: never;
@@ -4842,6 +4859,21 @@ export interface components {
             /** Owner User Id */
             owner_user_id?: string | null;
         };
+        /** LoanExtraScheduleOut */
+        LoanExtraScheduleOut: {
+            /** Payoff Month */
+            payoff_month: string;
+            /** Months */
+            months: number;
+            /** Total Interest */
+            total_interest: string;
+            /** Balloon */
+            balloon: string;
+            /** Months Saved */
+            months_saved: number;
+            /** Interest Saved */
+            interest_saved: string;
+        };
         /** LoanOut */
         LoanOut: {
             /** Id */
@@ -4875,6 +4907,35 @@ export interface components {
             last_synced_at?: string | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+        };
+        /**
+         * LoanProjectionOut
+         * @description 상환 전망(추정). 계산할 수 없으면 `unavailable_reason`만 있고 나머지는 null이다.
+         */
+        LoanProjectionOut: {
+            /** Loan Id */
+            loan_id: number;
+            /** Unavailable Reason */
+            unavailable_reason: ("missing_fields" | "grace_period" | "matured" | "payment_too_small" | "paid_off") | null;
+            /** Missing Fields */
+            missing_fields: ("interest_rate" | "monthly_payment" | "origination_year_month" | "term_months")[];
+            /** Next Interest */
+            next_interest?: string | null;
+            /** Next Principal */
+            next_principal?: string | null;
+            base?: components["schemas"]["LoanScheduleOut"] | null;
+            with_extra?: components["schemas"]["LoanExtraScheduleOut"] | null;
+        };
+        /** LoanScheduleOut */
+        LoanScheduleOut: {
+            /** Payoff Month */
+            payoff_month: string;
+            /** Months */
+            months: number;
+            /** Total Interest */
+            total_interest: string;
+            /** Balloon */
+            balloon: string;
         };
         /** LoanUpdateIn */
         LoanUpdateIn: {
@@ -10525,6 +10586,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_projection_api_v1_loans__loan_id__projection_get: {
+        parameters: {
+            query?: {
+                extra_monthly?: number | string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanProjectionOut"];
                 };
             };
             /** @description Validation Error */
