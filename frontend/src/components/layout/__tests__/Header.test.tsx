@@ -99,6 +99,23 @@ describe("Header 알림함", () => {
     expect(screen.getByRole("link", { name: "보험 점검 보기" })).toHaveAttribute("href", "/review?tab=보험");
   });
 
+  it("대출 완납 알림은 반복 내역 관리로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "loan_paid_off", year_month: "2026-12-05", detail: "신용대출 잔액이 0원" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByRole("link", { name: "반복 내역 관리" })).toHaveAttribute(
+      "href",
+      "/transactions?recurring=manage",
+    );
+  });
+
   it("연말 결산 알림은 그해 결산 화면으로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({

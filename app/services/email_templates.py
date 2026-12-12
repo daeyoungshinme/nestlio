@@ -523,6 +523,22 @@ def savings_maturity_message(
     return f"[가계부] {title}", f"{detail}\n\n저축·투자 보기: {link}", detail
 
 
+def recurring_manage_link(base_url: str) -> str:
+    """가계부의 반복 내역 관리 시트 — 프론트 `recurringManageLink`."""
+    return f"{base_url.rstrip('/')}/transactions?recurring=manage"
+
+
+def loan_paid_off_message(loan_name: str, recurring_names: list[str], link: str) -> tuple[str, str, str]:
+    """다 갚은 대출에 상환 반복거래가 남았을 때의 (제목, 메일 본문, 알림함 문구)."""
+    title = f"{loan_name} 잔액이 0원이 됐어요"
+    names = ", ".join(f"'{name}'" for name in recurring_names)
+    detail = (
+        f"{title}. 다 갚았으면 상환 반복 내역 {names}을(를) 꺼 주세요. 그대로 두면 매번 지출로 기록돼요. "
+        "아직 남았으면 대출 잔액을 고쳐 주세요."
+    )
+    return f"[가계부] {title}", f"{detail}\n\n반복 내역 관리: {link}", detail
+
+
 def year_review_link(base_url: str, year: int) -> str:
     """그해 연말 부부 결산 화면 — 프론트 `yearReviewLink`."""
     return f"{base_url.rstrip('/')}/year-review?year={year}"

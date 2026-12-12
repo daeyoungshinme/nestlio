@@ -23,6 +23,7 @@ NotifType = Literal[
     "settlement_reminder",
     "insurance_renewal",
     "savings_maturity",
+    "loan_paid_off",
     "partner_daily_spending",
     "todo",
     "google_reauth",
