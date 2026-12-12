@@ -30,6 +30,8 @@ paths:
 - 진행금액은 `net_worth_service.compute_current`의 순자산(`exclude_real_estate`면 부동산 상품 잔액 − 짝 담보대출 = `real_estate_service.real_estate_net`을 뺀다 — growlio 투자자산 기준. 짝은 `growlio_account_id`가 같은 대출뿐이라 손으로 만든 담보대출은 남는다. 부동산 상품을 비활성화하면 짝 대출도 함께 비활성화되고(`savings_product_service.deactivate_product` — 상품 연동을 지우기 전에), 다시 가져오면 같은 대출이 되살아난다. 다른 kind는 항상 False), 월 계획액은 모든 저축·투자 상품의 그 달 계획 합(`goal_progress_service.planned_monthly_for_goal`)이라 자금원 연동·월별 목표·수동 진행금액은 생성/수정 시 버린다.
 - 새 kind 분기는 `goal_progress_service`의 `compute_current_amount`/`to_out`/`planned_monthly_for_goal` 세 곳을 함께 본다.
 
+**연동 목표의 월 달성액**(`goal_progress_service._bucket_linked_rows`): 그달 거래가 목표 잔액 합을 바꾼 만큼 — 상품 입금 +, 계좌 수입/지출 ±, 대출 상환은 갚은 원금(`Transaction.loan_principal`) +. 대출을 연결하지 않은 상환 거래는 원금을 알 수 없어 낸 돈 전부가 빠진다.
+
 **자금원 부동산 차단**: 부동산 상품과 그 짝 담보대출(`real_estate_service.mortgage_loan_ids`)은 어떤 목표의 자금원으로도 연동할 수 없다(`goal_service.RealEstateFundingSourceError` 400 — 시세는 "모으는 돈"이 아니다). 기존 연동은 마이그레이션 `f1b3d5a7c9e2`가 지웠다.
 
 ## 부부 통합 목표 (FinancialGoal.kind="combined")
