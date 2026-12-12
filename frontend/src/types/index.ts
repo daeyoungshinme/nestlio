@@ -986,6 +986,7 @@ export interface NotificationPrefsOut {
   event_reminder: boolean;
   savings_pace_reminder: boolean;
   settlement_reminder: boolean;
+  insurance_renewal: boolean;
   partner_saving: boolean;
   partner_daily_spending: boolean;
   todo: boolean;
@@ -1144,6 +1145,7 @@ export type NotifType =
   | "partner_saving"
   | "allowance_alert"
   | "settlement_reminder"
+  | "insurance_renewal"
   | "partner_daily_spending"
   | "todo"
   | "google_reauth"
@@ -1750,6 +1752,7 @@ export type InsuranceFindingRule =
   | "coverage_overlap"
   | "renewal_soon"
   | "auto_renewal_soon"
+  | "renewal_date_passed"
   | "savings_type"
   | "payment_ending"
   | "unregistered_premium"

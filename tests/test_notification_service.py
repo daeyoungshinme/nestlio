@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
+from app.errors import PartialFailureError
+from app.models.insurance_policy import InsurancePolicy
 from app.models.notification_log import NotificationLog
 from app.services import (
     account_service,
@@ -704,6 +706,74 @@ def test_settlement_reminder_skips_settled_month_and_respects_toggle(seeded_db, 
     )
     assert notification_service.check_settlement_reminder(db, today=date(2026, 8, 5)) is False
     assert db.query(NotificationLog).filter(NotificationLog.notif_type == "settlement_reminder").count() == 0
+
+
+def _renewable(db, name, renewal_date, **kw):
+    policy = InsurancePolicy(
+        name=name,
+        policy_type=kw.pop("policy_type", "diagnosis"),
+        premium_amount=Decimal("30000"),
+        is_renewable=kw.pop("is_renewable", True),
+        next_renewal_date=renewal_date,
+        **kw,
+    )
+    db.add(policy)
+    db.commit()
+    return policy
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_insurance_renewal_alerts_once_per_renewal_date(mock_send, seeded_db, gmail_connected):
+    db = seeded_db["db"]
+    policy = _renewable(db, "자동차보험", date(2026, 8, 14), policy_type="auto")
+
+    assert notification_service.check_insurance_renewals(db, today=date(2026, 7, 14)) == 0  # 31일 전
+    assert notification_service.check_insurance_renewals(db, today=_TODAY) == 1  # 30일 전
+    assert notification_service.check_insurance_renewals(db, today=date(2026, 7, 16)) == 0  # 같은 갱신일은 한 번
+
+    [log] = db.query(NotificationLog).filter(NotificationLog.notif_type == "insurance_renewal").all()
+    assert (log.year_month, log.related_type, log.related_id) == ("2026-08-14", "insurance_policy", policy.id)
+    assert "30일 남았어요" in log.detail and "다이렉트" in log.detail
+    subject, body = mock_send.call_args.args[:2]
+    assert "자동차보험" in subject and "/review?tab=" in body
+
+    policy.next_renewal_date = date(2027, 8, 14)
+    db.commit()
+    assert notification_service.check_insurance_renewals(db, today=date(2027, 8, 14)) == 1  # 다음 해 갱신일, 당일
+
+
+def test_insurance_renewal_skips_irrelevant_policies_and_respects_toggle(seeded_db, gmail_disconnected):
+    db, me = seeded_db["db"], seeded_db["user"]
+    soon = date(2026, 7, 20)
+    _renewable(db, "비갱신", soon, is_renewable=False)
+    _renewable(db, "해지", soon, is_active=False)
+    _renewable(db, "지난 갱신일", date(2026, 7, 14))
+    _renewable(db, "갱신일 없음", None)
+    assert notification_service.check_insurance_renewals(db, today=_TODAY) == 0
+
+    _renewable(db, "암보험", soon)
+    notification_settings_service.set_prefs(db, {"insurance_renewal": False}, me.id)
+    assert notification_service.check_insurance_renewals(db, today=_TODAY) == 0
+    notification_settings_service.set_prefs(db, {"insurance_renewal": True}, me.id)
+    assert notification_service.check_insurance_renewals(db, today=_TODAY) == 1
+
+
+def test_insurance_renewal_failure_does_not_block_other_policies(seeded_db, gmail_disconnected, monkeypatch):
+    db = seeded_db["db"]
+    bad = _renewable(db, "가보험", date(2026, 7, 20))
+    _renewable(db, "나보험", date(2026, 7, 20))
+    bad_id, original = bad.id, notification_log_service.log_sent
+
+    def flaky(db, notif_type, key, related_id, *args, **kw):
+        if related_id == bad_id:
+            raise RuntimeError("boom")
+        original(db, notif_type, key, related_id, *args, **kw)
+
+    monkeypatch.setattr(notification_log_service, "log_sent", flaky)
+    with pytest.raises(PartialFailureError):
+        notification_service.check_insurance_renewals(db, today=_TODAY)
+    logs = db.query(NotificationLog).filter(NotificationLog.notif_type == "insurance_renewal").all()
+    assert [log.detail.split()[0] for log in logs] == ["나보험"]
 
 
 @patch("app.services.notification_service.gmail_service.send_email")

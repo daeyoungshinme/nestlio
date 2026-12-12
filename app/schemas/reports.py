@@ -70,6 +70,7 @@ InsuranceFindingRule = Literal[
     "coverage_overlap",
     "renewal_soon",
     "auto_renewal_soon",
+    "renewal_date_passed",
     "savings_type",
     "payment_ending",
     "unregistered_premium",

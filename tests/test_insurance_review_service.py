@@ -104,7 +104,8 @@ def test_coverage_overlap_ignores_indemnity_and_other_people():
 @pytest.mark.parametrize(
     "days,policy_type,expected",
     [
-        (-1, "diagnosis", None),  # 지난 갱신일
+        (-1, "diagnosis", "renewal_date_passed"),
+        (-1, "auto", "renewal_date_passed"),
         (0, "diagnosis", "renewal_soon"),
         (90, "diagnosis", "renewal_soon"),
         (91, "diagnosis", None),

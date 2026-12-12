@@ -485,6 +485,23 @@ def _settlement_section(message: str | None) -> str:
     return _section_title("부부 정산") + f'<div style="font-size:13px; color:{_TEXT};">{_esc(message)}</div>'
 
 
+def insurance_review_link(base_url: str) -> str:
+    """절감 점검 › 보험 — 프론트 `savingsReviewLink("보험")`."""
+    return f"{base_url.rstrip('/')}/review?tab={quote('보험')}"
+
+
+def insurance_renewal_message(name: str, renewal_date: date, days_left: int, is_auto: bool, link: str) -> tuple[str, str, str]:
+    """보험 갱신 알림의 (제목, 메일 본문, 알림함 문구)."""
+    when = "오늘이에요" if days_left == 0 else f"{days_left}일 남았어요"
+    advice = (
+        "갱신 전에 다이렉트 보험 견적과 할인 특약을 비교해 보세요."
+        if is_auto
+        else "갱신 보험료 안내를 받으면 같은 보장의 비갱신형과 비교해 보세요."
+    )
+    detail = f"{name} 갱신이 {when}({renewal_date.month}월 {renewal_date.day}일). {advice}"
+    return f"[가계부] {name} 갱신이 {when}", f"{detail}\n\n보험 점검 보기: {link}", detail
+
+
 def year_review_link(base_url: str, year: int) -> str:
     """그해 연말 부부 결산 화면 — 프론트 `yearReviewLink`."""
     return f"{base_url.rstrip('/')}/year-review?year={year}"

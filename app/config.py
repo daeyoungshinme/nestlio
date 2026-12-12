@@ -117,6 +117,7 @@ class Settings(BaseSettings):
     # 보험 점검(insurance_review_service)
     insurance_renewal_notice_days: int = 90
     auto_insurance_renewal_notice_days: int = 45
+    insurance_renewal_alert_days: int = 30  # 알림함·메일로 한 번 알리는 시점(위 둘은 점검 화면에 보이는 기간)
     insurance_payment_ending_months: int = 12
     insurance_unregistered_tolerance_pct: float = 10
     # 보험료 카테고리 실제 지출 평균 기간(연납·비정기 납입이 섞여 길게)과 소득 대비 비율의 소득 평균 기간

@@ -97,6 +97,7 @@ def daily_threshold_safety_net() -> None:
             ("목표 달성 체크", lambda: notification_service.check_all_goal_milestones(db, today=today)),
             ("월말 저축 리마인더", lambda: notification_service.check_savings_pace_reminder(db, today=today)),
             ("지난달 정산 알림", lambda: notification_service.check_settlement_reminder(db, today=today)),
+            ("보험 갱신 알림", lambda: notification_service.check_insurance_renewals(db, today=today)),
             ("배우자 지출 하루 요약", lambda: notification_inbox_service.log_missed_partner_daily_spending(db, last_day=closed_day, now=now)),
         ):
             try:

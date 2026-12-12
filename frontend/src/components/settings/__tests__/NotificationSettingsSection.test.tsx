@@ -12,6 +12,7 @@ const allOff: NotificationPrefsOut = {
   event_reminder: false,
   savings_pace_reminder: false,
   settlement_reminder: false,
+  insurance_renewal: false,
   partner_saving: false,
   partner_daily_spending: false,
   todo: false,

@@ -391,14 +391,25 @@ def coverage_overlap_findings(
 def renewal_findings(
     policies: list[InsurancePolicy], today: date, notice_days: int, auto_notice_days: int
 ) -> list[InsuranceFinding]:
-    """갱신형(notice_days 이내)·자동차보험(auto_notice_days 이내) 갱신 임박. 지난 갱신일은 무시한다."""
+    """갱신형(notice_days 이내)·자동차보험(auto_notice_days 이내) 갱신 임박. 갱신일이 지난 채로 두면
+    다음 갱신을 알려 줄 수 없으므로 새 날짜를 넣으라고 안내한다."""
     result = []
     for policy in policies:
         if not policy.is_renewable or policy.next_renewal_date is None:
             continue
         days_left = (policy.next_renewal_date - today).days
-        if policy.policy_type == "auto":
-            if 0 <= days_left <= auto_notice_days:
+        if days_left < 0:
+            result.append(
+                InsuranceFinding(
+                    "renewal_date_passed",
+                    "info",
+                    f"{policy.name} 갱신일이 지났어요",
+                    "갱신했다면 다음 갱신일과 바뀐 보험료를 넣어 주세요. 그래야 다음 갱신 때 미리 알려 드려요.",
+                    policy_ids=[policy.id],
+                )
+            )
+        elif policy.policy_type == "auto":
+            if days_left <= auto_notice_days:
                 result.append(
                     InsuranceFinding(
                         "auto_renewal_soon",
@@ -408,7 +419,7 @@ def renewal_findings(
                         policy_ids=[policy.id],
                     )
                 )
-        elif 0 <= days_left <= notice_days:
+        elif days_left <= notice_days:
             result.append(
                 InsuranceFinding(
                     "renewal_soon",
