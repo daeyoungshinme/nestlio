@@ -1,8 +1,7 @@
-"""app/middleware.py — 보안 헤더·정적 자산 캐시·GZip/CORS 등록 순서. 실제 앱 대신 작은 앱에 같은 미들웨어를
-등록해 frontend/dist 유무(빌드 여부)와 무관하게 본다."""
+"""app/middleware.py — 보안 헤더·GZip/CORS 등록 순서. 실제 앱 대신 작은 앱에 같은 미들웨어를 등록해 본다."""
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 from fastapi.testclient import TestClient
 
@@ -13,14 +12,6 @@ from app.middleware import register_middleware
 @pytest.fixture
 def client() -> TestClient:
     app = FastAPI()
-
-    @app.get("/assets/index-abc123.js")
-    def asset():
-        return PlainTextResponse("console.log(1)")
-
-    @app.get("/assets/missing.js")
-    def missing_asset():
-        raise HTTPException(status_code=404)
 
     @app.get("/api/v1/ping")
     def ping():
@@ -46,18 +37,6 @@ def test_security_headers_include_clickjacking_and_object_csp(client):
     csp = client.get("/api/v1/ping").headers["Content-Security-Policy"]
     for directive in ("frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'"):
         assert directive in csp
-
-
-def test_hashed_assets_get_long_immutable_cache(client):
-    assert client.get("/assets/index-abc123.js").headers["Cache-Control"] == "public, max-age=31536000, immutable"
-    assert "Cache-Control" not in client.get("/api/v1/ping").headers
-
-
-def test_missing_asset_is_not_cached_as_immutable(client):
-    # 배포 직후 옛 index.html이 새 파일명을 찾다 404를 받으면, 그 404가 1년 캐시되면 안 된다.
-    response = client.get("/assets/missing.js")
-    assert response.status_code == 404
-    assert "immutable" not in response.headers.get("Cache-Control", "")
 
 
 def test_gzip_compresses_large_bodies(client):

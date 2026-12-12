@@ -2,10 +2,8 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-set "MODE=dev"
 set "MIGRATE=0"
 for %%A in (%*) do (
-  if /i "%%A"=="run" set "MODE=run"
   if /i "%%A"=="migrate" set "MIGRATE=1"
 )
 
@@ -20,12 +18,10 @@ call :find_free_port %BACKEND_PORT% BACKEND_PORT
 if not "!BACKEND_PORT!"=="!ORIG_BACKEND_PORT!" (
   echo [dev.bat] port !ORIG_BACKEND_PORT! busy, using !BACKEND_PORT! for backend instead
 )
-if /i "%MODE%"=="dev" (
-  set "ORIG_FRONTEND_PORT=%FRONTEND_PORT%"
-  call :find_free_port %FRONTEND_PORT% FRONTEND_PORT
-  if not "!FRONTEND_PORT!"=="!ORIG_FRONTEND_PORT!" (
-    echo [dev.bat] port !ORIG_FRONTEND_PORT! busy, using !FRONTEND_PORT! for frontend instead
-  )
+set "ORIG_FRONTEND_PORT=%FRONTEND_PORT%"
+call :find_free_port %FRONTEND_PORT% FRONTEND_PORT
+if not "!FRONTEND_PORT!"=="!ORIG_FRONTEND_PORT!" (
+  echo [dev.bat] port !ORIG_FRONTEND_PORT! busy, using !FRONTEND_PORT! for frontend instead
 )
 
 if not exist ".venv\Scripts\python.exe" (
@@ -78,22 +74,9 @@ if not exist "frontend\.env" (
   )
 )
 
-if /i "%MODE%"=="run" (
-  echo [dev.bat] building frontend ^(frontend\dist^)...
-  pushd frontend
-  call npm run build
-  popd
-
-  echo [dev.bat] starting server on http://0.0.0.0:%BACKEND_PORT%
-  "%PYTHON%" -m uvicorn app.main:app --host 0.0.0.0 --port %BACKEND_PORT%
-) else (
-  rem Runs backend + frontend in this console and stops both when either exits - Ctrl+C stops both too.
-  rem Never put an unescaped closing paren inside this if/else block: cmd ends the block there.
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev_supervisor.ps1 -Python "%PYTHON%" -BackendPort %BACKEND_PORT% -FrontendPort %FRONTEND_PORT%
-  exit /b !errorlevel!
-)
-
-goto :eof
+rem Runs backend + frontend in this console and stops both when either exits - Ctrl+C stops both too.
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev_supervisor.ps1 -Python "%PYTHON%" -BackendPort %BACKEND_PORT% -FrontendPort %FRONTEND_PORT%
+exit /b !errorlevel!
 
 :find_free_port
 setlocal

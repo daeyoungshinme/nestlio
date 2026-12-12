@@ -5,11 +5,11 @@ services:
     plan: free
     # main의 GitHub 검사(CI)가 모두 통과한 커밋만 배포한다 — 빨간 커밋이 운영에 나가지 않게(tests/test_dev_tooling.py)
     autoDeployTrigger: checksPass
-    buildCommand: "pip install -r requirements.txt -c constraints.txt && cd frontend && npm ci && npm run build"
+    buildCommand: "pip install -r requirements.txt -c constraints.txt"
     # 마이그레이션 체인은 2026-09-01에 단일 베이스라인(bdba3c3b3277)으로 스쿼시됐고 운영 DB도
     # 같은 날 stamp 완료 — 상세는 migrations/versions/bdba3c3b3277_squashed_baseline.py 상단 주석.
     startCommand: "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log"
-    # SPA index.html(/)은 DB·API가 죽어도 200이라 앱 상태를 못 본다 — DB 왕복까지 하는 /healthz(app/routers/health.py).
+    # DB 왕복까지 하는 헬스 체크(app/routers/health.py).
     healthCheckPath: /healthz
     envVars:
       # 컨테이너 기본 TZ는 UTC다. 앱은 naive datetime을 "KST 벽시계"로 취급하므로
@@ -25,8 +25,6 @@ services:
       # .python-version(CI의 setup-python이 읽는 정본)과 함께 올린다.
       - key: PYTHON_VERSION
         value: 3.12.10
-      - key: NODE_VERSION
-        value: "22"
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_PROJECT_URL
@@ -53,18 +51,11 @@ services:
         sync: false
       # 코칭 임계값은 여기서 하드코딩하지 않는다 — 정본은 app/config.py 기본값이고, 부부가
       # 조정한 값은 설정 화면(coaching_settings_service, Postgres user_settings)이 우선한다.
-      - key: VITE_SUPABASE_URL
-        sync: false
-      - key: VITE_SUPABASE_ANON_KEY
-        sync: false
-      # growlio 프론트엔드 오리진 — 목표/자산 화면의 growlio 딥링크 버튼용. 비어 있으면 버튼이 숨겨진다.
-      - key: VITE_GROWLIO_APP_URL
-        sync: false
 
   # 프론트 정적 호스팅 — 무료 웹서비스는 15분 미사용 시 잠들어 첫 접속이 30~60초 빈 화면이었다. 정적 사이트는 잠들지
   # 않으므로 화면(영속 캐시 포함)은 바로 뜨고, API만 깨우는 동안 기다린다(프론트 "서버를 깨우는 중" 배너).
-  # /api·/media는 백엔드로 rewrite(같은 오리진 — baseURL "/api/v1"·CSP 'self'·CORS 설정 그대로). 백엔드의 SPA 서빙
-  # (app/spa.py)은 전환기 롤백용으로 남긴다 — 백엔드 URL로 접속해도 지금처럼 동작한다.
+  # /api·/media는 백엔드로 rewrite(같은 오리진 — baseURL "/api/v1"·CSP 'self'·CORS 설정 그대로). 백엔드는 화면을
+  # 서빙하지 않는다 — 화면 주소는 이 서비스 하나다.
   # destination의 백엔드 도메인은 실제 Render 서비스 URL과 같아야 한다(대시보드에서 확인).
   - type: web
     name: nestlio-web
@@ -79,6 +70,7 @@ services:
         sync: false
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
+      # growlio 프론트엔드 오리진 — 목표/자산 화면의 growlio 딥링크 버튼용. 비어 있으면 버튼이 숨겨진다.
       - key: VITE_GROWLIO_APP_URL
         sync: false
     # app/middleware.py SECURITY_HEADERS와 같은 값 — 바꾸면 둘 다 바꾼다(tests/test_dev_tooling.py가 /* 헤더 전부를 대조).
@@ -106,7 +98,7 @@ services:
         value: same-origin
       # Vite 산출물은 콘텐츠 해시 파일명이지만 immutable 장기 캐시는 두지 않는다 — Render 헤더는 상태코드를 가리지 않고,
       # 없는 청크(배포 후 옛 탭이 부른 이전 해시)는 아래 `/*` 폴백이 index.html을 200으로 돌려 그 HTML이 JS 청크 URL에
-      # 1년 캐시된다(롤백하면 그 해시를 다시 부른다). 백엔드는 200에만 장기 캐시를 단다(app/middleware.py). 대신 ETag
+      # 1년 캐시된다(롤백하면 그 해시를 다시 부른다). 대신 ETag
       # 재검증(no-cache — 바뀌지 않았으면 304)만 하고, 옛 탭은 main.tsx의 vite:preloadError 처리가 한 번 새로고침한다.
       - path: /assets/*
         name: Cache-Control

@@ -2,7 +2,6 @@
 paths:
   - "render.yaml"
   - ".github/**"
-  - "app/spa.py"
   - "app/main.py"
   - "app/middleware.py"
   - "app/config.py"
@@ -14,7 +13,6 @@ paths:
   - ".python-version"
   - ".nvmrc"
   - "tests/test_dev_tooling.py"
-  - "tests/test_spa.py"
   - "tests/test_middleware.py"
 ---
 
@@ -24,10 +22,9 @@ paths:
 
 - **배포**: `render.yaml`에 서비스 둘 — 백엔드 무료 웹서비스 `nestlio`(FastAPI, `/api`·`/media`·`/internal`·`/healthz`)와 정적 프론트 `nestlio-web`(`frontend/dist`, 잠들지 않음).
   - 정적 사이트가 `/api/*`·`/media/*`를 백엔드로 rewrite해 같은 오리진으로 쓰고(CORS 불필요), 보안 헤더는 `app/middleware.SECURITY_HEADERS`와 같은 값을 static `headers`에 적는다(`tests/test_dev_tooling.py`가 대조).
-  - 백엔드도 여전히 `frontend/dist`를 서빙한다(전환기 롤백용 — 백엔드 URL로 접속해도 동작).
+  - 백엔드는 화면을 서빙하지 않는다(`/`는 404, 2026-12 제거) — 화면 롤백은 Render에서 `nestlio-web`의 이전 배포로 되돌린다.
   - 백엔드가 잠든 동안 프론트는 "서버를 깨우는 중" 배너(`utils/serverWaking.ts`)를 띄운다.
   - 주소 설정: `APP_BASE_URL`(메일·초대 링크)과 Supabase Auth redirect 허용 목록은 **정적 프론트** 주소, 예약 워크플로 `APP_URL`과 `render.yaml` rewrite destination은 **백엔드** 주소.
-  - 백엔드의 SPA 서빙은 정적 프론트가 운영에서 2주 무장애면(2026-12-13 이후) 지운다 — 함께 걷어낼 것: `app/spa.py`와 `app/main.py`의 마운트·`tests/test_spa.py`, 백엔드 buildCommand의 npm 빌드와 롤백 주석(`render.yaml`), 백엔드 `VITE_*`(`tests/test_dev_tooling.py`의 키 대조도), `app/middleware.py`의 `/assets/` immutable 캐시와 `tests/test_middleware.py`의 그 테스트, `dev.sh run`/`dev.bat run`(백엔드 단일 프로세스 스냅샷 — 없애거나 `vite preview` + 백엔드로 바꾼다; 루트 CLAUDE.md 커맨드 표·`README.md`도), `app/config.py`·`.env.example`의 "8899 = 배포 스냅샷" CORS 주석, 이 문단과 루트 CLAUDE.md "배포"·"앱 조립"의 SPA 서빙 언급. 주석·문서도: `frontend/src/api/client.ts`의 "FastAPI가 SPA를 같은 오리진에서 서빙" 주석, `render.yaml`의 healthCheck 주석("SPA index.html")과 백엔드 `NODE_VERSION`(npm 빌드에만 필요 — 지우면 두 서비스 모두에 `NODE_VERSION`을 요구하는 `tests/test_dev_tooling.py::test_render_runtime_versions_match_ci_version_files`도 `nestlio-web`만 보게 고친다), `tests/test_dev_tooling.py`·`tests/test_middleware.py` docstring의 SPA·`frontend/dist` 언급, `tests/CLAUDE.md`의 "정적 자산 캐시", 이 문서 frontmatter `paths:`의 `app/spa.py`·`tests/test_spa.py`.
   - 두 서비스 모두 `autoDeployTrigger: checksPass` — main의 CI가 통과한 커밋만 배포한다(`tests/test_dev_tooling.py`). CI가 빨간 채로 머지하면 배포가 멈춰 있으니 고쳐서 다시 머지한다.
   - 마이그레이션(`alembic upgrade head`)은 아직 백엔드 startCommand에 있다 — 깨어날 때마다 돌고, 실패하면 새 인스턴스가 뜨지 않는다. buildCommand로 옮기려면 Render 무료 빌드 단계에서 `DATABASE_URL` 접속이 되는지 먼저 빌드 로그로 확인한다.
   - 운영(`APP_ENV=production`·`RENDER`)에선 `/docs`·`/redoc`·`/openapi.json`을 닫는다(`app.main.docs_options`). 타입 생성은 `app.openapi()`를 직접 덤프해 영향 없다.

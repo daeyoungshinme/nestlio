@@ -63,9 +63,8 @@ class Settings(BaseSettings):
 
     notify_email_to: str = "you@example.com"
 
-    # React SPA(dev: Vite, prod: 별도 오리진)에서의 요청을 허용
-    # 5273 = Vite dev 서버, 8899 = 배포 스냅샷(dev.sh run / dev.bat run) uvicorn 단일 프로세스
-    cors_origins: list[str] = ["http://localhost:5273", "http://localhost:8899"]
+    # 백엔드를 다른 오리진에서 직접 부를 때만 필요하다(개발은 Vite 프록시, 운영은 정적 프론트 rewrite라 같은 오리진)
+    cors_origins: list[str] = ["http://localhost:5273"]
 
     # 프론트엔드 SPA의 오리진 (초대 이메일에 넣을 가입 링크 조립용)
     app_base_url: str = "http://localhost:5273"

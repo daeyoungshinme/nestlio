@@ -15,8 +15,8 @@ access_logger = logging.getLogger("app.access")
 REQUEST_ID_HEADER = "X-Request-ID"
 # 받은 값을 그대로 로그·헤더에 쓰므로 모양을 좁힌다(줄바꿈·긴 값으로 로그를 오염시키지 않게)
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-# 접근 로그를 남기지 않는 경로 — 헬스 체크(Render가 수시로 부름)와 해시 파일명 정적 자산
-_QUIET_PATH_PREFIXES = ("/healthz", "/assets/")
+# 접근 로그를 남기지 않는 경로 — 헬스 체크(Render가 수시로 부름)
+_QUIET_PATH_PREFIXES = ("/healthz",)
 
 # 정적 프론트(render.yaml `nestlio-web`의 headers)에도 같은 값을 적는다 — tests/test_dev_tooling.py가 대조한다.
 SECURITY_HEADERS = {
@@ -34,14 +34,10 @@ SECURITY_HEADERS = {
     # 로그인은 비밀번호(팝업 OAuth 없음)라 다른 오리진 창과 window를 공유할 이유가 없다
     "Cross-Origin-Opener-Policy": "same-origin",
 }
-ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/assets/") and response.status_code == 200:
-        # Vite 빌드 산출물은 콘텐츠 해시 파일명이라 장기 캐시가 안전하다. 404는 캐시하지 않는다.
-        response.headers["Cache-Control"] = ASSET_CACHE_CONTROL
     for name, value in SECURITY_HEADERS.items():
         response.headers[name] = value
     return response
