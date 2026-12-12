@@ -12,6 +12,7 @@ from app.scheduler import runner
 from app.schemas.card_deduction import CardDeductionOut
 from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
 from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut, MonthOutlookOut
+from app.schemas.pension_credit import PensionCreditOut
 from app.schemas.settings import AllowanceStatusOut
 from app.services import (
     allowance_service,
@@ -19,6 +20,7 @@ from app.services import (
     dashboard_service,
     month_outlook_service,
     net_worth_service,
+    pension_credit_service,
 )
 from app.utils.dates import now_kst, today_kst, year_month_str
 
@@ -76,6 +78,16 @@ def card_deduction(
 ):
     """연말정산 카드 공제 점검 — 카드 명의자별 사용 누계와 예상 공제액(추정)."""
     return card_deduction_service.build(db, year, today_kst())
+
+
+@router.get("/pension-credit", response_model=PensionCreditOut)
+def pension_credit(
+    year: Annotated[int, Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)],
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """연금저축·IRP 세액공제 점검 — 명의자별 납입액과 한도까지 남은 금액(추정)."""
+    return pension_credit_service.build(db, year, today_kst())
 
 
 @router.get("/monthly-retrospective", response_model=MonthlyRetrospectiveOut)

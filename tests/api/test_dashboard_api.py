@@ -175,6 +175,20 @@ def test_card_deduction(client, seeded_db, frozen_today):
     assert client.get(url, params={"year": 99999}).status_code == 422
 
 
+def test_pension_credit(client, seeded_db, frozen_today):
+    user_id = str(seeded_db["user"].id)
+    product = client.post(
+        "/api/v1/savings-products",
+        json={"name": "연금저축", "product_type": "investment", "owner_user_id": user_id, "pension_type": "pension"},
+    ).json()
+    assert product["pension_type"] == "pension"
+    body = client.get("/api/v1/dashboard/pension-credit", params={"year": 2026}).json()
+    assert (body["has_products"], body["can_still_pay"]) == (True, True)
+    assert Decimal(body["people"][0]["estimate"]["room"]) == Decimal("9000000")
+    assert body["people"][0]["estimate"]["refund"] is None
+    assert client.get("/api/v1/dashboard/pension-credit", params={"year": 99999}).status_code == 422
+
+
 def test_month_outlook(client, seeded_db, frozen_today):
     db, user, salary = seeded_db["db"], seeded_db["user"], seeded_db["salary"]
     transaction_service.create_transaction(

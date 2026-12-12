@@ -985,6 +985,32 @@ export interface CardDeductionOut {
   unassigned: CardDeductionUsageOut;
 }
 
+/** refund·extra_refund는 지방소득세를 포함해 줄어드는 세금(추정) — 총급여를 모르면 null. */
+export interface PensionCreditEstimateOut {
+  credited: string;
+  room: string;
+  pension_room: string;
+  refund: string | null;
+  extra_refund: string | null;
+}
+
+export interface PensionCreditPersonOut {
+  user_id: string;
+  display_name: string;
+  pension_paid: string;
+  irp_paid: string;
+  estimate: PensionCreditEstimateOut | null;
+}
+
+export interface PensionCreditOut {
+  year: number;
+  rule_registered: boolean;
+  can_still_pay: boolean;
+  has_products: boolean;
+  people: PensionCreditPersonOut[];
+  unassigned: string;
+}
+
 export interface NotificationPrefsOut {
   email_weekly: boolean;
   email_monthly: boolean;
@@ -1519,6 +1545,7 @@ export interface SavingsProductOut {
   maturity_date: string | null;
   interest_rate: string | null;
   deposit_kind: DepositKind | null;
+  pension_type: PensionType | null;
   sort_order: number;
   is_active: boolean;
   growlio_account_id: string | null;
@@ -1528,6 +1555,9 @@ export interface SavingsProductOut {
   linked_goal_id: number | null;
   linked_goal_name: string | null;
 }
+
+/** 연금저축 | IRP·퇴직연금 본인 납입 — 세액공제 점검 대상 */
+export type PensionType = "pension" | "irp";
 
 export interface SavingsProductCreateIn {
   name: string;
@@ -1540,6 +1570,7 @@ export interface SavingsProductCreateIn {
   maturity_date?: string | null;
   interest_rate?: string | null;
   deposit_kind?: DepositKind | null;
+  pension_type?: PensionType | null;
 }
 
 /** 단리·일반과세 추정 — principal은 만기까지 넣을 돈을 포함한다. */

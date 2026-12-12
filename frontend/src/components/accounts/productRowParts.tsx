@@ -1,5 +1,5 @@
 import StatusBadge from "@/components/common/StatusBadge";
-import { cautionTextClass, linkedGoalBadgeStyle, returnRateTextColor, savingsProductTypeBadgeStyle, savingsProductTypeLabel } from "@/utils/colors";
+import { cautionTextClass, linkedGoalBadgeStyle, neutralBadgeClass, returnRateTextColor, savingsProductTypeBadgeStyle, savingsProductTypeLabel } from "@/utils/colors";
 import { formatDate, formatKrw, formatReturnPct } from "@/utils/format";
 import { isMaturityNear, maturityLabel } from "@/utils/maturity";
 import type { FinancialGoalOut, SavingsProductMaturityOut, SavingsProductOut } from "@/types";
@@ -26,6 +26,14 @@ export function ProductBadges({ product, linkedGoals }: { product: SavingsProduc
         toneClassName={savingsProductTypeBadgeStyle(product.product_type)}
         className="shrink-0"
       />
+      {product.pension_type && (
+        <StatusBadge
+          size="chip"
+          label={product.pension_type === "irp" ? "IRP" : "연금저축"}
+          toneClassName={neutralBadgeClass()}
+          className="shrink-0"
+        />
+      )}
       {linkedGoals.length > 0 && (
         <StatusBadge
           size="chip"

@@ -125,6 +125,8 @@ export const QUERY_KEYS = {
   monthOutlook: (today: string) => ["dashboard", "month-outlook", today] as const,
   /** 연말정산 점검. 총급여가 실려 있어 localStorage에 남는 dashboardAll 하위에 두지 않는다 — 대신 아래 묶음에 넣는다. */
   cardDeduction: (year: number) => ["card-deduction", year] as const,
+  /** 연금저축·IRP 세액공제 — 총급여·상품·거래를 카드 공제와 같이 쓰므로 그 하위에 두어 함께 무효화한다. */
+  pensionCredit: (year: number) => ["card-deduction", "pension", year] as const,
   cardDeductionAll: ["card-deduction"] as const,
   /** 부부 정산(달별) — 거래·계좌/카드 소유자·카테고리·사람 이름을 실어 그 묶음들이 모두 무효화한다. */
   settlement: (yearMonth: string) => ["settlement", yearMonth] as const,
