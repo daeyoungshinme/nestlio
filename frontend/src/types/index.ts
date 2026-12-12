@@ -987,6 +987,7 @@ export interface NotificationPrefsOut {
   savings_pace_reminder: boolean;
   settlement_reminder: boolean;
   insurance_renewal: boolean;
+  savings_maturity: boolean;
   partner_saving: boolean;
   partner_daily_spending: boolean;
   todo: boolean;
@@ -1146,6 +1147,7 @@ export type NotifType =
   | "allowance_alert"
   | "settlement_reminder"
   | "insurance_renewal"
+  | "savings_maturity"
   | "partner_daily_spending"
   | "todo"
   | "google_reauth"
@@ -1490,6 +1492,9 @@ export interface AnnualCategoryBudgetRowOut {
 
 export type SavingsProductType = "savings" | "investment" | "real_estate" | "emergency_fund";
 
+/** 예금(한 번에 맡김) | 적금(매달 넣음) */
+export type DepositKind = "lump" | "installment";
+
 export interface SavingsProductOut {
   id: number;
   name: string;
@@ -1499,6 +1504,10 @@ export interface SavingsProductOut {
   principal_amount: string | null;
   return_amount: string | null;
   return_rate_pct: string | null;
+  opened_on: string | null;
+  maturity_date: string | null;
+  interest_rate: string | null;
+  deposit_kind: DepositKind | null;
   sort_order: number;
   is_active: boolean;
   growlio_account_id: string | null;
@@ -1516,6 +1525,26 @@ export interface SavingsProductCreateIn {
   product_type: SavingsProductType;
   principal_amount?: string | null;
   owner_user_id?: string | null;
+  opened_on?: string | null;
+  maturity_date?: string | null;
+  interest_rate?: string | null;
+  deposit_kind?: DepositKind | null;
+}
+
+/** 단리·일반과세 추정 — principal은 만기까지 넣을 돈을 포함한다. */
+export interface MaturityEstimateOut {
+  principal: string;
+  interest: string;
+  interest_after_tax: string;
+  total_after_tax: string;
+}
+
+export interface SavingsProductMaturityOut {
+  product_id: number;
+  name: string;
+  maturity_date: string;
+  days_left: number;
+  estimate: MaturityEstimateOut | null;
 }
 
 /** `current_balance`를 생략하면 잔액은 그대로 — 폼을 연 사이 기록된 납입을 옛 잔액으로 덮지 않게 바꿨을 때만 보낸다. */

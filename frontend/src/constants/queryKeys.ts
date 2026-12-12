@@ -81,6 +81,8 @@ export const QUERY_KEYS = {
    * invalidateQueries({ queryKey: QUERY_KEYS.savingsProducts })는 계획·연간계획 캐시까지
    * 전부 무효화한다 (상품 변경이 계획 화면에도 반영돼야 하므로 의도된 동작). */
   savingsProducts: ["savings-products"] as const,
+  /** 예적금 만기 예상 금액 — savingsProducts 하위라 상품·거래 저장이 함께 무효화한다. */
+  savingsMaturities: ["savings-products", "maturity"] as const,
   savingsProductsPlan: (yearMonth: string) => ["savings-products", "plan", yearMonth] as const,
   savingsProductsAnnualPlan: (year: number) => ["savings-products", "annual-plan", year] as const,
   savingsProductAnnualPlanDetail: (productId: number, year: number) =>

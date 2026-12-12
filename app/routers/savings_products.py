@@ -13,12 +13,14 @@ from app.schemas.savings_product import (
     SavingsProductCreateIn,
     SavingsProductGrowlioImportIn,
     SavingsProductGrowlioLinkIn,
+    SavingsProductMaturityOut,
     SavingsProductOut,
     SavingsProductPlanListOut,
     SavingsProductSyncAllOut,
     SavingsProductUpdateIn,
 )
 from app.services import (
+    savings_maturity_service,
     savings_product_growlio_service,
     savings_product_plan_service,
     savings_product_service,
@@ -38,6 +40,11 @@ def get_plan_summary(
     year_month: YearMonth | None = None, db: Session = Depends(get_db), _: User = Depends(get_current_user)
 ):
     return savings_product_plan_service.plan_view(db, year_month, today_kst())
+
+
+@router.get("/maturity", response_model=list[SavingsProductMaturityOut])
+def list_maturities(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    return savings_maturity_service.list_maturities(db, today_kst())
 
 
 @router.get("/annual-plan", response_model=SavingsProductAnnualPlanListOut)
@@ -97,6 +104,7 @@ def create_product(
         payload.product_type,
         payload.principal_amount,
         payload.owner_user_id,
+        payload.maturity_values(),
     )
 
 
@@ -116,6 +124,7 @@ def update_product(
         payload.product_type,
         payload.principal_amount,
         payload.owner_user_id,
+        payload.maturity_values(),
     )
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="저축/투자 상품을 찾을 수 없습니다.")

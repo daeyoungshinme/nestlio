@@ -23,6 +23,7 @@ paths:
 ## 홈 (`/`)
 
 - 항상 이번 달 기준: (예약 작업이 하루 넘게 멈췄으면 bootstrap `jobs_stale` → `JobsStaleBanner`, 아니면 연달아 실패 중인 잡 `failing_jobs` → `JobsFailingBanner` — 잡 화면 이름은 `constants/jobs.ts`) → (월초 1~7일) `MonthlyRetrospectiveCard`(펼치면 각자 모은 돈·계획 대비 실적·넘친 카테고리·"이번 달에 해볼 것" 링크 — 월간 메일 `email_templates.retrospective_links`와 같은 목적지) → `HomeSettlementCard`(지난달 부부 정산이 남았을 때만 — 두 사람일 때만 `GET /settlement` 지난달을 묻고, 정산 전 보낼 돈·정산 뒤 차액(`utils/settlement.pendingTransfer`, 서버 `pending_message`와 같은 기준)을 한 줄로, 누르면 `ledgerSettlementLink`로 그 달 가계부 정산 창) → `HomeGoalHero`(대표 목표 — 통합 목표, 없으면 순자산 목표가 있으면 그것, 함께 모은 돈·저축 리더·응원 보내기, 카드·응원 모두 목표 상세로, 스파크라인은 sm 이상만) → `MonthFlowCard`(앞으로 쓸 수 있는 돈 `MonthOutlook` + 계획 대비 미니 막대 + `InvestSurplusCard embedded`) → `AllowanceCard`(각자 용돈 — 설정에서 정한 사람만, 없으면 안 그림) → `CoachingInsights`(상위 2개, 위 카드와 겹치는 `budget_overrun`·`savings_execution`은 숨김) → `SavingsReviewLinkCard`(새해 계획 철 12~1월에 그해 연간계획이 비어 있으면 결산 줄 다음에 "{해}년 계획 세우기" 줄 — `GET /dashboard`의 `plan_year_to_start`, 12월 = 이듬해·1월 = 올해, 계획 저장이 무효화하는 `dashboardAll`이라 채우면 바로 사라진다) → `TodayScheduleCard` → `TodoCard`.
+- 정산 카드 아래 `HomeMaturityCard`(예적금 만기가 30일 안이거나 지났을 때만 — bootstrap의 상품 목록만 쓰고 따로 묻지 않는다, 기준 `utils/maturity.MATURITY_NOTICE_DAYS`)
 - 배우자 응원은 `utils/cheers.ts::latestPartnerCheer`
 - bootstrap `catch_up_scheduled`(서버가 응답 뒤 밀린 반복거래 등을 기록)면 `hooks/useCatchUpRefresh`가 몇 초 뒤 `TRANSACTION_RELATED_KEYS`를 한 번 무효화한다(화면을 연 동안 한 번만)
 
@@ -30,6 +31,7 @@ paths:
 
 - 통장 구성/계좌(결제카드 `CardsSection` 포함)/저축·투자/부동산/대출 5개 `CollapsibleGroup`(접힌 섹션은 마운트·쿼리 안 함). 통장 구성은 기본으로 접혀 있다(`?section=통장 구성`으로만 펼쳐 진입).
 - 통장 구성(`AccountStructureSection`, `GET /account-structure`): 추천 구성 칸(각자 월급·용돈, 공동 고정비·생활비) 상태와 그 달 사람별 배분표. 빈 칸의 "통장 지정하기"(`AssignSlotModal`)는 기존 계좌의 용도를 바꾸거나(월급·용돈 칸이면 소유자도 그 사람으로) 새 계좌를 만든다. 쿼리 키 `accountStructureAll`은 자산·계획·거래·이름 묶음과 용돈 저장이 무효화한다. 계좌 폼의 "용도"는 월급·용돈이면 소유자 없이 저장 못 한다.
+- 예적금 만기: 상품 폼의 "만기" 칸은 유형이 저축일 때만. 행의 남은 날·예상 수령액은 `GET /savings-products/maturity`(만기일을 넣은 상품이 있을 때만 요청, 단리·일반과세 추정 — `savings_maturity_service`).
 - `?section=`.
 - 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기).
 - 상단 `AccountsSnapshotCard`의 "전체 동기화"가 **growlio 잔액 동기화의 유일한 수동 진입점**.

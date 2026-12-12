@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import (
     KrwAmount,
@@ -17,6 +17,26 @@ from app.schemas.common import (
 from app.schemas.growlio import GrowlioImportIn, GrowlioSyncAllOut
 from app.utils.plan_status import PlanStatus
 
+DepositKind = Literal["lump", "installment"]  # 예금 | 적금
+
+
+class SavingsProductMaturityIn(BaseModel):
+    """예적금 만기 칸 — 저축 유형이 아니면 서비스가 비운다."""
+
+    opened_on: date | None = None
+    maturity_date: date | None = None
+    interest_rate: Annotated[Decimal, Field(ge=0, lt=100, decimal_places=2)] | None = None
+    deposit_kind: DepositKind | None = None
+
+    @model_validator(mode="after")
+    def _check_maturity_order(self):
+        if self.opened_on and self.maturity_date and self.opened_on >= self.maturity_date:
+            raise ValueError("만기일은 가입일보다 뒤여야 합니다.")
+        return self
+
+    def maturity_values(self) -> dict:
+        return {name: getattr(self, name) for name in SavingsProductMaturityIn.model_fields}
+
 
 class SavingsProductOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -29,6 +49,10 @@ class SavingsProductOut(BaseModel):
     principal_amount: Decimal | None = None
     return_amount: Decimal | None = None
     return_rate_pct: Decimal | None = None
+    opened_on: date | None = None
+    maturity_date: date | None = None
+    interest_rate: Decimal | None = None
+    deposit_kind: DepositKind | None = None
     sort_order: int
     is_active: bool
     growlio_account_id: str | None = None
@@ -39,7 +63,7 @@ class SavingsProductOut(BaseModel):
     linked_goal_name: str | None = None
 
 
-class SavingsProductCreateIn(BaseModel):
+class SavingsProductCreateIn(SavingsProductMaturityIn):
     name: bounded_str(100)
     current_balance: KrwBalance = Decimal("0")
     monthly_saving_amount: KrwAmount = Decimal("0")
@@ -48,7 +72,7 @@ class SavingsProductCreateIn(BaseModel):
     owner_user_id: uuid.UUID | None = None
 
 
-class SavingsProductUpdateIn(BaseModel):
+class SavingsProductUpdateIn(SavingsProductMaturityIn):
     name: bounded_str(100)
     # 생략(None)하면 잔액은 그대로 — 폼을 연 사이 배우자가 기록한 납입을 옛 잔액으로 덮지 않게 프론트는 바꿨을 때만 보낸다.
     current_balance: KrwBalance | None = None
@@ -56,6 +80,25 @@ class SavingsProductUpdateIn(BaseModel):
     product_type: Literal["savings", "investment", "real_estate", "emergency_fund"]
     principal_amount: KrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
+
+
+class MaturityEstimateOut(BaseModel):
+    """단리·일반과세 기준 추정. principal은 만기까지 넣을 돈을 포함한 원금."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    principal: Decimal
+    interest: Decimal
+    interest_after_tax: Decimal
+    total_after_tax: Decimal
+
+
+class SavingsProductMaturityOut(BaseModel):
+    product_id: int
+    name: str
+    maturity_date: date
+    days_left: int
+    estimate: MaturityEstimateOut | None
 
 
 class SavingsProductPlanItemOut(BaseModel):

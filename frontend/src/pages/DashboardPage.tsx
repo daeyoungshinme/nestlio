@@ -6,6 +6,7 @@ import JobsStaleBanner from "@/components/home/JobsStaleBanner";
 import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
 import HomeGoalHero from "@/components/home/HomeGoalHero";
 import AllowanceCard from "@/components/home/AllowanceCard";
+import HomeMaturityCard from "@/components/home/HomeMaturityCard";
 import HomeSettlementCard from "@/components/home/HomeSettlementCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthOutlook from "@/components/home/MonthOutlook";
@@ -156,6 +157,7 @@ export default function DashboardPage() {
       {!bootstrap.data?.jobs_stale && bootstrap.data?.failing_jobs && <JobsFailingBanner jobs={bootstrap.data.failing_jobs} />}
       {showRetrospective && <MonthlyRetrospectiveCard yearMonth={yearMonth} />}
       <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
+      <HomeMaturityCard products={savingsProducts} today={today} />
 
       <HomeGoalHero
         goal={topGoal}

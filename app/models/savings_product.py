@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, false, func, text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, false, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,6 +34,11 @@ class SavingsProduct(Base):
     # 투자/부동산 전용: 지금까지 납입한 원금(투자) 또는 매입가(부동산). 저축(savings) 상품은
     # 원금=잔액이라 의미가 없어 nullable로 둔다.
     principal_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    # 예적금(savings)만 쓴다 — 다른 유형으로 저장하면 서비스가 비운다(savings_product_service._apply_maturity).
+    opened_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    maturity_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    interest_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)  # 연 %, 세전
+    deposit_kind: Mapped[str | None] = mapped_column(String(12), nullable=True)  # 'lump'(예금) | 'installment'(적금)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

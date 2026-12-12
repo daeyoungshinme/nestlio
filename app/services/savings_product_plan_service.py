@@ -109,8 +109,8 @@ def get_annual_plan(db: Session, product_id: int, year: int) -> dict | None:
         "start_month": year_month_of(year, 1),
         "end_month": year_month_of(year, 12),
         "monthly_targets": [
-            {"year_month": year_month_of(year, month), "target_amount": product.monthly_saving_amount}
-            for month in range(1, 13)
+            {"year_month": ym, "target_amount": _default_monthly(product, ym)}
+            for ym in (year_month_of(year, month) for month in range(1, 13))
         ],
     }
 
@@ -212,17 +212,25 @@ def planned_by_product_for_month(
     return {p.id: _planned_amount(p, targets_by_product.get(p.id), year_month) for p in products}
 
 
+def _default_monthly(product: SavingsProduct, year_month: str) -> Decimal:
+    """월별 값을 따로 정하지 않은 달의 계획액. 만기 달부터는 0이다 — 12개월 적금의 납입은 만기 전달에 끝나는데, 그대로
+    두면 만기 뒤에도 저축 계획·페이스 경고·월말 리마인더에 계속 잡힌다."""
+    if product.maturity_date is not None and year_month >= year_month_str(product.maturity_date):
+        return Decimal("0")
+    return product.monthly_saving_amount
+
+
 def _planned_amount(product: SavingsProduct, plan: _YearPlan | None, year_month: str) -> Decimal:
     """그 달 계획액 규칙(`plan`은 그 해 계획, 없으면 None).
     - 그 해 계획의 기간(start_month~end_month) **밖** 달은 0 — 3~12월로 저장한 계획의 1~2월을 monthly_saving_amount로
       채우면 그 달 페이스 경고·연속 달성·월말 리마인더·목표 월 계획이 부풀었다.
-    - 기간 안이면 월별 값, 값이 빠진 달은 product.monthly_saving_amount.
-    - 그 해 계획이 없으면 product.monthly_saving_amount."""
+    - 기간 안이면 월별 값(직접 정한 값이라 만기 뒤여도 그대로), 값이 빠진 달은 `_default_monthly`.
+    - 그 해 계획이 없으면 `_default_monthly`."""
     if plan is None:
-        return product.monthly_saving_amount
+        return _default_monthly(product, year_month)
     if not plan.start_month <= year_month <= plan.end_month:
         return Decimal("0")
-    return plan.targets.get(year_month, product.monthly_saving_amount)
+    return plan.targets.get(year_month, _default_monthly(product, year_month))
 
 
 def plan_totals_for_month(db: Session, year_month: str) -> tuple[Decimal, Decimal]:

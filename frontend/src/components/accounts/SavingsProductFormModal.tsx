@@ -11,7 +11,8 @@ import { fetchGrowlioAccounts } from "@/api/savingsProducts";
 import { ASSET_RELATED_KEYS, QUERY_KEYS } from "@/constants/queryKeys";
 import { toAmountInputValue } from "@/utils/format";
 import { savingsProductTypeLabel } from "@/utils/colors";
-import type { SavingsProductOut, SavingsProductType, UserOut } from "@/types";
+import { shiftDateIso } from "@/utils/date";
+import type { DepositKind, SavingsProductOut, SavingsProductType, UserOut } from "@/types";
 
 /** 저축·투자 상품 추가/수정 폼 — 자산 탭(SavingsProductsSection)과 계획 탭 저축·투자 섹션(SavingsInvestmentPlanPanel)이
  * 공유한다. 계획을 세우다가 상품이 없어 자산 탭으로 왕복하지 않도록 계획 탭에서도 바로 추가할 수 있게 분리했다. */
@@ -23,6 +24,10 @@ export interface Draft {
   product_type: SavingsProductType;
   principal_amount: string;
   owner_user_id: string;
+  deposit_kind: DepositKind;
+  opened_on: string;
+  maturity_date: string;
+  interest_rate: string;
 }
 
 export const EMPTY_PRODUCT_DRAFT: Draft = {
@@ -32,7 +37,15 @@ export const EMPTY_PRODUCT_DRAFT: Draft = {
   product_type: "savings",
   principal_amount: "",
   owner_user_id: "",
+  deposit_kind: "installment",
+  opened_on: "",
+  maturity_date: "",
+  interest_rate: "",
 };
+const DEPOSIT_KINDS: { value: DepositKind; label: string }[] = [
+  { value: "installment", label: "적금 (매달 넣기)" },
+  { value: "lump", label: "예금 (한 번에 맡기기)" },
+];
 export const PRODUCT_TYPES: SavingsProductType[] = ["savings", "investment", "emergency_fund"];
 
 export function draftFromProduct(product: SavingsProductOut): Draft {
@@ -43,10 +56,15 @@ export function draftFromProduct(product: SavingsProductOut): Draft {
     product_type: product.product_type,
     principal_amount: product.principal_amount !== null ? toAmountInputValue(product.principal_amount) : "",
     owner_user_id: product.owner_user_id ?? "",
+    deposit_kind: product.deposit_kind ?? "installment",
+    opened_on: product.opened_on ?? "",
+    maturity_date: product.maturity_date ?? "",
+    interest_rate: product.interest_rate ?? "",
   };
 }
 
 export function toSavingsProductPayload(draft: Draft) {
+  const isSavings = draft.product_type === "savings";
   return {
     name: draft.name,
     current_balance: draft.current_balance,
@@ -55,6 +73,10 @@ export function toSavingsProductPayload(draft: Draft) {
     principal_amount:
       draft.product_type !== "savings" && draft.principal_amount !== "" ? draft.principal_amount : null,
     owner_user_id: draft.owner_user_id || null,
+    opened_on: (isSavings && draft.opened_on) || null,
+    maturity_date: (isSavings && draft.maturity_date) || null,
+    interest_rate: (isSavings && draft.interest_rate) || null,
+    deposit_kind: isSavings && draft.maturity_date ? draft.deposit_kind : null,
   };
 }
 
@@ -128,6 +150,49 @@ export default function SavingsProductFormModal({
             onChange={(value) => setDraft((d) => ({ ...d, principal_amount: value }))}
             className="w-full"
           />
+        )}
+        {draft.product_type === "savings" && (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">만기 (선택)</legend>
+            <SegmentedControl
+              ariaLabel="예금·적금"
+              options={DEPOSIT_KINDS}
+              value={draft.deposit_kind}
+              onChange={(deposit_kind) => setDraft((d) => ({ ...d, deposit_kind }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <FormInput
+                label="가입일"
+                type="date"
+                value={draft.opened_on}
+                onChange={(e) => setDraft((d) => ({ ...d, opened_on: e.target.value }))}
+                className="w-full"
+              />
+              <FormInput
+                label="만기일"
+                type="date"
+                value={draft.maturity_date}
+                min={draft.opened_on ? shiftDateIso(draft.opened_on, 1) : undefined}
+                onChange={(e) => setDraft((d) => ({ ...d, maturity_date: e.target.value }))}
+                className="w-full"
+              />
+            </div>
+            <FormInput
+              label="연이율(%, 세전)"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="99.99"
+              step="0.01"
+              value={draft.interest_rate}
+              onChange={(e) => setDraft((d) => ({ ...d, interest_rate: e.target.value }))}
+              className="w-full"
+            />
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              만기일을 넣으면 30일 전과 만기일에 알려드리고, 만기 달부터는 월 계획에 잡히지 않아요. 가입일과 이율까지 넣으면 받을 돈도
+              계산해요.
+            </p>
+          </fieldset>
         )}
         <OwnerSelect
           value={draft.owner_user_id}
