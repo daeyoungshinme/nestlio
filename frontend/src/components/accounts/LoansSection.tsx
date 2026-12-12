@@ -141,7 +141,7 @@ function LoanRow({
           <p className="mt-1 text-base font-bold text-gray-900 dark:text-gray-50">{formatKrw(loan.balance)}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">월 {formatKrw(loan.monthly_payment)}</p>
           {maturity && (
-            <p className={`mt-0.5 text-xs ${maturity.caution ? cautionTextClass : "text-gray-500 dark:text-gray-400"}`}>
+            <p className={`mt-0.5 text-xs ${maturity.caution ? cautionTextClass() : "text-gray-500 dark:text-gray-400"}`}>
               {maturity.label}
             </p>
           )}

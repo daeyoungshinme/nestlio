@@ -4,6 +4,9 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountWithBalanceOut, FinancialGoalOut, LoanOut, SavingsProductOut } from "@/types";
+import { cautionTextClass } from "@/utils/colors";
+import { currentYearMonth, shiftYearMonth } from "@/utils/date";
+import { formatYearMonth } from "@/utils/format";
 
 // 분할 전 안전망 — 계좌·저축/투자·부동산·대출 섹션의 목록·동기화·추가·비활성화 동작을 고정한다(F: 자산 섹션 공용화).
 const api = vi.hoisted(() => ({
@@ -196,6 +199,20 @@ describe("LoansSection", () => {
     expect(await screen.findByText("전세대출")).toBeInTheDocument();
     expect(screen.getByText("500,000원")).toBeInTheDocument();
     expect(screen.getAllByText(/원리금균등/).length).toBeGreaterThan(0);
+  });
+
+  it("한꺼번에 갚을 대출은 만기가 가까우면 주의 색, 나눠 갚는 대출은 회색이다", async () => {
+    const nextMonth = shiftYearMonth(currentYearMonth(), 1);
+    const terms = { origination_year_month: shiftYearMonth(nextMonth, -24), term_months: 24 };
+    api.fetchLoans.mockResolvedValue([
+      loan({ ...terms, repayment_method: "bullet" }),
+      loan({ ...terms, id: 22, name: "주담대", repayment_method: "equal_payment" }),
+    ]);
+    renderWithClient(<LoansSection users={[]} />);
+
+    const [lump, amortizing] = await screen.findAllByText(`만기 ${formatYearMonth(nextMonth)}`);
+    expect(lump).toHaveClass(...cautionTextClass().split(" "));
+    expect(amortizing).not.toHaveClass(...cautionTextClass().split(" "));
   });
 
   it("creates a loan from the form", async () => {
