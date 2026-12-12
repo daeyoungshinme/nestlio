@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { EMPTY_LOAN_DRAFT, toLoanPayload } from "@/components/accounts/LoanFormModal";
 import LoanProjectionModal from "@/components/accounts/LoanProjectionModal";
 import { mockApi } from "@/test/apiMock";
 import { renderPage } from "@/test/renderPage";
@@ -14,6 +15,7 @@ const BASE: LoanProjectionOut = {
   loan_id: 7,
   unavailable_reason: null,
   missing_fields: [],
+  payment_after_grace: null,
   next_interest: "500000",
   next_principal: "500000",
   base: { payoff_month: "2038-07", months: 139, total_interest: "38975000", balloon: "0" },
@@ -71,5 +73,20 @@ describe("LoanProjectionModal", () => {
     expect(await screen.findByText(/이자율·대출기간/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "대출 정보 고치기" }));
     expect(onEdit).toHaveBeenCalled();
+  });
+});
+
+describe("거치식", () => {
+  it("거치 중이면 거치가 끝난 뒤의 월 납입액을 보인다", async () => {
+    mockApi({ "GET /loans/7/projection": { ...BASE, next_principal: "0", payment_after_grace: "1032797" } });
+    open();
+    expect(await screen.findByText("거치 끝난 뒤 월 납입(추정)")).toBeInTheDocument();
+    expect(screen.getByText("1,032,797원")).toBeInTheDocument();
+  });
+
+  it("거치 기간은 거치식일 때만 보낸다", () => {
+    const draft = { ...EMPTY_LOAN_DRAFT, name: "대출", grace_months: "12" };
+    expect(toLoanPayload({ ...draft, repayment_method: "grace_period" }).grace_months).toBe(12);
+    expect(toLoanPayload({ ...draft, repayment_method: "equal_payment" }).grace_months).toBeNull();
   });
 });

@@ -31,6 +31,7 @@ def create_loan(payload: LoanCreateIn, db: Session = Depends(get_db), _: User = 
         payload.interest_rate,
         payload.repayment_method,
         payload.owner_user_id,
+        payload.grace_months,
     )
 
 
@@ -62,6 +63,7 @@ def update_loan(
         payload.interest_rate,
         payload.repayment_method,
         payload.owner_user_id,
+        payload.grace_months,
     )
     if loan is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="대출을 찾을 수 없습니다.")

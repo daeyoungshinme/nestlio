@@ -18,6 +18,7 @@ class LoanOut(BaseModel):
     monthly_payment: Decimal
     origination_year_month: str | None
     term_months: int | None
+    grace_months: int | None = None
     interest_rate: Decimal | None
     repayment_method: RepaymentMethod | None
     sort_order: int
@@ -34,6 +35,7 @@ class LoanCreateIn(BaseModel):
     monthly_payment: KrwAmount = Decimal("0")
     origination_year_month: YearMonth | None = None
     term_months: DbInt | None = None
+    grace_months: DbInt | None = None  # 거치식만 — 이자만 내는 개월 수(대출기간에 포함)
     interest_rate: Pct | None = None
     repayment_method: RepaymentMethod | None = None
     owner_user_id: uuid.UUID | None = None
@@ -46,6 +48,7 @@ class LoanUpdateIn(BaseModel):
     monthly_payment: KrwAmount
     origination_year_month: YearMonth | None
     term_months: DbInt | None
+    grace_months: DbInt | None = None
     interest_rate: Pct | None
     repayment_method: RepaymentMethod | None
     owner_user_id: uuid.UUID | None = None
@@ -67,8 +70,10 @@ class LoanProjectionOut(BaseModel):
     """상환 전망(추정). 계산할 수 없으면 `unavailable_reason`만 있고 나머지는 null이다."""
 
     loan_id: int
-    unavailable_reason: Literal["missing_fields", "grace_period", "matured", "payment_too_small", "paid_off"] | None
-    missing_fields: list[Literal["interest_rate", "monthly_payment", "origination_year_month", "term_months"]]
+    unavailable_reason: Literal["missing_fields", "matured", "payment_too_small", "paid_off"] | None
+    missing_fields: list[Literal["interest_rate", "monthly_payment", "origination_year_month", "term_months", "grace_months"]]
+    # 거치 중이면 거치가 끝난 뒤의 예상 월 납입액
+    payment_after_grace: Decimal | None = None
     next_interest: Decimal | None = None
     next_principal: Decimal | None = None
     base: LoanScheduleOut | None = None

@@ -30,6 +30,8 @@ class Loan(Base):
     monthly_payment: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     origination_year_month: Mapped[str | None] = mapped_column(String(7), nullable=True)  # 'YYYY-MM'
     term_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 거치식에서 이자만 내는 개월 수(대출기간에 포함)
+    grace_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     interest_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
     repayment_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
