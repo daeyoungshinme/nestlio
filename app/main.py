@@ -35,7 +35,6 @@ from app.routers import (
     transactions,
     users,
 )
-from app.spa import mount_spa
 
 API_PREFIX = "/api/v1"
 # 등록 순서 = OpenAPI 경로 순서(api.generated.ts) — 바꾸면 생성 타입 파일이 통째로 재배열된다.
@@ -84,5 +83,3 @@ app.include_router(internal_jobs.router)
 register_exception_handlers(app)
 app.include_router(media.router)
 app.include_router(health.router)
-# SPA catch-all은 모든 라우터 "이후"에 — 먼저 등록하면 API 경로를 가로챈다.
-mount_spa(app)

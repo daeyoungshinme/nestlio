@@ -39,11 +39,7 @@ def test_render_runtime_versions_match_ci_version_files():
     python_version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
     node_version = (ROOT / ".nvmrc").read_text(encoding="utf-8").strip().removeprefix("v")
     assert _render_env("PYTHON_VERSION") == python_version
-    # 백엔드(SPA 롤백 빌드)와 정적 프론트 둘 다 — 한쪽만 올리면 같은 커밋이 서로 다른 Node로 빌드된다.
-    services = _render_services()
-    for name in ("nestlio", "nestlio-web"):
-        node = re.search(r"- key: NODE_VERSION\s+value: \"?([^\"\s]+)\"?", services[name])
-        assert node and node.group(1) == node_version, f"{name}의 NODE_VERSION이 .nvmrc({node_version})와 다르다"
+    assert _render_env("NODE_VERSION") == node_version
 
 
 def test_render_deploys_only_after_ci_checks_pass():
@@ -52,11 +48,25 @@ def test_render_deploys_only_after_ci_checks_pass():
         assert re.search(r"^\s+autoDeployTrigger: checksPass$", block, re.M), f"{name}에 autoDeployTrigger: checksPass가 없다"
 
 
-def test_render_services_share_vite_build_keys():
-    """두 서비스가 같은 프론트를 빌드한다 — VITE_* 키가 한쪽에만 있으면 그쪽 번들만 값이 빈다(빈 화면 또는 기능 숨김)."""
+def test_only_static_site_builds_frontend():
+    """화면은 `nestlio-web`만 빌드·서빙한다 — VITE_* 키가 빠지면 그 값만 빈 채로 빌드된다(빈 화면 또는 기능 숨김)."""
     services = _render_services()
-    keys = {name: set(re.findall(r"- key: (VITE_\w+)", services[name])) for name in ("nestlio", "nestlio-web")}
-    assert keys["nestlio"] == keys["nestlio-web"]
+    frontend_env = (ROOT / "frontend" / ".env.example").read_text(encoding="utf-8")
+    assert set(re.findall(r"- key: (VITE_\w+)", services["nestlio-web"])) == set(
+        re.findall(r"^(VITE_[A-Z0-9_]*)=", frontend_env, re.M)
+    )
+    assert "VITE_" not in services["nestlio"] and "npm" not in services["nestlio"]
+
+
+def test_backend_does_not_serve_frontend():
+    """백엔드 주소로 화면이 열리면 오리진이 둘이 돼 로그인·캐시가 갈린다."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    client = TestClient(app)
+    for path in ("/", "/goals", "/assets/index.js"):
+        assert client.get(path).status_code == 404
 
 
 def test_job_status_labels_cover_exactly_the_registered_jobs():
@@ -154,9 +164,8 @@ def _static_site_block() -> str:
 
 
 def test_static_site_headers_match_backend_middleware():
-    """정적 프론트가 백엔드 SPA 서빙과 같은 보안 헤더를 내보낸다 — 한쪽만 바꾸면 CSP가 어긋난다. 자산 캐시는 일부러
-    다르다: 백엔드는 200 응답에만 장기 캐시를 달 수 있지만 Render 헤더는 상태를 못 가려, 없는 청크에 돌려준 index.html
-    폴백까지 1년 캐시된다 — 정적 프론트는 재검증(no-cache)만."""
+    """정적 프론트가 백엔드와 같은 보안 헤더를 내보낸다 — 한쪽만 바꾸면 CSP가 어긋난다. 자산은 재검증(no-cache)만:
+    Render 헤더는 상태를 못 가려, 장기 캐시를 달면 없는 청크에 돌려준 index.html 폴백까지 1년 캐시된다."""
     from app.middleware import SECURITY_HEADERS
 
     block = _static_site_block()

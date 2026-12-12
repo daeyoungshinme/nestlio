@@ -41,7 +41,7 @@ function processQueue(error: unknown, token: string | null = null) {
 
 export const api = axios.create({
   // dev: Vite 프록시(/api -> 127.0.0.1:8899), prod: 정적 프론트(render.yaml nestlio-web)가 /api를 백엔드로 rewrite —
-  // 같은 오리진이라 CORS가 필요 없다(백엔드 URL로 직접 접속해도 FastAPI가 SPA를 같은 오리진에서 서빙)
+  // 같은 오리진이라 CORS가 필요 없다
   baseURL: "/api/v1",
   headers: { "Content-Type": "application/json" },
   timeout: 15_000,

@@ -334,8 +334,8 @@ def test_export_csv(client, seeded_db):
     assert "커피" in resp.content.decode("utf-8-sig")
 
 
-def test_unknown_api_path_is_404_not_spa_fallback(client):
-    # 삭제된 GET /transactions/{id} 같은 없는 API 경로가 (dist가 있을 때) SPA index.html 200으로 새지 않는다.
+def test_unknown_api_path_is_404(client):
+    # 삭제된 GET /transactions/{id}를 부르는 구버전 화면은 명확한 오류를 받아야 한다.
     assert client.get("/api/v1/transactions/123").status_code in (404, 405)
 
 

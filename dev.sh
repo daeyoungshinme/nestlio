@@ -14,11 +14,9 @@ done
 export PATH
 unset _BIN
 
-MODE="dev"
 MIGRATE=0
 for arg in "$@"; do
   case "$arg" in
-    run) MODE="run" ;;
     migrate) MIGRATE=1 ;;
   esac
 done
@@ -56,12 +54,10 @@ BACKEND_PORT=$(find_free_port "$BACKEND_PORT")
 if [ "$BACKEND_PORT" != "$ORIG_BACKEND_PORT" ]; then
   echo "[dev.sh] port $ORIG_BACKEND_PORT busy, using $BACKEND_PORT for backend instead"
 fi
-if [ "$MODE" = "dev" ]; then
-  ORIG_FRONTEND_PORT="$FRONTEND_PORT"
-  FRONTEND_PORT=$(find_free_port "$FRONTEND_PORT")
-  if [ "$FRONTEND_PORT" != "$ORIG_FRONTEND_PORT" ]; then
-    echo "[dev.sh] port $ORIG_FRONTEND_PORT busy, using $FRONTEND_PORT for frontend instead"
-  fi
+ORIG_FRONTEND_PORT="$FRONTEND_PORT"
+FRONTEND_PORT=$(find_free_port "$FRONTEND_PORT")
+if [ "$FRONTEND_PORT" != "$ORIG_FRONTEND_PORT" ]; then
+  echo "[dev.sh] port $ORIG_FRONTEND_PORT busy, using $FRONTEND_PORT for frontend instead"
 fi
 
 VENV_PY=".venv/Scripts/python.exe"
@@ -108,14 +104,6 @@ fi
 if [ ! -f "frontend/.env" ] && [ -f "frontend/.env.example" ]; then
   echo "[dev.sh] frontend/.env not found, copying from frontend/.env.example"
   cp "frontend/.env.example" "frontend/.env"
-fi
-
-if [ "$MODE" = "run" ]; then
-  echo "[dev.sh] building frontend (frontend/dist)..."
-  (cd frontend && npm run build)
-
-  echo "[dev.sh] starting server on http://0.0.0.0:$BACKEND_PORT"
-  exec "$PYTHON" -m uvicorn app.main:app --host 0.0.0.0 --port "$BACKEND_PORT"
 fi
 
 BACKEND_PID=""
