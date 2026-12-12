@@ -845,3 +845,20 @@ def test_year_review_mail_skips_new_year_plan_link_once_the_plan_is_started(mock
 
     _subject, body = mock_send.call_args.args[:2]
     assert "계획 세우기" not in body and "/plan?" not in mock_send.call_args.kwargs["html_body"]
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_monthly_summary_carries_this_years_plan_progress(mock_send, seeded_db, gmail_connected):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    annual_plan_service.upsert_item(
+        db, None, 2026, "variable", None, food.name, food.id, 0, user.id, "2026-01", "2026-12",
+        monthly_targets=[{"year_month": f"2026-{m:02d}", "target_amount": Decimal("100000")} for m in range(1, 13)],
+    )
+    make_transaction(db, user, food, "350000", date(2026, 7, 5))
+
+    assert notification_service.send_monthly_summary(db, today=date(2026, 8, 1)) is True
+
+    _subject, body = mock_send.call_args.args[:2]
+    line = "2026년 계획 대비 1~7월 누적: 지출 350,000원 / 700,000원(50%)"
+    assert line in body
+    assert "올해 계획 대비" in mock_send.call_args.kwargs["html_body"] and line in mock_send.call_args.kwargs["html_body"]

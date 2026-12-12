@@ -2892,7 +2892,10 @@ export interface components {
         };
         /** Body_import_csv_api_v1_transactions_import_post */
         Body_import_csv_api_v1_transactions_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Fallback Category Id */
             fallback_category_id?: number | null;
@@ -2901,7 +2904,10 @@ export interface components {
         };
         /** Body_upload_couple_photo_api_v1_settings_couple_photo_post */
         Body_upload_couple_photo_api_v1_settings_couple_photo_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** BulkDeleteIn */

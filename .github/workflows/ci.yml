@@ -106,7 +106,7 @@ jobs:
       - run: PYTHONUTF8=1 pip-audit -r requirements.txt -r constraints.txt --progress-spinner off
       # 커버리지는 리포트만(게이트 없음) — 요약은 로그 끝, HTML은 아티팩트(설정: pyproject.toml [tool.coverage.*])
       - run: pytest -v --cov --cov-report=term --cov-report=html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: backend-coverage
@@ -157,7 +157,7 @@ jobs:
       - run: npm run lint
       # 커버리지는 게이트 없이 리포트만 — 실행 요약은 로그에, HTML은 아티팩트(frontend-coverage)로.
       - run: npm run test:coverage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: frontend-coverage
