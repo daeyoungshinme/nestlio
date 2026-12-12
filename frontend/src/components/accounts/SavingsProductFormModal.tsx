@@ -12,7 +12,7 @@ import { ASSET_RELATED_KEYS, QUERY_KEYS } from "@/constants/queryKeys";
 import { toAmountInputValue } from "@/utils/format";
 import { savingsProductTypeLabel } from "@/utils/colors";
 import { shiftDateIso } from "@/utils/date";
-import type { DepositKind, SavingsProductOut, SavingsProductType, UserOut } from "@/types";
+import type { DepositKind, PensionType, SavingsProductOut, SavingsProductType, UserOut } from "@/types";
 
 /** 저축·투자 상품 추가/수정 폼 — 자산 탭(SavingsProductsSection)과 계획 탭 저축·투자 섹션(SavingsInvestmentPlanPanel)이
  * 공유한다. 계획을 세우다가 상품이 없어 자산 탭으로 왕복하지 않도록 계획 탭에서도 바로 추가할 수 있게 분리했다. */
@@ -28,6 +28,7 @@ export interface Draft {
   opened_on: string;
   maturity_date: string;
   interest_rate: string;
+  pension_type: PensionType | "none";
 }
 
 export const EMPTY_PRODUCT_DRAFT: Draft = {
@@ -41,11 +42,19 @@ export const EMPTY_PRODUCT_DRAFT: Draft = {
   opened_on: "",
   maturity_date: "",
   interest_rate: "",
+  pension_type: "none",
 };
 const DEPOSIT_KINDS: { value: DepositKind; label: string }[] = [
   { value: "installment", label: "적금 (매달 넣기)" },
   { value: "lump", label: "예금 (한 번에 맡기기)" },
 ];
+const PENSION_TYPES: { value: Draft["pension_type"]; label: string }[] = [
+  { value: "none", label: "아니요" },
+  { value: "pension", label: "연금저축" },
+  { value: "irp", label: "IRP" },
+];
+/** 연금저축·IRP로 표시할 수 있는 유형 — 백엔드 `PENSION_PRODUCT_TYPES`와 같다. */
+const canBePension = (type: SavingsProductType) => type === "savings" || type === "investment";
 export const PRODUCT_TYPES: SavingsProductType[] = ["savings", "investment", "emergency_fund"];
 
 export function draftFromProduct(product: SavingsProductOut): Draft {
@@ -60,6 +69,7 @@ export function draftFromProduct(product: SavingsProductOut): Draft {
     opened_on: product.opened_on ?? "",
     maturity_date: product.maturity_date ?? "",
     interest_rate: product.interest_rate ?? "",
+    pension_type: product.pension_type ?? "none",
   };
 }
 
@@ -77,6 +87,7 @@ export function toSavingsProductPayload(draft: Draft) {
     maturity_date: (isSavings && draft.maturity_date) || null,
     interest_rate: (isSavings && draft.interest_rate) || null,
     deposit_kind: isSavings && draft.maturity_date ? draft.deposit_kind : null,
+    pension_type: canBePension(draft.product_type) && draft.pension_type !== "none" ? draft.pension_type : null,
   };
 }
 
@@ -108,6 +119,7 @@ export default function SavingsProductFormModal({
   };
 
   const typeLabelId = useId();
+  const pensionLabelId = useId();
 
   return (
     <Modal onClose={onClose} title={title}>
@@ -193,6 +205,24 @@ export default function SavingsProductFormModal({
               계산해요.
             </p>
           </fieldset>
+        )}
+        {canBePension(draft.product_type) && (
+          <div>
+            <p id={pensionLabelId} className="block mb-1 font-medium text-sm text-gray-700 dark:text-gray-300">
+              세액공제 받는 연금 계좌인가요?
+            </p>
+            <SegmentedControl
+              ariaLabelledBy={pensionLabelId}
+              options={PENSION_TYPES}
+              value={draft.pension_type}
+              onChange={(pension_type) => setDraft((d) => ({ ...d, pension_type }))}
+            />
+            {draft.pension_type !== "none" && (
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                이 상품에 넣은 돈을 절감 점검 › 연말정산에서 소유자 몫으로 세요. 소유자를 꼭 정해 주세요.
+              </p>
+            )}
+          </div>
         )}
         <OwnerSelect
           value={draft.owner_user_id}

@@ -124,6 +124,7 @@ export function savingsProduct(overrides: Partial<SavingsProductOut> = {}): Savi
     maturity_date: null,
     interest_rate: null,
     deposit_kind: null,
+    pension_type: null,
     sort_order: 0,
     is_active: true,
     growlio_account_id: null,

@@ -39,6 +39,8 @@ class SavingsProduct(Base):
     maturity_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     interest_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)  # 연 %, 세전
     deposit_kind: Mapped[str | None] = mapped_column(String(12), nullable=True)  # 'lump'(예금) | 'installment'(적금)
+    # 연금계좌 세액공제 대상 — 'pension'(연금저축) | 'irp'(IRP·퇴직연금 본인 납입). 저축·투자 유형만(pension_credit_service)
+    pension_type: Mapped[str | None] = mapped_column(String(10), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

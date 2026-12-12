@@ -18,6 +18,7 @@ from app.schemas.growlio import GrowlioImportIn, GrowlioSyncAllOut
 from app.utils.plan_status import PlanStatus
 
 DepositKind = Literal["lump", "installment"]  # 예금 | 적금
+PensionType = Literal["pension", "irp"]  # 연금저축 | IRP·퇴직연금 본인 납입
 
 
 class SavingsProductMaturityIn(BaseModel):
@@ -53,6 +54,7 @@ class SavingsProductOut(BaseModel):
     maturity_date: date | None = None
     interest_rate: Decimal | None = None
     deposit_kind: DepositKind | None = None
+    pension_type: PensionType | None = None
     sort_order: int
     is_active: bool
     growlio_account_id: str | None = None
@@ -70,6 +72,7 @@ class SavingsProductCreateIn(SavingsProductMaturityIn):
     product_type: Literal["savings", "investment", "real_estate", "emergency_fund"] = "savings"
     principal_amount: KrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
+    pension_type: PensionType | None = None  # 저축·투자가 아니면 서비스가 비운다
 
 
 class SavingsProductUpdateIn(SavingsProductMaturityIn):
@@ -80,6 +83,7 @@ class SavingsProductUpdateIn(SavingsProductMaturityIn):
     product_type: Literal["savings", "investment", "real_estate", "emergency_fund"]
     principal_amount: KrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
+    pension_type: PensionType | None = None  # 저축·투자가 아니면 서비스가 비운다
 
 
 class MaturityEstimateOut(BaseModel):

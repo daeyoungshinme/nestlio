@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/pension-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pension Credit
+         * @description 연금저축·IRP 세액공제 점검 — 명의자별 납입액과 한도까지 남은 금액(추정).
+         */
+        get: operations["pension_credit_api_v1_dashboard_pension_credit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/monthly-retrospective": {
         parameters: {
             query?: never;
@@ -5305,6 +5325,55 @@ export interface components {
             savings_investment: string;
         };
         /**
+         * PensionCreditEstimateOut
+         * @description `refund`·`extra_refund`는 지방소득세를 포함해 줄어드는 세금(추정) — 총급여를 모르면 null.
+         */
+        PensionCreditEstimateOut: {
+            /** Credited */
+            credited: string;
+            /** Room */
+            room: string;
+            /** Pension Room */
+            pension_room: string;
+            /** Refund */
+            refund: string | null;
+            /** Extra Refund */
+            extra_refund: string | null;
+        };
+        /**
+         * PensionCreditOut
+         * @description `can_still_pay`는 그 해가 아직 끝나지 않았는지, `unassigned`는 소유자가 공통인 연금 상품에 넣은 돈.
+         */
+        PensionCreditOut: {
+            /** Year */
+            year: number;
+            /** Rule Registered */
+            rule_registered: boolean;
+            /** Can Still Pay */
+            can_still_pay: boolean;
+            /** Has Products */
+            has_products: boolean;
+            /** People */
+            people: components["schemas"]["PensionCreditPersonOut"][];
+            /** Unassigned */
+            unassigned: string;
+        };
+        /** PensionCreditPersonOut */
+        PensionCreditPersonOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Pension Paid */
+            pension_paid: string;
+            /** Irp Paid */
+            irp_paid: string;
+            estimate: components["schemas"]["PensionCreditEstimateOut"] | null;
+        };
+        /**
          * RealEstateImportResultOut
          * @description growlio 부동산 계좌 하나를 가져오거나 동기화한 결과 — 자산 항목(저축/투자 상품)과
          *     담보대출(있는 경우)이 짝을 이룬다.
@@ -5639,6 +5708,8 @@ export interface components {
             principal_amount?: (number | string) | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Pension Type */
+            pension_type?: ("pension" | "irp") | null;
         };
         /** SavingsProductGrowlioLinkIn */
         SavingsProductGrowlioLinkIn: {
@@ -5695,6 +5766,8 @@ export interface components {
             interest_rate?: string | null;
             /** Deposit Kind */
             deposit_kind?: ("lump" | "installment") | null;
+            /** Pension Type */
+            pension_type?: ("pension" | "irp") | null;
             /** Sort Order */
             sort_order: number;
             /** Is Active */
@@ -5785,6 +5858,8 @@ export interface components {
             principal_amount?: (number | string) | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Pension Type */
+            pension_type?: ("pension" | "irp") | null;
         };
         /** SavingsReviewOut */
         SavingsReviewOut: {
@@ -7064,6 +7139,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CardDeductionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pension_credit_api_v1_dashboard_pension_credit_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PensionCreditOut"];
                 };
             };
             /** @description Validation Error */
