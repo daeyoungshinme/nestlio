@@ -253,6 +253,24 @@ def summary_for_year(
     return {**sections, "expense_total": expense_total, "available": available}
 
 
+def progress_to_date(db: Session, until: date) -> dict | None:
+    """`until`이 속한 해의 1월 ~ `until`이 속한 달까지 누적 계획 대비 실적 — 월간 메일 "올해 계획 대비" 한 줄. 계획 › 연간
+    머리글과 같은 계산(`summary_for_year`의 `target_to_date`·`actual`)이고, 지출은 고정·변동·비정기 합. 그해 계획이
+    없거나 그때까지 계획한 수입·지출이 모두 0이면 None."""
+    year = until.year
+    if not list_items(db, year):
+        return None
+    summary = summary_for_year(db, year, until)
+    income = {"planned": summary["income"]["target_to_date"], "actual": summary["income"]["actual"]}
+    expense = {
+        "planned": sum((summary[s]["target_to_date"] for s in EXPENSE_SECTIONS), Decimal("0")),
+        "actual": sum((summary[s]["actual"] for s in EXPENSE_SECTIONS), Decimal("0")),
+    }
+    if income["planned"] <= 0 and expense["planned"] <= 0:
+        return None
+    return {"year": year, "through_month": until.month, "income": income, "expense": expense}
+
+
 def category_budgets_for_year(db: Session, year: int) -> dict[int, Decimal]:
     """카테고리가 있는 항목들의 12개월 목표금액을 카테고리별로 합산한다 —
     budget_service.get_budgets_for_month의 연간 버전(반복거래 연동 금액/카테고리 반영)."""

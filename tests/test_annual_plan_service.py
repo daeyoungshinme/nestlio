@@ -792,3 +792,37 @@ def test_plan_year_to_start_only_in_season_while_the_new_year_is_empty(seeded_db
     )
     assert annual_plan_service.plan_year_to_start(db, date(2026, 12, 9)) is None
     assert annual_plan_service.plan_year_to_start(db, date(2027, 1, 20)) is None
+
+
+def test_progress_to_date_sums_plan_and_actual_from_january_through_the_month(seeded_db):
+    """지난달(7월)까지 누적 — 8월 계획·거래는 안 들어가고, 지출은 고정·변동·비정기 합(계획 › 연간 머리글과 같은 계산)."""
+    db, user, rent, food, salary = (
+        seeded_db["db"], seeded_db["user"], seeded_db["rent"], seeded_db["food"], seeded_db["salary"],
+    )
+    assert annual_plan_service.progress_to_date(db, date(2026, 7, 31)) is None  # 계획 없음
+
+    for section, name, category, amount in (
+        ("income", "월급", salary, "3000000"), ("fixed", "월세", rent, "800000"), ("variable", "식비", food, "400000"),
+    ):
+        annual_plan_service.upsert_item(
+            db, None, 2026, section, None, name, category.id, 0, user.id, "2026-01", "2026-12",
+            monthly_targets=[{"year_month": f"2026-{m:02d}", "target_amount": Decimal(amount)} for m in range(1, 13)],
+        )
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=salary.id, type_="income", amount=Decimal("2900000"),
+        transaction_date=date(2026, 7, 25),
+    )
+    for day, amount in ((date(2026, 7, 5), "800000"), (date(2026, 7, 10), "500000"), (date(2026, 8, 3), "999999")):
+        category = rent if amount == "800000" else food
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=category.id, type_="expense", amount=Decimal(amount), transaction_date=day,
+        )
+
+    progress = annual_plan_service.progress_to_date(db, date(2026, 7, 31))
+
+    assert progress == {
+        "year": 2026,
+        "through_month": 7,
+        "income": {"planned": Decimal("21000000"), "actual": Decimal("2900000")},
+        "expense": {"planned": Decimal("8400000"), "actual": Decimal("1300000")},
+    }
