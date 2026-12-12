@@ -194,6 +194,7 @@ def test_set_notification_prefs_overrides_and_persists(client, gmail_disconnecte
         "settlement_reminder": False,
         "insurance_renewal": False,
         "savings_maturity": False,
+        "loan_maturity": False,
         "partner_saving": False,
         "partner_daily_spending": False,
         "todo": False,

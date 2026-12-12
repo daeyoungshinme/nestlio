@@ -20,6 +20,9 @@ import { accountsSectionLink } from "@/constants/routes";
 import { formatKrw, resolveOwnerLabel } from "@/utils/format";
 import type { LoanCreateIn, LoanOut, LoanUpdateIn, UserOut } from "@/types";
 import { sumAmounts } from "@/utils/amount";
+import { cautionTextClass } from "@/utils/colors";
+import { currentYearMonth } from "@/utils/date";
+import { loanMaturity } from "@/utils/loanMaturity";
 
 interface Props {
   users: UserOut[] | undefined;
@@ -121,6 +124,7 @@ function LoanRow({
   onDelete: () => void;
 }) {
   const navigate = useNavigate();
+  const maturity = loanMaturity(loan, currentYearMonth());
 
   return (
     <AssetRow
@@ -136,6 +140,11 @@ function LoanRow({
         <>
           <p className="mt-1 text-base font-bold text-gray-900 dark:text-gray-50">{formatKrw(loan.balance)}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">월 {formatKrw(loan.monthly_payment)}</p>
+          {maturity && (
+            <p className={`mt-0.5 text-xs ${maturity.caution ? cautionTextClass : "text-gray-500 dark:text-gray-400"}`}>
+              {maturity.label}
+            </p>
+          )}
         </>
       }
       lastSyncedAt={loan.last_synced_at}

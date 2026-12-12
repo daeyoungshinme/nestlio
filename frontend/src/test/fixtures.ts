@@ -53,6 +53,7 @@ export const SETTINGS: SettingsOut = {
     settlement_reminder: true,
     insurance_renewal: true,
     savings_maturity: true,
+    loan_maturity: true,
     partner_saving: true,
     partner_daily_spending: false,
     todo: true,

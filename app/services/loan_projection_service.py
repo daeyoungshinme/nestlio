@@ -78,12 +78,18 @@ def simulate(balance: Decimal, terms: Terms, extra: Decimal = _ZERO) -> Schedule
     return Schedule(last, total_interest, left if left > regular else _ZERO, first_interest, first_principal)
 
 
-def _remaining_months(loan: Loan, today: date) -> int | None:
+def remaining_months(loan: Loan, today: date) -> int | None:
     """만기까지 남은 회차(0 이하면 만기가 지남). 대출연월·기간이 없거나 기간이 말이 안 되면 None."""
     if loan.origination_year_month is None or loan.term_months is None or loan.term_months <= 0:
         return None
     remaining = months_between(today, parse_year_month(loan.origination_year_month)) + loan.term_months
     return remaining if remaining <= MAX_MONTHS else None
+
+
+def has_lump_at_maturity(loan: Loan) -> bool:
+    """만기에 남은 원금을 한꺼번에 갚거나 연장해야 하는 대출인지 — 만기일시와 갚는 방식을 모르는 대출. 나눠 갚는 방식은
+    만기에 저절로 끝난다."""
+    return loan.balance > 0 and loan.repayment_method in ("bullet", "other", None)
 
 
 def grace_left(loan: Loan, on: date) -> int | None:
@@ -136,7 +142,7 @@ def project(loan: Loan, today: date, extra_monthly: Decimal = _ZERO) -> dict:
     """LoanProjectionOut — 계산할 수 없으면 오류가 아니라 이유(`unavailable_reason`)를 담는다."""
     if loan.balance <= 0:
         return _unavailable(loan, "paid_off")
-    remaining = _remaining_months(loan, today)
+    remaining = remaining_months(loan, today)
     grace = grace_left(loan, today)
     missing = _missing_fields(loan, remaining, grace)
     if missing:

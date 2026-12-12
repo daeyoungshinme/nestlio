@@ -117,6 +117,7 @@ class Settings(BaseSettings):
     insurance_renewal_notice_days: int = 90
     auto_insurance_renewal_notice_days: int = 45
     savings_maturity_alert_days: int = 30  # 예적금 만기 며칠 전에 알릴지
+    loan_maturity_alert_months: int = 3  # 한꺼번에 갚을 대출의 만기 몇 달 전에 처음 알릴지
     insurance_renewal_alert_days: int = 30  # 알림함·메일로 한 번 알리는 시점(위 둘은 점검 화면에 보이는 기간)
     insurance_payment_ending_months: int = 12
     insurance_unregistered_tolerance_pct: float = 10

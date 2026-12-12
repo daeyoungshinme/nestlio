@@ -33,6 +33,7 @@ NOTIF_TYPES = (
     "settlement_reminder",
     "insurance_renewal",
     "savings_maturity",
+    "loan_maturity",
     "partner_saving",
     "partner_daily_spending",
     "todo",
