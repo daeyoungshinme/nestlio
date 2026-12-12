@@ -38,6 +38,10 @@ def _linked_product_ids(goal: FinancialGoal) -> list[int]:
     return [fs.savings_product_id for fs in active_funding_sources(goal) if fs.savings_product_id is not None]
 
 
+def _linked_loan_ids(goal: FinancialGoal) -> list[int]:
+    return [fs.loan_id for fs in active_funding_sources(goal) if fs.loan_id is not None]
+
+
 def funding_source_breakdown(
     db: Session, goal: FinancialGoal, account_balances: dict[int, Decimal] | None = None
 ) -> list[dict]:
@@ -117,12 +121,13 @@ def compute_current_amount(db: Session, goal: FinancialGoal) -> Decimal:
 
 
 def _linked_transaction_rows(db: Session, goals: list[FinancialGoal], year_months: list[str]) -> list:
-    """목표들에 연동된 계좌·저축상품의 거래를 year_months 범위에서 한 번에 가져온다 — 목표마다 조회하면
+    """목표들에 연동된 계좌·저축상품·대출의 거래를 year_months 범위에서 한 번에 가져온다 — 목표마다 조회하면
     목표 목록이 N+1이 된다. 행을 어느 목표에 귀속할지는 _bucket_linked_rows가 정한다."""
     account_ids = {aid for goal in goals for aid in _linked_account_ids(goal)}
     product_ids = {pid for goal in goals for pid in _linked_product_ids(goal)}
+    loan_ids = {lid for goal in goals for lid in _linked_loan_ids(goal)}
     month_starts = [parse_year_month(ym) for ym in year_months]
-    if not month_starts or not (account_ids or product_ids):
+    if not month_starts or not (account_ids or product_ids or loan_ids):
         return []
 
     link_filters = []
@@ -130,6 +135,8 @@ def _linked_transaction_rows(db: Session, goals: list[FinancialGoal], year_month
         link_filters.append(Transaction.account_id.in_(account_ids))
     if product_ids:
         link_filters.append(Transaction.savings_product_id.in_(product_ids))
+    if loan_ids:
+        link_filters.append(Transaction.loan_id.in_(loan_ids))
     return (
         db.query(
             Transaction.transaction_date,
@@ -137,6 +144,8 @@ def _linked_transaction_rows(db: Session, goals: list[FinancialGoal], year_month
             Transaction.amount,
             Transaction.account_id,
             Transaction.savings_product_id,
+            Transaction.loan_id,
+            Transaction.loan_principal,
         )
         .filter(
             Transaction.transaction_date.between(*span_bounds(month_starts)),
@@ -147,34 +156,31 @@ def _linked_transaction_rows(db: Session, goals: list[FinancialGoal], year_month
 
 
 def _bucket_linked_rows(goal: FinancialGoal, year_months: list[str], rows: list) -> dict[str, Decimal]:
-    """연동된 저축상품/계좌로 유입된 금액을 월별로 집계한다 — kind="goal" 연동 목표의 '이번 달 달성액' 자동값
+    """연동된 저축상품/계좌로 유입된 금액과 연동된 대출의 갚은 원금을 월별로 집계한다 — kind="goal" 연동 목표의 '이번 달 달성액' 자동값
     (`to_out`이 `_prefetch`의 `_linked_transaction_rows` 결과로 부른다). rows에는 다른 목표 몫이 섞여 있을 수 있어
-    이 목표에 연동된 계좌·상품의 거래만 고른다. 대출 연동은 Transaction에 loan_id가 없어 월별로 귀속시킬 수 없으므로
-    제외한다(대출 낀 목표는 이번 달 값도 수동 입력).
+    이 목표에 연동된 계좌·상품·대출의 거래만 고른다. 달성액은 그 거래가 목표 잔액 합(`funding_source_breakdown`)을 바꾼
+    만큼이다.
 
     저축상품 연동 거래(savings_product_id)는 항상 type="expense"로 기록되지만 그 금액은 상품 잔액을 늘리는 입금이라
     (savings_product_service.adjust_balance(+amount)와 같은 규칙) 유형과 무관하게 +amount. 계좌 연동 거래(account_id)는
     수입=+/지출=-(account_service.current_balance와 같은 규칙). 한 거래가 같은 목표의 계좌와 상품 양쪽에 걸리면(계좌 →
-    상품 이체) -amount와 +amount가 상쇄돼 목표 내부 이동이 이중 집계되지 않는다. 연동이 없으면 0으로 채운 dict."""
+    상품 이체) -amount와 +amount가 상쇄돼 목표 내부 이동이 이중 집계되지 않는다. 대출 상환 거래는 줄어든 원금
+    (`loan_principal`)만큼 +라, 목표 계좌에서 갚으면 이자만 −로 남는다. 연동이 없으면 0으로 채운 dict."""
     result = {ym: Decimal("0") for ym in year_months}
     account_ids = set(_linked_account_ids(goal))
     product_ids = set(_linked_product_ids(goal))
-    for tx_date, tx_type, amount, account_id, savings_product_id in rows:
-        if account_id not in account_ids and savings_product_id not in product_ids:
-            continue
+    loan_ids = set(_linked_loan_ids(goal))
+    for tx_date, tx_type, amount, account_id, savings_product_id, loan_id, loan_principal in rows:
         ym = year_month_str(tx_date)
         if ym not in result:
             continue
         amount = amount or Decimal("0")
-        in_product = savings_product_id is not None and savings_product_id in product_ids
-        in_account = account_id is not None and account_id in account_ids
-        if in_product and in_account:
-            # 목표에 연동된 계좌 → 같은 목표의 저축상품 이체: 계좌 −amount와 상품 +amount가 상쇄된다.
-            continue
-        if in_product:
+        if savings_product_id in product_ids:
             result[ym] += amount
-        else:
+        if account_id in account_ids:
             result[ym] += amount if tx_type == "income" else -amount
+        if loan_id in loan_ids:
+            result[ym] += loan_principal or Decimal("0")
     return result
 
 

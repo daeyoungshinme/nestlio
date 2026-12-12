@@ -1350,3 +1350,35 @@ def test_record_achievement_keeps_date_when_amount_drops_again():
     assert goal_service.record_achievement(goal, Decimal("1000"), date(2026, 7, 1))
     assert not goal_service.record_achievement(goal, Decimal("500"), date(2026, 7, 2))
     assert goal.achieved_on == date(2026, 7, 1)
+
+
+def test_compute_linked_monthly_achieved_counts_repaid_loan_principal(seeded_db):
+    """월 달성액은 목표 잔액 합이 바뀐 만큼이다 — 목표 계좌에서 갚으면 이자만 줄고, 밖에서 갚으면 원금만큼 는다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    inside = account_service.create_account(db, "목표통장", "checking", Decimal("5000000"))
+    outside = account_service.create_account(db, "생활비통장", "checking", Decimal("5000000"))
+    loan = loan_service.create_loan(
+        db, "전세자금대출", Decimal("12000000"), Decimal("0"), None, None, Decimal("6"), None
+    )
+    goal = goal_service.create_goal(
+        db,
+        priority=1,
+        name="내집마련",
+        target_age=None,
+        required_amount=Decimal("100000000"),
+        monthly_saving_amount=Decimal("0"),
+        target_date=date(2026, 10, 31),
+        funding_sources=[{"type": "account", "id": inside.id}, {"type": "loan", "id": loan.id}],
+        monthly_targets=[{"year_month": ym, "target_amount": Decimal("1")} for ym in ("2026-09", "2026-10")],
+    )
+    before = goal_progress_service.compute_current_amount(db, goal)
+    for account, day in ((inside, date(2026, 9, 5)), (outside, date(2026, 10, 5))):
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=seeded_db["rent"].id, type_="expense", amount=Decimal("1000000"),
+            transaction_date=day, account_id=account.id, loan_id=loan.id,
+        )
+
+    result = _linked_monthly_achieved(db, goal, ["2026-09", "2026-10"])
+    # 9월: 이자 60,000만 나감. 10월: 11,060,000 × 0.5% = 55,300을 뺀 원금 944,700
+    assert result == {"2026-09": Decimal("-60000"), "2026-10": Decimal("944700")}
+    assert goal_progress_service.compute_current_amount(db, goal) - before == sum(result.values())
