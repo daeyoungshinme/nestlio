@@ -1687,6 +1687,8 @@ export interface LoanOut {
   monthly_payment: string;
   origination_year_month: string | null;
   term_months: number | null;
+  /** 거치식에서 이자만 내는 개월 수(대출기간에 포함) */
+  grace_months: number | null;
   interest_rate: string | null;
   repayment_method: RepaymentMethod | null;
   sort_order: number;
@@ -1712,17 +1714,23 @@ export interface LoanExtraScheduleOut extends LoanScheduleOut {
 
 export type LoanProjectionUnavailableReason =
   | "missing_fields"
-  | "grace_period"
   | "matured"
   | "payment_too_small"
   | "paid_off";
-export type LoanProjectionField = "interest_rate" | "monthly_payment" | "origination_year_month" | "term_months";
+export type LoanProjectionField =
+  | "interest_rate"
+  | "monthly_payment"
+  | "origination_year_month"
+  | "term_months"
+  | "grace_months";
 
 /** 상환 전망(추정) — 계산할 수 없으면 `unavailable_reason`만 있고 나머지는 null. */
 export interface LoanProjectionOut {
   loan_id: number;
   unavailable_reason: LoanProjectionUnavailableReason | null;
   missing_fields: LoanProjectionField[];
+  /** 거치 중이면 거치가 끝난 뒤의 예상 월 납입액 */
+  payment_after_grace: string | null;
   next_interest: string | null;
   next_principal: string | null;
   base: LoanScheduleOut | null;
@@ -1735,6 +1743,7 @@ export interface LoanCreateIn {
   monthly_payment: string;
   origination_year_month?: string | null;
   term_months?: number | null;
+  grace_months?: number | null;
   interest_rate?: string | null;
   repayment_method?: RepaymentMethod | null;
   owner_user_id?: string | null;

@@ -90,7 +90,8 @@ def test_other_methods_use_entered_payment(method):
     "changes,reason,missing",
     [
         ({"balance": D("0")}, "paid_off", []),
-        ({"repayment_method": "grace_period"}, "grace_period", []),
+        ({"repayment_method": "grace_period"}, "missing_fields", ["grace_months"]),
+        ({"repayment_method": "grace_period", "grace_months": 12}, "missing_fields", ["grace_months"]),
         ({"interest_rate": None}, "missing_fields", ["interest_rate"]),
         ({"interest_rate": D("-1")}, "missing_fields", ["interest_rate"]),
         ({"term_months": None}, "missing_fields", ["monthly_payment"]),
@@ -115,3 +116,28 @@ def test_unavailable_reasons(changes, reason, missing):
     result = project(_loan(**changes), TODAY, D("100000"))
     assert (result["unavailable_reason"], result["missing_fields"]) == (reason, missing)
     assert "base" not in result
+
+
+def test_grace_period_pays_interest_only_then_amortizes():
+    result = project(_loan(repayment_method="grace_period", term_months=24, grace_months=12), TODAY)
+    assert (result["next_interest"], result["next_principal"]) == (D("60000"), D("0"))
+    assert result["payment_after_grace"] == D("1032797")
+    assert result["base"]["months"] == 24
+    assert result["base"]["balloon"] == 0
+    # 거치 12회 이자 720,000 + 원리금균등 12회 이자(거치 없는 12개월 대출과 같다)
+    amortized = project(_loan(), TODAY)["base"]["total_interest"]
+    assert result["base"]["total_interest"] == D("720000") + amortized
+
+
+def test_grace_already_over_is_plain_equal_payment():
+    loan = _loan(repayment_method="grace_period", origination_year_month="2025-12", term_months=24, grace_months=12)
+    result = project(loan, TODAY)
+    assert result["payment_after_grace"] is None
+    assert result["base"] == project(_loan(), TODAY)["base"]
+
+
+def test_extra_payment_during_grace_shortens_the_loan():
+    loan = _loan(repayment_method="grace_period", term_months=24, grace_months=12)
+    faster = project(loan, TODAY, D("100000"))["with_extra"]
+    assert faster["months_saved"] > 0
+    assert faster["interest_saved"] > 0

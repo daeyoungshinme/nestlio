@@ -5,6 +5,7 @@ growlio 담보대출은 동기화가 잔액을 덮어쓰므로 연결할 수 없
 있다(대출 수정에서 잔액을 고치면 된다). 커밋은 호출자가 한다 — 거래 저장과 한 커밋이어야 잔액이 어긋나지 않는다.
 거래 서비스·휴지통·반복거래가 함께 쓰는 말단 모듈이라 그쪽을 import하지 않는다(순환)."""
 
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -14,11 +15,11 @@ from app.errors import InvalidInputError
 from app.models.category import Category
 from app.models.loan import Loan
 from app.models.transaction import Transaction
-from app.utils.dates import month_bounds
+from app.services.loan_projection_service import grace_left
+from app.utils.dates import month_bounds, shift_month
 from app.utils.money import whole_won
 
 _ZERO = Decimal("0")
-_INTEREST_ONLY_METHODS = ("bullet", "grace_period")
 
 
 class InvalidLoanLinkError(InvalidInputError):
@@ -73,13 +74,21 @@ def _interest_paid_this_month(db: Session, tx: Transaction) -> Decimal:
     return Decimal(paid or 0)
 
 
+def _interest_only(loan: Loan, on: date) -> bool:
+    """`on`이 든 달의 상환이 이자만 내는 회차인지 — 만기일시, 또는 거치 중(거치 기간을 모르면 거치 중으로 본다).
+    `grace_left`는 그달 뒤로 남은 회차를 세므로 한 달 전 기준으로 묻는다."""
+    if loan.repayment_method == "bullet":
+        return True
+    return grace_left(loan, shift_month(on, -1)) != 0
+
+
 def apply(db: Session, tx: Transaction) -> None:
     """`tx.loan_id`의 잔액을 이 상환의 원금만큼 줄이고 `tx.loan_principal`에 적는다. 같은 달에 이미 낸 이자는 다시 빼지
-    않는다 — 정기 상환 뒤 같은 달에 더 갚은 돈은 전부 원금이다. 이자만 내는 방식(만기일시·거치)은 월납입금액까지를
+    않는다 — 정기 상환 뒤 같은 달에 더 갚은 돈은 전부 원금이다. 이자만 내는 회차(만기일시·거치 중)는 월납입금액까지를
     이자로 본다 — 날수에 따라 이자가 조금 달라도 원금이 줄지 않게."""
     loan = _lock_loan(db, tx.loan_id)
     interest = whole_won(loan.balance * (loan.interest_rate or _ZERO) / 100 / 12)
-    if loan.repayment_method in _INTEREST_ONLY_METHODS:
+    if _interest_only(loan, tx.transaction_date):
         interest = max(interest, loan.monthly_payment)
     interest = max(interest - _interest_paid_this_month(db, tx), _ZERO)
     tx.loan_principal = min(max(tx.amount - interest, _ZERO), max(loan.balance, _ZERO))

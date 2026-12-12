@@ -23,6 +23,7 @@ export interface LoanDraft {
   monthly_payment: string;
   origination_year_month: string;
   term_months: string;
+  grace_months: string;
   interest_rate: string;
   repayment_method: RepaymentMethod | "";
   owner_user_id: string;
@@ -34,6 +35,7 @@ export const EMPTY_LOAN_DRAFT: LoanDraft = {
   monthly_payment: "0",
   origination_year_month: "",
   term_months: "",
+  grace_months: "",
   interest_rate: "",
   repayment_method: "",
   owner_user_id: "",
@@ -46,6 +48,7 @@ export function draftFromLoan(loan: LoanOut): LoanDraft {
     monthly_payment: toAmountInputValue(loan.monthly_payment),
     origination_year_month: loan.origination_year_month ?? "",
     term_months: loan.term_months !== null ? String(loan.term_months) : "",
+    grace_months: loan.grace_months != null ? String(loan.grace_months) : "",
     interest_rate: loan.interest_rate ?? "",
     repayment_method: loan.repayment_method ?? "",
     owner_user_id: loan.owner_user_id ?? "",
@@ -59,6 +62,8 @@ export function toLoanPayload(draft: LoanDraft): LoanCreateIn {
     monthly_payment: draft.monthly_payment,
     origination_year_month: draft.origination_year_month || null,
     term_months: draft.term_months === "" ? null : Number(draft.term_months),
+    grace_months:
+      draft.repayment_method === "grace_period" && draft.grace_months !== "" ? Number(draft.grace_months) : null,
     interest_rate: draft.interest_rate === "" ? null : draft.interest_rate,
     repayment_method: draft.repayment_method || null,
     owner_user_id: draft.owner_user_id || null,
@@ -155,6 +160,17 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
             </select>
           </div>
         </div>
+        {draft.repayment_method === "grace_period" && (
+          <FormInput
+            label="거치 기간(개월) — 이자만 내는 기간, 대출기간에 포함"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={draft.grace_months}
+            onChange={(e) => setDraft((d) => ({ ...d, grace_months: e.target.value }))}
+            className="w-full"
+          />
+        )}
         <OwnerSelect
           value={draft.owner_user_id}
           onChange={(owner_user_id) => setDraft((d) => ({ ...d, owner_user_id }))}

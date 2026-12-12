@@ -18,19 +18,20 @@ MAX_MONTHS = 600  # 50년 — 이보다 길면 입력이 잘못됐거나 사실�
 
 _ZERO = Decimal("0")
 
-UnavailableReason = Literal["missing_fields", "grace_period", "matured", "payment_too_small", "paid_off"]
-MissingField = Literal["interest_rate", "monthly_payment", "origination_year_month", "term_months"]
+UnavailableReason = Literal["missing_fields", "matured", "payment_too_small", "paid_off"]
+MissingField = Literal["interest_rate", "monthly_payment", "origination_year_month", "term_months", "grace_months"]
 
 
 @dataclass(frozen=True)
 class Terms:
     """매달 어떻게 갚는지. `payment`(원리금 고정액)나 `principal`(원금 고정액) 중 하나만 있고, 둘 다 없으면 이자만 낸다.
-    `remaining`은 만기까지 남은 회차 — None이면 만기를 모른다."""
+    `remaining`은 만기까지 남은 회차 — None이면 만기를 모른다. `grace`는 그중 이자만 내는 앞쪽 회차."""
 
     monthly_rate: Decimal
     remaining: int | None
     payment: Decimal | None = None
     principal: Decimal | None = None
+    grace: int = 0
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,9 @@ def simulate(balance: Decimal, terms: Terms, extra: Decimal = _ZERO) -> Schedule
     last = min(terms.remaining or MAX_MONTHS, MAX_MONTHS)
     for month in range(1, last + 1):
         interest = whole_won(left * terms.monthly_rate)
-        if terms.payment is not None:
+        if month <= terms.grace:
+            scheduled = _ZERO
+        elif terms.payment is not None:
             scheduled = terms.payment - interest
         else:
             scheduled = terms.principal or _ZERO
@@ -83,27 +86,43 @@ def _remaining_months(loan: Loan, today: date) -> int | None:
     return remaining if remaining <= MAX_MONTHS else None
 
 
-def _missing_fields(loan: Loan, remaining: int | None) -> list[MissingField]:
+def grace_left(loan: Loan, on: date) -> int | None:
+    """`on`이 든 달 뒤로 남은 거치 회차. 거치식이 아니면 0, 거치 기간을 모르면(빈 칸·대출기간 이상) None."""
+    if loan.repayment_method != "grace_period":
+        return 0
+    if loan.origination_year_month is None or loan.grace_months is None or loan.grace_months < 0:
+        return None
+    if loan.term_months is not None and loan.grace_months >= loan.term_months:
+        return None
+    return max(loan.grace_months - months_between(parse_year_month(loan.origination_year_month), on), 0)
+
+
+def _missing_fields(loan: Loan, remaining: int | None, grace: int | None) -> list[MissingField]:
     missing: list[MissingField] = []
     if loan.interest_rate is None or loan.interest_rate < 0:
         missing.append("interest_rate")
-    if loan.repayment_method in ("equal_principal", "bullet"):
+    if loan.repayment_method in ("equal_principal", "bullet", "grace_period"):
         if remaining is None:
             if loan.origination_year_month is None:
                 missing.append("origination_year_month")
             if loan.term_months is None or loan.origination_year_month is not None:
                 missing.append("term_months")
+        elif loan.repayment_method == "grace_period" and grace is None:
+            missing.append("grace_months")
     elif loan.monthly_payment <= 0 and not (loan.repayment_method == "equal_payment" and remaining is not None):
         missing.append("monthly_payment")
     return missing
 
 
-def _terms(loan: Loan, remaining: int | None) -> Terms:
+def _terms(loan: Loan, remaining: int | None, grace: int) -> Terms:
     rate = loan.interest_rate / 100 / 12
     if loan.repayment_method == "bullet":
         return Terms(rate, remaining)
     if loan.repayment_method == "equal_principal":
         return Terms(rate, remaining, principal=whole_won(loan.balance / remaining))
+    if loan.repayment_method == "grace_period":
+        # 거치가 끝나면 남은 기간 원리금균등으로 본다. 월납입금액은 거치 중의 이자일 수 있어 쓰지 않는다.
+        return Terms(rate, remaining, payment=annuity_payment(loan.balance, rate, remaining - grace), grace=grace)
     # 원리금균등·기타·미선택은 실제로 내는 금액이 가장 정확하다. 원리금균등만 비어 있으면 남은 기간으로 계산한다.
     payment = loan.monthly_payment if loan.monthly_payment > 0 else annuity_payment(loan.balance, rate, remaining)
     return Terms(rate, remaining, payment=payment)
@@ -117,15 +136,14 @@ def project(loan: Loan, today: date, extra_monthly: Decimal = _ZERO) -> dict:
     """LoanProjectionOut — 계산할 수 없으면 오류가 아니라 이유(`unavailable_reason`)를 담는다."""
     if loan.balance <= 0:
         return _unavailable(loan, "paid_off")
-    if loan.repayment_method == "grace_period":
-        return _unavailable(loan, "grace_period")
     remaining = _remaining_months(loan, today)
-    missing = _missing_fields(loan, remaining)
+    grace = grace_left(loan, today)
+    missing = _missing_fields(loan, remaining, grace)
     if missing:
         return _unavailable(loan, "missing_fields", missing)
     if remaining is not None and remaining <= 0:
         return _unavailable(loan, "matured")
-    terms = _terms(loan, remaining)
+    terms = _terms(loan, remaining, grace)
     if terms.payment is not None and terms.payment <= whole_won(loan.balance * terms.monthly_rate):
         return _unavailable(loan, "payment_too_small")
     base = simulate(loan.balance, terms)
@@ -144,6 +162,7 @@ def project(loan: Loan, today: date, extra_monthly: Decimal = _ZERO) -> dict:
         "loan_id": loan.id,
         "unavailable_reason": None,
         "missing_fields": [],
+        "payment_after_grace": terms.payment if terms.grace else None,
         "next_interest": base.first_interest,
         "next_principal": base.first_principal,
         "base": out(base),

@@ -181,3 +181,13 @@ def test_update_loan_without_balance_keeps_it(seeded_db):
     _pay(seeded_db, loan)
     loan_service.update_loan(db, loan.id, "새 이름", None, D("0"), None, None, D("6"), None)
     assert _balance(db, loan) == D("11060000")
+
+
+def test_grace_loan_switches_to_principal_after_grace(seeded_db):
+    # 2026-12 실행, 거치 2개월 — 2027-01·02는 이자만, 03부터 원금
+    loan = _loan(
+        seeded_db["db"], repayment_method="grace_period", monthly_payment=D("62000"), term_months=24, grace_months=2,
+        origination_year_month="2026-12",
+    )
+    assert _pay(seeded_db, loan, "62000", date(2027, 2, 5)).loan_principal == 0
+    assert _pay(seeded_db, loan, "560000", date(2027, 3, 5)).loan_principal == D("500000")

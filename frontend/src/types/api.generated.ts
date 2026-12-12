@@ -4852,6 +4852,8 @@ export interface components {
             origination_year_month?: string | null;
             /** Term Months */
             term_months?: number | null;
+            /** Grace Months */
+            grace_months?: number | null;
             /** Interest Rate */
             interest_rate?: number | string | null;
             /** Repayment Method */
@@ -4888,6 +4890,8 @@ export interface components {
             origination_year_month: string | null;
             /** Term Months */
             term_months: number | null;
+            /** Grace Months */
+            grace_months?: number | null;
             /** Interest Rate */
             interest_rate: string | null;
             /** Repayment Method */
@@ -4916,9 +4920,11 @@ export interface components {
             /** Loan Id */
             loan_id: number;
             /** Unavailable Reason */
-            unavailable_reason: ("missing_fields" | "grace_period" | "matured" | "payment_too_small" | "paid_off") | null;
+            unavailable_reason: ("missing_fields" | "matured" | "payment_too_small" | "paid_off") | null;
             /** Missing Fields */
-            missing_fields: ("interest_rate" | "monthly_payment" | "origination_year_month" | "term_months")[];
+            missing_fields: ("interest_rate" | "monthly_payment" | "origination_year_month" | "term_months" | "grace_months")[];
+            /** Payment After Grace */
+            payment_after_grace?: string | null;
             /** Next Interest */
             next_interest?: string | null;
             /** Next Principal */
@@ -4949,6 +4955,8 @@ export interface components {
             origination_year_month: string | null;
             /** Term Months */
             term_months: number | null;
+            /** Grace Months */
+            grace_months?: number | null;
             /** Interest Rate */
             interest_rate: number | string | null;
             /** Repayment Method */

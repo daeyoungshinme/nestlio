@@ -18,10 +18,10 @@ const FIELD_LABEL: Record<LoanProjectionField, string> = {
   monthly_payment: "월납입금액",
   origination_year_month: "대출연월",
   term_months: "대출기간",
+  grace_months: "거치 기간",
 };
 
 const UNAVAILABLE_MESSAGE: Record<Exclude<LoanProjectionUnavailableReason, "missing_fields">, string> = {
-  grace_period: "거치식은 거치 기간을 알 수 없어 계산하지 못해요. 원금을 갚기 시작했다면 상환방식을 바꿔 주세요.",
   matured: "입력한 대출기간이 이미 끝났어요. 연장했다면 대출연월이나 기간을 고쳐 주세요.",
   payment_too_small: "월납입금액으로는 원금이 거의 줄지 않아요. 월납입금액과 이자율을 확인해 주세요.",
   paid_off: "남은 잔액이 없어요.",
@@ -95,6 +95,9 @@ function BaseSummary({ data, balance }: { data: LoanProjectionOut; balance: stri
     ["남은 이자 합계", formatKrw(base.total_interest)],
     ["다음 달 이자", formatKrw(data.next_interest)],
     ["다음 달 원금", formatKrw(data.next_principal)],
+    ...(data.payment_after_grace
+      ? ([["거치 끝난 뒤 월 납입(추정)", formatKrw(data.payment_after_grace)]] as [string, string][])
+      : []),
     ...(hasBalloon ? ([["만기에 한꺼번에 갚을 원금", formatKrw(base.balloon)]] as [string, string][]) : []),
   ];
   return (
