@@ -113,6 +113,20 @@ describe("Header 알림함", () => {
     expect(screen.getByRole("link", { name: "대출 보기" })).toHaveAttribute("href", "/accounts?section=대출");
   });
 
+  it("연말 공제 마감 알림은 연말정산 점검으로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "deduction_deadline", year_month: "2026:soon", detail: "연말 공제 마감" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByRole("link", { name: "연말정산 점검 보기" })).toHaveAttribute("href", "/review?tab=연말정산");
+  });
+
   it("대출 완납 알림은 반복 내역 관리로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({

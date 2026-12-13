@@ -47,6 +47,11 @@ const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string; hint:
     hint: "만기에 한꺼번에 갚거나 연장할 대출을 3개월 전과 1개월 전에 알림함과 이메일로 알려줘요(대출연월·대출기간을 넣은 대출만)",
   },
   {
+    key: "deduction_deadline",
+    label: "연말 공제 마감 알림",
+    hint: "12월에 연금저축·IRP·청약저축 공제 한도가 남아 있으면 얼마를 더 넣을 수 있는지 두 번(1일·26일부터) 알려줘요",
+  },
+  {
     key: "partner_saving",
     label: "배우자 저축 소식",
     hint: "한 사람이 저축·투자 내역을 기록하면 알림함에 알려줘요 — 바로 응원 반응을 남길 수 있어요",

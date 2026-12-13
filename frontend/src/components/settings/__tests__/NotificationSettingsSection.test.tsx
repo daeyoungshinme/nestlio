@@ -15,6 +15,7 @@ const allOff: NotificationPrefsOut = {
   insurance_renewal: false,
   savings_maturity: false,
   loan_maturity: false,
+  deduction_deadline: false,
   partner_saving: false,
   partner_daily_spending: false,
   todo: false,

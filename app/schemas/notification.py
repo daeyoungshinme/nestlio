@@ -24,6 +24,7 @@ NotifType = Literal[
     "insurance_renewal",
     "savings_maturity",
     "loan_maturity",
+    "deduction_deadline",
     "loan_paid_off",
     "partner_daily_spending",
     "todo",

@@ -485,6 +485,33 @@ def _settlement_section(message: str | None) -> str:
     return _section_title("부부 정산") + f'<div style="font-size:13px; color:{_TEXT};">{_esc(message)}</div>'
 
 
+def deduction_review_link(base_url: str) -> str:
+    """절감 점검 › 연말정산 — 프론트 `savingsReviewLink("연말정산")`."""
+    return f"{base_url.rstrip('/')}/review?tab={quote('연말정산')}"
+
+
+def deduction_deadline_message(days_left: int, pension: list, subscription: list, link: str) -> tuple[str, str, str]:
+    """연말 공제 마감 알림의 (제목, 메일 본문, 알림함 문구). `pension`·`subscription`은 deduction_deadline_service.remaining."""
+    title = f"연말 공제 마감이 {days_left}일 남았어요" if days_left > 0 else "연말 공제 마감이 오늘이에요"
+    lines = []
+    for p in pension:
+        gain = "공제 한도를 다 채워요" if p.extra_refund is None else f"세금을 약 {format_won(p.extra_refund)} 더 돌려받아요"
+        where = ""
+        if p.pension_room <= 0:
+            where = " IRP에 넣어야 해요."
+        elif p.pension_room < p.room:
+            where = f" 연금저축은 {format_won(p.pension_room)}까지, 나머지는 IRP예요."
+        lines.append(f"{p.name}: 연금저축·IRP에 {format_won(p.room)} 더 넣으면 {gain}.{where}")
+    for s in subscription:
+        lines.append(
+            f"{s.name}: 청약저축에 {format_won(s.room)} 더 넣으면 소득공제가 {format_won(s.extra_deduction)} 늘어요(무주택 세대만)."
+        )
+    tail = "12월 31일까지 넣은 돈만 인정돼요. 오래 묶어 둘 수 있는 돈만 넣어 주세요."
+    detail = f"{title}. {' '.join(lines)} {tail}"
+    body = "\n".join([f"{title}.", "", *lines, "", tail, "", f"연말정산 점검 보기: {link}"])
+    return f"[가계부] {title}", body, detail
+
+
 def insurance_review_link(base_url: str) -> str:
     """절감 점검 › 보험 — 프론트 `savingsReviewLink("보험")`."""
     return f"{base_url.rstrip('/')}/review?tab={quote('보험')}"

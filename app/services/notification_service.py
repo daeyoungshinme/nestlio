@@ -20,6 +20,7 @@ from app.services import (
     budget_service,
     coaching_settings_service,
     dashboard_service,
+    deduction_deadline_service,
     email_templates,
     gmail_service,
     goal_progress_service,
@@ -545,6 +546,28 @@ def check_loan_paid_off(db: Session, today: date | None = None) -> int:
         message = email_templates.loan_paid_off_message(loan_name, recurring_names, link)
         items.append((loan_id, last_paid.isoformat(), message))
     return _notify_each_once(db, "loan_paid_off", "대출 완납 알림", "loan", items, today)
+
+
+DEDUCTION_DEADLINE_LAST_CALL_DAY = 26  # 이날부터는 "곧 마감"으로 한 번 더
+
+
+def check_deduction_deadline(db: Session, today: date | None = None) -> bool:
+    """12월에 연금저축·IRP·청약저축 공제 한도가 남았으면 알린다 — 12월 1일부터 한 번, 26일부터 한 번 더(그 사이 다 채웠으면
+    보내지 않는다). 키가 해 + 단계라 해마다 다시 알린다. 메일은 Google 연결 시에만, 인앱 알림은 항상 남는다."""
+    today = today or today_kst()
+    if today.month != 12 or not notification_settings_service.is_enabled(db, "deduction_deadline"):
+        return False
+    period_key = f"{today.year}:{'last' if today.day >= DEDUCTION_DEADLINE_LAST_CALL_DAY else 'soon'}"
+    if notification_log_service.already_sent(db, "deduction_deadline", period_key):
+        return False
+    pension, subscription = deduction_deadline_service.remaining(db, today)
+    if not pension and not subscription:
+        return False
+    link = email_templates.deduction_review_link(settings.app_base_url)
+    subject, body, detail = email_templates.deduction_deadline_message(31 - today.day, pension, subscription, link)
+    send_email_best_effort(db, subject, body, today=today)
+    notification_log_service.log_sent(db, "deduction_deadline", period_key, detail=detail)
+    return True
 
 
 ALLOWANCE_ALERT_NOTIF_TYPE = "allowance_alert"
