@@ -21,6 +21,8 @@ from app.schemas.common import (
 from app.schemas.transaction import (
     BulkDeleteIn,
     BulkDeleteResultOut,
+    BulkEditIn,
+    BulkEditOut,
     CategorySuggestionOut,
     DeletedTransactionOut,
     ImportResultOut,
@@ -34,6 +36,7 @@ from app.schemas.transaction import (
 from app.services import (
     notification_inbox_service,
     notification_service,
+    transaction_bulk_edit_service,
     transaction_import_inference,
     transaction_import_service,
     transaction_refund_service,
@@ -219,6 +222,12 @@ def bulk_delete_transactions(
         db, payload.ids, bearer_token=bearer_token, caller_id=current_user.id, keep_snapshots=False
     )
     return result._asdict()
+
+
+@router.post("/bulk-edit", response_model=BulkEditOut)
+def bulk_edit_transactions(payload: BulkEditIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """고른 거래들의 카테고리·쓴 사람·결제를 바꾼다 — 하나라도 못 바꾸면 아무것도 안 바뀐다. 연결된 환불은 원 거래를 따라간다."""
+    return {"updated": transaction_bulk_edit_service.bulk_edit(db, payload.transaction_ids, payload.changes())}
 
 
 @router.get("/deleted", response_model=list[DeletedTransactionOut])

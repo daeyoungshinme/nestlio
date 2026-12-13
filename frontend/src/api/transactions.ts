@@ -1,6 +1,8 @@
 import { api, apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
 import type {
   BulkDeleteResultOut,
+  BulkEditIn,
+  BulkEditOut,
   CategoryAmountOut,
   CategorySuggestionOut,
   DeletedTransactionOut,
@@ -64,6 +66,9 @@ export async function bulkDeleteTransactions(ids: number[]): Promise<BulkDeleteR
   }
   return total;
 }
+
+export const bulkEditTransactions = (payload: BulkEditIn) =>
+  apiPost<BulkEditOut>("/transactions/bulk-edit", payload, { timeout: BULK_TIMEOUT_MS });
 
 export const fetchDeletedTransactions = () => apiGet<DeletedTransactionOut[]>("/transactions/deleted");
 

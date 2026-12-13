@@ -429,6 +429,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/bulk-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Edit Transactions
+         * @description 고른 거래들의 카테고리·쓴 사람·결제를 바꾼다 — 하나라도 못 바꾸면 아무것도 안 바뀐다. 연결된 환불은 원 거래를 따라간다.
+         */
+        post: operations["bulk_edit_transactions_api_v1_transactions_bulk_edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/deleted": {
         parameters: {
             query?: never;
@@ -3020,6 +3040,27 @@ export interface components {
             failed: number[];
             /** Refunds Deleted */
             refunds_deleted: number;
+        };
+        /**
+         * BulkEditIn
+         * @description 거래 여러 건의 카테고리·쓴 사람·결제를 한꺼번에 바꾼다. 보낸 칸만 바뀐다.
+         */
+        BulkEditIn: {
+            /** Transaction Ids */
+            transaction_ids: number[];
+            /** Category Id */
+            category_id?: number | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Card Id */
+            card_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+        };
+        /** BulkEditOut */
+        BulkEditOut: {
+            /** Updated */
+            updated: number;
         };
         /** CardCreateIn */
         CardCreateIn: {
@@ -7780,6 +7821,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkDeleteResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_edit_transactions_api_v1_transactions_bulk_edit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEditOut"];
                 };
             };
             /** @description Validation Error */

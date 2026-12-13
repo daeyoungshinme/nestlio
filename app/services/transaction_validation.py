@@ -77,3 +77,13 @@ def lock_transactions(db: Session, tx_ids: list[int]) -> None:
     이유: Transaction의 lazy="joined" 관계가 outer join이라 엔티티째 FOR UPDATE를 걸면 Postgres가 거부한다."""
     if tx_ids:
         db.execute(select(Transaction.id).where(Transaction.id.in_(tx_ids)).order_by(Transaction.id).with_for_update())
+
+
+def lock_with_refunds(db: Session, tx_ids: list[int]) -> None:
+    """거래와 그 거래에 연결된(따라 바뀔) 환불을 id 순으로 한 번에 잠근다 — 일괄 처리(묶기·태그·한꺼번에 고치기) 공용.
+    조회와 잠금 사이에 새로 적힌 환불은 원 거래를 잠근 뒤 다시 찾아 따로 잠근다(환불 기록은 원 거래부터 잠그므로 그
+    뒤로는 생기지 않는다)."""
+    linked = select(Transaction.id).where(Transaction.refund_of_id.in_(tx_ids))
+    refund_ids = list(db.scalars(linked))
+    lock_transactions(db, tx_ids + refund_ids)
+    lock_transactions(db, [rid for rid in db.scalars(linked) if rid not in refund_ids])

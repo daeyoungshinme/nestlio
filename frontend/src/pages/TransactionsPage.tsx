@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderHeart, Repeat } from "lucide-react";
+import { FolderHeart, ListChecks, Repeat } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LEDGER_VIEWS, ROUTES } from "@/constants/routes";
 import { useTabParam } from "@/hooks/useTabParam";
@@ -11,6 +11,7 @@ import MonthPicker from "@/components/common/MonthPicker";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import QuickAddFab from "@/components/common/QuickAddFab";
+import BulkEditModal from "@/components/transactions/BulkEditModal";
 import LedgerCalendar from "@/components/transactions/LedgerCalendar";
 import LedgerListControls, { type SearchScope } from "@/components/transactions/LedgerListControls";
 import LedgerResults from "@/components/transactions/LedgerResults";
@@ -55,6 +56,7 @@ export default function TransactionsPage() {
   const [searchScope, setSearchScope] = useState<SearchScope>("month");
   const [showRecurringSheet, setShowRecurringSheet] = useState(false);
   const [showSettlement, setShowSettlement] = useState(false);
+  const [showBulkEdit, setShowBulkEdit] = useState(false);
   const debouncedQuery = useDebouncedValue(searchInput.trim(), 300);
   const calendarRef = useRef<HTMLDivElement>(null);
   const dayDetailRef = useRef<HTMLDivElement>(null);
@@ -290,6 +292,19 @@ export default function TransactionsPage() {
                 전체 기간에서 최근 500건만 보여요(합계는 전체 기준). 검색어나 필터를 더 좁혀 보세요.
               </p>
             )}
+            {filters.filteredTransactions.length > 0 && (
+              <div className="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
+                <span>{filters.filteredTransactions.length}건</span>
+                <button
+                  type="button"
+                  onClick={() => setShowBulkEdit(true)}
+                  className={`flex items-center gap-1.5 px-2 -mr-2 ${TOUCH_TARGET_MIN_HEIGHT} font-medium text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors`}
+                >
+                  <ListChecks size={16} aria-hidden="true" />
+                  한꺼번에 고치기
+                </button>
+              </div>
+            )}
 
             <QueryBoundary
               query={listQuery}
@@ -334,6 +349,16 @@ export default function TransactionsPage() {
         {eventActions.modals}
 
         {txActions.modals}
+
+        {showBulkEdit && (
+          <BulkEditModal
+            transactions={filters.filteredTransactions}
+            categories={categoriesQuery.data!}
+            users={users}
+            meId={authUserId ?? me?.id}
+            onClose={() => setShowBulkEdit(false)}
+          />
+        )}
 
         {showRecurringSheet && (
           <RecurringManageSheet

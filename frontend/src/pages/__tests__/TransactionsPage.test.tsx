@@ -13,6 +13,7 @@ vi.mock("@/api/transactions", () => ({
   updateTransaction: vi.fn(),
   deleteTransaction: vi.fn(),
   restoreDeletedTransaction: vi.fn(),
+  bulkEditTransactions: vi.fn(),
 }));
 const fetchEvents = vi.fn();
 vi.mock("@/api/events", () => ({
@@ -117,6 +118,14 @@ describe("TransactionsPage", () => {
     expect(screen.getByText("300만원")).toBeInTheDocument();
     const [filters] = fetchTransactions.mock.calls[0];
     expect(filters.date_from.slice(0, 7)).toBe(TODAY.slice(0, 7));
+  });
+
+  it("한꺼번에 고치기는 지금 보이는 목록으로 열린다", async () => {
+    renderAt();
+    fireEvent.click(await screen.findByRole("button", { name: "한꺼번에 고치기" }));
+
+    const dialog = screen.getByRole("dialog", { name: "한꺼번에 고치기" });
+    expect(within(dialog).getByLabelText(/점심 김밥/)).toBeInTheDocument();
   });
 
   it("shows the schedule list for ?view=일정", async () => {
