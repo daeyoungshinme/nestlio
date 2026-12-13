@@ -1,0 +1,150 @@
+"""두 번 적은 내역 찾기 — 후보 기준, 짝짓기, 버릇 제외, "둘 다 맞아요"."""
+
+from datetime import date, timedelta
+
+import pytest
+
+from app.models.duplicate_dismissal import DuplicateDismissal
+from app.models.transaction import Transaction
+from app.services import card_service, transaction_duplicate_service, transaction_service
+from tests.factories import make_transaction, make_user
+
+TODAY = date(2026, 8, 31)
+DAY = date(2026, 8, 10)
+
+
+def _reasons(db):
+    pairs, total = transaction_duplicate_service.find_pairs(db, today=TODAY)
+    assert total == len(pairs)
+    return [(p.reason, p.first.id, p.second.id) for p in pairs]
+
+
+def test_manual_entry_and_imported_card_row_are_paired_even_with_different_memo(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    typed = make_transaction(db, user, food, "12000", DAY, description="점심")
+    imported = make_transaction(
+        db, user, food, "12000", DAY + timedelta(days=1), description="김밥천국", source="import"
+    )
+    make_transaction(db, user, food, "12000", DAY + timedelta(days=3), description="김밥천국", source="import")  # 너무 멀다
+    make_transaction(db, user, food, "12500", DAY, description="김밥천국", source="import")  # 금액이 다르다
+
+    assert _reasons(db) == [("imported", typed.id, imported.id)]
+
+
+def test_recurring_entry_allows_weekend_shift(seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    auto = make_transaction(db, user, rent, "700000", DAY, description="월세", source="recurring")
+    bank = make_transaction(db, user, rent, "700000", DAY + timedelta(days=3), description="이체 홍길동", source="import")
+
+    assert _reasons(db) == [("recurring", auto.id, bank.id)]
+
+
+def test_both_spouses_recording_same_day(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = make_user(db)
+    a = make_transaction(db, user, food, "45000", DAY, description="저녁")
+    b = make_transaction(db, spouse, food, "45000", DAY, description="고깃집")
+    make_transaction(db, spouse, food, "30000", DAY, description="빵집")
+    make_transaction(db, user, food, "30000", DAY + timedelta(days=1), description="마트")  # 다음 날이고 메모도 다르다
+
+    assert _reasons(db) == [("both_recorded", a.id, b.id)]
+
+
+def test_same_person_needs_similar_memo_and_blank_memos_need_same_category(seeded_db):
+    db, user, food, rent = (seeded_db[k] for k in ("db", "user", "food", "rent"))
+    make_transaction(db, user, food, "5000", DAY, description="커피")
+    make_transaction(db, user, food, "5000", DAY, description="주차")
+    make_transaction(db, user, food, "6000", DAY)
+    make_transaction(db, user, rent, "6000", DAY)
+    a = make_transaction(db, user, food, "7000", DAY)
+    b = make_transaction(db, user, food, "7000", DAY)
+
+    assert _reasons(db) == [("similar_memo", a.id, b.id)]
+
+
+def test_different_cards_types_and_two_imports_are_not_duplicates(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    mine = card_service.create_card(db, "내 카드", "credit", None)
+    other = card_service.create_card(db, "다른 카드", "credit", None)
+    make_transaction(db, user, food, "9000", DAY, card_id=mine.id)
+    make_transaction(db, user, food, "9000", DAY, card_id=other.id, source="import")
+    make_transaction(db, user, food, "8000", DAY, description="편의점", source="import")
+    make_transaction(db, user, food, "8000", DAY, description="편의점", source="import")
+    make_transaction(db, user, food, "7000", DAY, description="용돈")
+    make_transaction(db, user, seeded_db["salary"], "7000", DAY, description="용돈", type_="income", source="import")
+
+    assert _reasons(db) == []
+
+
+def test_habitual_same_day_pairs_are_not_asked_but_imported_ones_are(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    for offset in range(0, 15, 5):  # 사흘 왕복 버스
+        for _ in range(2):
+            make_transaction(db, user, food, "1500", DAY + timedelta(days=offset), description="버스")
+    assert _reasons(db) == []
+
+    for offset in range(0, 15, 5):
+        make_transaction(db, user, food, "3300", DAY + timedelta(days=offset), description="커피")
+        make_transaction(db, user, food, "3300", DAY + timedelta(days=offset), description="카페", source="import")
+    assert [r for r, _, _ in _reasons(db)] == ["imported"] * 3
+
+
+def test_each_transaction_is_in_one_pair_and_next_pair_appears_after_delete(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = make_user(db)
+    a = make_transaction(db, user, food, "20000", DAY, description="마트")
+    b = make_transaction(db, spouse, food, "20000", DAY, description="장보기")
+    c = make_transaction(db, user, food, "20000", DAY, description="이마트 성수", source="import")
+
+    # 메모가 비슷한 쪽과 먼저 짝이 된다
+    assert _reasons(db) == [("imported", a.id, c.id)]
+    transaction_service.delete_transaction(db, c.id)
+    assert _reasons(db) == [("both_recorded", a.id, b.id)]
+
+
+def test_old_and_refund_rows_are_ignored(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    old = TODAY - timedelta(days=transaction_duplicate_service.LOOKBACK_DAYS + 1)
+    for source in ("manual", "import"):
+        make_transaction(db, user, food, "11000", old, source=source)
+        db.add(
+            Transaction(
+                user_id=user.id, category_id=food.id, type="expense", amount=-5000, transaction_date=DAY, source=source
+            )
+        )
+    db.commit()
+
+    assert _reasons(db) == []
+
+
+def test_dismissed_pair_is_not_asked_again_and_record_goes_with_transaction(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    a = make_transaction(db, user, food, "12000", DAY, description="점심")
+    b = make_transaction(db, user, food, "12000", DAY, description="김밥천국", source="import")
+
+    transaction_duplicate_service.dismiss(db, b.id, a.id)  # 순서는 상관없다
+    transaction_duplicate_service.dismiss(db, a.id, b.id)  # 이미 넘긴 쌍
+    assert _reasons(db) == []
+    assert db.query(DuplicateDismissal).count() == 1
+
+    with pytest.raises(transaction_duplicate_service.DuplicateTransactionNotFoundError):
+        transaction_duplicate_service.dismiss(db, a.id, 99999)
+    with pytest.raises(transaction_duplicate_service.InvalidDuplicatePairError):
+        transaction_duplicate_service.dismiss(db, a.id, a.id)
+
+    transaction_service.delete_transaction(db, b.id)
+    db.expire_all()
+    assert db.query(DuplicateDismissal).count() == 0
+
+
+def test_total_counts_beyond_shown_limit(seeded_db, monkeypatch):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    monkeypatch.setattr(transaction_duplicate_service, "MAX_PAIRS", 1)
+    for amount, day in (("1000", DAY), ("2000", DAY + timedelta(days=1))):
+        for source in ("manual", "import"):
+            make_transaction(db, user, food, amount, day, source=source)
+
+    pairs, total = transaction_duplicate_service.find_pairs(db, today=TODAY)
+
+    assert (len(pairs), total) == (1, 2)
+    assert pairs[0].first.amount == 2000  # 최근 것부터
