@@ -576,6 +576,22 @@ export interface BulkDeleteResultOut {
   refunds_deleted: number;
 }
 
+/** 거래 여러 건 한꺼번에 고치기 — 보낸 칸만 바뀐다. 카드와 계좌는 하나만 보낸다. */
+export interface BulkEditIn {
+  transaction_ids: number[];
+  category_id?: number | null;
+  /** 생략하면 그대로, null이면 공통 */
+  owner_user_id?: string | null;
+  card_id?: number | null;
+  /** 계좌를 고르면 연결돼 있던 카드는 떼어진다 */
+  account_id?: number | null;
+}
+
+export interface BulkEditOut {
+  /** 실제로 바뀐 거래 수 — 이미 그 값이던 거래와 따라간 환불은 세지 않는다 */
+  updated: number;
+}
+
 /** 되돌릴 수 있는 지운 거래(최근 30일, `GET /transactions/deleted`). id = 지운 거래 id(되돌리면 같은 id로 다시 생긴다). */
 export interface DeletedTransactionOut {
   id: number;

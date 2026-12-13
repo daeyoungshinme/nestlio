@@ -13,7 +13,7 @@ from app.errors import InvalidInputError, NotFoundError
 from app.models.tag import TAG_NAME_MAX, Tag
 from app.models.transaction import Transaction
 from app.services import tag_service, transaction_refund_service
-from app.services.transaction_validation import lock_transactions
+from app.services.transaction_validation import lock_with_refunds
 
 
 class TagAssignTransactionNotFoundError(NotFoundError):
@@ -24,16 +24,6 @@ class TooManyTagsError(InvalidInputError):
     pass
 
 
-def _lock_with_refunds(db: Session, ids: list[int]) -> None:
-    """거래와 따라갈 환불을 id 순으로 한 번에 잠근다. 조회와 잠금 사이에 새로 적힌 환불은 원 거래를 잠근 뒤 다시 찾아
-    따로 잠근다(환불 기록은 원 거래부터 잠그므로 그 뒤로는 생기지 않는다) — `assign_transactions`와 같다."""
-    refund_ids = list(db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(ids))))
-    lock_transactions(db, ids + refund_ids)
-    late = [rid for rid in db.scalars(select(Transaction.id).where(Transaction.refund_of_id.in_(ids))) if rid not in refund_ids]
-    if late:
-        lock_transactions(db, late)
-
-
 def assign_tag(db: Session, transaction_ids: list[int], name: str, *, attach: bool) -> tuple[int, Tag]:
     """`name` 태그를 거래들에 붙이거나(`attach`, 없는 태그면 만든다) 뗀다. 이미 그런 거래는 건너뛴다.
     (실제로 바뀐 거래 수, 태그)를 돌려준다 — 떼려는 태그가 없으면 404, 붙여서 태그가 상한을 넘는 거래가 있으면 400."""
@@ -41,7 +31,7 @@ def assign_tag(db: Session, transaction_ids: list[int], name: str, *, attach: bo
     if not cleaned:
         raise tag_service.InvalidTagNameError("태그 이름을 입력해 주세요.")
     unique_ids = list(dict.fromkeys(transaction_ids))
-    _lock_with_refunds(db, unique_ids)
+    lock_with_refunds(db, unique_ids)
     transactions = db.query(Transaction).filter(Transaction.id.in_(unique_ids)).populate_existing().all()
     if len(transactions) != len(unique_ids):
         raise TagAssignTransactionNotFoundError("거래 중 일부를 찾을 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.")

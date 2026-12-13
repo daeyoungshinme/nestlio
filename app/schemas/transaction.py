@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from app.constants.payment_methods import PAYMENT_METHODS, PaymentMethod
 from app.models.transaction import TRANSACTION_SOURCES
@@ -176,6 +176,39 @@ class BulkDeleteResultOut(BaseModel):
     failed: list[int]
     # 지운 거래에 연결돼 함께 지운 환불 수 — 이것들은 지운 거래 목록에서 되살릴 수 있다
     refunds_deleted: int
+
+
+class BulkEditIn(BaseModel):
+    """거래 여러 건의 카테고리·쓴 사람·결제를 한꺼번에 바꾼다. 보낸 칸만 바뀐다."""
+
+    transaction_ids: list[DbInt] = Field(min_length=1, max_length=BULK_DELETE_MAX)
+    # 생략·null이면 그대로
+    category_id: DbInt | None = None
+    # 생략하면 그대로, null이면 공통
+    owner_user_id: uuid.UUID | None = None
+    # 결제 — 카드나 계좌 중 하나만. 카드를 고르면 계좌·결제수단은 그 카드의 결제계좌·종류로, 계좌를 고르면 카드는 떼어진다
+    card_id: DbInt | None = None
+    account_id: DbInt | None = None
+
+    def changes(self) -> dict:
+        picked = {key: getattr(self, key) for key in ("category_id", "card_id", "account_id")}
+        changes = {key: value for key, value in picked.items() if value is not None}
+        if "owner_user_id" in self.model_fields_set:
+            changes["owner_user_id"] = self.owner_user_id
+        return changes
+
+    @model_validator(mode="after")
+    def _pick_something(self):
+        if not self.changes():
+            raise ValueError("바꿀 항목을 골라 주세요.")
+        if self.card_id is not None and self.account_id is not None:
+            raise ValueError("카드와 계좌는 하나만 고를 수 있습니다.")
+        return self
+
+
+class BulkEditOut(BaseModel):
+    # 실제로 바뀐 거래 수(이미 그 값이던 거래와 따라간 환불은 세지 않는다)
+    updated: int
 
 
 class DeletedTransactionOut(BaseModel):
