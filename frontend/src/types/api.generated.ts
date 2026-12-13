@@ -1855,6 +1855,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/loans/{loan_id}/link-past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Past Repayments
+         * @description 지난 상환 거래를 대출에 연결만 한다 — 잔액은 바뀌지 않는다.
+         */
+        post: operations["link_past_repayments_api_v1_loans__loan_id__link_past_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/loans/{loan_id}": {
         parameters: {
             query?: never;
@@ -4971,6 +4991,16 @@ export interface components {
             months_saved: number;
             /** Interest Saved */
             interest_saved: string;
+        };
+        /** LoanLinkPastIn */
+        LoanLinkPastIn: {
+            /** Transaction Ids */
+            transaction_ids: number[];
+        };
+        /** LoanLinkPastOut */
+        LoanLinkPastOut: {
+            /** Updated */
+            updated: number;
         };
         /** LoanOut */
         LoanOut: {
@@ -10895,6 +10925,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanProjectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_past_repayments_api_v1_loans__loan_id__link_past_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                loan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanLinkPastIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanLinkPastOut"];
                 };
             };
             /** @description Validation Error */

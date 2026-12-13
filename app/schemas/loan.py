@@ -3,9 +3,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import DbInt, KrwAmount, KrwBalance, Pct, YearMonth, bounded_str
+from app.schemas.transaction import BULK_DELETE_MAX
 
 RepaymentMethod = Literal["equal_payment", "equal_principal", "bullet", "grace_period", "other"]
 
@@ -55,6 +56,15 @@ class LoanUpdateIn(BaseModel):
     repayment_method: RepaymentMethod | None
     owner_user_id: uuid.UUID | None = None
     is_jeonse: bool = False
+
+
+class LoanLinkPastIn(BaseModel):
+    transaction_ids: list[DbInt] = Field(min_length=1, max_length=BULK_DELETE_MAX)
+
+
+class LoanLinkPastOut(BaseModel):
+    # 새로 연결한 거래 수(이미 이 대출에 연결된 거래는 세지 않는다)
+    updated: int
 
 
 class LoanScheduleOut(BaseModel):

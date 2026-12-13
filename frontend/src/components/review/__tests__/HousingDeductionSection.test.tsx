@@ -63,6 +63,11 @@ describe("HousingDeductionSection", () => {
     expect(screen.queryByText(/^12월 31일까지 청약/)).not.toBeInTheDocument();
   });
 
+  it("전세대출에 연결된 상환이 없으면 지난 상환을 연결하라고 알린다", async () => {
+    show(deduction({ has_jeonse: true }));
+    expect(await screen.findByRole("link", { name: "지난 상환 연결하기" })).toBeInTheDocument();
+  });
+
   it("표시한 것이 없으면 자산으로 보낸다", async () => {
     show(deduction({ has_subscription: false }));
     expect(await screen.findByRole("link", { name: "청약저축 표시하기" })).toBeInTheDocument();

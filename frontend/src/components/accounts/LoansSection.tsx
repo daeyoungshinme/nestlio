@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarClock, Link2 } from "lucide-react";
+import { CalendarClock, History, Link2 } from "lucide-react";
 import AssetRow from "@/components/accounts/AssetRow";
 import AssetSectionShell from "@/components/accounts/AssetSectionShell";
 import LoanFormModal, {
@@ -10,6 +10,7 @@ import LoanFormModal, {
   toLoanPayload,
   type LoanDraft,
 } from "@/components/accounts/LoanFormModal";
+import LoanLinkPastModal from "@/components/accounts/LoanLinkPastModal";
 import LoanProjectionModal from "@/components/accounts/LoanProjectionModal";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
@@ -33,6 +34,7 @@ interface Props {
 export default function LoansSection({ users }: Props) {
   const loansQuery = useLoans();
   const [projectionLoan, setProjectionLoan] = useState<LoanOut | null>(null);
+  const [linkPastLoan, setLinkPastLoan] = useState<LoanOut | null>(null);
   const section = useAssetSection<LoanOut, LoanCreateIn, LoanUpdateIn>({
     api: { create: createLoan, update: updateLoan, deactivate: deactivateLoan },
     getId: (loan) => loan.id,
@@ -72,6 +74,7 @@ export default function LoansSection({ users }: Props) {
                   onSubmit={handleSubmit}
                 />
               )}
+              {linkPastLoan && <LoanLinkPastModal loan={linkPastLoan} onClose={() => setLinkPastLoan(null)} />}
               {projectionLoan && (
                 <LoanProjectionModal
                   loan={projectionLoan}
@@ -98,6 +101,7 @@ export default function LoansSection({ users }: Props) {
                   loan={loan}
                   users={users}
                   onShowProjection={() => setProjectionLoan(loan)}
+                  onLinkPast={() => setLinkPastLoan(loan)}
                   onEdit={() => section.openEdit(loan)}
                   onDelete={() => section.askDeactivate(loan)}
                 />
@@ -114,12 +118,14 @@ function LoanRow({
   loan,
   users,
   onShowProjection,
+  onLinkPast,
   onEdit,
   onDelete,
 }: {
   loan: LoanOut;
   users: UserOut[] | undefined;
   onShowProjection: () => void;
+  onLinkPast: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -154,7 +160,7 @@ function LoanRow({
         { icon: <CalendarClock size={16} />, label: "상환 전망", onClick: onShowProjection },
         ...(loan.growlio_account_id
           ? [{ icon: <Link2 size={16} />, label: "부동산에서 동기화", onClick: () => navigate(accountsSectionLink("부동산")) }]
-          : []),
+          : [{ icon: <History size={16} />, label: "지난 상환 연결", onClick: onLinkPast }]),
       ]}
       onEdit={onEdit}
       onDelete={onDelete}

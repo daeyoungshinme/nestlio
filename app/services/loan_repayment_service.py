@@ -3,7 +3,10 @@
 
 growlio 담보대출은 동기화가 잔액을 덮어쓰므로 연결할 수 없다. 이자는 잔액 × 이율 ÷ 12 추정이라 은행 원장과 조금 다를 수
 있다(대출 수정에서 잔액을 고치면 된다). 커밋은 호출자가 한다 — 거래 저장과 한 커밋이어야 잔액이 어긋나지 않는다.
-거래 서비스·휴지통·반복거래가 함께 쓰는 말단 모듈이라 그쪽을 import하지 않는다(순환)."""
+거래 서비스·휴지통·반복거래가 함께 쓰는 말단 모듈이라 그쪽을 import하지 않는다(순환).
+
+**연결만 한 상환**: `loan_id`는 있는데 `loan_principal`이 None이면 잔액에 이미 반영돼 있던 지난 상환이다(`link_past`).
+금액을 고치거나 지우고 되살려도 잔액을 건드리지 않는다."""
 
 from datetime import date
 from decimal import Decimal
@@ -11,11 +14,12 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.errors import InvalidInputError
+from app.errors import InvalidInputError, NotFoundError
 from app.models.category import Category
 from app.models.loan import Loan
 from app.models.transaction import Transaction
 from app.services.loan_projection_service import grace_left
+from app.services.transaction_validation import lock_transactions
 from app.utils.dates import month_bounds, shift_month
 from app.utils.money import whole_won
 
@@ -23,6 +27,10 @@ _ZERO = Decimal("0")
 
 
 class InvalidLoanLinkError(InvalidInputError):
+    pass
+
+
+class LoanLinkTargetNotFoundError(NotFoundError):
     pass
 
 
@@ -63,7 +71,8 @@ def _lock_loan(db: Session, loan_id: int) -> Loan:
 def _interest_paid_this_month(db: Session, tx: Transaction) -> Decimal:
     start, end = month_bounds(tx.transaction_date)
     paid = (
-        db.query(func.sum(Transaction.amount - Transaction.loan_principal))
+        # 연결만 한 상환은 원금을 모르므로 전부 이자로 본다 — 같은 달 이자를 두 번 빼지 않게
+        db.query(func.sum(Transaction.amount - func.coalesce(Transaction.loan_principal, 0)))
         .filter(
             Transaction.loan_id == tx.loan_id,
             Transaction.id != tx.id,
@@ -101,7 +110,36 @@ def revert(db: Session, loan_id: int, principal: Decimal | None) -> None:
 
 
 def reapply(db: Session, tx: Transaction) -> None:
-    """지운 상환을 되살릴 때 — 이자를 다시 계산하지 않고 지울 때의 원금을 그대로 뺀다(남은 잔액까지만)."""
+    """지운 상환을 되살릴 때 — 이자를 다시 계산하지 않고 지울 때의 원금을 그대로 뺀다(남은 잔액까지만). 연결만 한
+    상환은 그대로 둔다."""
+    if tx.loan_principal is None:
+        return
     loan = _lock_loan(db, tx.loan_id)
-    tx.loan_principal = min(tx.loan_principal or _ZERO, max(loan.balance, _ZERO))
+    tx.loan_principal = min(tx.loan_principal, max(loan.balance, _ZERO))
     loan.balance -= tx.loan_principal
+
+
+def link_past(db: Session, loan_id: int, transaction_ids: list[int]) -> int:
+    """이미 잔액에 반영된 지난 상환 거래들을 대출에 **연결만** 한다(잔액 그대로, `loan_principal`은 None). 연말정산처럼 그해
+    갚은 돈을 세는 화면이 지난 거래도 보게 하는 용도다. 이미 이 대출에 연결된 거래는 건너뛰고, 하나라도 연결할 수 없으면
+    아무것도 바꾸지 않는다. 잔액을 계산하지 않으므로 이자율은 없어도 된다."""
+    loan = db.get(Loan, loan_id)
+    if loan is None or not loan.is_active:
+        raise LoanLinkTargetNotFoundError("대출을 찾을 수 없습니다.")
+    if loan.growlio_account_id is not None:
+        raise InvalidLoanLinkError("growlio에서 가져온 대출에는 상환 거래를 연결할 수 없습니다.")
+    unique_ids = list(dict.fromkeys(transaction_ids))
+    lock_transactions(db, unique_ids)
+    transactions = db.query(Transaction).filter(Transaction.id.in_(unique_ids)).populate_existing().all()
+    if len(transactions) != len(unique_ids):
+        raise LoanLinkTargetNotFoundError("거래 중 일부를 찾을 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.")
+    linking = [tx for tx in transactions if tx.loan_id != loan_id]
+    for tx in linking:
+        if not link_allowed(tx.category, tx.type) or tx.amount <= 0:
+            raise InvalidLoanLinkError("대출은 저축·환불이 아닌 지출에만 연결할 수 있습니다.")
+        if tx.loan_id is not None:
+            raise InvalidLoanLinkError("이미 다른 대출에 연결된 거래가 있습니다. 거래를 열어 먼저 바꿔 주세요.")
+    for tx in linking:
+        tx.loan_id, tx.loan_principal = loan_id, None
+    db.commit()
+    return len(linking)

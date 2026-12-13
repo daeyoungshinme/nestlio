@@ -64,6 +64,15 @@ function HousingDeductionBody({ data }: { data: HousingDeductionOut }) {
           showAdvice={data.has_subscription && (data.can_still_pay || person.estimate?.subscription_eligible === false)}
         />
       ))}
+      {data.has_jeonse && data.people.every((p) => Number(p.jeonse_repaid) === 0) && (
+        <div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {data.year}년에 갚은 거래가 아직 전세대출에 연결되지 않았어요. 자산 › 대출의 "지난 상환 연결"에서 한꺼번에
+            연결하면 여기서 세요.
+          </p>
+          <SectionLink section="대출" label="지난 상환 연결하기" />
+        </div>
+      )}
       {!data.rule_registered && (
         <p className="text-sm text-gray-500 dark:text-gray-400">
           {data.year}년 귀속 공제 기준은 아직 앱에 없어요. 낸 금액만 보여드려요.

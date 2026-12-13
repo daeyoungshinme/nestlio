@@ -281,7 +281,9 @@ def update_transaction(
                 )
             )
     # 대출이나 금액이 그대로면 잔액을 건드리지 않는다 — 메모만 고쳐도 이자가 지금 잔액으로 다시 계산되지 않게.
-    if (tx.loan_id, tx.amount) != (old_loan_id, old_amount):
+    # 연결만 한 지난 상환(loan_principal None)은 금액을 고쳐도 잔액을 건드리지 않는다.
+    link_only = old_loan_id is not None and tx.loan_id == old_loan_id and old_loan_principal is None
+    if (tx.loan_id, tx.amount) != (old_loan_id, old_amount) and not link_only:
         if old_loan_id is not None:
             loan_repayment_service.revert(db, old_loan_id, old_loan_principal)
             tx.loan_principal = None

@@ -38,6 +38,7 @@ paths:
 - 네 섹션은 같은 골격 — 상태·뮤테이션 `hooks/useAssetSection`(대출은 가져오기·행 동기화 없음) + `AssetSectionShell`, 행 `AssetRow`(growlio 배지·행 동기화 버튼·마지막 동기화 시각), 저축·부동산 행 조각 `productRowParts`(유형·목표 배지, 원금/매입가 줄), 폼은 섹션마다 `*FormModal.tsx`.
 - 대출 행의 만기 달(`utils/loanMaturity.ts`, 대출연월·기간이 있을 때)은 한꺼번에 갚을 대출이면 3개월 전부터 주의 색으로 바뀌고, 지났으면 대출기간을 고치라고 안내한다.
 - 대출 행 "상환 전망"(`LoanProjectionModal`, `GET /loans/{id}/projection?extra_monthly=`): 다 갚는 달·남은 이자와 매달 더 갚을 때 줄어드는 기간·이자. 저장하지 않는 추정이고(`loan_projection_service`, 다음 달 상환부터), 계산할 수 없으면 오류가 아니라 `unavailable_reason`(빠진 칸·만기 지남·납입액 부족)을 안내한다.
+- 대출 행 "지난 상환 연결"(`LoanLinkPastModal`, 직접 등록한 대출만): 이미 적어 둔 상환 거래를 잔액은 두고 대출에 잇는다 — 연말정산 전세대출 상환액이 이 연결을 센다. 연결된 상환이 없으면 `HousingDeductionSection`이 안내한다.
 - 결제카드 `CardsSection`도 `useAssetSection`(가져오기·동기화 없음)과 `CardFormModal.tsx`를 쓰되, 계좌 섹션 안의 하위 목록이라 `AssetSectionShell` 대신 제목 줄을 직접 그린다
 
 ## 절감 점검 (`/review`)

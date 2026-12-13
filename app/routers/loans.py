@@ -7,8 +7,8 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import DbIntPath, OptionalKrwAmountQuery
-from app.schemas.loan import LoanCreateIn, LoanOut, LoanProjectionOut, LoanUpdateIn
-from app.services import loan_projection_service, loan_service
+from app.schemas.loan import LoanCreateIn, LoanLinkPastIn, LoanLinkPastOut, LoanOut, LoanProjectionOut, LoanUpdateIn
+from app.services import loan_projection_service, loan_repayment_service, loan_service
 from app.utils.dates import today_kst
 
 router = APIRouter(prefix="/loans", tags=["loans"])
@@ -47,6 +47,14 @@ def get_projection(
     if projection is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="대출을 찾을 수 없습니다.")
     return projection
+
+
+@router.post("/{loan_id}/link-past", response_model=LoanLinkPastOut)
+def link_past_repayments(
+    loan_id: DbIntPath, payload: LoanLinkPastIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+):
+    """지난 상환 거래를 대출에 연결만 한다 — 잔액은 바뀌지 않는다."""
+    return {"updated": loan_repayment_service.link_past(db, loan_id, payload.transaction_ids)}
 
 
 @router.put("/{loan_id}", response_model=LoanOut)
