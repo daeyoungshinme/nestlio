@@ -38,6 +38,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   insurance_renewal: "보험 갱신",
   savings_maturity: "예적금 만기",
   loan_maturity: "대출 만기",
+  deduction_deadline: "연말 공제 마감",
   loan_paid_off: "대출 완납",
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
@@ -73,6 +74,9 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   }
   if (n.notif_type === "loan_maturity") {
     return { to: accountsSectionLink("대출"), label: "대출 보기" };
+  }
+  if (n.notif_type === "deduction_deadline") {
+    return { to: savingsReviewLink("연말정산"), label: "연말정산 점검 보기" };
   }
   if (n.notif_type === "loan_paid_off") {
     return { to: recurringManageLink(), label: "반복 내역 관리" };
