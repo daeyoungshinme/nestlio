@@ -189,6 +189,25 @@ def test_pension_credit(client, seeded_db, frozen_today):
     assert client.get("/api/v1/dashboard/pension-credit", params={"year": 99999}).status_code == 422
 
 
+def test_housing_deduction(client, seeded_db, frozen_today):
+    user_id = str(seeded_db["user"].id)
+    product = client.post(
+        "/api/v1/savings-products",
+        json={"name": "청약", "owner_user_id": user_id, "is_housing_subscription": True},
+    ).json()
+    assert product["is_housing_subscription"] is True
+    loan = client.post("/api/v1/loans", json={"name": "전세대출", "owner_user_id": user_id, "is_jeonse": True}).json()
+    assert loan["is_jeonse"] is True
+    body = client.get("/api/v1/dashboard/housing-deduction", params={"year": 2026}).json()
+    assert (body["has_subscription"], body["has_jeonse"], body["can_still_pay"]) == (True, True, True)
+    assert Decimal(body["people"][0]["estimate"]["subscription_room"]) == Decimal("3000000")
+    update = {key: loan[key] for key in (
+        "name", "monthly_payment", "origination_year_month", "term_months", "interest_rate", "repayment_method")}
+    updated = client.put(f"/api/v1/loans/{loan['id']}", json={**update, "is_jeonse": False}).json()
+    assert updated["is_jeonse"] is False
+    assert client.get("/api/v1/dashboard/housing-deduction", params={"year": 99999}).status_code == 422
+
+
 def test_month_outlook(client, seeded_db, frozen_today):
     db, user, salary = seeded_db["db"], seeded_db["user"], seeded_db["salary"]
     transaction_service.create_transaction(

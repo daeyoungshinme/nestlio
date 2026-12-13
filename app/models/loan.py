@@ -34,6 +34,8 @@ class Loan(Base):
     grace_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     interest_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
     repayment_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # 전세·월세 보증금 대출 — 갚은 원리금이 소득공제 대상(housing_deduction_service)
+    is_jeonse: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

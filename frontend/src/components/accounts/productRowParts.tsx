@@ -26,10 +26,10 @@ export function ProductBadges({ product, linkedGoals }: { product: SavingsProduc
         toneClassName={savingsProductTypeBadgeStyle(product.product_type)}
         className="shrink-0"
       />
-      {product.pension_type && (
+      {(product.pension_type || product.is_housing_subscription) && (
         <StatusBadge
           size="chip"
-          label={product.pension_type === "irp" ? "IRP" : "연금저축"}
+          label={product.is_housing_subscription ? "주택청약" : product.pension_type === "irp" ? "IRP" : "연금저축"}
           toneClassName={neutralBadgeClass()}
           className="shrink-0"
         />

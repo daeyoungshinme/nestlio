@@ -26,6 +26,7 @@ def create_loan(
     repayment_method: str | None,
     owner_user_id: uuid.UUID | None = None,
     grace_months: int | None = None,
+    is_jeonse: bool = False,
 ) -> Loan:
     user_service.validate_owner(db, owner_user_id)
     loan = Loan(
@@ -37,6 +38,7 @@ def create_loan(
         grace_months=grace_months,
         interest_rate=interest_rate,
         repayment_method=repayment_method,
+        is_jeonse=is_jeonse,
         sort_order=DEFAULT_SORT_ORDER,
         owner_user_id=owner_user_id,
     )
@@ -58,6 +60,7 @@ def update_loan(
     repayment_method: str | None,
     owner_user_id: uuid.UUID | None = None,
     grace_months: int | None = None,
+    is_jeonse: bool = False,
 ) -> Loan | None:
     """`balance=None`이면 잔액은 그대로 — 수정 폼을 연 사이 상환 거래(loan_repayment_service)가 줄인 값을 지킨다."""
     loan = db.get(Loan, loan_id)
@@ -73,6 +76,7 @@ def update_loan(
     loan.grace_months = grace_months
     loan.interest_rate = interest_rate
     loan.repayment_method = repayment_method
+    loan.is_jeonse = is_jeonse
     loan.owner_user_id = owner_user_id
     db.commit()
     db.refresh(loan)

@@ -41,6 +41,8 @@ class SavingsProduct(Base):
     deposit_kind: Mapped[str | None] = mapped_column(String(12), nullable=True)  # 'lump'(예금) | 'installment'(적금)
     # 연금계좌 세액공제 대상 — 'pension'(연금저축) | 'irp'(IRP·퇴직연금 본인 납입). 저축·투자 유형만(pension_credit_service)
     pension_type: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # 주택청약종합저축 — 저축 유형만, 연금과 함께 표시하지 않는다(housing_deduction_service)
+    is_housing_subscription: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

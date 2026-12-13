@@ -12,12 +12,14 @@ from app.scheduler import runner
 from app.schemas.card_deduction import CardDeductionOut
 from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
 from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut, MonthOutlookOut
+from app.schemas.housing_deduction import HousingDeductionOut
 from app.schemas.pension_credit import PensionCreditOut
 from app.schemas.settings import AllowanceStatusOut
 from app.services import (
     allowance_service,
     card_deduction_service,
     dashboard_service,
+    housing_deduction_service,
     month_outlook_service,
     net_worth_service,
     pension_credit_service,
@@ -88,6 +90,16 @@ def pension_credit(
 ):
     """연금저축·IRP 세액공제 점검 — 명의자별 납입액과 한도까지 남은 금액(추정)."""
     return pension_credit_service.build(db, year, today_kst())
+
+
+@router.get("/housing-deduction", response_model=HousingDeductionOut)
+def housing_deduction(
+    year: Annotated[int, Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)],
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """청약저축 납입액·전세대출 원리금 상환액 소득공제 점검 — 명의자별 예상 공제액(추정)."""
+    return housing_deduction_service.build(db, year, today_kst())
 
 
 @router.get("/monthly-retrospective", response_model=MonthlyRetrospectiveOut)

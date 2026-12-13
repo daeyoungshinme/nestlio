@@ -55,6 +55,7 @@ class SavingsProductOut(BaseModel):
     interest_rate: Decimal | None = None
     deposit_kind: DepositKind | None = None
     pension_type: PensionType | None = None
+    is_housing_subscription: bool = False
     sort_order: int
     is_active: bool
     growlio_account_id: str | None = None
@@ -73,6 +74,7 @@ class SavingsProductCreateIn(SavingsProductMaturityIn):
     principal_amount: KrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
     pension_type: PensionType | None = None  # 저축·투자가 아니면 서비스가 비운다
+    is_housing_subscription: bool = False  # 저축이 아니거나 연금이면 서비스가 끈다
 
 
 class SavingsProductUpdateIn(SavingsProductMaturityIn):
@@ -84,6 +86,7 @@ class SavingsProductUpdateIn(SavingsProductMaturityIn):
     principal_amount: KrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
     pension_type: PensionType | None = None  # 저축·투자가 아니면 서비스가 비운다
+    is_housing_subscription: bool = False  # 저축이 아니거나 연금이면 서비스가 끈다
 
 
 class MaturityEstimateOut(BaseModel):

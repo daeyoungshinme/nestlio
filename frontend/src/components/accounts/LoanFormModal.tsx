@@ -27,6 +27,7 @@ export interface LoanDraft {
   interest_rate: string;
   repayment_method: RepaymentMethod | "";
   owner_user_id: string;
+  is_jeonse: boolean;
 }
 
 export const EMPTY_LOAN_DRAFT: LoanDraft = {
@@ -39,6 +40,7 @@ export const EMPTY_LOAN_DRAFT: LoanDraft = {
   interest_rate: "",
   repayment_method: "",
   owner_user_id: "",
+  is_jeonse: false,
 };
 
 export function draftFromLoan(loan: LoanOut): LoanDraft {
@@ -52,6 +54,7 @@ export function draftFromLoan(loan: LoanOut): LoanDraft {
     interest_rate: loan.interest_rate ?? "",
     repayment_method: loan.repayment_method ?? "",
     owner_user_id: loan.owner_user_id ?? "",
+    is_jeonse: loan.is_jeonse,
   };
 }
 
@@ -67,6 +70,7 @@ export function toLoanPayload(draft: LoanDraft): LoanCreateIn {
     interest_rate: draft.interest_rate === "" ? null : draft.interest_rate,
     repayment_method: draft.repayment_method || null,
     owner_user_id: draft.owner_user_id || null,
+    is_jeonse: draft.is_jeonse,
   };
 }
 
@@ -171,6 +175,21 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
             className="w-full"
           />
         )}
+        <label className={`flex min-h-11 items-center gap-2 ${LABEL_SM}`}>
+          <input
+            type="checkbox"
+            checked={draft.is_jeonse}
+            onChange={(e) => setDraft((d) => ({ ...d, is_jeonse: e.target.checked }))}
+          />
+          <span>
+            전세·월세 보증금 대출이에요
+            {draft.is_jeonse && (
+              <span className="block text-xs text-gray-500 dark:text-gray-400">
+                이 대출에 연결한 상환 거래를 절감 점검 › 연말정산에서 소유자 몫으로 세요. 소유자를 꼭 정해 주세요.
+              </span>
+            )}
+          </span>
+        </label>
         <OwnerSelect
           value={draft.owner_user_id}
           onChange={(owner_user_id) => setDraft((d) => ({ ...d, owner_user_id }))}

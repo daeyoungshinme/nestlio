@@ -106,6 +106,7 @@ def create_product(
         payload.owner_user_id,
         payload.maturity_values(),
         payload.pension_type,
+        payload.is_housing_subscription,
     )
 
 
@@ -127,6 +128,7 @@ def update_product(
         payload.owner_user_id,
         payload.maturity_values(),
         payload.pension_type,
+        payload.is_housing_subscription,
     )
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="저축/투자 상품을 찾을 수 없습니다.")

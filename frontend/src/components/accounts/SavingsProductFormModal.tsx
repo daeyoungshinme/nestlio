@@ -28,7 +28,7 @@ export interface Draft {
   opened_on: string;
   maturity_date: string;
   interest_rate: string;
-  pension_type: PensionType | "none";
+  deduction_kind: PensionType | "housing" | "none";
 }
 
 export const EMPTY_PRODUCT_DRAFT: Draft = {
@@ -42,19 +42,25 @@ export const EMPTY_PRODUCT_DRAFT: Draft = {
   opened_on: "",
   maturity_date: "",
   interest_rate: "",
-  pension_type: "none",
+  deduction_kind: "none",
 };
 const DEPOSIT_KINDS: { value: DepositKind; label: string }[] = [
   { value: "installment", label: "적금 (매달 넣기)" },
   { value: "lump", label: "예금 (한 번에 맡기기)" },
 ];
-const PENSION_TYPES: { value: Draft["pension_type"]; label: string }[] = [
+const DEDUCTION_KINDS: { value: Draft["deduction_kind"]; label: string }[] = [
   { value: "none", label: "아니요" },
   { value: "pension", label: "연금저축" },
   { value: "irp", label: "IRP" },
+  { value: "housing", label: "주택청약" },
 ];
 /** 연금저축·IRP로 표시할 수 있는 유형 — 백엔드 `PENSION_PRODUCT_TYPES`와 같다. */
 const canBePension = (type: SavingsProductType) => type === "savings" || type === "investment";
+/** 유형에 맞는 공제 표시만 남긴다 — 주택청약은 저축 유형뿐이다. */
+function deductionKindFor(type: SavingsProductType, kind: Draft["deduction_kind"]): Draft["deduction_kind"] {
+  if (!canBePension(type) || (kind === "housing" && type !== "savings")) return "none";
+  return kind;
+}
 export const PRODUCT_TYPES: SavingsProductType[] = ["savings", "investment", "emergency_fund"];
 
 export function draftFromProduct(product: SavingsProductOut): Draft {
@@ -69,12 +75,13 @@ export function draftFromProduct(product: SavingsProductOut): Draft {
     opened_on: product.opened_on ?? "",
     maturity_date: product.maturity_date ?? "",
     interest_rate: product.interest_rate ?? "",
-    pension_type: product.pension_type ?? "none",
+    deduction_kind: product.is_housing_subscription ? "housing" : (product.pension_type ?? "none"),
   };
 }
 
 export function toSavingsProductPayload(draft: Draft) {
   const isSavings = draft.product_type === "savings";
+  const deductionKind = deductionKindFor(draft.product_type, draft.deduction_kind);
   return {
     name: draft.name,
     current_balance: draft.current_balance,
@@ -87,7 +94,8 @@ export function toSavingsProductPayload(draft: Draft) {
     maturity_date: (isSavings && draft.maturity_date) || null,
     interest_rate: (isSavings && draft.interest_rate) || null,
     deposit_kind: isSavings && draft.maturity_date ? draft.deposit_kind : null,
-    pension_type: canBePension(draft.product_type) && draft.pension_type !== "none" ? draft.pension_type : null,
+    pension_type: deductionKind === "pension" || deductionKind === "irp" ? deductionKind : null,
+    is_housing_subscription: deductionKind === "housing",
   };
 }
 
@@ -119,7 +127,8 @@ export default function SavingsProductFormModal({
   };
 
   const typeLabelId = useId();
-  const pensionLabelId = useId();
+  const deductionLabelId = useId();
+  const deductionKind = deductionKindFor(draft.product_type, draft.deduction_kind);
 
   return (
     <Modal onClose={onClose} title={title}>
@@ -208,16 +217,17 @@ export default function SavingsProductFormModal({
         )}
         {canBePension(draft.product_type) && (
           <div>
-            <p id={pensionLabelId} className="block mb-1 font-medium text-sm text-gray-700 dark:text-gray-300">
-              세액공제 받는 연금 계좌인가요?
+            <p id={deductionLabelId} className="block mb-1 font-medium text-sm text-gray-700 dark:text-gray-300">
+              연말정산에서 공제받는 상품인가요?
             </p>
             <SegmentedControl
-              ariaLabelledBy={pensionLabelId}
-              options={PENSION_TYPES}
-              value={draft.pension_type}
-              onChange={(pension_type) => setDraft((d) => ({ ...d, pension_type }))}
+              ariaLabelledBy={deductionLabelId}
+              layout="scroll"
+              options={DEDUCTION_KINDS.filter((o) => o.value !== "housing" || draft.product_type === "savings")}
+              value={deductionKind}
+              onChange={(deduction_kind) => setDraft((d) => ({ ...d, deduction_kind }))}
             />
-            {draft.pension_type !== "none" && (
+            {deductionKind !== "none" && (
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 이 상품에 넣은 돈을 절감 점검 › 연말정산에서 소유자 몫으로 세요. 소유자를 꼭 정해 주세요.
               </p>
