@@ -55,6 +55,7 @@ paths:
   - 저축 아닌 지출에만, 활성·직접 등록·이자율 있는 대출만 새로 연결한다(`is_linkable` — 프론트 `utils/loanLink.ts`와 같은 기준). growlio 담보대출은 동기화가 잔액을 덮어써서 안 된다.
   - 이자만 내는 회차(만기일시, 거치식의 거치 중 — `loan_projection_service.grace_left`)는 월납입금액까지를 이자로 본다.
   - 대출이나 금액이 바뀔 때만 다시 계산한다. 잔액 조정은 거래 저장과 같은 커밋, 대출 행을 잠근 뒤.
+  - **연결만 한 지난 상환**(`loan_id` 있고 `loan_principal` NULL): 잔액에 이미 반영된 상환을 자산 › 대출 "지난 상환 연결"(`link_past`, `POST /loans/{id}/link-past`)로 한꺼번에 잇는다. 금액 수정·삭제·복원 모두 잔액을 건드리지 않는다 — 원금을 읽는 새 코드는 NULL을 0이 아니라 "모름"으로 다룬다. 다른 대출로 바꾸면 보통 상환으로 계산한다.
   - 반복거래 자동 생성 때 연결할 수 없게 된 대출은 연결 없이 만든다(비활성 상품과 같은 규칙).
   - CSV에는 싣지 않는다. 대출 수정은 잔액을 직접 고쳤을 때만 보낸다(`balance=None`이면 유지).
 - **거래 출처(`Transaction.source`)**: `manual`(화면 입력 — `create_transaction` 기본값) · `import`(`transaction_import_service._create_group`) · `recurring`(`recurring_service.generate_due_transactions`). 되돌리기는 스냅샷 값을 유지한다. 새 생성 경로를 만들면 값을 정한다. 2026-11 이전 가져오기분은 구분할 수 없어 `manual`이다(마이그레이션 `b9d3f6a2c8e5`).

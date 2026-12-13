@@ -64,7 +64,7 @@ interface Props {
   editingRefund?: "linked" | "unlinked";
   /** 수정 중인 지출에 기록된 환불 합 — 그보다 작게 줄이거나 수입·저축으로 바꿀 수 없다고 미리 알린다. */
   refundedAmount?: string;
-  /** 수정 중인 거래로 줄어든 대출 원금 — 연결이 그대로일 때 알려 준다. */
+  /** 수정 중인 거래로 줄어든 대출 원금 — 연결이 그대로일 때 알려 준다. null이면 잔액은 두고 연결만 한 상환. */
   loanPrincipal?: string | null;
   /** 수정 중인 거래의 카드 — 비활성화된 카드여도 선택지에 남겨 그대로 저장할 수 있게. */
   editingCard?: CardOut | null;
@@ -247,6 +247,7 @@ export default function TransactionForm({
           value={values.loan_id}
           initialValue={initialValues?.loan_id}
           loans={form.loans}
+          linkOnly={loanPrincipal === null}
           onChange={(loanId) => setField("loan_id", loanId)}
         />
       )}

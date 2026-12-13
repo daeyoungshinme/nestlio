@@ -398,7 +398,7 @@ export interface TransactionOut {
   savings_product: SavingsProductOut | null;
   /** 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
   expense_project_item?: TransactionProjectItemOut | null;
-  /** 상환한 대출과 이 거래로 줄어든 원금 */
+  /** 상환한 대출과 이 거래로 줄어든 원금 — 대출은 있는데 원금이 null이면 잔액은 두고 연결만 한 지난 상환 */
   loan_id?: number | null;
   loan_principal?: string | null;
   user: UserOut;
@@ -1762,6 +1762,14 @@ export interface LoanOut {
   auto_sync_enabled: boolean;
   last_synced_at: string | null;
   owner_user_id: string | null;
+}
+
+export interface LoanLinkPastIn {
+  transaction_ids: number[];
+}
+
+export interface LoanLinkPastOut {
+  updated: number;
 }
 
 export interface LoanScheduleOut {

@@ -8,8 +8,14 @@ import pytest
 from app.models.category import Category
 from app.models.loan import Loan
 from app.models.transaction import Transaction
-from app.services import loan_service, recurring_service, transaction_service, transaction_trash_service
-from app.services.loan_repayment_service import InvalidLoanLinkError
+from app.services import (
+    loan_repayment_service,
+    loan_service,
+    recurring_service,
+    transaction_service,
+    transaction_trash_service,
+)
+from app.services.loan_repayment_service import InvalidLoanLinkError, LoanLinkTargetNotFoundError
 
 D = Decimal
 
@@ -191,3 +197,67 @@ def test_grace_loan_switches_to_principal_after_grace(seeded_db):
     )
     assert _pay(seeded_db, loan, "62000", date(2027, 2, 5)).loan_principal == 0
     assert _pay(seeded_db, loan, "560000", date(2027, 3, 5)).loan_principal == D("500000")
+
+
+def _plain(seeded_db, amount="500000", day=date(2026, 5, 5), **kw) -> Transaction:
+    return transaction_service.create_transaction(
+        seeded_db["db"], user_id=seeded_db["user"].id, category_id=seeded_db["rent"].id, type_="expense",
+        amount=D(amount), transaction_date=day, **kw,
+    )
+
+
+def test_link_past_never_touches_the_balance(seeded_db):
+    db = seeded_db["db"]
+    loan = _loan(db, interest_rate=None)  # 잔액을 계산하지 않으므로 이자율이 없어도 된다
+    tx, other = _plain(seeded_db), _plain(seeded_db)
+    assert loan_repayment_service.link_past(db, loan.id, [tx.id, other.id, tx.id]) == 2
+    assert loan_repayment_service.link_past(db, loan.id, [tx.id]) == 0
+    assert (tx.loan_id, tx.loan_principal) == (loan.id, None)
+
+    # 금액을 고치고, 지웠다 되살려도 잔액 그대로
+    transaction_service.update_transaction(db, tx.id, amount=D("700000"), loan_id=loan.id)
+    assert db.get(Transaction, tx.id).loan_principal is None
+    tx_id = tx.id
+    transaction_service.delete_transaction(db, tx_id)
+    restored, _ = transaction_trash_service.restore_deleted(db, tx_id)
+    assert (restored.loan_id, restored.loan_principal) == (loan.id, None)
+    transaction_service.update_transaction(db, other.id, loan_id=None)
+    assert _balance(db, loan) == D("12000000")
+
+
+def test_moving_a_linked_only_repayment_to_another_loan_is_a_normal_repayment(seeded_db):
+    db = seeded_db["db"]
+    first, second = _loan(db), _loan(db)
+    tx = _plain(seeded_db, "1000000")
+    loan_repayment_service.link_past(db, first.id, [tx.id])
+    transaction_service.update_transaction(db, tx.id, loan_id=second.id)
+    assert (_balance(db, first), _balance(db, second)) == (D("12000000"), D("11060000"))
+
+
+def test_extra_payment_after_a_linked_only_repayment_does_not_pay_interest_twice(seeded_db):
+    db, loan = seeded_db["db"], _loan(seeded_db["db"])
+    tx = _plain(seeded_db, "1000000", date(2026, 12, 5))
+    loan_repayment_service.link_past(db, loan.id, [tx.id])
+    assert _pay(seeded_db, loan, "300000", date(2026, 12, 20)).loan_principal == D("300000")
+
+
+def test_link_past_is_all_or_nothing(seeded_db):
+    db = seeded_db["db"]
+    loan, other = _loan(db), _loan(db)
+    ok, linked = _plain(seeded_db), _pay(seeded_db, other)
+    with pytest.raises(InvalidLoanLinkError):
+        loan_repayment_service.link_past(db, loan.id, [ok.id, linked.id])
+    with pytest.raises(LoanLinkTargetNotFoundError):
+        loan_repayment_service.link_past(db, loan.id, [ok.id, 99999])
+    db.rollback()
+    db.expire_all()
+    assert db.get(Transaction, ok.id).loan_id is None
+    growlio = _loan(db, growlio_account_id="g1")
+    with pytest.raises(InvalidLoanLinkError):
+        loan_repayment_service.link_past(db, growlio.id, [ok.id])
+    income = transaction_service.create_transaction(
+        db, user_id=seeded_db["user"].id, category_id=seeded_db["salary"].id, type_="income", amount=D("1"),
+        transaction_date=date(2026, 5, 5),
+    )
+    with pytest.raises(InvalidLoanLinkError):
+        loan_repayment_service.link_past(db, loan.id, [income.id])

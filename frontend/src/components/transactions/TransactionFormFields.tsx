@@ -169,6 +169,7 @@ export function LoanSelect({
   value,
   initialValue,
   loans,
+  linkOnly = false,
   onChange,
 }: {
   id: string;
@@ -176,6 +177,8 @@ export function LoanSelect({
   /** 수정 폼을 열 때의 대출 — 그 사이 비활성이 됐거나 이자율을 지웠어도 그대로 저장할 수 있게 남긴다. */
   initialValue?: string;
   loans: LoanOut[] | undefined;
+  /** 잔액은 두고 연결만 한 지난 상환인지(수정 폼) — 저장해도 잔액이 바뀌지 않는다. */
+  linkOnly?: boolean;
   onChange: (loanId: string) => void;
 }) {
   const options = (loans ?? []).filter((l) => l.growlio_account_id === null);
@@ -196,7 +199,9 @@ export function LoanSelect({
       </select>
       {value && (
         <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          그달 이자를 뺀 원금만큼 대출 잔액이 줄어요. 잔액에 이미 반영한 상환이면 고르지 마세요.
+          {linkOnly && value === initialValue
+            ? "대출 잔액은 그대로 두고 연결만 한 상환이에요."
+            : "그달 이자를 뺀 원금만큼 대출 잔액이 줄어요. 잔액에 이미 반영한 상환이면 자산 › 대출의 \"지난 상환 연결\"을 쓰세요."}
         </p>
       )}
     </div>

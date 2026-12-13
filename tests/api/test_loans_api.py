@@ -85,3 +85,23 @@ def test_loan_projection_reports_missing_fields(client):
     assert body["unavailable_reason"] == "missing_fields"
     assert body["missing_fields"] == ["interest_rate", "origination_year_month", "term_months"]
     assert body["base"] is None
+
+
+def test_link_past_repayments_count_toward_housing_deduction(client, seeded_db):
+    """지난 상환을 연결하면 잔액은 그대로이고 연말정산 전세대출 상환액에 잡힌다."""
+    user_id = str(seeded_db["user"].id)
+    loan = client.post(
+        "/api/v1/loans",
+        json={"name": "전세대출", "balance": "50000000", "owner_user_id": user_id, "is_jeonse": True},
+    ).json()
+    tx = client.post(
+        "/api/v1/transactions",
+        json={"type": "expense", "category_id": seeded_db["rent"].id, "amount": "300000", "transaction_date": "2025-05-05"},
+    ).json()
+    url = f"/api/v1/loans/{loan['id']}/link-past"
+    assert client.post(url, json={"transaction_ids": [tx["id"]]}).json() == {"updated": 1}
+    assert client.get("/api/v1/loans").json()[0]["balance"] == loan["balance"]
+    body = client.get("/api/v1/dashboard/housing-deduction", params={"year": 2025}).json()
+    assert float(body["people"][0]["jeonse_repaid"]) == 300000
+    assert client.post(url, json={"transaction_ids": []}).status_code == 422
+    assert client.post("/api/v1/loans/99999/link-past", json={"transaction_ids": [tx["id"]]}).status_code == 404
