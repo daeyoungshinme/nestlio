@@ -38,7 +38,7 @@ export default function SavingsReviewLinkCard({ planYearToStart = null }: { plan
           to={savingsReviewLink("연말정산")}
           icon={Receipt}
           title="연말정산 미리 보기"
-          hint="연금·청약·전세대출·카드 공제를 확인해요"
+          hint="연금·주택·의료비·카드 공제를 확인해요"
         />
       )}
     </>

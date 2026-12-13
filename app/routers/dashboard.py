@@ -13,6 +13,7 @@ from app.schemas.card_deduction import CardDeductionOut
 from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
 from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut, MonthOutlookOut
 from app.schemas.housing_deduction import HousingDeductionOut
+from app.schemas.medical_credit import MedicalCreditOut
 from app.schemas.pension_credit import PensionCreditOut
 from app.schemas.settings import AllowanceStatusOut
 from app.services import (
@@ -20,6 +21,7 @@ from app.services import (
     card_deduction_service,
     dashboard_service,
     housing_deduction_service,
+    medical_credit_service,
     month_outlook_service,
     net_worth_service,
     pension_credit_service,
@@ -100,6 +102,16 @@ def housing_deduction(
 ):
     """청약저축 납입액·전세대출 원리금 상환액 소득공제 점검 — 명의자별 예상 공제액(추정)."""
     return housing_deduction_service.build(db, year, today_kst())
+
+
+@router.get("/medical-credit", response_model=MedicalCreditOut)
+def medical_credit(
+    year: Annotated[int, Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)],
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """의료비 세액공제 점검 — 낸 사람별 총급여 3% 문턱과 돌려받을 세금(추정)."""
+    return medical_credit_service.build(db, year, today_kst())
 
 
 @router.get("/monthly-retrospective", response_model=MonthlyRetrospectiveOut)

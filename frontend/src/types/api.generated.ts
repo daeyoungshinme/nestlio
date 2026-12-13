@@ -258,6 +258,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/medical-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medical Credit
+         * @description 의료비 세액공제 점검 — 낸 사람별 총급여 3% 문턱과 돌려받을 세금(추정).
+         */
+        get: operations["medical_credit_api_v1_dashboard_medical_credit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/monthly-retrospective": {
         parameters: {
             query?: never;
@@ -5119,6 +5139,61 @@ export interface components {
             /** Total After Tax */
             total_after_tax: string;
         };
+        /** MedicalCreditCategoryOut */
+        MedicalCreditCategoryOut: {
+            /** Category Name */
+            category_name: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * MedicalCreditEstimateOut
+         * @description `refund`는 지방소득세를 포함해 줄어드는 세금(추정).
+         */
+        MedicalCreditEstimateOut: {
+            /** Threshold */
+            threshold: string;
+            /** Remaining To Threshold */
+            remaining_to_threshold: string;
+            /** Refund */
+            refund: string;
+        };
+        /**
+         * MedicalCreditOut
+         * @description `unassigned`는 명의자 없는 카드·공동 계좌 등 누가 냈는지 모르는 의료비, `categories`는 의료비로 센 카테고리.
+         */
+        MedicalCreditOut: {
+            /** Year */
+            year: number;
+            /** Rule Registered */
+            rule_registered: boolean;
+            /** Can Still Pay */
+            can_still_pay: boolean;
+            /** People */
+            people: components["schemas"]["MedicalCreditPersonOut"][];
+            /** Unassigned */
+            unassigned: string;
+            /** Categories */
+            categories: components["schemas"]["MedicalCreditCategoryOut"][];
+        };
+        /**
+         * MedicalCreditPersonOut
+         * @description 이 사람이 **낸** 의료비 — `own_paid`는 본인 것, `family_paid`는 배우자·공통 것. 총급여를 모르면 estimate가 null.
+         */
+        MedicalCreditPersonOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Own Paid */
+            own_paid: string;
+            /** Family Paid */
+            family_paid: string;
+            estimate: components["schemas"]["MedicalCreditEstimateOut"] | null;
+        };
         /** MergedRowsOut */
         MergedRowsOut: {
             /** Lines */
@@ -7346,6 +7421,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HousingDeductionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    medical_credit_api_v1_dashboard_medical_credit_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalCreditOut"];
                 };
             };
             /** @description Validation Error */
