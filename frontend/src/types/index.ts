@@ -1038,6 +1038,36 @@ export interface HousingDeductionOut {
   unassigned: string;
 }
 
+/** refund는 지방소득세를 포함해 줄어드는 세금(추정). */
+export interface MedicalCreditEstimateOut {
+  threshold: string;
+  remaining_to_threshold: string;
+  refund: string;
+}
+
+/** 이 사람이 낸 의료비 — own_paid는 본인 것, family_paid는 배우자·공통 것. 총급여를 모르면 estimate가 null. */
+export interface MedicalCreditPersonOut {
+  user_id: string;
+  display_name: string;
+  own_paid: string;
+  family_paid: string;
+  estimate: MedicalCreditEstimateOut | null;
+}
+
+export interface MedicalCreditCategoryOut {
+  category_name: string;
+  amount: string;
+}
+
+export interface MedicalCreditOut {
+  year: number;
+  rule_registered: boolean;
+  can_still_pay: boolean;
+  people: MedicalCreditPersonOut[];
+  unassigned: string;
+  categories: MedicalCreditCategoryOut[];
+}
+
 export interface NotificationPrefsOut {
   email_weekly: boolean;
   email_monthly: boolean;

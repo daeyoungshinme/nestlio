@@ -208,6 +208,23 @@ def test_housing_deduction(client, seeded_db, frozen_today):
     assert client.get("/api/v1/dashboard/housing-deduction", params={"year": 99999}).status_code == 422
 
 
+def test_medical_credit(client, seeded_db, frozen_today):
+    user_id = str(seeded_db["user"].id)
+    category = client.post(
+        "/api/v1/categories", json={"name": "의료", "type": "variable", "color": "#ef4444", "benchmark_group": "healthcare"}
+    ).json()
+    client.post(
+        "/api/v1/transactions",
+        json={"type": "expense", "category_id": category["id"], "amount": "30000", "transaction_date": "2026-07-01",
+              "owner_user_id": user_id},
+    )
+    body = client.get("/api/v1/dashboard/medical-credit", params={"year": 2026}).json()
+    assert Decimal(body["people"][0]["own_paid"]) == Decimal("30000")
+    assert body["people"][0]["estimate"] is None
+    assert body["categories"][0]["category_name"] == "의료"
+    assert client.get("/api/v1/dashboard/medical-credit", params={"year": 99999}).status_code == 422
+
+
 def test_month_outlook(client, seeded_db, frozen_today):
     db, user, salary = seeded_db["db"], seeded_db["user"], seeded_db["salary"]
     transaction_service.create_transaction(
