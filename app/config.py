@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     recurring_detect_window_months: int = 4
     recurring_detect_min_months: int = 3
     recurring_detect_tolerance_pct: float = 10
+    price_increase_min_pct: float = 5
+    price_increase_min_prior_months: int = 3
+    price_increase_stable_pct: float = 3
     small_spend_max_amount: int = 15000
     small_spend_min_count: int = 8
     small_spend_cut_pct: float = 30

@@ -1948,7 +1948,8 @@ export type SavingOpportunityRule =
   | "chronic_overrun"
   | "small_frequent"
   | "subscription"
-  | "unregistered_recurring";
+  | "unregistered_recurring"
+  | "price_increase";
 
 export interface SavingOpportunityOut {
   rule_code: SavingOpportunityRule;

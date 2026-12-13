@@ -5877,7 +5877,7 @@ export interface components {
              * Rule Code
              * @enum {string}
              */
-            rule_code: "trend_up" | "benchmark_excess" | "chronic_overrun" | "small_frequent" | "subscription" | "unregistered_recurring";
+            rule_code: "trend_up" | "benchmark_excess" | "chronic_overrun" | "small_frequent" | "subscription" | "unregistered_recurring" | "price_increase";
             /**
              * Severity
              * @enum {string}

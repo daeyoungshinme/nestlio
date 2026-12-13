@@ -11,6 +11,7 @@ const RULE_LINKS: Record<SavingOpportunityRule, { to: string; label: string }> =
   small_frequent: { to: planViewLink("이번 달"), label: "이번 달 예산 보기" },
   subscription: { to: recurringManageLink(), label: "반복 내역 관리" },
   unregistered_recurring: { to: recurringManageLink(), label: "반복 내역으로 등록" },
+  price_increase: { to: recurringManageLink(), label: "반복 내역 관리" },
 };
 
 /** "지출이 늘었다"·"자잘한 결제가 많다"처럼 카테고리 하나를 짚는 항목은 예산 화면보다 그 카테고리 거래 목록이

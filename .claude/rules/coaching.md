@@ -31,6 +31,10 @@ paths:
 - **통장 구성**(`account_structure` 인사이트): `account_structure_service.build`의 배분표로 — 계획대로 나누면 남는 돈이 음수인 사람이 있으면 warning(가장 모자란 사람), 수입 근거가 없는(`equal`) 달은 부족분을 내지 않는다. 계좌 용도를 하나라도 정한 가구에서 공동 고정비·생활비 통장이 비면 info. 용도를 쓰지 않는 가구엔 권하지 않는다. `compute_insights`는 `fund_context`를 넘겨 비상금 조회를 한 번만 한다. 홈 링크는 자산 › 통장 구성.
 - **"남은 돈 중 실제 저축"**(`savings_execution` 인사이트, `investable_surplus`)의 실적은 그 달 납입액(`savings_product_plan_service.deposits_total_for_month`)이다. 순자산 스냅샷 차이는 쓰지 않는다 — 스냅샷은 매월 1일에 찍혀 한 달 밀리고 평가액 변동도 섞인다. 인사이트는 끝난 달에만 낸다(달 초에는 납입 전이라 "0원뿐" 경고가 된다).
 
+## 절감 점검의 정기결제 (spending_review_service)
+
+- 항목 단위 규칙(`subscription`·`unregistered_recurring`·`price_increase`)은 어느 결제인지 `item_key`(활성 반복거래면 그 id — 거래에 연결이 없어도 메모가 반복거래 이름과 같으면 같은 결제, 아니면 정리한 메모)를 싣는다. 금액 인상(`price_increase`)이 있으면 같은 결제의 다른 카드는 내지 않고 절감 추정도 결제 전액이다 — 새 항목 규칙을 더할 때 같은 결제가 총액에 두 번 들어가지 않게 이 키로 거른다.
+
 ## 연금저축·IRP 세액공제 (pension_credit_service)
 
 - 납입액은 `SavingsProduct.pension_type`(저축·투자만, 다른 유형으로 바꾸면 비움)이 있는 상품에 연결된 거래 합이고 사람은 **상품 명의자**다(공통 소유는 `unassigned`). 한도·공제율 표는 `app/constants/pension_credit.py` — 카드 공제처럼 **해마다 법 본문을 확인하고 한 줄 추가**한다. 총급여는 카드 공제 설정을 같이 쓰고, 없으면 한도까지 남은 금액만 답한다. 화면 쿼리 키는 `card-deduction` 하위라 같은 묶음이 무효화한다.

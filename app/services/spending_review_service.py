@@ -11,13 +11,17 @@ coaching_engine이 "경고 문구"를 만든다면, 여기는 같은 데이터�
   recurring_detect_window/min_months, recurring_detect_tolerance_pct
                                   — 반복거래로 등록 안 된 정기결제 탐지: 최근 window개월 중 min개월 이상,
                                     금액이 중앙값 ±tolerance% 안
+  price_increase_min_pct/min_prior_months, price_increase_stable_pct
+                                  — 정기결제 인상: 앞선 min_prior개월 이상 같은 금액(±stable%)이던 월 1회 결제가
+                                    min_pct% 이상 올라 기준월까지 이어지면. 기간은 lookback
   small_spend_max_amount/min_count, small_spend_cut_pct
                                   — 재량 카테고리 소액 지출(≤max)이 월 min_count회 이상이면 합계의 cut_pct%를 절감 추정
   variable_trend_flag_pct (코칭엔진과 공유), benchmark_*_warn_pct (가구 조정값)
 
 중복 합산 방지: 카테고리 단위 규칙(trend_up/benchmark_excess/chronic_overrun/small_frequent)은 카테고리가 겹치면
 절감 추정이 가장 큰 것 하나만 남기고 나머지는 `related` 근거로 붙인다. 항목 단위 규칙(subscription/
-unregistered_recurring)은 각각 보여주되, 총액에서는 같은 카테고리의 카테고리 단위 기회와 max로 합친다.
+unregistered_recurring/price_increase)은 각각 보여주되, 총액에서는 같은 카테고리의 카테고리 단위 기회와 max로 합친다.
+같은 결제(`item_key`)의 인상 안내가 있으면 그 결제의 다른 항목 카드는 내지 않는다.
 """
 import re
 import statistics
@@ -41,7 +45,7 @@ from app.utils.dates import month_bounds, parse_year_month, recent_month_starts,
 from app.utils.money import format_won, monthly_equivalent, whole_won
 
 CATEGORY_LEVEL_RULES = ("trend_up", "benchmark_excess", "chronic_overrun", "small_frequent")
-ITEM_LEVEL_RULES = ("subscription", "unregistered_recurring")
+ITEM_LEVEL_RULES = ("subscription", "unregistered_recurring", "price_increase")
 
 # 정기결제 후보에서 뺄 벤치마크 그룹 — 주거·보험은 "구독 해지"로 줄이는 대상이 아니다(보험은 보험 점검이 따로 본다).
 _NON_CUTTABLE_GROUPS = frozenset({"housing", "insurance"})
@@ -79,6 +83,7 @@ class SavingOpportunity:
     estimated_monthly_saving: Decimal
     category_ids: frozenset[int]
     related: list[str] = field(default_factory=list)
+    item_key: str | None = None  # 항목 단위 규칙이 가리키는 결제 — `_recurring_key`/`_description_key`
 
     @property
     def category_id(self) -> int | None:
@@ -256,6 +261,14 @@ def small_frequent_opportunities(
 # --- 항목 단위 규칙 ----------------------------------------------------------------------------
 
 
+def _recurring_key(recurring: RecurringExpense) -> str:
+    return f"recurring:{recurring.id}"
+
+
+def _description_key(normalized: str) -> str:
+    return f"description:{normalized}"
+
+
 def subscription_opportunities(
     recurrings: list[RecurringExpense], meta: dict[int, CategoryMeta]
 ) -> list[SavingOpportunity]:
@@ -277,6 +290,7 @@ def subscription_opportunities(
                 current_monthly_amount=monthly,
                 estimated_monthly_saving=monthly,
                 category_ids=frozenset({rec.category_id}),
+                item_key=_recurring_key(rec),
             )
         )
     return result
@@ -338,6 +352,86 @@ def unregistered_recurring_opportunities(
                 current_monthly_amount=monthly,
                 estimated_monthly_saving=monthly,
                 category_ids=frozenset({cat_id}),
+                item_key=_description_key(key),
+            )
+        )
+    return result
+
+
+def price_increase_opportunities(
+    rows: list[TxRow],
+    anchor_month: str,
+    meta: dict[int, CategoryMeta],
+    recurrings: list[RecurringExpense],
+    min_pct: float,
+    min_prior_months: int,
+    stable_pct: float,
+) -> list[SavingOpportunity]:
+    """매달 한 번 같은 금액으로 나가던 결제가 올라서 기준월까지 그 금액으로 이어진 것. 전기요금처럼 달마다 다른 결제와
+    한 달에 여러 번 쓴 곳은 오른 게 아니라 원래 들쭉날쭉한 것이라 내지 않는다.
+
+    절감 추정은 오른 만큼이 아니라 결제 전액이다 — 같은 결제의 정기결제 점검 카드를 대신하므로 뜻을 맞춘다.
+    `recurrings`는 활성 반복거래. 끝난 반복거래가 만든 거래는 이미 정리한 결제라 보지 않는다."""
+    by_id = {rec.id: rec for rec in recurrings if rec.type == "expense"}
+    by_name = {normalize_description(rec.name): rec for rec in by_id.values()}
+    payments: dict[str, dict[str, list[TxRow]]] = defaultdict(lambda: defaultdict(list))
+    registered: dict[str, RecurringExpense] = {}
+    for row in rows:
+        cat = meta.get(row.category_id)
+        if row.type != "expense" or row.amount <= 0 or row.year_month > anchor_month:
+            continue
+        if cat is None or not is_cuttable_category(cat):
+            continue
+        name = normalize_description(row.description)
+        rec = by_id.get(row.recurring_expense_id) or (by_name.get(name) if name else None)
+        if rec is not None:
+            key = _recurring_key(rec)
+            registered[key] = rec
+        elif name and row.recurring_expense_id is None:
+            key = _description_key(name)
+        else:
+            continue
+        payments[key][row.year_month].append(row)
+
+    result = []
+    stable = Decimal(str(stable_pct)) / 100
+    for key, by_month in payments.items():
+        if anchor_month not in by_month or any(len(paid) != 1 for paid in by_month.values()):
+            continue
+        history = [(month, by_month[month][0]) for month in sorted(by_month)]
+        latest = history[-1][1]
+        # 기준월과 같은 금액인 달을 거슬러 올라가 오른 첫 달을 찾는다 — 그 앞이 예전 금액이다.
+        split = len(history) - 1
+        while split > 0 and abs(history[split - 1][1].amount - latest.amount) <= latest.amount * stable:
+            split -= 1
+        before = [row.amount for _, row in history[:split]]
+        if len(before) < min_prior_months:
+            continue
+        old = Decimal(statistics.median(before))
+        if any(abs(amount - old) > old * stable for amount in before):
+            continue
+        if latest.amount < old * (1 + Decimal(str(min_pct)) / 100):
+            continue
+        rec = registered.get(key)
+        name = rec.name if rec is not None else latest.description.strip()
+        diff = whole_won(latest.amount - old)
+        since = int(history[split][0][-2:])
+        detail = (
+            f"{since}월부터 {format_won(old)} → {format_won(latest.amount)}, 한 해로 치면 {format_won(diff * 12)} 더 나가요. "
+            "이 가격에도 계속 쓸지 확인해 보세요."
+        )
+        if rec is not None and rec.frequency == "monthly" and rec.amount < latest.amount:
+            detail += f" 반복 내역에는 아직 {format_won(rec.amount)}으로 적혀 있으니 금액을 고쳐 주세요."
+        result.append(
+            SavingOpportunity(
+                rule_code="price_increase",
+                severity="warning",
+                title=f"정기결제 금액이 올랐어요: {name} 월 +{format_won(diff)}",
+                detail=detail,
+                current_monthly_amount=whole_won(latest.amount),
+                estimated_monthly_saving=whole_won(latest.amount),
+                category_ids=frozenset({latest.category_id}),
+                item_key=key,
             )
         )
     return result
@@ -348,7 +442,8 @@ def unregistered_recurring_opportunities(
 
 def merge_opportunities(candidates: list[SavingOpportunity]) -> tuple[list[SavingOpportunity], Decimal]:
     """(정렬된 결과, 총 절감 추정). 카테고리 단위 규칙끼리는 카테고리가 겹치면 큰 것 하나만 남기고 나머지 제목을
-    related로 붙인다. 항목 단위 규칙은 모두 남기되, 총액에선 겹치는 카테고리 단위 기회와 max로 합친다."""
+    related로 붙인다. 항목 단위 규칙은 모두 남기되(같은 결제의 인상 안내가 있으면 그것만), 총액에선 겹치는 카테고리
+    단위 기회와 max로 합친다."""
     category_level = sorted(
         (c for c in candidates if c.rule_code in CATEGORY_LEVEL_RULES),
         key=lambda c: (-c.estimated_monthly_saving, severity_rank(c.severity)),
@@ -360,7 +455,12 @@ def merge_opportunities(candidates: list[SavingOpportunity]) -> tuple[list[Savin
             kept.append(cand)
         else:
             owner.related.append(cand.title)
-    items = [c for c in candidates if c.rule_code in ITEM_LEVEL_RULES]
+    increased = {c.item_key for c in candidates if c.rule_code == "price_increase"}
+    items = [
+        c
+        for c in candidates
+        if c.rule_code in ITEM_LEVEL_RULES and (c.rule_code == "price_increase" or c.item_key not in increased)
+    ]
 
     total = Decimal("0")
     absorbed: set[int] = set()
@@ -514,6 +614,15 @@ def build_spending_review(
         settings.recurring_detect_min_months,
         settings.recurring_detect_tolerance_pct,
         registered_names={normalize_description(rec.name) for rec in recurrings},
+    )
+    candidates += price_increase_opportunities(
+        [r for m in [*history_months, year_month] for r in by_month.get(m, [])],
+        year_month,
+        meta,
+        recurrings,
+        settings.price_increase_min_pct,
+        settings.price_increase_min_prior_months,
+        settings.price_increase_stable_pct,
     )
 
     if owner is None:
