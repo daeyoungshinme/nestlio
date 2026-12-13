@@ -576,6 +576,27 @@ export interface BulkDeleteResultOut {
   refunds_deleted: number;
 }
 
+/** 왜 두 번 적은 것 같은지 — 가져온 내역·반복거래와 겹침, 두 사람이 각자 적음, 비슷한 메모로 두 번 적음 */
+export type DuplicateReason = "imported" | "recurring" | "both_recorded" | "similar_memo";
+
+/** 두 번 적은 것 같은 거래 쌍(구분·금액이 같다). */
+export interface DuplicatePairOut {
+  reason: DuplicateReason;
+  first: TransactionOut;
+  second: TransactionOut;
+}
+
+export interface DuplicateListOut {
+  /** 최근 날짜부터 일부만 — 정리하면 다음 쌍이 이어서 나온다 */
+  pairs: DuplicatePairOut[];
+  total: number;
+}
+
+export interface DuplicateDismissIn {
+  first_id: number;
+  second_id: number;
+}
+
 /** 거래 여러 건 한꺼번에 고치기 — 보낸 칸만 바뀐다. 카드와 계좌는 하나만 보낸다. */
 export interface BulkEditIn {
   transaction_ids: number[];

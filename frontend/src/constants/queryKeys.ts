@@ -26,6 +26,8 @@ export const QUERY_KEYS = {
     ["recent-transactions", filters] as const,
   /** Prefix for invalidating every recent-transactions filter variant at once. */
   recentTransactionsAll: ["recent-transactions"] as const,
+  /** 두 번 적은 것 같은 거래 쌍 — 거래 행(카테고리·기록자 이름)을 실어 recentTransactionsAll과 같은 묶음이 무효화한다. */
+  transactionDuplicates: ["transaction-duplicates"] as const,
   /** 메모 → 카테고리 제안. 거래 이력에서 배우므로 recentTransactionsAll 하위에 두어 거래 저장 때 함께 무효화된다. */
   categorySuggestion: (type: "income" | "expense", memo: string) =>
     ["recent-transactions", "category-suggestion", type, memo] as const,
@@ -171,6 +173,7 @@ export const CATEGORY_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.expenseProjectsAll,
   QUERY_KEYS.categoryBreakdownAll,
   QUERY_KEYS.recentTransactionsAll,
+  QUERY_KEYS.transactionDuplicates,
   QUERY_KEYS.recurring,
   QUERY_KEYS.categoryTrendAll,
   QUERY_KEYS.cashflowPlanAll,
@@ -226,6 +229,7 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.cards,
   QUERY_KEYS.financialGoals,
   QUERY_KEYS.recentTransactionsAll,
+  QUERY_KEYS.transactionDuplicates,
   QUERY_KEYS.yearlyReportAll,
   QUERY_KEYS.categoryTrendAll,
   QUERY_KEYS.monthlyRetrospectiveAll,

@@ -25,6 +25,8 @@ from app.schemas.transaction import (
     BulkEditOut,
     CategorySuggestionOut,
     DeletedTransactionOut,
+    DuplicateDismissIn,
+    DuplicateListOut,
     ImportResultOut,
     RefundCreateIn,
     TransactionCreateIn,
@@ -37,6 +39,7 @@ from app.services import (
     notification_inbox_service,
     notification_service,
     transaction_bulk_edit_service,
+    transaction_duplicate_service,
     transaction_import_inference,
     transaction_import_service,
     transaction_refund_service,
@@ -228,6 +231,19 @@ def bulk_delete_transactions(
 def bulk_edit_transactions(payload: BulkEditIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """고른 거래들의 카테고리·쓴 사람·결제를 바꾼다 — 하나라도 못 바꾸면 아무것도 안 바뀐다. 연결된 환불은 원 거래를 따라간다."""
     return {"updated": transaction_bulk_edit_service.bulk_edit(db, payload.transaction_ids, payload.changes())}
+
+
+@router.get("/duplicates", response_model=DuplicateListOut)
+def list_duplicates(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """최근 1년에서 두 번 적은 것 같은 거래 쌍."""
+    pairs, total = transaction_duplicate_service.find_pairs(db, today=today_kst())
+    return {"pairs": pairs, "total": total}
+
+
+@router.post("/duplicates/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+def dismiss_duplicate(payload: DuplicateDismissIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """"둘 다 맞아요" — 이 쌍을 다시 묻지 않는다."""
+    transaction_duplicate_service.dismiss(db, payload.first_id, payload.second_id)
 
 
 @router.get("/deleted", response_model=list[DeletedTransactionOut])

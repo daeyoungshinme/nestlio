@@ -16,6 +16,7 @@ import { useCategories, useExpenseProjects } from "@/hooks/useReferenceData";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { ROUTES } from "@/constants/routes";
 import { errorMessageTextClass } from "@/utils/colors";
+import DuplicateReviewCard from "@/components/transactions/DuplicateReviewCard";
 import ImportResultCard from "@/components/transactions/ImportResultCard";
 import { ProjectItemSelect } from "@/components/transactions/TransactionFormFields";
 
@@ -193,7 +194,7 @@ export default function TransactionImportPage() {
           {expenseProjects?.some((p) => p.is_active) && (
             <p className="text-xs text-gray-500 dark:text-gray-400">
               파일에 지출묶음·묶음항목 칸이 있으면 그 이름이 먼저예요. 가계부에 이미 적은 지출은 날짜·금액이 같고 메모가 비슷해야 같은
-              거래로 봐요. 다르게 적었다면 두 번 들어갈 수 있으니 가져온 뒤 지출 묶음에서 확인해 주세요.
+              거래로 봐요. 다르게 적었다면 두 번 들어갈 수 있으니, 가져온 뒤 아래에 "두 번 적은 것 같은 내역"이 나오면 확인해 주세요.
             </p>
           )}
         </div>
@@ -208,6 +209,8 @@ export default function TransactionImportPage() {
 
       {error && <p className={`text-sm ${errorMessageTextClass()}`}>{error}</p>}
       {result && <ImportResultCard result={result} projectItemChosen={resultUsedProjectItem} onUndo={() => setShowUndoConfirm(true)} />}
+      {/* 메모가 다르면 이미 적은 지출도 새로 들어온다 — 가져온 직후가 확인하기 가장 좋은 때다. */}
+      <DuplicateReviewCard />
 
       {showUndoConfirm && result && (
         <ConfirmModal

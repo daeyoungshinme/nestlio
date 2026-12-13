@@ -6,6 +6,8 @@ import type {
   CategoryAmountOut,
   CategorySuggestionOut,
   DeletedTransactionOut,
+  DuplicateDismissIn,
+  DuplicateListOut,
   ImportResultOut,
   RefundCreateIn,
   TransactionCreateIn,
@@ -69,6 +71,11 @@ export async function bulkDeleteTransactions(ids: number[]): Promise<BulkDeleteR
 
 export const bulkEditTransactions = (payload: BulkEditIn) =>
   apiPost<BulkEditOut>("/transactions/bulk-edit", payload, { timeout: BULK_TIMEOUT_MS });
+
+export const fetchTransactionDuplicates = () => apiGet<DuplicateListOut>("/transactions/duplicates");
+
+export const dismissTransactionDuplicate = (payload: DuplicateDismissIn) =>
+  apiPost<void>("/transactions/duplicates/dismiss", payload);
 
 export const fetchDeletedTransactions = () => apiGet<DeletedTransactionOut[]>("/transactions/deleted");
 

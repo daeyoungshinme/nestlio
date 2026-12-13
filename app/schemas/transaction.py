@@ -14,6 +14,7 @@ from app.schemas.common import DbInt, KrwAmount, TotalsOut, bounded_str
 from app.schemas.savings_product import SavingsProductOut
 from app.schemas.tag import TagName, TagNames, TagOut
 from app.schemas.user import UserOut
+from app.services.transaction_duplicate_service import DuplicateReason
 
 
 def _unknown_payment_method_to_other(v: object) -> object:
@@ -209,6 +210,28 @@ class BulkEditIn(BaseModel):
 class BulkEditOut(BaseModel):
     # 실제로 바뀐 거래 수(이미 그 값이던 거래와 따라간 환불은 세지 않는다)
     updated: int
+
+
+class DuplicatePairOut(BaseModel):
+    """두 번 적은 것 같은 거래 쌍(구분·금액이 같다). first가 날짜가 앞선 쪽."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # imported=가져온 내역과 겹침, recurring=반복거래와 겹침, both_recorded=두 사람이 각자 적음, similar_memo=비슷한 메모로 두 번
+    reason: DuplicateReason
+    first: TransactionOut
+    second: TransactionOut
+
+
+class DuplicateListOut(BaseModel):
+    # 최근 날짜부터 일부만 — 정리하면 다음 쌍이 이어서 나온다
+    pairs: list[DuplicatePairOut]
+    total: int
+
+
+class DuplicateDismissIn(BaseModel):
+    first_id: DbInt
+    second_id: DbInt
 
 
 class DeletedTransactionOut(BaseModel):

@@ -449,6 +449,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Duplicates
+         * @description 최근 1년에서 두 번 적은 것 같은 거래 쌍.
+         */
+        get: operations["list_duplicates_api_v1_transactions_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/duplicates/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Duplicate
+         * @description "둘 다 맞아요" — 이 쌍을 다시 묻지 않는다.
+         */
+        post: operations["dismiss_duplicate_api_v1_transactions_duplicates_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/deleted": {
         parameters: {
             query?: never;
@@ -3797,6 +3837,33 @@ export interface components {
             description: string | null;
             /** Category Name */
             category_name: string | null;
+        };
+        /** DuplicateDismissIn */
+        DuplicateDismissIn: {
+            /** First Id */
+            first_id: number;
+            /** Second Id */
+            second_id: number;
+        };
+        /** DuplicateListOut */
+        DuplicateListOut: {
+            /** Pairs */
+            pairs: components["schemas"]["DuplicatePairOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * DuplicatePairOut
+         * @description 두 번 적은 것 같은 거래 쌍(구분·금액이 같다). first가 날짜가 앞선 쪽.
+         */
+        DuplicatePairOut: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "imported" | "recurring" | "both_recorded" | "similar_memo";
+            first: components["schemas"]["TransactionOut"];
+            second: components["schemas"]["TransactionOut"];
         };
         /** EmergencyFundGapOut */
         EmergencyFundGapOut: {
@@ -7857,6 +7924,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BulkEditOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_duplicates_api_v1_transactions_duplicates_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_duplicate_api_v1_transactions_duplicates_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateDismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
