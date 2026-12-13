@@ -132,6 +132,7 @@ function LoanRow({
       linked={!!loan.growlio_account_id}
       meta={
         <p className="text-xs text-gray-500 dark:text-gray-400">
+          {loan.is_jeonse ? "전세대출 · " : ""}
           {loan.repayment_method ? `${REPAYMENT_METHOD_LABEL[loan.repayment_method]} · ` : ""}
           {resolveOwnerLabel(loan.owner_user_id, users)}
         </p>

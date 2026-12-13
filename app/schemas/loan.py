@@ -21,6 +21,7 @@ class LoanOut(BaseModel):
     grace_months: int | None = None
     interest_rate: Decimal | None
     repayment_method: RepaymentMethod | None
+    is_jeonse: bool = False
     sort_order: int
     is_active: bool
     growlio_account_id: str | None = None
@@ -39,6 +40,7 @@ class LoanCreateIn(BaseModel):
     interest_rate: Pct | None = None
     repayment_method: RepaymentMethod | None = None
     owner_user_id: uuid.UUID | None = None
+    is_jeonse: bool = False
 
 
 class LoanUpdateIn(BaseModel):
@@ -52,6 +54,7 @@ class LoanUpdateIn(BaseModel):
     interest_rate: Pct | None
     repayment_method: RepaymentMethod | None
     owner_user_id: uuid.UUID | None = None
+    is_jeonse: bool = False
 
 
 class LoanScheduleOut(BaseModel):

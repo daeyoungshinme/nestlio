@@ -1011,6 +1011,33 @@ export interface PensionCreditOut {
   unassigned: string;
 }
 
+/** deduction은 돌려받는 세금이 아니라 소득에서 빼 주는 금액. subscription_eligible은 총급여를 모르면 null. */
+export interface HousingDeductionEstimateOut {
+  subscription_eligible: boolean | null;
+  deduction: string;
+  limit: string;
+  subscription_room: string;
+  extra_deduction: string;
+}
+
+export interface HousingDeductionPersonOut {
+  user_id: string;
+  display_name: string;
+  subscription_paid: string;
+  jeonse_repaid: string;
+  estimate: HousingDeductionEstimateOut | null;
+}
+
+export interface HousingDeductionOut {
+  year: number;
+  rule_registered: boolean;
+  can_still_pay: boolean;
+  has_subscription: boolean;
+  has_jeonse: boolean;
+  people: HousingDeductionPersonOut[];
+  unassigned: string;
+}
+
 export interface NotificationPrefsOut {
   email_weekly: boolean;
   email_monthly: boolean;
@@ -1546,6 +1573,7 @@ export interface SavingsProductOut {
   interest_rate: string | null;
   deposit_kind: DepositKind | null;
   pension_type: PensionType | null;
+  is_housing_subscription: boolean;
   sort_order: number;
   is_active: boolean;
   growlio_account_id: string | null;
@@ -1571,6 +1599,7 @@ export interface SavingsProductCreateIn {
   interest_rate?: string | null;
   deposit_kind?: DepositKind | null;
   pension_type?: PensionType | null;
+  is_housing_subscription?: boolean;
 }
 
 /** 단리·일반과세 추정 — principal은 만기까지 넣을 돈을 포함한다. */
@@ -1725,6 +1754,8 @@ export interface LoanOut {
   grace_months: number | null;
   interest_rate: string | null;
   repayment_method: RepaymentMethod | null;
+  /** 전세·월세 보증금 대출 — 갚은 원리금이 소득공제 대상 */
+  is_jeonse: boolean;
   sort_order: number;
   is_active: boolean;
   growlio_account_id: string | null;
@@ -1780,6 +1811,7 @@ export interface LoanCreateIn {
   grace_months?: number | null;
   interest_rate?: string | null;
   repayment_method?: RepaymentMethod | null;
+  is_jeonse?: boolean;
   owner_user_id?: string | null;
 }
 

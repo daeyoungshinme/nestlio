@@ -35,6 +35,10 @@ paths:
 
 - 납입액은 `SavingsProduct.pension_type`(저축·투자만, 다른 유형으로 바꾸면 비움)이 있는 상품에 연결된 거래 합이고 사람은 **상품 명의자**다(공통 소유는 `unassigned`). 한도·공제율 표는 `app/constants/pension_credit.py` — 카드 공제처럼 **해마다 법 본문을 확인하고 한 줄 추가**한다. 총급여는 카드 공제 설정을 같이 쓰고, 없으면 한도까지 남은 금액만 답한다. 화면 쿼리 키는 `card-deduction` 하위라 같은 묶음이 무효화한다.
 
+## 청약저축·전세대출 소득공제 (housing_deduction_service)
+
+- 청약저축 납입액은 `SavingsProduct.is_housing_subscription`(저축 유형만, 연금 표시와 함께 못 씀), 전세대출 상환액은 `Loan.is_jeonse`에 연결된 거래 합(원금+이자 전액)이고 사람은 **명의자**다(공통 소유는 `unassigned`). 기준 표는 `app/constants/housing_deduction.py` — 해마다 법 본문을 확인하고 한 줄 추가한다. 결과는 돌려받는 세금이 아니라 **소득공제액**이다. 무주택·세대주 요건은 앱이 모르므로 화면이 조건을 알리고, 총급여를 모르면 청약저축도 되는 것으로 보고 계산한다.
+
 ## 연말정산 카드 공제 (card_deduction_service)
 
 - 사람 축은 쓴 사람이 아니라 **카드 명의자**(`Card.owner_user_id`, 카드 없는 거래만 owner). 귀속연도별 세법 표·제외 카테고리 이름은 `app/constants/card_deduction.py` — **표에 없는 해는 "기준 미등록"**이라 해마다 법 본문을 확인하고 한 줄 추가한다. 제외 항목은 카테고리 이름으로 추정하므로 화면에 "추정"과 뺀 금액을 함께 보인다.

@@ -43,6 +43,14 @@ def _apply_maturity(product: SavingsProduct, values: dict | None) -> None:
         setattr(product, name, (values or {}).get(name) if product.product_type == "savings" else None)
 
 
+def _apply_deduction_kind(product: SavingsProduct, pension_type: str | None, is_housing_subscription: bool) -> None:
+    """연말정산 공제 표시 — 유형이 맞지 않으면 비우고, 한 상품이 연금과 청약에 함께 잡히지 않게 한다."""
+    product.pension_type = pension_type if product.product_type in PENSION_PRODUCT_TYPES else None
+    product.is_housing_subscription = (
+        is_housing_subscription and product.product_type == "savings" and product.pension_type is None
+    )
+
+
 def create_product(
     db: Session,
     name: str,
@@ -53,6 +61,7 @@ def create_product(
     owner_user_id: uuid.UUID | None = None,
     maturity: dict | None = None,
     pension_type: str | None = None,
+    is_housing_subscription: bool = False,
 ) -> SavingsProduct:
     user_service.validate_owner(db, owner_user_id)
     product = SavingsProduct(
@@ -65,7 +74,7 @@ def create_product(
         owner_user_id=owner_user_id,
     )
     _apply_maturity(product, maturity)
-    product.pension_type = pension_type if product.product_type in PENSION_PRODUCT_TYPES else None
+    _apply_deduction_kind(product, pension_type, is_housing_subscription)
     db.add(product)
     db.commit()
     db.refresh(product)
@@ -83,6 +92,7 @@ def update_product(
     owner_user_id: uuid.UUID | None = None,
     maturity: dict | None = None,
     pension_type: str | None = None,
+    is_housing_subscription: bool = False,
 ) -> SavingsProduct | None:
     """`current_balance=None`이면 잔액은 그대로 — 수정 폼을 연 사이 배우자가 기록한 납입(adjust_balance)을
     폼의 옛 잔액으로 덮지 않게, 프론트는 잔액을 직접 바꿨을 때만 보낸다."""
@@ -104,7 +114,7 @@ def update_product(
     product.principal_amount = principal_amount
     product.owner_user_id = owner_user_id
     _apply_maturity(product, maturity)
-    product.pension_type = pension_type if product.product_type in PENSION_PRODUCT_TYPES else None
+    _apply_deduction_kind(product, pension_type, is_housing_subscription)
     db.commit()
     db.refresh(product)
     return product

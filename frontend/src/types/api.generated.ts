@@ -238,6 +238,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/housing-deduction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Housing Deduction
+         * @description 청약저축 납입액·전세대출 원리금 상환액 소득공제 점검 — 명의자별 예상 공제액(추정).
+         */
+        get: operations["housing_deduction_api_v1_dashboard_housing_deduction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/monthly-retrospective": {
         parameters: {
             query?: never;
@@ -4478,6 +4498,57 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HousingDeductionEstimateOut
+         * @description `deduction`은 돌려받는 세금이 아니라 소득에서 빼 주는 금액. `subscription_eligible`은 총급여를 모르면 null.
+         */
+        HousingDeductionEstimateOut: {
+            /** Subscription Eligible */
+            subscription_eligible: boolean | null;
+            /** Deduction */
+            deduction: string;
+            /** Limit */
+            limit: string;
+            /** Subscription Room */
+            subscription_room: string;
+            /** Extra Deduction */
+            extra_deduction: string;
+        };
+        /**
+         * HousingDeductionOut
+         * @description `can_still_pay`는 그 해가 아직 끝나지 않았는지, `unassigned`는 소유자가 공통인 청약저축·전세대출에 낸 돈.
+         */
+        HousingDeductionOut: {
+            /** Year */
+            year: number;
+            /** Rule Registered */
+            rule_registered: boolean;
+            /** Can Still Pay */
+            can_still_pay: boolean;
+            /** Has Subscription */
+            has_subscription: boolean;
+            /** Has Jeonse */
+            has_jeonse: boolean;
+            /** People */
+            people: components["schemas"]["HousingDeductionPersonOut"][];
+            /** Unassigned */
+            unassigned: string;
+        };
+        /** HousingDeductionPersonOut */
+        HousingDeductionPersonOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Subscription Paid */
+            subscription_paid: string;
+            /** Jeonse Repaid */
+            jeonse_repaid: string;
+            estimate: components["schemas"]["HousingDeductionEstimateOut"] | null;
+        };
         /** ImportResultOut */
         ImportResultOut: {
             /** Created */
@@ -4880,6 +4951,11 @@ export interface components {
             repayment_method?: ("equal_payment" | "equal_principal" | "bullet" | "grace_period" | "other") | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /**
+             * Is Jeonse
+             * @default false
+             */
+            is_jeonse: boolean;
         };
         /** LoanExtraScheduleOut */
         LoanExtraScheduleOut: {
@@ -4916,6 +4992,11 @@ export interface components {
             interest_rate: string | null;
             /** Repayment Method */
             repayment_method: ("equal_payment" | "equal_principal" | "bullet" | "grace_period" | "other") | null;
+            /**
+             * Is Jeonse
+             * @default false
+             */
+            is_jeonse: boolean;
             /** Sort Order */
             sort_order: number;
             /** Is Active */
@@ -4983,6 +5064,11 @@ export interface components {
             repayment_method: ("equal_payment" | "equal_principal" | "bullet" | "grace_period" | "other") | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /**
+             * Is Jeonse
+             * @default false
+             */
+            is_jeonse: boolean;
         };
         /** MarkAllReadOut */
         MarkAllReadOut: {
@@ -5710,6 +5796,11 @@ export interface components {
             owner_user_id?: string | null;
             /** Pension Type */
             pension_type?: ("pension" | "irp") | null;
+            /**
+             * Is Housing Subscription
+             * @default false
+             */
+            is_housing_subscription: boolean;
         };
         /** SavingsProductGrowlioLinkIn */
         SavingsProductGrowlioLinkIn: {
@@ -5768,6 +5859,11 @@ export interface components {
             deposit_kind?: ("lump" | "installment") | null;
             /** Pension Type */
             pension_type?: ("pension" | "irp") | null;
+            /**
+             * Is Housing Subscription
+             * @default false
+             */
+            is_housing_subscription: boolean;
             /** Sort Order */
             sort_order: number;
             /** Is Active */
@@ -5860,6 +5956,11 @@ export interface components {
             owner_user_id?: string | null;
             /** Pension Type */
             pension_type?: ("pension" | "irp") | null;
+            /**
+             * Is Housing Subscription
+             * @default false
+             */
+            is_housing_subscription: boolean;
         };
         /** SavingsReviewOut */
         SavingsReviewOut: {
@@ -7172,6 +7273,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PensionCreditOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    housing_deduction_api_v1_dashboard_housing_deduction_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HousingDeductionOut"];
                 };
             };
             /** @description Validation Error */
