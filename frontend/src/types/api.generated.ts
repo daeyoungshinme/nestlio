@@ -5470,6 +5470,8 @@ export interface components {
             remaining_fixed: string;
             /** Remaining Flexible */
             remaining_flexible: string;
+            /** Remaining Irregular */
+            remaining_irregular: string;
             /** Remaining Savings */
             remaining_savings: string;
             /** Available */

@@ -54,7 +54,9 @@ def monthly_reserve(totals: list[Decimal]) -> Decimal:
     return whole_won(best)
 
 
-def _planned(db: Session, year_month: str) -> list[UpcomingExpense]:
+def planned_lump_sums(db: Session, year_month: str) -> list[UpcomingExpense]:
+    """그 달 비정기 계획 중 한 번에 나갈 돈. 매달 나눠 잡은 예산·할부·반복거래 연동 항목은 뺀다(이번 달 남은 돈도 이 기준을
+    쓴다)."""
     result = []
     for item, amount in annual_plan_service.monthly_targets_for_month(db, year_month):
         if item.section != "irregular" or item.recurring_expense_id is not None or item.installment_total is not None:
@@ -155,7 +157,7 @@ def build(db: Session, today: date) -> dict:
             plans[start.year] = annual_plan_service.list_items(db, start.year)
         items = [
             replace(e, plan_action=_plan_action(plans[start.year], year_month, e)) if e.source == "last_year" else e
-            for e in combine(_planned(db, year_month), _recurring(db, start, end), _last_year(db, start))
+            for e in combine(planned_lump_sums(db, year_month), _recurring(db, start, end), _last_year(db, start))
             if e.amount >= minimum
         ]
         months.append(

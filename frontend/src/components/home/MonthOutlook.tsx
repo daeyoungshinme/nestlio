@@ -64,7 +64,8 @@ function OutlookDetail({ data }: { data: MonthOutlookOut }) {
     ["쓴 돈", data.spent, true],
     ["저축한 돈", data.saved, true],
     ["남은 고정비", data.remaining_fixed, true],
-    ["남은 변동·비정기 반복거래", data.remaining_flexible, true],
+    ["남은 변동비 반복거래", data.remaining_flexible, true],
+    ["남은 큰 비정기 지출", data.remaining_irregular, true],
     ["남은 저축", data.remaining_savings, true],
   ] as const;
   return (
@@ -82,7 +83,8 @@ function OutlookDetail({ data }: { data: MonthOutlookOut }) {
         ))}
       </dl>
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        수입은 계획과 (들어온 돈 + 남은 반복 수입) 중 큰 쪽, 고정비와 저축은 계획에서 남은 금액과 남은 반복거래 중 큰 쪽이에요.
+        수입은 계획과 (들어온 돈 + 남은 반복 수입) 중 큰 쪽, 고정비·비정기·저축은 계획에서 남은 금액과 남은 반복거래 중 큰 쪽이에요.
+        매달 나눠 잡은 비정기 예산과 할부는 빼지 않았어요.
       </p>
     </div>
   );

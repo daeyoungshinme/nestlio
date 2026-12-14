@@ -51,6 +51,7 @@ class MonthOutlookOut(BaseModel):
     saved: Decimal
     remaining_fixed: Decimal
     remaining_flexible: Decimal
+    remaining_irregular: Decimal
     remaining_savings: Decimal
     available: Decimal
     days_left: int
