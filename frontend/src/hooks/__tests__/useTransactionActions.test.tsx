@@ -2,7 +2,8 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TransactionOut } from "@/types";
+import type { CategoryOut, TransactionOut } from "@/types";
+import { currentDateIso } from "@/utils/date";
 
 const createTransaction = vi.fn();
 const deleteTransaction = vi.fn();
@@ -25,6 +26,7 @@ vi.mock("@/components/transactions/TransactionForm", () => ({
     onSubmit: (payload: unknown) => void;
     onRefund?: () => void;
     onSplit?: () => void;
+    onRepeat?: () => void;
   }) => {
     formProps(props.initialValues);
     return (
@@ -40,6 +42,11 @@ vi.mock("@/components/transactions/TransactionForm", () => ({
         {props.onSplit && (
           <button type="button" onClick={props.onSplit}>
             나누기 열기
+          </button>
+        )}
+        {props.onRepeat && (
+          <button type="button" onClick={props.onRepeat}>
+            다시 적기
           </button>
         )}
       </>
@@ -155,6 +162,65 @@ describe("useTransactionActions", () => {
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith("내역을 2건으로 나눴습니다.", "success"));
     expect(screen.queryByRole("button", { name: "제출" })).not.toBeInTheDocument();
+  });
+
+  it("다시 적기는 같은 내용에 오늘 날짜를 넣은 추가 폼을 열고, 저장하면 새로 만든다", async () => {
+    createTransaction.mockResolvedValue({ id: 42 });
+    const food = { id: 3, name: "식비", kind: "expense", is_active: true, is_savings: false } as unknown as CategoryOut;
+    const tx = {
+      id: 7,
+      amount: "12000.00",
+      type: "expense",
+      refunded_amount: "0.00",
+      refund_of_id: null,
+      category: food,
+      transaction_date: "2025-07-10",
+      description: "점심",
+      payment_method: "credit_card",
+      account: { id: 5 },
+      savings_product_id: null,
+      owner_user_id: "spouse",
+      card_id: 9,
+      card: { id: 9 },
+      tags: [{ id: 1, name: "회식" }],
+    } as unknown as TransactionOut;
+    function Harness() {
+      const actions = useTransactionActions({ ...args, categories: [food] });
+      return (
+        <>
+          <button type="button" onClick={() => actions.openEdit(tx)}>
+            수정 열기
+          </button>
+          <button type="button" onClick={() => actions.openCreate("2026-07-15")}>
+            새로 열기
+          </button>
+          {actions.modals}
+        </>
+      );
+    }
+    render(<Harness />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "수정 열기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "다시 적기" }));
+
+    expect(screen.getByRole("dialog", { name: "내역 다시 적기" })).toBeInTheDocument();
+    expect(formProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        transaction_date: currentDateIso(),
+        category_id: "3",
+        description: "점심",
+        card_id: "9",
+        owner_user_id: "spouse",
+        tags: ["회식"],
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    await waitFor(() => expect(createTransaction).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // 다음에 여는 보통 추가 폼에는 남지 않는다
+    fireEvent.click(screen.getByRole("button", { name: "새로 열기" }));
+    expect(formProps).toHaveBeenLastCalledWith({ transaction_date: "2026-07-15", expense_project_item_id: "" });
   });
 
   it("추가 후 토스트의 '취소'는 방금 만든 거래를 실제로 지운다", async () => {

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Modal from "@/components/common/Modal";
 import RefundModal from "@/components/transactions/RefundModal";
 import SplitModal from "@/components/transactions/SplitModal";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import type { TransactionFormValues } from "@/components/transactions/TransactionForm";
 import { deleteTransaction, updateTransaction } from "@/api/transactions";
+import { QUERY_KEYS } from "@/constants/queryKeys";
 import { useConfirmDelete } from "@/hooks/useConfirmDelete";
 import {
   useCreateTransaction,
@@ -14,11 +15,21 @@ import {
   useRestoreDeletedTransaction,
 } from "@/hooks/useInvalidateTransactionRelated";
 import { diffAmounts } from "@/utils/amount";
+import { currentDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
 import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
+import { repeatFormValues } from "@/utils/repeatTransaction";
 import { canSplit } from "@/utils/split";
 import { toast } from "@/utils/toast";
-import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
+import type {
+  AccountWithBalanceOut,
+  CategoryOut,
+  ExpenseProjectOut,
+  LoanOut,
+  SavingsProductOut,
+  TransactionOut,
+  UserOut,
+} from "@/types";
 
 function formValuesOf(tx: TransactionOut): Partial<TransactionFormValues> {
   return {
@@ -65,6 +76,9 @@ export function useTransactionActions({
   const [splitTarget, setSplitTarget] = useState<TransactionOut | null>(null);
   const [createDate, setCreateDate] = useState("");
   const [createProjectItemId, setCreateProjectItemId] = useState<number | undefined>(undefined);
+  /** "다시 적기"로 연 추가 폼의 초기값. */
+  const [repeatValues, setRepeatValues] = useState<Partial<TransactionFormValues> | null>(null);
+  const queryClient = useQueryClient();
   const invalidateAll = useInvalidateTransactionRelated();
 
   const updateMutation = useMutation({
@@ -100,8 +114,23 @@ export function useTransactionActions({
     });
   });
 
+  const openRepeat = (tx: TransactionOut) => {
+    setRepeatValues(
+      repeatFormValues(formValuesOf(tx), currentDateIso(), {
+        categories,
+        savingsProducts,
+        // 수정 폼이 이미 받아 둔 목록 — 여기서 따로 조회하지 않는다.
+        expenseProjects: queryClient.getQueryData<ExpenseProjectOut[]>(QUERY_KEYS.expenseProjects),
+        loans: queryClient.getQueryData<LoanOut[]>(QUERY_KEYS.loans),
+      }),
+    );
+    setFormTarget("new");
+  };
+
   const renderForm = (target: "new" | TransactionOut, dateHint: string) => (
     <TransactionForm
+      // 수정 폼에서 "다시 적기"로 넘어가면 새 폼으로 다시 만든다 — 같은 자리라 key가 없으면 수정하던 값·상태가 남는다.
+      key={target === "new" ? "new" : target.id}
       categories={categories ?? []}
       accounts={accounts ?? []}
       savingsProducts={savingsProducts ?? []}
@@ -111,19 +140,20 @@ export function useTransactionActions({
       onDelete={target === "new" ? undefined : () => openDelete(target)}
       onRefund={target !== "new" && refundableAmount(target) > 0 ? () => setRefundTarget(target) : undefined}
       onSplit={target !== "new" && canSplit(target) ? () => setSplitTarget(target) : undefined}
+      onRepeat={target !== "new" && !isRefund(target) ? () => openRepeat(target) : undefined}
       editingRefund={target === "new" || !isRefund(target) ? undefined : isLinkedRefund(target) ? "linked" : "unlinked"}
       refundedAmount={target !== "new" && hasRefunds(target) ? target.refunded_amount : undefined}
       loanPrincipal={target === "new" || !target.loan_id ? undefined : target.loan_principal}
       submitLabel={target === "new" ? "추가" : "저장"}
       submitting={createMutation.isPending || updateMutation.isPending}
-      // 묶음에서 연 폼 — "자주 쓰는 항목" 즉시 등록은 묶음을 싣지 않으므로 숨긴다.
-      showQuickPicks={target === "new" && createProjectItemId === undefined}
+      // 묶음에서 연 폼 — "자주 쓰는 항목" 즉시 등록은 묶음을 싣지 않으므로 숨긴다. 다시 적는 폼은 이미 채워져 있다.
+      showQuickPicks={target === "new" && createProjectItemId === undefined && repeatValues === null}
       initialValues={
         target === "new"
-          ? {
+          ? (repeatValues ?? {
               transaction_date: dateHint,
               expense_project_item_id: createProjectItemId === undefined ? "" : String(createProjectItemId),
-            }
+            })
           : formValuesOf(target)
       }
       editingProjectItem={target === "new" ? null : target.expense_project_item}
@@ -139,7 +169,7 @@ export function useTransactionActions({
       {formTarget && (
         <Modal
           onClose={() => setFormTarget(null)}
-          title={formTarget === "new" ? "내역 추가" : isRefund(formTarget) ? "환불 수정" : "내역 수정"}
+          title={formTarget === "new" ? (repeatValues ? "내역 다시 적기" : "내역 추가") : isRefund(formTarget) ? "환불 수정" : "내역 수정"}
         >
           <div className="p-6 overflow-y-auto">{renderForm(formTarget, createDate)}</div>
         </Modal>
@@ -183,6 +213,7 @@ export function useTransactionActions({
     openCreate: (dateHint, projectItemId) => {
       setCreateDate(dateHint);
       setCreateProjectItemId(projectItemId);
+      setRepeatValues(null);
       setFormTarget("new");
     },
     openEdit: setFormTarget,
