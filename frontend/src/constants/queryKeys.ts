@@ -130,6 +130,8 @@ export const QUERY_KEYS = {
   /** 이번 달 앞으로 쓸 수 있는 돈 — dashboardAll 하위라 거래·계획·반복거래·저축 상품 변경에 자동 갱신된다. 하루 금액이
    * 날마다 달라져 키가 달이 아니라 오늘 날짜다. */
   monthOutlook: (today: string) => ["dashboard", "month-outlook", today] as const,
+  /** 다음 달부터 석 달 안의 큰 지출 — 거래·계획·반복거래를 읽어 dashboardAll과 함께 갱신된다. */
+  upcomingExpenses: (yearMonth: string) => ["dashboard", "upcoming-expenses", yearMonth] as const,
   /** 연말정산 점검. 총급여가 실려 있어 localStorage에 남는 dashboardAll 하위에 두지 않는다 — 대신 아래 묶음에 넣는다. */
   cardDeduction: (year: number) => ["card-deduction", year] as const,
   /** 연금저축·IRP 세액공제 — 총급여·상품·거래를 카드 공제와 같이 쓰므로 그 하위에 두어 함께 무효화한다. */

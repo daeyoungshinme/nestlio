@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.schemas.cashflow_plan import CashflowPlanSummaryOut, CategoryBudgetRowOut
 from app.schemas.coaching import InsightOut, SurplusAllocationOut
@@ -12,6 +12,7 @@ from app.schemas.net_worth import NetWorthOut
 from app.schemas.savings_product import SavingsProductOut
 from app.schemas.settings import SettingsOut
 from app.schemas.user import UserOut
+from app.services.upcoming_expense_service import UpcomingSource
 
 
 class OwnerOverspendHighlightOut(BaseModel):
@@ -54,6 +55,32 @@ class MonthOutlookOut(BaseModel):
     available: Decimal
     days_left: int
     daily: Decimal | None
+
+
+class UpcomingExpenseOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    # plan=연간계획 비정기 항목, recurring=매년 반복거래, last_year=계획엔 없지만 작년 같은 달에 쓴 비정기 지출
+    source: UpcomingSource
+    name: str
+    amount: Decimal
+    due_date: date | None
+    memo: str | None
+
+
+class UpcomingExpenseMonthOut(BaseModel):
+    year_month: str
+    total: Decimal
+    items: list[UpcomingExpenseOut]
+
+
+class UpcomingExpensesOut(BaseModel):
+    """다음 달부터 석 달 안의 큰 비정기 지출(있는 달만)."""
+
+    months: list[UpcomingExpenseMonthOut]
+    total: Decimal
+    # 이번 달부터 매달 떼어 두면 모자라지 않는 금액
+    monthly_reserve: Decimal
 
 
 class DashboardBootstrapOut(BaseModel):

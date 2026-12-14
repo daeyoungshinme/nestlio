@@ -12,9 +12,10 @@ import { CARD_TYPE_LABEL } from "@/constants/transactions";
 import { useAssetSection } from "@/hooks/useAssetSection";
 import { useAccounts, useCards } from "@/hooks/useReferenceData";
 import { cautionTextClass } from "@/utils/colors";
-import { cardTargetRemaining, daysLeftInMonth } from "@/utils/cardTarget";
+import { cardTargetRemaining } from "@/utils/cardTarget";
 import { currentDateIso } from "@/utils/date";
 import { formatKrw, resolveOwnerLabel } from "@/utils/format";
+import { daysLeftInMonth } from "@/utils/monthEnd";
 import type { CardCreateIn, CardUpdateIn, CardWithUsageOut, UserOut } from "@/types";
 
 interface Props {

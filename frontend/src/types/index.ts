@@ -915,6 +915,31 @@ export interface MonthOutlookOut {
   daily: string | null;
 }
 
+/** 다가오는 큰 지출 — plan=연간계획, recurring=매년 반복거래(날짜 있음), last_year=작년 같은 달에 쓴 비정기 지출 */
+export type UpcomingExpenseSource = "plan" | "recurring" | "last_year";
+
+export interface UpcomingExpenseOut {
+  source: UpcomingExpenseSource;
+  name: string;
+  amount: string;
+  due_date: string | null;
+  /** last_year만 — 작년에 가장 크게 쓴 것의 메모 */
+  memo: string | null;
+}
+
+export interface UpcomingExpenseMonthOut {
+  year_month: string;
+  total: string;
+  items: UpcomingExpenseOut[];
+}
+
+export interface UpcomingExpensesOut {
+  /** 다음 달부터 석 달 중 큰 지출이 있는 달만 */
+  months: UpcomingExpenseMonthOut[];
+  total: string;
+  monthly_reserve: string;
+}
+
 /** 통장 구성 추천의 칸 하나(각자 월급·용돈 통장, 공동 고정비·생활비 통장). */
 export type AccountStructureSlotStatus = "ok" | "missing" | "optional" | "duplicate";
 

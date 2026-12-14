@@ -28,6 +28,7 @@ paths:
   - 저장 후 `PLAN_RELATED_KEYS`(`cashflowPlanAll`·`annualPlanAll`·`dashboardAll`)를 **함께** 무효화한다.
   - 항목 행(`CashflowPlanItemRow`/`AnnualPlanItemRow`)은 이름 영역을 누르면 바로 수정 폼, 연간 월별 입력(`AnnualPlanMonthlyGrid`)은 2열(sm 3열) 격자 + "매달 같은 금액"/"총액 균등분배" 프리셋.
   - 백엔드 모델은 [planning.md](planning.md).
+- 이번 달 뷰 아래 `UpcomingExpensesCard`(지금 달을 볼 때만, `GET /dashboard/upcoming-expenses`) — 다음 달부터 석 달 안의 큰 비정기 지출과 매달 떼어 둘 금액. 규칙은 [planning.md](planning.md).
 - 카테고리별 예산은 이번 달 뷰의 고정/변동/비정기 패널 안에 있고, 예산 대비 실적은 `GET /cashflow-plan`·`GET /annual-plan` 응답의 `category_budgets`로 온다(`/budgets` 라우터는 없다).
 - 저축·투자 섹션은 `SavingsInvestmentPlanPanel`(상품별 월 계획 대비 실적, 행 `SavingsPlanProductRow`).
   - 상품 계획액은 백엔드가 계산한다 — 그 해 `SavingsProductAnnualPlan`이 있으면 기간 밖 달 0·기간 안은 그리드 값, 없으면 `monthly_saving_amount`.
