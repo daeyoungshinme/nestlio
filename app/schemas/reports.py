@@ -42,7 +42,13 @@ class CategoryTrendOut(BaseModel):
 
 
 SavingOpportunityRule = Literal[
-    "trend_up", "benchmark_excess", "chronic_overrun", "small_frequent", "subscription", "unregistered_recurring"
+    "trend_up",
+    "benchmark_excess",
+    "chronic_overrun",
+    "small_frequent",
+    "subscription",
+    "unregistered_recurring",
+    "price_increase",
 ]
 
 

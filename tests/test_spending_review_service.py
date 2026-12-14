@@ -14,6 +14,7 @@ from app.services.spending_review_service import (
     is_cuttable_category,
     merge_opportunities,
     normalize_description,
+    price_increase_opportunities,
     small_frequent_opportunities,
     subscription_opportunities,
     trend_up_opportunities,
@@ -203,6 +204,86 @@ def test_unregistered_recurring_skips_registered_and_non_cuttable():
     assert unregistered_recurring_opportunities(by_name, MONTHS, META, 3, 10, registered_names={"왓챠"}) == []
 
 
+# --- price increase ---------------------------------------------------------------------------
+
+LONG = ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"]
+
+
+def _rec(id_=1, name="넷플릭스", amount="13500", category_id=4, frequency="monthly"):
+    return RecurringExpense(
+        id=id_, name=name, category_id=category_id, amount=D(amount), type="expense", frequency=frequency
+    )
+
+
+def _increase(rows, recurrings=()):
+    return price_increase_opportunities(rows, "2026-09", META, list(recurrings), 5, 3, 3)
+
+
+@pytest.mark.parametrize(
+    "amounts,flagged",
+    [
+        ([None, None, None, "10000", "10000", "10000", "10500"], True),  # 정확히 5%
+        ([None, None, None, "10000", "10000", "10000", "10499"], False),
+        ([None, None, None, None, "10000", "10000", "12000"], False),  # 앞선 달이 두 달뿐
+        (["10000", "10000", "10000", "12000", "12000", "12000", "12000"], True),  # 오른 뒤 여러 달
+        (["12000", "12000", "12000", "12000", "12000", "12000", "10000"], False),  # 내림
+        (["10000", "10000", "10000", "10000", "10000", "12000", None], False),  # 기준월에 안 나감(해지)
+        (["31000", "45000", "28000", "39000", "52000", "47000", "60000"], False),  # 전기요금처럼 들쭉날쭉
+        (["10000", "10000", "10000", "15000", "10000", "10000", "12000"], False),  # 앞이 고르지 않음
+    ],
+)
+def test_price_increase_detection(amounts, flagged):
+    rows = [_tx(4, a, ym, desc="유튜브 프리미엄") for ym, a in zip(LONG, amounts, strict=True) if a]
+    assert bool(_increase(rows)) is flagged
+
+
+def test_price_increase_says_when_and_how_much():
+    amounts = ["14900"] * 5 + ["19900"] * 2
+    (found,) = _increase([_tx(4, a, ym, desc="유튜브 프리미엄") for ym, a in zip(LONG, amounts, strict=True)])
+    assert found.title == "정기결제 금액이 올랐어요: 유튜브 프리미엄 월 +5,000원"
+    assert found.detail.startswith("8월부터 14,900원 → 19,900원, 한 해로 치면 60,000원 더 나가요.")
+    assert "반복 내역" not in found.detail
+    assert found.estimated_monthly_saving == D("19900")
+
+
+def test_price_increase_skips_refunds_multiple_payments_and_non_cuttable():
+    base = [_tx(4, "10000", ym, desc="왓챠") for ym in LONG[:-1]]
+    assert _increase([*base, _tx(4, "12000", desc="왓챠"), _tx(4, "-12000", desc="왓챠")])  # 환불 행은 결제로 세지 않는다
+    assert _increase([*base, _tx(4, "12000", desc="왓챠"), _tx(4, "12000", desc="왓챠")]) == []
+    rent = [_tx(3, "800000", ym, desc="월세") for ym in LONG[:-1]] + [_tx(3, "900000", desc="월세")]
+    assert _increase(rent) == []
+
+
+def test_price_increase_joins_registered_recurring_and_its_stale_amount():
+    # 자동 생성 거래(연결됨)와 직접 적은 거래(이름만 같음)를 한 결제로 본다.
+    rows = [_tx(4, "13500", ym, desc="넷플릭스", rec=1) for ym in LONG[:-1]] + [_tx(4, "17000", desc="넷플릭스 9월")]
+    (found,) = _increase(rows, [_rec()])
+    assert "반복 내역에는 아직 13,500원" in found.detail
+    (updated,) = _increase(rows, [_rec(amount="17000")])
+    assert "반복 내역에는" not in updated.detail
+
+
+def test_price_increase_does_not_match_blank_memo_to_symbol_only_name():
+    rows = [_tx(4, "10000", ym) for ym in LONG[:-1]] + [_tx(4, "12000")]
+    assert _increase(rows, [_rec(name="1004")]) == []
+
+
+def test_price_increase_ignores_ended_recurring():
+    rows = [_tx(4, "13500", ym, desc="넷플릭스", rec=1) for ym in LONG[:-1]] + [_tx(4, "17000", desc="넷플릭스", rec=1)]
+    assert _increase(rows, []) == []
+
+
+def test_merge_price_increase_replaces_same_payment_only():
+    rows = [_tx(4, "13500", ym, desc="넷플릭스", rec=1) for ym in LONG[:-1]] + [_tx(4, "17000", desc="넷플릭스", rec=1)]
+    recs = [_rec(), _rec(2, "티빙", "9500")]
+    items, total = merge_opportunities(subscription_opportunities(recs, META) + _increase(rows, recs))
+    assert [(i.rule_code, i.estimated_monthly_saving) for i in items] == [
+        ("price_increase", D("17000")),
+        ("subscription", D("9500")),
+    ]
+    assert total == D("26500")
+
+
 # --- merge -----------------------------------------------------------------------------------
 
 
@@ -313,6 +394,23 @@ def test_build_flags_small_frequent_and_unregistered_recurring(seeded_db):
     by_rule = {i["rule_code"]: i for i in review["items"]}
     assert by_rule["small_frequent"]["estimated_monthly_saving"] == D("12000")  # 40,000 × 30%
     assert by_rule["unregistered_recurring"]["category_id"] == subs.id
+
+
+def test_build_replaces_unregistered_card_with_price_increase(seeded_db):
+    from app.models.category import Category
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    subs = Category(name="구독", type="fixed", color="#0ea5e9")
+    db.add(subs)
+    db.commit()
+    # 9% 인상 — 미등록 정기결제(±10%)에도 걸리는 폭
+    for month, amount in ((6, "11000"), (7, "11000"), (8, "11000"), (9, "12000")):
+        make_transaction(db, user, subs, amount, date(2026, month, 20), description="유튜브 프리미엄")
+
+    review = spending_review_service.build_spending_review(db, "2026-09", today=date(2026, 10, 15))
+
+    assert [i["rule_code"] for i in review["items"]] == ["price_increase"]
+    assert review["total_estimated_monthly_saving"] == D("12000")
 
 
 def test_build_skips_insurance_categories_in_trend_and_overrun_rules(seeded_db):
