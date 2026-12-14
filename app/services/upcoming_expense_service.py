@@ -1,6 +1,6 @@
 """다가오는 큰 지출 — 다음 달부터 몇 달 안에 올 비정기 지출을 미리 모아 보인다(명절·자동차세·연납 보험 등).
 
-세 곳에서 찾고 같은 돈은 한 번만 센다: 연간계획의 비정기 항목(몇 달에만 있는 것), 매년 반복거래, 그리고 계획에도 반복거래에도
+네 곳에서 찾고 같은 돈은 한 번만 센다: 연간계획의 비정기 항목(몇 달에만 있는 것), 매년 반복거래, 연납 보험의 갱신일, 그리고 계획에도 반복거래에도
 없는 **작년 같은 달**의 비정기 지출(설·추석은 음력 날짜에 맞춘다). 이번 달 안의 일은 `month_outlook_service`가 본다."""
 
 from collections import defaultdict
@@ -15,17 +15,23 @@ from sqlalchemy.orm import Session, aliased
 from app.config import settings
 from app.models.annual_plan_item import AnnualPlanItem
 from app.models.category import Category
+from app.models.insurance_policy import InsurancePolicy
+from app.models.recurring_expense import RecurringExpense
 from app.models.transaction import Transaction
-from app.services import annual_plan_service, recurring_service
+from app.services import annual_plan_service, insurance_service, recurring_service
+from app.services.spending_review_service import is_insurance_category
 from app.services.transaction_report_service import period_expense_filters
 from app.utils import lunar_holidays
 from app.utils.dates import month_bounds, shift_month, year_month_str
 from app.utils.money import whole_won
 
-UpcomingSource = Literal["plan", "recurring", "last_year"]
-# 작년 기준 항목을 계획에 넣는 길 — add=바로 넣기, start_plan=그해 계획이 비어 있어 새해 계획부터(항목이 하나라도 있으면
+UpcomingSource = Literal["plan", "recurring", "insurance", "last_year"]
+# 보험·작년 기준 항목을 계획에 넣는 길 — add=바로 넣기, start_plan=그해 계획이 비어 있어 새해 계획부터(항목이 하나라도 있으면
 # 마법사가 막힌다). None이면 그 달 계획에 이미 금액이 있다(매달 나눠 잡은 예산).
 PlanAction = Literal["add", "start_plan"]
+
+# 계획에 아직 없을 수 있어 "계획에 넣기"를 권하는 출처
+_PLANNABLE = ("insurance", "last_year")
 
 MONTHS_AHEAD = 3
 # 명절이 작년과 다른 달로 옮겨 올 수 있어 작년 거래를 앞뒤로 넉넉히 읽는다(설·추석은 해마다 최대 19일 움직인다)
@@ -40,9 +46,9 @@ class UpcomingExpense:
     name: str
     amount: Decimal
     category_id: int | None = None
-    due_date: date | None = None  # 매년 반복거래만 날짜를 안다
+    due_date: date | None = None  # 매년 반복거래·보험만 날짜를 안다
     memo: str | None = None  # 작년 지출 중 가장 큰 것의 메모
-    plan_action: PlanAction | None = None  # last_year만
+    plan_action: PlanAction | None = None  # insurance·last_year만
 
 
 def monthly_reserve(totals: list[Decimal]) -> Decimal:
@@ -77,6 +83,39 @@ def _recurring(db: Session, start: date, end: date) -> list[UpcomingExpense]:
         and rec.savings_product_id is None
         for day in days
     ]
+
+
+def _insurance_category_id(db: Session) -> int | None:
+    """연납 보험료를 적을 비정기 카테고리("자동차세/보험료"). 매달 내는 보험료용 고정비 카테고리는 쓰지 않는다."""
+    categories = (
+        db.query(Category)
+        .filter(Category.type == "irregular", Category.kind == "expense", Category.is_active.is_(True))
+        .order_by(Category.sort_order, Category.id)
+    )
+    return next((c.id for c in categories if is_insurance_category(c.name, c.benchmark_group)), None)
+
+
+def _insurance(db: Session, start: date) -> list[UpcomingExpense]:
+    """그 달이 갱신 달인 연납 보험료를 하나로 모은 것. 활성 반복거래에 연결한 계약은 반복거래가 맡는다."""
+    due: list[tuple[date, InsurancePolicy]] = []
+    for policy in insurance_service.list_policies(db):
+        renewal = policy.next_renewal_date
+        if policy.payment_frequency != "yearly" or renewal is None or renewal.month != start.month:
+            continue
+        day = min(renewal.replace(day=1, year=start.year) + timedelta(days=renewal.day - 1), month_bounds(start)[1])
+        # 자동차보험의 만기는 끝이 아니라 갱신일(의 전날)이라 보지 않는다
+        ends = () if policy.policy_type == "auto" else (policy.payment_end_date, policy.coverage_end_date)
+        if any(end is not None and end < day for end in ends):
+            continue
+        recurring = db.get(RecurringExpense, policy.recurring_expense_id) if policy.recurring_expense_id else None
+        if recurring is None or not recurring.is_active:
+            due.append((day, policy))
+    if not due:
+        return []
+    due.sort(key=lambda d: (-d[1].premium_amount, d[1].id))
+    name = due[0][1].name + (f" 외 {len(due) - 1}건" if len(due) > 1 else "")
+    total = sum((policy.premium_amount for _, policy in due), Decimal("0"))
+    return [UpcomingExpense("insurance", name, total, _insurance_category_id(db), due_date=min(day for day, _ in due))]
 
 
 def _last_year(db: Session, month: date) -> list[UpcomingExpense]:
@@ -121,10 +160,14 @@ def _last_year(db: Session, month: date) -> list[UpcomingExpense]:
 
 
 def combine(
-    planned: list[UpcomingExpense], recurring: list[UpcomingExpense], last_year: list[UpcomingExpense]
+    planned: list[UpcomingExpense],
+    recurring: list[UpcomingExpense],
+    insurance: list[UpcomingExpense],
+    last_year: list[UpcomingExpense],
 ) -> list[UpcomingExpense]:
-    """한 달 치를 겹치지 않게 합친다(금액 큰 순). 반복거래는 이름이 같거나 카테고리·금액이 같은 계획과 같은 돈이고, 작년 지출은
-    그 카테고리를 계획·반복거래가 이미 다루면 뺀다."""
+    """한 달 치를 겹치지 않게 합친다(금액 큰 순). 반복거래는 이름이 같거나 카테고리·금액이 같은 계획과 같은 돈이다. 보험은
+    계획·반복거래에 이름이 보험인 것이 있으면 이미 잡아 둔 것으로 보고(계약 이름과 계획 이름은 대개 다르다), 작년 지출은 그
+    카테고리를 앞의 셋이 이미 다루면 뺀다."""
 
     def same(a: UpcomingExpense, b: UpcomingExpense) -> bool:
         return a.name.strip() == b.name.strip() or (
@@ -132,6 +175,8 @@ def combine(
         )
 
     known = [*recurring, *(p for p in planned if not any(same(p, r) for r in recurring))]
+    if not any("보험" in k.name for k in known):
+        known += insurance
     covered_ids = {k.category_id for k in known}
     covered_names = {k.name.strip() for k in known}
     known += [e for e in last_year if e.category_id not in covered_ids and e.name.strip() not in covered_names]
@@ -156,8 +201,10 @@ def build(db: Session, today: date) -> dict:
         if start.year not in plans:
             plans[start.year] = annual_plan_service.list_items(db, start.year)
         items = [
-            replace(e, plan_action=_plan_action(plans[start.year], year_month, e)) if e.source == "last_year" else e
-            for e in combine(planned_lump_sums(db, year_month), _recurring(db, start, end), _last_year(db, start))
+            replace(e, plan_action=_plan_action(plans[start.year], year_month, e)) if e.category_id and e.source in _PLANNABLE else e
+            for e in combine(
+                planned_lump_sums(db, year_month), _recurring(db, start, end), _insurance(db, start), _last_year(db, start)
+            )
             if e.amount >= minimum
         ]
         months.append(

@@ -916,8 +916,8 @@ export interface MonthOutlookOut {
   daily: string | null;
 }
 
-/** 다가오는 큰 지출 — plan=연간계획, recurring=매년 반복거래(날짜 있음), last_year=작년 같은 달에 쓴 비정기 지출 */
-export type UpcomingExpenseSource = "plan" | "recurring" | "last_year";
+/** 다가오는 큰 지출 — plan=연간계획, recurring=매년 반복거래(날짜 있음), insurance=연납 보험의 갱신(날짜 있음), last_year=작년 같은 달에 쓴 비정기 지출 */
+export type UpcomingExpenseSource = "plan" | "recurring" | "insurance" | "last_year";
 
 export interface UpcomingExpenseOut {
   source: UpcomingExpenseSource;
@@ -927,7 +927,7 @@ export interface UpcomingExpenseOut {
   due_date: string | null;
   /** last_year만 — 작년에 가장 크게 쓴 것의 메모 */
   memo: string | null;
-  /** last_year만 — add=계획에 바로 넣기, start_plan=그해 계획이 비어 새해 계획부터, null=그 달 계획에 이미 금액이 있음 */
+  /** insurance·last_year만 — add=계획에 바로 넣기, start_plan=그해 계획이 비어 새해 계획부터, null=그 달 계획에 이미 금액이 있음 */
   plan_action: "add" | "start_plan" | null;
 }
 

@@ -6958,7 +6958,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "plan" | "recurring" | "last_year";
+            source: "plan" | "recurring" | "insurance" | "last_year";
             /** Name */
             name: string;
             /** Amount */

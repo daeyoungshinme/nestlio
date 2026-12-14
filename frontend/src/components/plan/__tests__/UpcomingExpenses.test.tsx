@@ -26,6 +26,7 @@ const DATA: UpcomingExpensesOut = {
       year_month: "2027-02",
       total: "700000",
       items: [
+        { source: "insurance", name: "다이렉트 자동차", amount: "600000", category_id: 4, due_date: "2027-02-20", memo: null, plan_action: "start_plan" },
         { source: "last_year", name: "명절비", amount: "700000", category_id: 3, due_date: null, memo: "설 선물", plan_action: "start_plan" },
       ],
     },
@@ -45,13 +46,14 @@ it("달마다 큰 지출과 매달 떼어 둘 금액을 보이고, 그해 계획
   expect(await screen.findByText("800,000원", { selector: "strong" })).toBeInTheDocument();
   expect(screen.getByText("매년 반복 · 5일")).toBeInTheDocument();
   expect(screen.getByText('작년 이맘때 "설 선물" · 계획에 없음')).toBeInTheDocument();
+  expect(screen.getByText("보험 갱신 · 20일 · 계획에 없음")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "2027년 계획 시작하기" })).toHaveAttribute("href", "/plan?view=연간&year=2027");
   expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("작년 기준 항목을 그 달 계획에 바로 넣고 목록을 다시 받는다", async () => {
   const february = DATA.months[1];
-  const item = { ...february.items[0], plan_action: "add" as const };
+  const item = { ...february.items[1], plan_action: "add" as const };
   const before = { ...DATA, months: [{ ...february, items: [item] }] };
   const after = { ...DATA, months: [{ ...february, items: [{ ...item, source: "plan" as const, plan_action: null }] }] };
   mockApi({ [ROUTE]: () => (apiWrites.length ? after : before) });
