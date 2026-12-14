@@ -161,3 +161,20 @@ def test_year_review_defaults_to_this_year(client, seeded_db, frozen_today):
     assert Decimal(body["totals"]["expense"]) == 12000
     assert client.get("/api/v1/reports/year-review", params={"year": 2025}).json()["in_progress"] is False
     assert client.get("/api/v1/reports/year-review", params={"year": 1800}).status_code == 422
+
+
+def test_merchants(client, seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    for memo in ("스타벅스 강남점", "스타벅스 역삼점"):
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("5000"),
+            transaction_date=date(2026, 9, 10), description=memo,
+        )
+
+    url = "/api/v1/reports/merchants"
+    body = client.get(url, params={"year_month": "2026-09"}).json()
+    assert (body["date_from"], body["date_to"], body["merchant_count"]) == ("2026-09-01", "2026-09-30", 1)
+    assert (body["items"][0]["name"], body["items"][0]["count"]) == ("스타벅스", 2)
+
+    for bad in ({}, {"year_month": "2026-9"}, {"year_month": "2026-09", "months": 13}):
+        assert client.get(url, params=bad).status_code == 422

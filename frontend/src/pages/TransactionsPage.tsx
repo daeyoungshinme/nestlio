@@ -125,6 +125,11 @@ export default function TransactionsPage() {
       setSelectedDate(null);
       setShowSettlement(true);
     },
+    onSearch: (query) => {
+      setSelectedDate(null);
+      setSearchInput(query);
+      setSearchScope("all");
+    },
     onTag: (tagId, query) => {
       setSelectedDate(null);
       filters.onChangeTagFilter(tagId);

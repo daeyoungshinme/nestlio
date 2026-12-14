@@ -6,6 +6,7 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import Tabs from "@/components/common/Tabs";
 import CardDeductionSection from "@/components/review/CardDeductionSection";
 import InsuranceReviewSection from "@/components/review/InsuranceReviewSection";
+import MerchantSpendingSection from "@/components/review/MerchantSpendingSection";
 import SpendingReviewSection from "@/components/review/SpendingReviewSection";
 import { fetchSavingsReview } from "@/api/reports";
 import { STALE_TIME } from "@/constants/queryConfig";
@@ -86,6 +87,8 @@ export default function SavingsReviewPage() {
           </div>
         )}
       </QueryBoundary>
+
+      {activeTab === "소비" && <MerchantSpendingSection yearMonth={yearMonth} owner={ownerParam} />}
     </div>
   );
 }

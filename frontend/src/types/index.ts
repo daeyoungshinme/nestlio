@@ -1951,6 +1951,27 @@ export type SavingOpportunityRule =
   | "unregistered_recurring"
   | "price_increase";
 
+/** 거래 메모로 묶은 가게별 지출. `name`은 가계부 검색어로도 쓴다. */
+export interface MerchantSpendingItemOut {
+  name: string;
+  category_name: string;
+  amount: string;
+  count: number;
+  /** 이 기간에 환불만 있으면 null */
+  average_amount: string | null;
+}
+
+export interface MerchantSpendingOut {
+  date_from: string;
+  date_to: string;
+  total_expense: string;
+  unlabeled_amount: string;
+  unlabeled_count: number;
+  /** 가게 전체 수 — items는 많이 쓴 순 일부 */
+  merchant_count: number;
+  items: MerchantSpendingItemOut[];
+}
+
 export interface SavingOpportunityOut {
   rule_code: SavingOpportunityRule;
   severity: InsightSeverityLevel;

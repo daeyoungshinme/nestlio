@@ -10,7 +10,7 @@ function Harness({ handlers }: { handlers: LedgerDeepLinkHandlers }) {
 }
 
 function renderAt(url: string) {
-  const handlers = { onDate: vi.fn(), onCategory: vi.fn(), onRecurringManage: vi.fn(), onTag: vi.fn(), onSettlement: vi.fn() };
+  const handlers = { onDate: vi.fn(), onCategory: vi.fn(), onRecurringManage: vi.fn(), onTag: vi.fn(), onSearch: vi.fn(), onSettlement: vi.fn() };
   render(
     <MemoryRouter initialEntries={[url]}>
       <Harness handlers={handlers} />
@@ -46,6 +46,14 @@ describe("useLedgerDeepLinks", () => {
 
     const bad = renderAt("/transactions?tag=x");
     expect(bad.onTag).not.toHaveBeenCalled();
+  });
+
+  it("검색어만 있으면 전체 기간 검색으로 넘긴다", () => {
+    const handlers = renderAt(`/transactions?q=${encodeURIComponent("쿠팡")}`);
+    expect(handlers.onSearch).toHaveBeenCalledWith("쿠팡");
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+
+    expect(renderAt("/transactions?tag=7&q=x").onSearch).not.toHaveBeenCalled();
   });
 
   it("정산 링크는 그 달을 넘기고 지운다", () => {
