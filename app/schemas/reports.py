@@ -70,6 +70,28 @@ class SpendingReviewOut(BaseModel):
     total_estimated_monthly_saving: Decimal
 
 
+class MerchantSpendingItemOut(BaseModel):
+    # 묶인 메모를 대표하는 이름 — 가계부 검색어로도 쓴다
+    name: str
+    category_name: str
+    amount: Decimal
+    count: int
+    # 이 기간에 환불만 있으면 null
+    average_amount: Decimal | None
+
+
+class MerchantSpendingOut(BaseModel):
+    """거래 메모로 묶은 가게별 지출(저축 제외, 환불 차감, 많이 쓴 순 일부)."""
+
+    date_from: date
+    date_to: date
+    total_expense: Decimal
+    unlabeled_amount: Decimal
+    unlabeled_count: int
+    merchant_count: int
+    items: list[MerchantSpendingItemOut]
+
+
 InsuranceFindingRule = Literal[
     "insurance_ratio",
     "indemnity_duplicate",

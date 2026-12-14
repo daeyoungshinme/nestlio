@@ -17,6 +17,8 @@ export interface LedgerDeepLinkHandlers {
   /** `?tag=<id>[&q=<태그 이름>]` — 설정 › 태그의 "거래 보기"(`ledgerTagLink`). 그 태그로 거르고, 이름이 있으면 전체 기간에서
    * 찾는다(한 달 보기로는 다른 달에 붙은 태그를 못 본다). */
   onTag: (tagId: number, query: string | null) => void;
+  /** `?q=<검색어>`만 — 절감 점검의 가게별 지출(`ledgerSearchLink`). 전체 기간에서 찾는다. */
+  onSearch: (query: string) => void;
   /** `?settlement=YYYY-MM` — 정산 알림·월간 메일의 "정산하기". 그 달로 가서 정산 창을 연다. */
   onSettlement: (yearMonth: string) => void;
 }
@@ -50,7 +52,7 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
   useEffect(() => {
     const params = searchParamsRef.current;
     if (!LEDGER_LINK_PARAMS.some((n) => params.has(n))) return;
-    const { onDate, onCategory, onRecurringManage, onTag, onSettlement } = handlersRef.current;
+    const { onDate, onCategory, onRecurringManage, onTag, onSearch, onSettlement } = handlersRef.current;
 
     const date = params.get("date");
     if (date && ISO_DATE_RE.test(date)) onDate(date);
@@ -65,6 +67,9 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
     if (rawTag !== null) {
       const tagId = Number(rawTag);
       if (Number.isInteger(tagId) && tagId > 0) onTag(tagId, params.get("q")?.trim() || null);
+    } else {
+      const query = params.get("q")?.trim();
+      if (query) onSearch(query);
     }
     const settlement = params.get("settlement");
     if (settlement && YEAR_MONTH_RE.test(settlement)) onSettlement(settlement);

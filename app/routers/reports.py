@@ -8,8 +8,19 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
-from app.schemas.reports import CategoryTrendOut, SavingsReviewOut, YearlyReportOut, YearReviewOut
-from app.services import dashboard_service, transaction_trend_service, year_review_service
+from app.schemas.reports import (
+    CategoryTrendOut,
+    MerchantSpendingOut,
+    SavingsReviewOut,
+    YearlyReportOut,
+    YearReviewOut,
+)
+from app.services import (
+    dashboard_service,
+    merchant_spending_service,
+    transaction_trend_service,
+    year_review_service,
+)
 from app.utils.dates import today_kst
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -62,3 +73,15 @@ def savings_review(
     _: User = Depends(get_current_user),
 ):
     return dashboard_service.build_savings_review(db, year_month, _owner_filter(owner), today_kst())
+
+
+@router.get("/merchants", response_model=MerchantSpendingOut)
+def merchants(
+    year_month: YearMonth,
+    months: int = Query(default=1, ge=1, le=12),
+    owner: OwnerQuery = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """`year_month`까지 `months`개월 동안 많이 쓴 가게(거래 메모로 추정)."""
+    return merchant_spending_service.build(db, year_month, months, owner=_owner_filter(owner))

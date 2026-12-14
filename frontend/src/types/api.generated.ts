@@ -1051,6 +1051,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Merchants
+         * @description `year_month`까지 `months`개월 동안 많이 쓴 가게(거래 메모로 추정).
+         */
+        get: operations["merchants_api_v1_reports_merchants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -5322,6 +5342,45 @@ export interface components {
             family_paid: string;
             estimate: components["schemas"]["MedicalCreditEstimateOut"] | null;
         };
+        /** MerchantSpendingItemOut */
+        MerchantSpendingItemOut: {
+            /** Name */
+            name: string;
+            /** Category Name */
+            category_name: string;
+            /** Amount */
+            amount: string;
+            /** Count */
+            count: number;
+            /** Average Amount */
+            average_amount: string | null;
+        };
+        /**
+         * MerchantSpendingOut
+         * @description 거래 메모로 묶은 가게별 지출(저축 제외, 환불 차감, 많이 쓴 순 일부).
+         */
+        MerchantSpendingOut: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Total Expense */
+            total_expense: string;
+            /** Unlabeled Amount */
+            unlabeled_amount: string;
+            /** Unlabeled Count */
+            unlabeled_count: number;
+            /** Merchant Count */
+            merchant_count: number;
+            /** Items */
+            items: components["schemas"]["MerchantSpendingItemOut"][];
+        };
         /** MergedRowsOut */
         MergedRowsOut: {
             /** Lines */
@@ -9327,6 +9386,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavingsReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merchants_api_v1_reports_merchants_get: {
+        parameters: {
+            query: {
+                year_month: string;
+                months?: number;
+                owner?: string | ("all" | "shared") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantSpendingOut"];
                 };
             };
             /** @description Validation Error */

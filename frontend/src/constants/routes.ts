@@ -62,12 +62,17 @@ export function ledgerCategoryLink(categoryId: number, yearMonth?: string | null
   return `${ROUTES.transactions}?${params.toString()}`;
 }
 
-/** 설정 › 태그의 "이 태그 거래 보기" — 전체 기간에서 태그 이름으로 찾고 그 태그로 거른다(`useLedgerDeepLinks`). */
 /** 그 달 가계부를 열고 정산 창을 띄운다 — 백엔드 `email_templates.settlement_ledger_link`(알림·월간 메일)와 같은 주소. */
 export function ledgerSettlementLink(yearMonth: string): string {
   return `${ROUTES.transactions}?settlement=${yearMonth}`;
 }
 
+/** 가계부를 전체 기간 검색으로 연다(절감 점검의 가게별 지출). */
+export function ledgerSearchLink(query: string): string {
+  return `${ROUTES.transactions}?${new URLSearchParams({ q: query }).toString()}`;
+}
+
+/** 설정 › 태그의 "이 태그 거래 보기" — 전체 기간에서 태그 이름으로 찾고 그 태그로 거른다(`useLedgerDeepLinks`). */
 export function ledgerTagLink(tag: { id: number; name: string }): string {
   const params = new URLSearchParams({ tag: String(tag.id), q: tag.name });
   return `${ROUTES.transactions}?${params.toString()}`;

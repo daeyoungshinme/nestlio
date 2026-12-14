@@ -110,6 +110,9 @@ export const QUERY_KEYS = {
   savingsReview: (yearMonth: string | undefined, owner?: string) =>
     ["dashboard", "savings-review", yearMonth ?? "default", owner ?? "all"] as const,
   savingsReviewAll: ["dashboard", "savings-review"] as const,
+  /** 절감 점검 › 소비의 가게별 지출 — 거래·카테고리 이름만 읽어 dashboardAll과 함께 갱신된다. */
+  merchantSpending: (yearMonth: string, months: number, owner?: string) =>
+    ["dashboard", "merchants", yearMonth, months, owner ?? "all"] as const,
   /** 지출 묶음 목록(합계 포함) — 거래 폼의 묶음 선택도 같은 캐시를 읽는다. */
   expenseProjects: ["expense-projects", "list"] as const,
   expenseProject: (id: number) => ["expense-projects", "detail", id] as const,
