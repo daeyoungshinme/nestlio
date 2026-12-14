@@ -61,6 +61,8 @@ interface Props {
   onRefund?: () => void;
   /** 수정 중인 지출을 카테고리별로 나눌 수 있을 때만 — "나누기" 버튼. */
   onSplit?: () => void;
+  /** 수정 중인 내역과 같은 내용으로 새 내역 폼을 연다 — "다시 적기" 버튼(환불이 아닐 때만). */
+  onRepeat?: () => void;
   /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). `linked`(원 거래가 남아 있음)면
    * 카테고리·쓴 사람·결제수단·지출 묶음이 원 거래를 따라가므로 그 칸을 숨긴다(지금 값을 그대로 보낸다). */
   editingRefund?: "linked" | "unlinked";
@@ -90,6 +92,7 @@ export default function TransactionForm({
   onDelete,
   onRefund,
   onSplit,
+  onRepeat,
   editingRefund,
   refundedAmount,
   loanPrincipal,
@@ -300,7 +303,7 @@ export default function TransactionForm({
         />
       )}
 
-      {(onRefund || onSplit) && (
+      {(onRefund || onSplit || onRepeat) && (
         <div className="flex gap-2">
           {onRefund && (
             <Button
@@ -322,6 +325,17 @@ export default function TransactionForm({
               className="flex-1 justify-center"
             >
               나누기
+            </Button>
+          )}
+          {onRepeat && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onRepeat}
+              disabled={submitting}
+              className="flex-1 justify-center"
+            >
+              다시 적기
             </Button>
           )}
         </div>
