@@ -20,7 +20,12 @@ vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) 
 // 폼 자체는 TransactionForm 테스트가 본다 — 여기선 훅이 넘기는 초기값만 확인한다.
 const formProps = vi.fn();
 vi.mock("@/components/transactions/TransactionForm", () => ({
-  default: (props: { initialValues: unknown; onSubmit: (payload: unknown) => void; onRefund?: () => void }) => {
+  default: (props: {
+    initialValues: unknown;
+    onSubmit: (payload: unknown) => void;
+    onRefund?: () => void;
+    onSplit?: () => void;
+  }) => {
     formProps(props.initialValues);
     return (
       <>
@@ -30,6 +35,11 @@ vi.mock("@/components/transactions/TransactionForm", () => ({
         {props.onRefund && (
           <button type="button" onClick={props.onRefund}>
             환불 열기
+          </button>
+        )}
+        {props.onSplit && (
+          <button type="button" onClick={props.onSplit}>
+            나누기 열기
           </button>
         )}
       </>
@@ -42,6 +52,14 @@ vi.mock("@/components/transactions/RefundModal", () => ({
   default: (props: { onCreated: (refund: { id: number; refund_of_id: number; amount: string }) => void }) => (
     <button type="button" onClick={() => props.onCreated({ id: 99, refund_of_id: 7, amount: "-30000.00" })}>
       환불 저장
+    </button>
+  ),
+}));
+
+vi.mock("@/components/transactions/SplitModal", () => ({
+  default: (props: { onSplit: (rows: { id: number }[]) => void }) => (
+    <button type="button" onClick={() => props.onSplit([{ id: 7 }, { id: 8 }])}>
+      나누기 저장
     </button>
   ),
 }));
@@ -97,6 +115,46 @@ describe("useTransactionActions", () => {
     const action = toast.mock.calls[0][2] as { label: string; onClick: () => void };
     act(() => action.onClick());
     await waitFor(() => expect(deleteTransaction.mock.calls[0]?.[0]).toBe(99));
+  });
+
+  it("나누면 금액이 달라진 수정 폼까지 닫고, 대출 상환은 나눌 수 없다", async () => {
+    const tx = {
+      id: 7,
+      type: "expense",
+      amount: "30000.00",
+      refunded_amount: "0.00",
+      refund_of_id: null,
+      transaction_date: "2026-07-10",
+      description: "마트",
+      savings_product_id: null,
+      category: { id: 1, name: "식비", is_savings: false },
+    } as unknown as TransactionOut;
+    function Harness() {
+      const actions = useTransactionActions(args);
+      return (
+        <>
+          <button type="button" onClick={() => actions.openEdit(tx)}>
+            수정 열기
+          </button>
+          <button type="button" onClick={() => actions.openEdit({ ...tx, loan_id: 3 })}>
+            상환 열기
+          </button>
+          {actions.modals}
+        </>
+      );
+    }
+    render(<Harness />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "상환 열기" }));
+    expect(await screen.findByRole("button", { name: "제출" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "나누기 열기" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "수정 열기", hidden: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "나누기 열기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "나누기 저장" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("내역을 2건으로 나눴습니다.", "success"));
+    expect(screen.queryByRole("button", { name: "제출" })).not.toBeInTheDocument();
   });
 
   it("추가 후 토스트의 '취소'는 방금 만든 거래를 실제로 지운다", async () => {

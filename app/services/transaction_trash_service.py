@@ -335,6 +335,9 @@ def restore_deleted(
     recurring_expense_id = s.get("recurring_expense_id")
     if recurring_expense_id is not None and db.get(RecurringExpense, recurring_expense_id) is None:
         recurring_expense_id = None
+    split_of_id = s.get("split_of_id")
+    if split_of_id is not None and db.get(Transaction, split_of_id) is None:
+        split_of_id = None
     columns = {c.key: c for c in _snapshot_columns()}
     # 빈 값이 NOT NULL 칸이면 넣지 않는다 — 모델 기본값(예: created_at=now_kst)이 채운다.
     values = {
@@ -351,6 +354,7 @@ def restore_deleted(
         expense_project_item_id=expense_project_item_id,
         loan_id=loan_id,
         refund_of_id=original.id if original is not None else None,
+        split_of_id=split_of_id,
         source=s.get("source") or "manual",  # 이 칸이 생기기 전 스냅샷은 손 입력으로
     )
     values.update(followed)

@@ -30,6 +30,7 @@ from app.schemas.transaction import (
     DuplicatePairOut,
     ImportResultOut,
     RefundCreateIn,
+    SplitIn,
     TransactionCreateIn,
     TransactionListOut,
     TransactionOut,
@@ -46,6 +47,7 @@ from app.services import (
     transaction_refund_service,
     transaction_report_service,
     transaction_service,
+    transaction_split_service,
     transaction_trash_service,
 )
 from app.utils.dates import now_kst, today_kst
@@ -302,6 +304,28 @@ def create_refund(
     if refund is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")
     return refund
+
+
+@router.post("/{tx_id}/split", response_model=list[TransactionOut], status_code=status.HTTP_201_CREATED)
+def split_transaction(
+    background_tasks: BackgroundTasks,
+    tx_id: DbIntPath,
+    payload: SplitIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """지출 하나를 카테고리별로 나눈다 — 줄어든 원 거래와 새로 생긴 조각들."""
+    rows = transaction_split_service.split(
+        db,
+        tx_id,
+        expected_amount=payload.original_amount,
+        parts=[transaction_split_service.SplitPart(**part.model_dump()) for part in payload.parts],
+    )
+    if rows is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")
+    for piece in rows[1:]:  # 원 거래의 카테고리는 줄었을 뿐이다
+        notification_service.alert_budget_after_transaction_save(db, piece, background_tasks)
+    return rows
 
 
 @router.put("/{tx_id}", response_model=TransactionOut)

@@ -107,6 +107,20 @@ class RefundCreateIn(BaseModel):
     description: bounded_str(255) | None = None
 
 
+class SplitPartIn(BaseModel):
+    category_id: DbInt
+    amount: KrwAmount
+    # 비우면 원 거래의 메모
+    description: bounded_str(255) | None = None
+
+
+class SplitIn(BaseModel):
+    # 화면이 본 원 거래 금액 — 그 사이 바뀌었으면 409
+    original_amount: KrwAmount
+    # 떼어 낼 조각. 원 거래에는 나머지가 남는다
+    parts: list[SplitPartIn] = Field(min_length=1, max_length=10)
+
+
 class TransactionListOut(BaseModel):
     items: list[TransactionOut]
     totals: TotalsOut

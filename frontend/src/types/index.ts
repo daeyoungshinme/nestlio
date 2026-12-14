@@ -429,6 +429,20 @@ export interface RefundCreateIn {
   description?: string | null;
 }
 
+export interface SplitPartIn {
+  category_id: number;
+  amount: string;
+  /** 비우면 원래 내역의 메모 */
+  description?: string | null;
+}
+
+/** 거래 나누기 — 원래 내역에는 떼어 낸 나머지가 남는다. */
+export interface SplitIn {
+  /** 화면이 본 원래 금액. 그 사이 바뀌었으면 409 */
+  original_amount: string;
+  parts: SplitPartIn[];
+}
+
 export interface TransactionCreateIn {
   amount: string;
   type: TransactionType;

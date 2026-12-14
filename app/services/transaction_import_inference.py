@@ -61,7 +61,11 @@ def build_memo_index(db: Session, *, since: date | None = None, tx_type: str | N
         Transaction.category_id,
         func.count(Transaction.id),
         func.max(Transaction.transaction_date),
-    ).filter(Transaction.description.isnot(None), Transaction.amount >= 0)  # 환불은 원 거래를 한 번 더 세는 셈
+    ).filter(
+        Transaction.description.isnot(None),
+        Transaction.amount >= 0,  # 환불은 원 거래를 한 번 더 세는 셈
+        Transaction.split_of_id.is_(None),  # 마트 지출에서 떼어 낸 조각이 그 마트의 카테고리를 바꾸지 않게
+    )
     if since is not None:
         query = query.filter(Transaction.transaction_date >= since)
     if tx_type is not None:

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Session, aliased
 
 from app.models.category import Category
@@ -81,17 +81,25 @@ def build(
     db: Session, year_month: str, months: int, *, owner: uuid.UUID | Literal["shared"] | None = None
 ) -> dict:
     """`year_month`까지 `months`개월의 가게별 지출(많이 쓴 순 `MAX_ITEMS`곳). 저축·투자는 빼고 환불은 원 거래의 가게에서
-    뺀다. 건수는 환불을 세지 않는다. 메모 없는 지출은 따로 합만 준다."""
+    뺀다. 나눈 거래의 조각은 메모를 따로 적었어도 나누기 전 거래의 가게에서 한 번에 낸 돈으로 본다. 건수는 환불과 조각을
+    세지 않는다. 메모 없는 지출은 따로 합만 준다."""
     anchor = parse_year_month(year_month)
     date_from, date_to = shift_month(anchor, 1 - months), month_bounds(anchor)[1]
     original = aliased(Transaction)
-    memo = case((original.id.isnot(None), original.description), else_=Transaction.description)
+    split_root = aliased(Transaction)  # 조각, 또는 환불한 조각의 나누기 전 거래
+    memo = case(
+        (split_root.id.isnot(None), split_root.description),
+        (original.id.isnot(None), original.description),
+        else_=Transaction.description,
+    )
+    is_visit = and_(Transaction.amount >= 0, Transaction.split_of_id.is_(None))
     query = (
         db.query(
-            memo, Category.name, func.sum(Transaction.amount), func.count(case((Transaction.amount >= 0, Transaction.id)))
+            memo, Category.name, func.sum(Transaction.amount), func.count(case((is_visit, Transaction.id)))
         )
         .join(Category, Transaction.category_id == Category.id)
         .outerjoin(original, Transaction.refund_of_id == original.id)
+        .outerjoin(split_root, func.coalesce(original.split_of_id, Transaction.split_of_id) == split_root.id)
         .filter(*period_expense_filters(date_from, date_to), Transaction.type == "expense")
         .group_by(memo, Category.name)
     )
@@ -123,6 +131,9 @@ def build(
         group.labels.add(label)
         group.categories[category] += count
 
+    for group in groups.values():
+        if group.count == 0 and group.amount > 0:
+            group.count = 1  # 나누기 전 거래는 다른 달·다른 사람 몫이고 조각만 들어왔다
     items = [
         {
             "name": _name(group),

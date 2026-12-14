@@ -64,6 +64,12 @@ class Transaction(Base):
     refund_of_id: Mapped[int | None] = mapped_column(
         ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # 거래 나누기로 떼어 낸 조각이면 나누기 전의 거래 — transaction_split_service. 그 거래를 지우면 연결만 풀린다.
+    split_of_id: Mapped[int | None] = mapped_column(
+        ForeignKey("transactions.id", name="fk_transactions_split_of_id_transactions", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     # 대출 상환이면 그 대출과, 이 거래로 줄인 원금(되돌릴 때 이 값을 쓴다) — loan_repayment_service.
     # 대출은 있는데 원금이 NULL이면 잔액을 건드리지 않고 연결만 한 지난 상환(link_past)
     loan_id: Mapped[int | None] = mapped_column(

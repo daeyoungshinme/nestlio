@@ -544,3 +544,20 @@ def test_loan_link_round_trip_and_omitted_field_keeps_it(client, seeded_db):
     assert client.put(url, json={**payload, "loan_id": None}).json()["loan_id"] is None
     assert Decimal(client.get("/api/v1/loans").json()[0]["balance"]) == Decimal("12000000")
     assert client.post("/api/v1/transactions", json={**payload, "loan_id": 9999}).status_code == 400
+
+
+def test_split_endpoint(client, seeded_db):
+    db, user, food, rent = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["rent"]
+    tx = make_transaction(db, user, food, "87000")
+    url = f"/api/v1/transactions/{tx.id}/split"
+    body = {"original_amount": "87000.00", "parts": [{"category_id": rent.id, "amount": "27000"}]}
+
+    created = client.post(url, json=body)
+
+    assert created.status_code == 201
+    assert [Decimal(row["amount"]) for row in created.json()] == [Decimal("60000"), Decimal("27000")]
+    assert client.post(url, json=body).status_code == 409  # 두 번 눌러도 또 나뉘지 않는다
+    assert client.post(url, json={**body, "original_amount": "60000", "parts": []}).status_code == 422
+    too_much = {"original_amount": "60000", "parts": [{"category_id": rent.id, "amount": "60000"}]}
+    assert client.post(url, json=too_much).status_code == 400
+    assert client.post("/api/v1/transactions/99999/split", json=body).status_code == 404

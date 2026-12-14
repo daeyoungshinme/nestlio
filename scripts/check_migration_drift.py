@@ -164,6 +164,10 @@ def _restore_rehearsal_failures(source_uri: str, target_uri: str) -> list[str]:
             user_id=remover.id, category_id=food.id, type="expense", amount=Decimal("-2000.00"),
             transaction_date=date(2026, 12, 3), refund_of_id=original.id,
         ))
+        src.add(Transaction(
+            user_id=remover.id, category_id=food.id, type="expense", amount=Decimal("3000.00"),
+            transaction_date=date(2026, 12, 1), split_of_id=original.id,
+        ))
         first = Todo(title="분리수거", created_by=remover.id)
         src.add(first)
         src.flush()
