@@ -20,7 +20,11 @@ const { default: CardsSection } = await import("@/components/accounts/CardsSecti
 
 const ACCOUNT = { account: { id: 3, name: "급여통장", is_active: true } } as unknown as AccountWithBalanceOut;
 
-function cardRow(overrides: Partial<CardWithUsageOut["card"]> = {}, unlinked = 0): CardWithUsageOut {
+function cardRow(
+  overrides: Partial<CardWithUsageOut["card"]> = {},
+  unlinked = 0,
+  spent: [string, string] = ["0", "0"],
+): CardWithUsageOut {
   return {
     card: {
       id: 7,
@@ -31,6 +35,8 @@ function cardRow(overrides: Partial<CardWithUsageOut["card"]> = {}, unlinked = 0
       ...overrides,
     },
     unlinked_transaction_count: unlinked,
+    spent_this_month: spent[0],
+    spent_last_month: spent[1],
   } as unknown as CardWithUsageOut;
 }
 
@@ -69,6 +75,23 @@ describe("CardsSection", () => {
     expect(screen.getByText("결제계좌 미지정 · 계좌 없는 거래 4건")).toBeInTheDocument();
   });
 
+  it("실적을 정한 카드는 얼마나 채웠는지, 아니면 쓴 돈만 보인다", async () => {
+    fetchCards.mockResolvedValue([
+      cardRow({ monthly_target: "300000" }, 0, ["120000", "310000"]),
+      cardRow({ id: 8, name: "현대 신용" }, 0, ["50000", "0"]),
+    ]);
+    renderSection();
+    expect(await screen.findByText(/이번 달 120,000원 \/ 실적 300,000원 · 180,000원 남음/)).toBeInTheDocument();
+    expect(screen.getByText("지난달 310,000원 · 실적 채움")).toBeInTheDocument();
+    expect(screen.getByText("이번 달 50,000원 사용")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "수정" })[0]);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/^월 실적/), { target: { value: "400000" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(updateCard.mock.calls[0][1]).toMatchObject({ monthly_target: "400000" }));
+  });
+
   it("creates a card with the chosen payment account", async () => {
     fetchCards.mockResolvedValue([]);
     renderSection();
@@ -86,6 +109,7 @@ describe("CardsSection", () => {
         card_type: "credit",
         payment_account_id: 3,
         owner_user_id: null,
+        monthly_target: null,
       }),
     );
   });

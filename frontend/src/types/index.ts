@@ -110,6 +110,8 @@ export interface CardOut {
   payment_account_id: number | null;
   payment_account: AccountOut | null;
   owner_user_id: string | null;
+  /** 혜택을 받으려면 한 달에 쓸 금액(실적), 없으면 null */
+  monthly_target: string | null;
   is_active: boolean;
   sort_order: number;
 }
@@ -118,6 +120,9 @@ export interface CardWithUsageOut {
   card: CardOut;
   /** 결제계좌 없이 기록된 이 카드의 거래 수 */
   unlinked_transaction_count: number;
+  /** 이 카드로 쓴 돈(환불 차감) — 이번 달은 오늘까지 */
+  spent_this_month: string;
+  spent_last_month: string;
 }
 
 export interface CardCreateIn {
@@ -125,6 +130,8 @@ export interface CardCreateIn {
   card_type: CardType;
   payment_account_id?: number | null;
   owner_user_id?: string | null;
+  /** 수정에서 생략하면 그대로, null이면 지운다 */
+  monthly_target?: string | null;
 }
 
 export interface CardUpdateIn extends CardCreateIn {

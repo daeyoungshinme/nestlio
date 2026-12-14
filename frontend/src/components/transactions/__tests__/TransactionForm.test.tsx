@@ -20,6 +20,8 @@ vi.mock("@/api/cards", () => ({
     {
       card: { id: 7, name: "신한카드", card_type: "debit", payment_account_id: 3, is_active: true },
       unlinked_transaction_count: 0,
+      spent_this_month: "0",
+      spent_last_month: "0",
     },
   ]),
 }));

@@ -22,6 +22,7 @@ function card(overrides: Partial<CardOut>): CardOut {
     payment_account_id: 11,
     payment_account: null,
     owner_user_id: null,
+    monthly_target: null,
     is_active: true,
     sort_order: 0,
     ...overrides,

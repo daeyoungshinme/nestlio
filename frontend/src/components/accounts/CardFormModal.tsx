@@ -1,11 +1,13 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
+import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
 import Modal from "@/components/common/Modal";
 import OwnerSelect from "@/components/common/OwnerSelect";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { CARD_TYPE_LABEL } from "@/constants/transactions";
+import { toAmountInputValue } from "@/utils/format";
 import type { AccountWithBalanceOut, CardType, CardWithUsageOut, UserOut } from "@/types";
 
 export interface CardDraft {
@@ -13,10 +15,18 @@ export interface CardDraft {
   card_type: CardType;
   payment_account_id: string;
   owner_user_id: string;
+  monthly_target: string;
   apply_to_unlinked: boolean;
 }
 
-export const EMPTY_CARD_DRAFT: CardDraft = { name: "", card_type: "credit", payment_account_id: "", owner_user_id: "", apply_to_unlinked: false };
+export const EMPTY_CARD_DRAFT: CardDraft = {
+  name: "",
+  card_type: "credit",
+  payment_account_id: "",
+  owner_user_id: "",
+  monthly_target: "",
+  apply_to_unlinked: false,
+};
 
 export function cardDraftFrom({ card }: CardWithUsageOut): CardDraft {
   return {
@@ -24,6 +34,7 @@ export function cardDraftFrom({ card }: CardWithUsageOut): CardDraft {
     card_type: card.card_type,
     payment_account_id: card.payment_account?.is_active ? String(card.payment_account.id) : "",
     owner_user_id: card.owner_user_id ?? "",
+    monthly_target: card.monthly_target ? toAmountInputValue(card.monthly_target) : "",
     apply_to_unlinked: false,
   };
 }
@@ -123,6 +134,18 @@ export default function CardFormModal({
           onChange={(owner_user_id) => setCardDraft((d) => ({ ...d, owner_user_id }))}
           users={users}
         />
+        <div>
+          <AmountInput
+            label="월 실적 (선택)"
+            value={draft.monthly_target}
+            placeholder="예: 300,000"
+            onChange={(monthly_target) => setCardDraft((d) => ({ ...d, monthly_target }))}
+            className="w-full"
+          />
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            혜택을 받으려면 한 달에 써야 하는 금액이에요. 월말에 덜 채웠으면 홈에서 알려 드려요
+          </p>
+        </div>
         <Button type="submit" loading={submitting} className="mt-2">
           {submitLabel}
         </Button>
