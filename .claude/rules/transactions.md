@@ -27,6 +27,7 @@ paths:
   - 신용카드도 결제일이 아니라 사용일에 결제계좌에서 빠진다.
   - 수정 때 카드가 그대로면 저장된 계좌를 유지한다(결제계좌를 바꿔도 지난 거래는 실제로 나간 계좌에 남고, 비활성 카드의 거래도 고칠 수 있게).
   - 새로 지정하는 카드만 활성이어야 한다(`CardNotFoundError` 400).
+  - 실적(`Card.monthly_target`, 선택)은 한 달(1일~말일)에 채울 금액이고 쓴 돈은 `GET /cards`의 `spent_this_month`(오늘까지)·`spent_last_month`(환불 차감). 카드사가 실적에서 빼는 항목은 카드마다 달라 거르지 않는다. PUT에서 생략하면 유지.
   - 계좌·저축상품도 같다 — 새로 지정할 때만 활성 검사(`validate_references(new_account=, new_product=)`, 비활성 항목은 잔액·순자산에서 빠진다).
   - 반복거래도 계좌·카드·쓴 사람·결제수단·태그를 갖고(`RecurringExpense`, 태그는 연결 표 `recurring_expense_tags`) 자동 생성 거래에 넘긴다(태그는 그 회차의 반복거래 태그 이름으로 — 반복거래 태그를 바꿔도 이미 만든 거래는 그대로) — 저장 규칙은 거래와 같다(새로 지정할 때만 활성 검사, 카드면 결제계좌·종류 복사, 카드가 그대로면 저장값 유지). 생성 때 카드가 살아 있으면 카드의 **지금** 결제계좌로, 그 사이 비활성이 된 상품·카드·계좌와 제거된 쓴 사람은 비우고 만든다(매일 실패하지 않게 — `recurring_service._payment_for_generation`).
   - 목표 자금원도 같다 — 새로 연결할 때만 활성 검사(`goal_service._apply_funding_sources`)하고, 비활성 자금원은 연동 행을 남긴 채 목표 금액·계획액에서 빠진다(`goal_progress_service.active_funding_sources`).

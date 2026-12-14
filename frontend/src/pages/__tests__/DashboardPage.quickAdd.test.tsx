@@ -19,6 +19,7 @@ vi.mock("@/api/dashboard", () => ({
     }),
 }));
 vi.mock("@/hooks/useReferenceData", () => ({
+  useCards: () => ({ data: undefined }),
   useDashboardBootstrap: (...args: unknown[]) => useDashboardBootstrap(...args),
   useCategories: () => loadedList,
   useAccounts: () => loadedList,

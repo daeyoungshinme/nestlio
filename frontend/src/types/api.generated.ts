@@ -3155,6 +3155,8 @@ export interface components {
             payment_account_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Monthly Target */
+            monthly_target?: (number | string) | null;
         };
         /** CardDeductionEstimateOut */
         CardDeductionEstimateOut: {
@@ -3281,6 +3283,8 @@ export interface components {
             payment_account?: components["schemas"]["AccountOut"] | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Monthly Target */
+            monthly_target?: string | null;
             /** Is Active */
             is_active: boolean;
             /** Sort Order */
@@ -3299,6 +3303,8 @@ export interface components {
             payment_account_id?: number | null;
             /** Owner User Id */
             owner_user_id?: string | null;
+            /** Monthly Target */
+            monthly_target?: (number | string) | null;
             /**
              * Apply To Unlinked
              * @default false
@@ -3310,6 +3316,10 @@ export interface components {
             card: components["schemas"]["CardOut"];
             /** Unlinked Transaction Count */
             unlinked_transaction_count: number;
+            /** Spent This Month */
+            spent_this_month: string;
+            /** Spent Last Month */
+            spent_last_month: string;
         };
         /** CashflowPlanCopyIn */
         CashflowPlanCopyIn: {

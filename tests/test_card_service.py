@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.services import account_service, card_service, transaction_service
+from app.services import account_service, card_service, transaction_refund_service, transaction_service
 from app.services.card_service import CardNotFoundError, InvalidCardAccountError
 
 
@@ -146,3 +146,31 @@ def test_list_excludes_deactivated_cards(seeded_db):
 
     assert [row["card"].id for row in card_service.list_with_usage(db)] == [kept.id]
     assert card_service.deactivate_card(db, 999) is False
+
+
+def test_usage_counts_this_month_to_today_and_last_month_net_of_refunds(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    card = card_service.create_card(db, "실적카드", "credit", None, monthly_target=Decimal("300000"))
+    idle = card_service.create_card(db, "안 쓰는 카드", "credit", None, monthly_target=Decimal("0"))
+
+    def spend(amount, day, type_="expense", category=food):
+        return transaction_service.create_transaction(
+            db, user_id=user.id, category_id=category.id, type_=type_, amount=Decimal(amount), transaction_date=day,
+            card_id=card.id if type_ == "expense" else None,
+        )
+
+    spend("1", date(2026, 6, 30))
+    spend("20", date(2026, 7, 1))
+    spend("300", date(2026, 7, 31))
+    bought = spend("4000", date(2026, 8, 1))
+    spend("50000", date(2026, 8, 15))
+    spend("600000", date(2026, 8, 16))  # 미리 적은 내일 거래
+    transaction_refund_service.create_refund(
+        db, bought.id, user_id=user.id, amount=Decimal("1000"), transaction_date=date(2026, 8, 2)
+    )
+
+    rows = {r["card"].id: r for r in card_service.list_with_usage(db, date(2026, 8, 15))}
+
+    assert (rows[card.id]["spent_this_month"], rows[card.id]["spent_last_month"]) == (Decimal("53000"), Decimal("320"))
+    assert (rows[idle.id]["spent_this_month"], rows[idle.id]["spent_last_month"]) == (0, 0)
+    assert (card.monthly_target, idle.monthly_target) == (Decimal("300000"), None)  # 0은 "없음"

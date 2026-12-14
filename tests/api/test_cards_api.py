@@ -76,3 +76,18 @@ def test_transaction_with_unknown_card_returns_400(client, seeded_db):
 def test_card_account_type_is_no_longer_accepted(client):
     resp = client.post("/api/v1/accounts", json={"name": "카드", "account_type": "card", "initial_balance": "0"})
     assert resp.status_code == 422
+
+
+def test_monthly_target_is_kept_when_omitted_and_cleared_when_null(client):
+    body = {"name": "실적카드", "card_type": "credit"}
+    card = client.post("/api/v1/cards", json={**body, "monthly_target": "300000"}).json()
+    url = f"/api/v1/cards/{card['id']}"
+    assert Decimal(card["monthly_target"]) == 300000
+
+    assert Decimal(client.put(url, json=body).json()["monthly_target"]) == 300000
+    [row] = client.get("/api/v1/cards").json()
+    assert (Decimal(row["spent_this_month"]), Decimal(row["spent_last_month"])) == (0, 0)
+    assert client.put(url, json={**body, "monthly_target": None}).json()["monthly_target"] is None
+
+    for bad in ("-1", "99999999999"):
+        assert client.put(url, json={**body, "monthly_target": bad}).status_code == 422
