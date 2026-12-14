@@ -5,11 +5,13 @@ from decimal import Decimal
 
 import pytest
 
+from app.models.category import Category
 from app.schemas.expense_project import ExpenseProjectItemIn
 from app.services import (
     annual_plan_service,
     cashflow_plan_service,
     expense_project_service,
+    insurance_service,
     recurring_service,
     transaction_refund_service,
     upcoming_expense_service,
@@ -166,3 +168,52 @@ def test_plan_action(seeded_db):
 
     _plan(db, user, "매달 경조사", {f"2027-{m:02d}": "60000" for m in range(1, 13)}, events)
     assert actions()[1] == ("2027-01", "last_year", None)
+
+
+def _policy(db, name="다이렉트 자동차", premium="700000", renewal=date(2027, 1, 15), **kw):
+    fields = {
+        "name": name, "policy_type": "auto", "premium_amount": D(premium), "payment_frequency": "yearly",
+        "is_renewable": True, "next_renewal_date": renewal, **kw,
+    }
+    return insurance_service.create_policy(db, fields)
+
+
+def test_yearly_insurance_renewal(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    category = Category(name="자동차세/보험료", type="irregular")
+    db.add(category)
+    db.commit()
+    _policy(db, coverage_end_date=date(2027, 1, 14))  # 자동차보험의 만기는 갱신 전날이다
+    _policy(db, "둘째 차", "500000", date(2026, 1, 31))  # 갱신일을 안 고쳤어도 해마다 같은 달
+    _policy(db, "매달 내는 보험", payment_frequency="monthly")
+    _policy(db, "다 낸 보험", policy_type="diagnosis", payment_end_date=date(2027, 1, 1))
+    _policy(db, "석 달 뒤보다 먼 보험", renewal=date(2027, 6, 1))
+    make_transaction(db, user, category, "650000", date(2026, 1, 15), description="자동차보험")  # 같은 돈
+
+    [month] = upcoming_expense_service.build(db, TODAY)["months"]
+    [item] = month["items"]
+    assert (item.source, item.name, item.amount, item.due_date) == (
+        "insurance", "다이렉트 자동차 외 1건", D("1200000"), date(2027, 1, 15),
+    )
+    assert (item.category_id, item.plan_action) == (category.id, "start_plan")
+
+    _plan(db, user, "재산세", {"2027-07": "200000"})
+    annual_plan_service.add_irregular_month(db, "2027-01", category.id, D("1200000"), user.id)
+    assert _found(db) == {"2027-01": [("plan", "자동차세/보험료", D("1200000"))]}
+
+
+def test_insurance_already_tracked_by_recurring(seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    yearly = _yearly(db, user, rent, "차 보장료", "700000", date(2027, 1, 15))
+    _policy(db, recurring_expense_id=yearly.id)
+    assert _found(db) == {"2027-01": [("recurring", "차 보장료", D("700000"))]}
+
+    recurring_service.deactivate_recurring(db, yearly.id)
+    [item] = upcoming_expense_service.build(db, TODAY)["months"][0]["items"]
+    assert (item.source, item.category_id, item.plan_action) == ("insurance", None, None)  # 넣을 카테고리가 없다
+
+
+def test_insurance_renewal_on_leap_day(seeded_db):
+    _policy(seeded_db["db"], renewal=date(2028, 2, 29))
+    [item] = upcoming_expense_service.build(seeded_db["db"], TODAY)["months"][0]["items"]
+    assert item.due_date == date(2027, 2, 28)

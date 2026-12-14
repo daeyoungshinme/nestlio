@@ -24,7 +24,8 @@ import { cautionCalloutClass, cautionCalloutTextClass } from "@/utils/colors";
 import { formatKrw, formatPercent } from "@/utils/format";
 import type { InsurancePolicyIn, InsurancePolicyOut, InsuranceReviewOut, UserOut } from "@/types";
 
-const INVALIDATE_KEYS = [QUERY_KEYS.insurancePolicies, QUERY_KEYS.savingsReviewAll];
+// dashboardAll — 다가오는 큰 지출이 연납 보험의 갱신일을 읽는다
+const INVALIDATE_KEYS = [QUERY_KEYS.insurancePolicies, QUERY_KEYS.savingsReviewAll, QUERY_KEYS.dashboardAll];
 
 export default function InsuranceReviewSection({ data }: { data: InsuranceReviewOut }) {
   const [formTarget, setFormTarget] = useState<"new" | InsurancePolicyOut | null>(null);

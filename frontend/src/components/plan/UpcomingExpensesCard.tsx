@@ -15,8 +15,13 @@ import type { UpcomingExpenseOut } from "@/types";
 function sourceLabel(item: UpcomingExpenseOut): string {
   if (item.source === "plan") return "계획";
   if (item.source === "recurring") return item.due_date ? `매년 반복 · ${Number(item.due_date.slice(8, 10))}일` : "매년 반복";
-  const lastYear = item.memo ? `작년 이맘때 "${item.memo}"` : "작년 이맘때";
-  return item.plan_action ? `${lastYear} · 계획에 없음` : lastYear;
+  const origin =
+    item.source === "insurance"
+      ? `보험 갱신${item.due_date ? ` · ${Number(item.due_date.slice(8, 10))}일` : ""}`
+      : item.memo
+        ? `작년 이맘때 "${item.memo}"`
+        : "작년 이맘때";
+  return item.plan_action ? `${origin} · 계획에 없음` : origin;
 }
 
 /** 이번 달 계획 아래 "다가오는 큰 지출" — 다음 달부터 석 달 안의 비정기 지출과, 미리 매달 떼어 둘 금액. 보조 정보라 없거나

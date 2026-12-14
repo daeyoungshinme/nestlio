@@ -61,14 +61,14 @@ class MonthOutlookOut(BaseModel):
 class UpcomingExpenseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    # plan=연간계획 비정기 항목, recurring=매년 반복거래, last_year=계획엔 없지만 작년 같은 달에 쓴 비정기 지출
+    # plan=연간계획 비정기 항목, recurring=매년 반복거래, insurance=연납 보험의 갱신, last_year=계획엔 없지만 작년 같은 달에 쓴 비정기 지출
     source: UpcomingSource
     name: str
     amount: Decimal
     category_id: int | None
     due_date: date | None
     memo: str | None
-    # 작년 기준 항목을 계획에 넣는 길. None이면 이미 그 달 계획에 금액이 있다
+    # 보험·작년 기준 항목을 계획에 넣는 길. None이면 이미 그 달 계획에 금액이 있거나 넣을 카테고리가 없다
     plan_action: PlanAction | None
 
 
