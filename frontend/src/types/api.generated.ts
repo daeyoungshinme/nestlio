@@ -586,6 +586,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/{tx_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split Transaction
+         * @description 지출 하나를 카테고리별로 나눈다 — 줄어든 원 거래와 새로 생긴 조각들.
+         */
+        post: operations["split_transaction_api_v1_transactions__tx_id__split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{tx_id}": {
         parameters: {
             query?: never;
@@ -6532,6 +6552,22 @@ export interface components {
             /** Total Estimated Monthly Saving */
             total_estimated_monthly_saving: string;
         };
+        /** SplitIn */
+        SplitIn: {
+            /** Original Amount */
+            original_amount: number | string;
+            /** Parts */
+            parts: components["schemas"]["SplitPartIn"][];
+        };
+        /** SplitPartIn */
+        SplitPartIn: {
+            /** Category Id */
+            category_id: number;
+            /** Amount */
+            amount: number | string;
+            /** Description */
+            description?: string | null;
+        };
         /**
          * SurplusAllocationOut
          * @description 이번달 투자 가능 여유자금(investable_surplus)을 비상금 보충분/투자 가능분으로 나눈 제안.
@@ -8338,6 +8374,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    split_transaction_api_v1_transactions__tx_id__split_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"][];
                 };
             };
             /** @description Validation Error */

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -50,6 +50,7 @@ class _Row:
     card_id: int | None
     user_id: object
     source: str
+    split_root: int
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ def _same_memo(a: _Row, b: _Row) -> bool:
 
 def duplicate_reason(a: _Row, b: _Row) -> DuplicateReason | None:
     """구분·금액이 같은 두 거래가 같은 돈을 두 번 적은 것 같으면 그 까닭, 아니면 None."""
+    if a.split_root == b.split_root:
+        return None  # 한 거래를 나눈 조각들이다(`transaction_split_service`)
     if a.card_id is not None and b.card_id is not None and a.card_id != b.card_id:
         return None  # 서로 다른 카드로 낸 돈이다
     gap = abs((a.day - b.day).days)
@@ -106,16 +109,17 @@ def _load_buckets(db: Session, today: date, *conditions) -> dict[tuple, list[_Ro
     columns = (
         Transaction.id, Transaction.type, Transaction.amount, Transaction.transaction_date, Transaction.description,
         Transaction.category_id, Transaction.card_id, Transaction.user_id, Transaction.source,
+        func.coalesce(Transaction.split_of_id, Transaction.id),
     )
     buckets: dict[tuple, list[_Row]] = defaultdict(list)
-    for tx_id, type_, amount, day, memo, category_id, card_id, user_id, source in db.execute(
+    for tx_id, type_, amount, day, memo, *rest in db.execute(
         select(*columns)
         .where(
             Transaction.transaction_date >= today - timedelta(days=LOOKBACK_DAYS), Transaction.amount > 0, *conditions
         )
         .order_by(Transaction.transaction_date, Transaction.id)
     ):
-        buckets[(type_, amount)].append(_Row(tx_id, day, normalize_memo(memo), category_id, card_id, user_id, source))
+        buckets[(type_, amount)].append(_Row(tx_id, day, normalize_memo(memo), *rest))
     return buckets
 
 

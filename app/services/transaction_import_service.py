@@ -21,7 +21,13 @@ from app.models.category import Category
 from app.models.expense_project import ExpenseProjectItem
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services import card_service, tag_service, transaction_refund_service, user_service
+from app.services import (
+    card_service,
+    tag_service,
+    transaction_refund_service,
+    transaction_split_service,
+    user_service,
+)
 from app.services import transaction_import_inference as inference
 from app.services import transaction_import_parsing as parsing
 from app.services.transaction_validation import lock_transactions, project_item_allowed
@@ -100,19 +106,30 @@ def _first_filled(lines: list[_ImportLine], attr: str):
     return next((v for line in lines if (v := getattr(line, attr)) is not None), None)
 
 
-def _take_existing(same_day: list[Transaction], amount: Decimal, memos: list[str]) -> Transaction | None:
-    """같은 날·구분 기존 거래 중 금액이 같고 메모가 비슷한 첫 거래를 꺼낸다(한 건은 한 번만 매칭)."""
-    tx = next(
-        (
-            t
-            for t in same_day
-            if t.amount == amount and any(parsing.similar_memo(parsing.normalize_memo(t.description), m) for m in memos)
-        ),
-        None,
-    )
-    if tx is not None:
-        same_day.remove(tx)
-    return tx
+def _take_existing(same_day: list[Transaction], amount: Decimal, memos: list[str]) -> list[Transaction]:
+    """같은 날·구분 기존 거래 중 금액이 같고 메모가 비슷한 첫 거래를 꺼낸다(한 건은 한 번만 매칭). 없으면 나눈 거래
+    (`transaction_split_service`) 중 합이 같은 묶음을 통째로 — 가져온 뒤 나눴어도 같은 파일에서 또 생기지 않게. 못 찾으면 빈 목록."""
+
+    def similar(t: Transaction) -> bool:
+        return any(parsing.similar_memo(parsing.normalize_memo(t.description), m) for m in memos)
+
+    found = next(([t] for t in same_day if t.amount == amount and similar(t)), [])
+    if not found:
+        pieces: dict[int, list[Transaction]] = {}
+        for t in same_day:
+            if t.amount > 0:
+                pieces.setdefault(transaction_split_service.root_id(t), []).append(t)
+        found = next(
+            (
+                ts
+                for ts in pieces.values()
+                if len(ts) > 1 and sum(t.amount for t in ts) == amount and any(similar(t) for t in ts)
+            ),
+            [],
+        )
+    for t in found:
+        same_day.remove(t)
+    return found
 
 
 def _backfill(
@@ -373,17 +390,17 @@ def _existing_by_day(db: Session, groups: list[_ImportGroup]) -> dict[tuple[date
     return existing
 
 
-def _match_existing(group: _ImportGroup, same_day: list[Transaction]) -> list[tuple[list[_ImportLine], Transaction]]:
-    """묶음 전체와 겹치는 기존 거래, 없으면 줄마다 서로 다른 기존 거래(전부 있을 때만). 매칭된 거래는 `same_day`에서
+def _match_existing(group: _ImportGroup, same_day: list[Transaction]) -> list[tuple[list[_ImportLine], list[Transaction]]]:
+    """묶음 전체와 겹치는 기존 거래(나눈 거래면 그 조각 모두), 없으면 줄마다 서로 다른 기존 거래(전부 있을 때만). 매칭된 거래는 `same_day`에서
     빠진다. 일부 줄만 맞으면 되돌리고 빈 목록(새로 생성)."""
-    if (tx := _take_existing(same_day, group.amount, group.memos)) is not None:
-        return [(group.lines, tx)]
+    if txs := _take_existing(same_day, group.amount, group.memos):
+        return [(group.lines, txs)]
     if len(group.lines) == 1:
         return []
     per_line = [(line, _take_existing(same_day, line.amount, [line.memo])) for line in group.lines]
-    if all(tx is not None for _, tx in per_line):
-        return [([line], tx) for line, tx in per_line]
-    same_day.extend(tx for _, tx in per_line if tx is not None)
+    if all(txs for _, txs in per_line):
+        return [([line], txs) for line, txs in per_line]
+    same_day.extend(tx for _, txs in per_line for tx in txs)
     return []
 
 
@@ -488,10 +505,10 @@ def import_rows(
     for group in parsed.groups:
         matched = _match_existing(group, existing.get((group.transaction_date, group.tx_type), []))
         if matched:
-            for lines, tx in matched:
-                if _backfill(db, tx, lines, ctx.default_item):
-                    updated_ids.append(tx.id)
-                else:
+            for lines, txs in matched:
+                filled = [tx.id for tx in txs if _backfill(db, tx, lines, ctx.default_item)]
+                updated_ids.extend(filled)
+                if not filled:
                     _skip_lines(skipped, lines, DUPLICATE_REASON)
             continue
         if abs(group.amount) >= parsing.AMOUNT_LIMIT:

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import Modal from "@/components/common/Modal";
 import RefundModal from "@/components/transactions/RefundModal";
+import SplitModal from "@/components/transactions/SplitModal";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import type { TransactionFormValues } from "@/components/transactions/TransactionForm";
 import { deleteTransaction, updateTransaction } from "@/api/transactions";
@@ -15,6 +16,7 @@ import {
 import { diffAmounts } from "@/utils/amount";
 import { formatKrw } from "@/utils/format";
 import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
+import { canSplit } from "@/utils/split";
 import { toast } from "@/utils/toast";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
@@ -60,6 +62,7 @@ export function useTransactionActions({
 } {
   const [formTarget, setFormTarget] = useState<"new" | TransactionOut | null>(null);
   const [refundTarget, setRefundTarget] = useState<TransactionOut | null>(null);
+  const [splitTarget, setSplitTarget] = useState<TransactionOut | null>(null);
   const [createDate, setCreateDate] = useState("");
   const [createProjectItemId, setCreateProjectItemId] = useState<number | undefined>(undefined);
   const invalidateAll = useInvalidateTransactionRelated();
@@ -107,6 +110,7 @@ export function useTransactionActions({
       isNew={target === "new"}
       onDelete={target === "new" ? undefined : () => openDelete(target)}
       onRefund={target !== "new" && refundableAmount(target) > 0 ? () => setRefundTarget(target) : undefined}
+      onSplit={target !== "new" && canSplit(target) ? () => setSplitTarget(target) : undefined}
       editingRefund={target === "new" || !isRefund(target) ? undefined : isLinkedRefund(target) ? "linked" : "unlinked"}
       refundedAmount={target !== "new" && hasRefunds(target) ? target.refunded_amount : undefined}
       loanPrincipal={target === "new" || !target.loan_id ? undefined : target.loan_principal}
@@ -154,6 +158,20 @@ export function useTransactionActions({
                 : current,
             );
             toast("환불을 기록했습니다.", "success", { label: "취소", onClick: () => deleteNow(refund.id) });
+          }}
+        />
+      )}
+      {splitTarget && (
+        <SplitModal
+          original={splitTarget}
+          categories={categories ?? []}
+          onClose={() => setSplitTarget(null)}
+          onSplit={(rows) => {
+            invalidateAll();
+            setSplitTarget(null);
+            // 원래 내역의 금액이 줄었다 — 열려 있던 수정 폼을 그대로 저장하면 옛 금액으로 되돌아간다.
+            setFormTarget(null);
+            toast(`내역을 ${rows.length}건으로 나눴습니다.`, "success");
           }}
         />
       )}

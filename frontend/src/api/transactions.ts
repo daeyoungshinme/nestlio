@@ -11,6 +11,7 @@ import type {
   DuplicatePairOut,
   ImportResultOut,
   RefundCreateIn,
+  SplitIn,
   TransactionCreateIn,
   TransactionFilters,
   TransactionListOut,
@@ -45,6 +46,10 @@ export const updateTransaction = (id: number, payload: TransactionUpdateIn) =>
 
 export const createRefund = (id: number, payload: RefundCreateIn) =>
   apiPost<TransactionOut>(`/transactions/${id}/refund`, payload);
+
+/** 줄어든 원래 내역과 새로 생긴 조각들. */
+export const splitTransaction = (id: number, payload: SplitIn) =>
+  apiPost<TransactionOut[]>(`/transactions/${id}/split`, payload);
 
 export const deleteTransaction = (id: number) => apiDelete(`/transactions/${id}`);
 

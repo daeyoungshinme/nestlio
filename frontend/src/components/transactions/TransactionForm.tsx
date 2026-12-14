@@ -59,6 +59,8 @@ interface Props {
   onDelete?: () => void;
   /** 수정 중인 거래에 환불을 더 기록할 수 있을 때만 — "환불 기록" 버튼. */
   onRefund?: () => void;
+  /** 수정 중인 지출을 카테고리별로 나눌 수 있을 때만 — "나누기" 버튼. */
+  onSplit?: () => void;
   /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). `linked`(원 거래가 남아 있음)면
    * 카테고리·쓴 사람·결제수단·지출 묶음이 원 거래를 따라가므로 그 칸을 숨긴다(지금 값을 그대로 보낸다). */
   editingRefund?: "linked" | "unlinked";
@@ -87,6 +89,7 @@ export default function TransactionForm({
   showQuickPicks = isNew,
   onDelete,
   onRefund,
+  onSplit,
   editingRefund,
   refundedAmount,
   loanPrincipal,
@@ -297,10 +300,31 @@ export default function TransactionForm({
         />
       )}
 
-      {onRefund && (
-        <Button type="button" variant="secondary" onClick={onRefund} disabled={submitting} className="justify-center">
-          환불 기록
-        </Button>
+      {(onRefund || onSplit) && (
+        <div className="flex gap-2">
+          {onRefund && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onRefund}
+              disabled={submitting}
+              className="flex-1 justify-center"
+            >
+              환불 기록
+            </Button>
+          )}
+          {onSplit && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onSplit}
+              disabled={submitting}
+              className="flex-1 justify-center"
+            >
+              나누기
+            </Button>
+          )}
+        </div>
       )}
 
       {/* 모바일 키보드가 열리면 폼이 시트 높이를 넘겨 맨 아래 버튼이 화면 밖으로 밀린다. */}
