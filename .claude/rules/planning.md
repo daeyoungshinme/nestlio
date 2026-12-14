@@ -3,6 +3,7 @@ paths:
   - "app/services/*plan*.py"
   - "app/services/budget_service.py"
   - "app/services/month_outlook_service.py"
+  - "app/services/upcoming_expense_service.py"
   - "app/routers/*plan*.py"
   - "app/models/*plan*.py"
   - "tests/**/*plan*.py"
@@ -30,6 +31,10 @@ paths:
 - `apply_monthly_targets(parent, monthly_targets, target_cls)`: year_month로 매칭해 갱신/생성, 빠진 월은 delete-orphan. 기존 행을 재사용하므로 `achieved_amount` 같은 다른 컬럼은 보존된다.
 - `elapsed_months(year, today)`: 그 해 몇 월까지 실적을 집계할 수 있는지.
 - `budget_status(section, pct)`(income일 때만 invert) / `savings_status(pct)`(항상 invert): `utils/plan_status.status_from_pct` 래퍼.
+
+## 다가오는 큰 지출 (upcoming_expense_service)
+
+- 다음 달부터 석 달, 한 번에 `upcoming_expense_min_amount` 이상 나갈 비정기 지출. 연간계획 비정기 항목(금액 있는 달이 4개 이하 — 매달 나눠 잡은 예산·할부·반복거래 연동은 제외) + 매년 반복거래 + 작년 같은 달의 비정기 카테고리 지출(계획·반복거래가 그 달 그 카테고리를 다루지 않을 때만, 반복거래로 적힌 것과 지출 묶음 제외). 같은 돈 판정은 `combine` 한 곳.
 
 ## 이번 달 남은 돈 (month_outlook_service)
 

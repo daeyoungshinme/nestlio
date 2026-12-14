@@ -7,6 +7,7 @@ import CashflowPlanSectionPanel from "@/components/financialPlan/CashflowPlanSec
 import { useCashflowMonthActions } from "@/components/financialPlan/useCashflowMonthActions";
 import PlanBalanceSummary from "@/components/plan/PlanBalanceSummary";
 import PlanSectionAccordion, { type PlanSection } from "@/components/plan/PlanSectionAccordion";
+import UpcomingExpensesCard from "@/components/plan/UpcomingExpensesCard";
 import SavingsInvestmentPlanPanel from "@/components/financialPlan/SavingsInvestmentPlanPanel";
 import Button from "@/components/common/Button";
 import MonthPicker from "@/components/common/MonthPicker";
@@ -15,7 +16,7 @@ import CollapsibleHint from "@/components/common/CollapsibleHint";
 import { useCategories, useUsers } from "@/hooks/useReferenceData";
 import { useSwipeMonth } from "@/hooks/useSwipeMonth";
 import { ROUTES } from "@/constants/routes";
-import { shiftYearMonth } from "@/utils/date";
+import { currentYearMonth, shiftYearMonth } from "@/utils/date";
 import { formatYearMonth } from "@/utils/format";
 import { monthFlowRows, savingsInvestmentPlanned } from "@/utils/planTotals";
 import type { CashflowPlanListOut, SavingsProductPlanListOut } from "@/types";
@@ -105,6 +106,8 @@ export default function CashflowPlanMonthView({
       />
 
       <PlanSectionAccordion sections={sections} />
+
+      {yearMonth === currentYearMonth() && <UpcomingExpensesCard yearMonth={yearMonth} />}
 
       <CollapsibleHint summary="이번 달 계획은 연간계획의 이번 달 금액이에요.">
         여기서 바꾼 금액은 이번 달에만 적용되고, 달마다 다른 금액은 연간 탭에서 한 번에 채울 수 있어요. 실제

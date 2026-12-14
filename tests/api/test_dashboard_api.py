@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from app.services import goal_service, transaction_service
@@ -244,3 +245,18 @@ def test_dashboard_points_to_the_empty_new_year_plan_in_december(client):
         assert client.get("/api/v1/dashboard").json()["plan_year_to_start"] == 2027
     with patch("app.routers.dashboard.today_kst", return_value=date(2026, 6, 9)):
         assert client.get("/api/v1/dashboard").json()["plan_year_to_start"] is None
+
+
+def test_upcoming_expenses(client, seeded_db, frozen_today):
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    url = "/api/v1/dashboard/upcoming-expenses"
+    assert client.get(url).json()["months"] == []
+
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=events.id, type_="expense", amount=Decimal("300000"),
+        transaction_date=date(2025, 9, 25), description="추석",
+    )
+    body = client.get(url).json()  # 오늘은 2026-07-15
+    [month] = body["months"]
+    assert (month["year_month"], month["items"][0]["source"], month["items"][0]["memo"]) == ("2026-09", "last_year", "추석")
+    assert Decimal(body["monthly_reserve"]) == 150000

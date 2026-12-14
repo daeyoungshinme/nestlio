@@ -198,6 +198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/upcoming-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upcoming Expenses
+         * @description 다음 달부터 석 달 안에 올 큰 비정기 지출(계획·매년 반복거래·작년 같은 달).
+         */
+        get: operations["upcoming_expenses_api_v1_dashboard_upcoming_expenses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/card-deduction": {
         parameters: {
             query?: never;
@@ -6889,6 +6909,43 @@ export interface components {
             /** Irregular */
             irregular: string;
         };
+        /** UpcomingExpenseMonthOut */
+        UpcomingExpenseMonthOut: {
+            /** Year Month */
+            year_month: string;
+            /** Total */
+            total: string;
+            /** Items */
+            items: components["schemas"]["UpcomingExpenseOut"][];
+        };
+        /** UpcomingExpenseOut */
+        UpcomingExpenseOut: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "plan" | "recurring" | "last_year";
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Memo */
+            memo: string | null;
+        };
+        /**
+         * UpcomingExpensesOut
+         * @description 다음 달부터 석 달 안의 큰 비정기 지출(있는 달만).
+         */
+        UpcomingExpensesOut: {
+            /** Months */
+            months: components["schemas"]["UpcomingExpenseMonthOut"][];
+            /** Total */
+            total: string;
+            /** Monthly Reserve */
+            monthly_reserve: string;
+        };
         /** UserOut */
         UserOut: {
             /**
@@ -7519,6 +7576,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthOutlookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upcoming_expenses_api_v1_dashboard_upcoming_expenses_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingExpensesOut"];
                 };
             };
             /** @description Validation Error */

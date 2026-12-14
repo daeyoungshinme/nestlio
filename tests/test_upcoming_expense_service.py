@@ -1,0 +1,132 @@
+"""다가오는 큰 지출 — 계획·매년 반복거래·작년 같은 달을 겹치지 않게 모으고, 매달 떼어 둘 금액을 낸다."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.schemas.expense_project import ExpenseProjectItemIn
+from app.services import (
+    annual_plan_service,
+    cashflow_plan_service,
+    expense_project_service,
+    recurring_service,
+    transaction_refund_service,
+    upcoming_expense_service,
+)
+from app.services.upcoming_expense_service import monthly_reserve
+from tests.factories import make_transaction
+
+D = Decimal
+TODAY = date(2026, 11, 20)  # 12월, 이듬해 1·2월을 본다
+
+
+def _plan(db, user, name, months: dict[str, str], category=None, section="irregular"):
+    year = int(min(months)[:4])
+    return annual_plan_service.upsert_item(
+        db, None, year, section, None, name, category.id if category else None, 0, user.id,
+        f"{year}-01", f"{year}-12", [{"year_month": m, "target_amount": D(a)} for m, a in months.items()],
+    )
+
+
+def _yearly(db, user, category, name, amount, start):
+    return recurring_service.create_recurring(db, name, category.id, D(amount), "yearly", start, user.id)
+
+
+def _found(db):
+    out = upcoming_expense_service.build(db, TODAY)
+    return {m["year_month"]: [(e.source, e.name, e.amount) for e in m["items"]] for m in out["months"]}
+
+
+@pytest.mark.parametrize(
+    "totals,expected",
+    [
+        (["0", "0", "0"], "0"),
+        (["100", "0", "0"], "100"),  # 다음 달이면 이번 달에 다 모아야 한다
+        (["0", "0", "300"], "100"),
+        (["90", "30", "300"], "140"),
+        (["300", "0", "300"], "300"),  # 먼저 오는 큰 지출이 기준
+        (["0", "0", "100"], "33"),
+    ],
+)
+def test_monthly_reserve(totals, expected):
+    assert monthly_reserve([D(t) for t in totals]) == D(expected)
+
+
+def test_plan_items_for_a_few_months_only(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    _plan(db, user, "재산세", {"2026-07": "200000", "2026-12": "200000"})
+    _plan(db, user, "명절비", {"2027-02": "500000"})
+    _plan(db, user, "이번 달 일", {"2026-11": "300000"})
+    _plan(db, user, "작은 것", {"2026-12": "49999"})
+    _plan(db, user, "매달 예산", {f"2026-{m:02d}": "100000" for m in range(1, 13)})
+    _plan(db, user, "생활비", {"2026-12": "900000"}, section="variable")
+    cashflow_plan_service.split_item_into_months(
+        db, name="냉장고 할부", total_amount=D("900000"), months=2, start_year_month="2026-11",
+        category_id=None, owner_user_id=None, updated_by=user.id, section="irregular", sort_order=0,
+    )
+
+    assert _found(db) == {
+        "2026-12": [("plan", "재산세", D("200000"))],
+        "2027-02": [("plan", "명절비", D("500000"))],
+    }
+
+
+def test_yearly_recurring_replaces_same_plan_item(seeded_db):
+    db, user, rent, events = (seeded_db[k] for k in ("db", "user", "rent", "events"))
+    _yearly(db, user, rent, "자동차보험", "700000", date(2027, 1, 15))
+    recurring_service.create_recurring(db, "월세", rent.id, D("800000"), "monthly", date(2026, 12, 1), user.id)
+    _plan(db, user, "자동차보험", {"2027-01": "650000"})
+    _plan(db, user, "돌잔치", {"2027-01": "100000"}, events)
+
+    [month] = upcoming_expense_service.build(db, TODAY)["months"]
+
+    assert [(e.source, e.name, e.due_date) for e in month["items"]] == [
+        ("recurring", "자동차보험", date(2027, 1, 15)),
+        ("plan", "돌잔치", None),
+    ]
+    assert month["total"] == D("800000")
+
+
+def test_last_year_fills_only_what_is_not_planned(seeded_db):
+    db, user, events, food = (seeded_db[k] for k in ("db", "user", "events", "food"))
+    make_transaction(db, user, events, "30000", date(2025, 12, 3), description="축의금")
+    big = make_transaction(db, user, events, "290000", date(2025, 12, 31), description="자동차세")
+    transaction_refund_service.create_refund(
+        db, big.id, user_id=user.id, amount=D("20000"), transaction_date=date(2025, 12, 31)
+    )
+    make_transaction(db, user, events, "400000", date(2026, 1, 5), description="설 선물")
+    make_transaction(db, user, food, "999000", date(2025, 12, 5), description="외식")  # 비정기가 아니다
+    _plan(db, user, "새해 경조사", {"2027-01": "150000"}, events)
+
+    out = upcoming_expense_service.build(db, TODAY)
+
+    [december, january] = out["months"]
+    assert [(e.source, e.name, e.amount, e.memo) for e in december["items"]] == [
+        ("last_year", "경조사비", D("300000"), "자동차세")
+    ]
+    assert [(e.source, e.name) for e in january["items"]] == [("plan", "새해 경조사")]
+    assert (out["total"], out["monthly_reserve"]) == (D("450000"), D("300000"))
+
+
+def test_average_budget_does_not_hide_last_year(seeded_db):
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    _plan(db, user, "경조사비 예산", {f"2026-{m:02d}": "60000" for m in range(1, 13)}, events)
+    make_transaction(db, user, events, "300000", date(2025, 12, 3))
+
+    assert _found(db) == {"2026-12": [("last_year", "경조사비", D("300000"))]}
+
+
+def test_last_year_skips_recurring_and_project_spending(seeded_db):
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    ended = _yearly(db, user, events, "끝난 연회비", "120000", date(2025, 12, 1))
+    recurring_service.deactivate_recurring(db, ended.id)
+    recorded = make_transaction(db, user, events, "120000", date(2025, 12, 1), description="끝난 연회비")
+    recorded.recurring_expense_id = ended.id
+    db.commit()
+    project = expense_project_service.create_project(db, name="결혼 준비", items=[ExpenseProjectItemIn(name="식장")])
+    make_transaction(
+        db, user, events, "5000000", date(2025, 12, 10), expense_project_item_id=project["items"][0]["id"]
+    )
+
+    assert _found(db) == {}

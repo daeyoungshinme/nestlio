@@ -1,14 +1,15 @@
 import { Link } from "react-router-dom";
 import { accountsSectionLink } from "@/constants/routes";
 import { useCards } from "@/hooks/useReferenceData";
-import { cardTargetRemaining, daysLeftInMonth, isCardTargetSeason } from "@/utils/cardTarget";
+import { cardTargetRemaining } from "@/utils/cardTarget";
 import { formatKrw } from "@/utils/format";
+import { daysLeftInMonth, isMonthEnd } from "@/utils/monthEnd";
 
 /** 홈 "카드 실적" — 월말 열흘 동안, 이번 달 실적을 덜 채운 카드가 있을 때만 한 줄로 보이고 자산 › 계좌(결제카드)로 잇는다.
  * 그 밖의 날에는 카드 목록을 묻지 않는다. */
 export default function HomeCardTargetCard({ today }: { today: string }) {
-  const { data } = useCards({ enabled: isCardTargetSeason(today) });
-  if (!isCardTargetSeason(today)) return null;
+  const { data } = useCards({ enabled: isMonthEnd(today) });
+  if (!isMonthEnd(today)) return null;
   const short = (data ?? [])
     .flatMap((row) => {
       const remaining = cardTargetRemaining(row);

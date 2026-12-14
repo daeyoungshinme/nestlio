@@ -116,6 +116,7 @@ class Settings(BaseSettings):
     small_spend_max_amount: int = 15000
     small_spend_min_count: int = 8
     small_spend_cut_pct: float = 30
+    upcoming_expense_min_amount: int = 50000  # 다가오는 큰 지출(upcoming_expense_service)로 볼 최소 금액
     # 보험 점검(insurance_review_service)
     insurance_renewal_notice_days: int = 90
     auto_insurance_renewal_notice_days: int = 45

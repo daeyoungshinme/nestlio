@@ -2,7 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClientMock, mockApi, resetApiMock } from "@/test/apiMock";
 import { renderPage } from "@/test/renderPage";
-import { cardTargetRemaining, daysLeftInMonth } from "@/utils/cardTarget";
+import { cardTargetRemaining } from "@/utils/cardTarget";
+import { daysLeftInMonth } from "@/utils/monthEnd";
 import type { CardWithUsageOut } from "@/types";
 
 vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);

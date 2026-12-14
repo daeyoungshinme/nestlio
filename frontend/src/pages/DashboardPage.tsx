@@ -8,6 +8,7 @@ import HomeGoalHero from "@/components/home/HomeGoalHero";
 import AllowanceCard from "@/components/home/AllowanceCard";
 import HomeCardTargetCard from "@/components/home/HomeCardTargetCard";
 import HomeMaturityCard from "@/components/home/HomeMaturityCard";
+import HomeUpcomingExpenseCard from "@/components/home/HomeUpcomingExpenseCard";
 import HomeSettlementCard from "@/components/home/HomeSettlementCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthOutlook from "@/components/home/MonthOutlook";
@@ -160,6 +161,7 @@ export default function DashboardPage() {
       <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
       <HomeMaturityCard products={savingsProducts} today={today} />
       <HomeCardTargetCard today={today} />
+      <HomeUpcomingExpenseCard today={today} />
 
       <HomeGoalHero
         goal={topGoal}

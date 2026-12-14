@@ -11,7 +11,13 @@ from app.models.user import User
 from app.scheduler import runner
 from app.schemas.card_deduction import CardDeductionOut
 from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
-from app.schemas.dashboard import DashboardBootstrapOut, DashboardOut, MonthlyRetrospectiveOut, MonthOutlookOut
+from app.schemas.dashboard import (
+    DashboardBootstrapOut,
+    DashboardOut,
+    MonthlyRetrospectiveOut,
+    MonthOutlookOut,
+    UpcomingExpensesOut,
+)
 from app.schemas.housing_deduction import HousingDeductionOut
 from app.schemas.medical_credit import MedicalCreditOut
 from app.schemas.pension_credit import PensionCreditOut
@@ -25,6 +31,7 @@ from app.services import (
     month_outlook_service,
     net_worth_service,
     pension_credit_service,
+    upcoming_expense_service,
 )
 from app.utils.dates import now_kst, today_kst, year_month_str
 
@@ -72,6 +79,12 @@ def allowance_status(
 def month_outlook(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """이번 달 앞으로 쓸 수 있는 돈(오늘 기준, 이번 달만)."""
     return month_outlook_service.build(db, today_kst())
+
+
+@router.get("/upcoming-expenses", response_model=UpcomingExpensesOut)
+def upcoming_expenses(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """다음 달부터 석 달 안에 올 큰 비정기 지출(계획·매년 반복거래·작년 같은 달)."""
+    return upcoming_expense_service.build(db, today_kst())
 
 
 @router.get("/card-deduction", response_model=CardDeductionOut)
