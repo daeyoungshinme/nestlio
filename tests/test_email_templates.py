@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -218,3 +219,36 @@ def test_annual_progress_line_shows_cumulative_actual_over_plan_and_skips_unplan
         "2026년 계획 대비 1월 누적: 지출 14,280,000원 / 14,000,000원(102%)"
     )
     assert email_templates.annual_progress_line(None) is None
+
+
+def test_big_expense_lines():
+    from app.services import email_templates
+    from app.services.upcoming_expense_service import UpcomingExpense
+
+    items = [
+        UpcomingExpense("insurance", "자동차보험", Decimal("700000"), due_date=date(2027, 1, 15)),
+        UpcomingExpense("last_year", "명절비", Decimal("500000"), memo="설 선물"),
+        UpcomingExpense("plan", "돌잔치", Decimal("100000")),
+    ]
+    assert email_templates.big_expense_lines(1, []) == []
+    assert email_templates.big_expense_lines(1, items) == [
+        "1월에 나갈 큰 지출: 모두 1,300,000원",
+        "자동차보험 700,000원 (15일)",
+        "명절비 500,000원 (작년 이맘때 쓴 돈)",
+        "돌잔치 100,000원 (계획)",
+    ]
+    many = email_templates.big_expense_lines(1, items * 3)
+    assert (len(many), many[-1]) == (7, "그 밖에 4건")
+
+
+def test_monthly_html_big_expenses_escaped():
+    from app.services import email_templates
+
+    totals = dict.fromkeys(("income", "expense", "savings", "fixed", "variable", "irregular"), Decimal("0"))
+    period = date(2026, 12, 1), date(2026, 12, 31)
+    html = email_templates.build_monthly_summary_html(
+        *period, totals, [], [], big_expenses=["1월에 나갈 큰 지출: 모두 100,000원", "<b>돌잔치</b> 100,000원 (계획)"]
+    )
+    assert "1월에 나갈 큰 지출" in html
+    assert "&lt;b&gt;돌잔치&lt;/b&gt;" in html
+    assert "나갈 큰 지출" not in email_templates.build_monthly_summary_html(*period, totals, [], [])

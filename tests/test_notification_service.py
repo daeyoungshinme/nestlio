@@ -862,3 +862,18 @@ def test_monthly_summary_carries_this_years_plan_progress(mock_send, seeded_db, 
     line = "2026년 계획 대비 1~7월 누적: 지출 350,000원 / 700,000원(50%)"
     assert line in body
     assert "올해 계획 대비" in mock_send.call_args.kwargs["html_body"] and line in mock_send.call_args.kwargs["html_body"]
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_monthly_summary_lists_big_expenses_of_the_new_month(mock_send, seeded_db, gmail_connected):
+    """7월 요약이지만 준비할 돈은 8월 것 — 텍스트와 HTML 둘 다에 들어간다."""
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    make_transaction(db, user, events, "300000", date(2025, 8, 9), description="돌잔치")
+    make_transaction(db, user, events, "900000", date(2025, 9, 9))
+
+    assert notification_service.send_monthly_summary(db, today=date(2026, 8, 1)) is True
+
+    _subject, body = mock_send.call_args.args[:2]
+    html = mock_send.call_args.kwargs["html_body"]
+    assert "8월에 나갈 큰 지출: 모두 300,000원\n  - 경조사비 300,000원 (작년 이맘때 쓴 돈)" in body
+    assert "8월에 나갈 큰 지출: 모두 300,000원" in html and "경조사비 300,000원" in html

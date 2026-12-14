@@ -36,6 +36,7 @@ from app.services import (
     settlement_service,
     transaction_report_service,
     transaction_trend_service,
+    upcoming_expense_service,
     year_review_service,
 )
 from app.services.gmail_service import GmailSendError
@@ -175,6 +176,10 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
     annual_progress = email_templates.annual_progress_line(annual_plan_service.progress_to_date(db, end))
     if annual_progress:
         body += f"\n\n{annual_progress}"
+    # 요약은 지난달이지만 준비할 돈은 막 시작한 이번 달 것
+    big_expenses = email_templates.big_expense_lines(today.month, upcoming_expense_service.month_items(db, today))
+    if big_expenses:
+        body += "\n\n" + "\n  - ".join(big_expenses)
     links = email_templates.retrospective_links(period_key, overspent, settings.app_base_url)
     settlement = settlement_service.pending_message(db, period_key)
     if settlement:
@@ -193,6 +198,7 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
         links=links,
         settlement=settlement,
         annual_progress=annual_progress,
+        big_expenses=big_expenses,
     )
     return f"[Nestlio] {period_key} 월간 요약", body, html
 

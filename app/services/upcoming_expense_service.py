@@ -163,23 +163,28 @@ def _plan_action(plan: list[AnnualPlanItem], year_month: str, expense: UpcomingE
     return None if annual_plan_service.irregular_items_in_month(plan, year_month, expense.category_id) else "add"
 
 
+def month_items(db: Session, month: date) -> list[UpcomingExpense]:
+    """그 달(1일)에 나갈 큰 지출(`upcoming_expense_min_amount` 이상, 큰 순) — 겹치는 것은 한 번만."""
+    start, end = month_bounds(month)
+    found = combine(
+        planned_lump_sums(db, year_month_str(start)), _recurring(db, start, end), _insurance(db, start), _last_year(db, start)
+    )
+    return [e for e in found if e.amount >= Decimal(settings.upcoming_expense_min_amount)]
+
+
 def build(db: Session, today: date) -> dict:
     """다음 달부터 `MONTHS_AHEAD`개월. 큰 지출(`upcoming_expense_min_amount` 이상)이 없는 달은 뺀다."""
-    minimum = Decimal(settings.upcoming_expense_min_amount)
     this_month = month_bounds(today)[0]
     plans: dict[int, list[AnnualPlanItem]] = {}
     months = []
     for ahead in range(1, MONTHS_AHEAD + 1):
-        start, end = month_bounds(shift_month(this_month, ahead))
+        start = shift_month(this_month, ahead)
         year_month = year_month_str(start)
         if start.year not in plans:
             plans[start.year] = annual_plan_service.list_items(db, start.year)
         items = [
             replace(e, plan_action=_plan_action(plans[start.year], year_month, e)) if e.category_id and e.source in _PLANNABLE else e
-            for e in combine(
-                planned_lump_sums(db, year_month), _recurring(db, start, end), _insurance(db, start), _last_year(db, start)
-            )
-            if e.amount >= minimum
+            for e in month_items(db, start)
         ]
         months.append(
             {
