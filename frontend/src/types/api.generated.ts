@@ -3080,6 +3080,8 @@ export interface components {
             recurring_linked: boolean;
             /** Months */
             months: number;
+            /** Year Months */
+            year_months: string[];
             /** Monthly Average */
             monthly_average: string;
             /** Year Total */

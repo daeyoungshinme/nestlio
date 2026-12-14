@@ -553,7 +553,7 @@ def test_seed_year_from_recent_average_uses_trailing_three_months(seeded_db):
 
 
 def test_seed_year_from_recent_year_average_covers_twelve_months_with_records(seeded_db):
-    """12개월 평균은 비정기 지출(경조사 등)까지 담고, 이번 달·기록이 없는 달은 나누지 않는다."""
+    """12개월 평균은 비정기 지출(경조사 등)을 쓴 달에 담고, 이번 달·기록이 없는 달은 나누지 않는다."""
     db, user, food, events = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["events"]
     for month in range(3, 12):  # 2026-03 ~ 11, 기록 있는 달 9개
         transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("300000"), transaction_date=date(2026, month, 5))
@@ -564,8 +564,8 @@ def test_seed_year_from_recent_year_average_covers_twelve_months_with_records(se
 
     by_name = {item.name: item for item in annual_plan_service.list_items(db, 2027)}
     assert {mt.target_amount for mt in by_name[food.name].monthly_targets} == {Decimal("300000")}
-    assert {mt.target_amount for mt in by_name[events.name].monthly_targets} == {Decimal("100000")}  # 90만 / 9
-    assert by_name[events.name].section == "irregular" and len(by_name[events.name].monthly_targets) == 12
+    assert [(mt.year_month, mt.target_amount) for mt in by_name[events.name].monthly_targets] == [("2027-05", Decimal("900000"))]  # 쓴 달에
+    assert by_name[events.name].section == "irregular"
 
 
 def test_seed_preview_lists_candidates_without_saving_and_seed_keeps_only_chosen(seeded_db):

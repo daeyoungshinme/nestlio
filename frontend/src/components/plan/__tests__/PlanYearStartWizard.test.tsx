@@ -20,6 +20,7 @@ function candidate(overrides: Partial<AnnualPlanSeedCandidateOut>): AnnualPlanSe
     owner_user_id: null,
     recurring_linked: false,
     months: 12,
+    year_months: Array.from({ length: 12 }, (_, i) => `2027-${String(i + 1).padStart(2, "0")}`),
     monthly_average: "300000",
     year_total: "3600000",
     ...overrides,
@@ -32,10 +33,18 @@ function preview(overrides: Partial<AnnualPlanSeedPreviewOut> = {}): AnnualPlanS
     source: "recent_year_average",
     has_items: false,
     items: [
-      candidate({ key: "category:9", section: "income", name: "월급", monthly_average: "4000000" }),
-      candidate({ key: "category:2", section: "fixed", name: "월세", monthly_average: "800000" }),
+      candidate({ key: "category:9", section: "income", name: "월급", monthly_average: "4000000", year_total: "48000000" }),
+      candidate({ key: "category:2", section: "fixed", name: "월세", monthly_average: "800000", year_total: "9600000" }),
       candidate({ key: "category:1" }),
-      candidate({ key: "category:3", section: "irregular", name: "경조사", monthly_average: "100000", months: 3 }),
+      candidate({
+        key: "category:3",
+        section: "irregular",
+        name: "명절비",
+        months: 2,
+        year_months: ["2027-02", "2027-09"],
+        monthly_average: "600000",
+        year_total: "1200000",
+      }),
     ],
     ...overrides,
   };
@@ -63,10 +72,13 @@ describe("PlanYearStartWizard", () => {
 
     expect(await screen.findByRole("checkbox", { name: /월세/ })).toBeChecked();
     expect(asked).toEqual([{ year: 2027, source: "recent_year_average" }]);
-    expect(within(screen.getByRole("group", { name: "비정기지출" })).getByText("3개월")).toBeInTheDocument();
+    const irregular = within(screen.getByRole("group", { name: "비정기지출" }));
+    expect(irregular.getByText("2·9월")).toBeInTheDocument();
+    expect(irregular.getByText(/연 1,200,000원/)).toBeInTheDocument();
+    // 목돈은 열두 달로 나눠 한 달 평균에 든다: 월세 80만 + 식비 30만 + 명절비 10만
     expect(screen.getByText(/수입 400만원 · 지출 120만원/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("checkbox", { name: /경조사/ }));
+    await user.click(screen.getByRole("checkbox", { name: /명절비/ }));
     await user.click(screen.getByRole("checkbox", { name: /식비/ }));
     expect(screen.getByText(/수입 400만원 · 지출 80만원/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "고른 2개로 2027년 계획 만들기" }));

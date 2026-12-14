@@ -4,6 +4,7 @@ paths:
   - "app/services/budget_service.py"
   - "app/services/month_outlook_service.py"
   - "app/services/upcoming_expense_service.py"
+  - "app/services/irregular_spending_service.py"
   - "app/routers/*plan*.py"
   - "app/models/*plan*.py"
   - "tests/**/*plan*.py"
@@ -22,7 +23,7 @@ paths:
 - 반복거래 연동(`link_recurring`)은 매달 한 번(`frequency="monthly"`, 지정일 0~1개)·같은 구분만 — 연동 금액은 1회 금액 read-through라 매주·매년·한 달 여러 번은 금액이 틀린다(`RecurringNotLinkableError` 400). 새해 마법사 `seed_year`의 반복거래 경로가 같은 기준으로 연동 여부를 가른다. 이 경로는 반복거래의 시작일·종료일 밖 달을 채우지 않는다. 작년 복사(`previous_year`)도 연동 반복거래가 꺼졌으면 항목을 빼고 기간 밖 달은 버린다(금액이 read-through라 끝난 할부금이 12개월 내내 잡힌다). 연동 항목은 작년에 저장된 금액이 아니라 지금 반복거래 금액·카테고리로 채운다 — 미리보기 합계가 저장 뒤 계획(read-through)과 같게.
 - 할부 항목은 복사하지 않는다(`copy_from_previous_month`, `seed_year(previous_year)`) — 정해진 회차가 끝나면 끝이다.
 - 복사 두 경로(`copy_from_previous_month`·`seed_year(previous_year)`)는 같은 기준을 쓴다: 연동 반복거래가 꺼졌거나 그 달이 반복거래 기간 밖이면 옮기지 않고(`in_recurring_period`), 새로 만드는 항목의 소유자가 제거된 배우자면 비운다(`copyable_owner` — 저장 경로 `validate_owner`는 제거된 사람을 새로 지정하지 못한다).
-- 새해 마법사 출처는 작년 계획·반복거래·최근 3개월·최근 12개월 평균(`SEED_SOURCES`). 미리보기 `seed_preview`(`GET /annual-plan/seed-preview`, 저장 안 함)와 저장 `seed_year`가 같은 후보 목록 `_seed_candidates`를 쓰고, 저장은 미리보기에서 고른 `keys`만 넣는다(출처 안에서 고유 — `plan:`·`recurring:`·`category:`; 없으면 전부, 하나도 안 남으면 400).
+- 새해 마법사 출처는 작년 계획·반복거래·최근 3개월·최근 12개월 평균(`SEED_SOURCES`). 미리보기 `seed_preview`(`GET /annual-plan/seed-preview`, 저장 안 함)와 저장 `seed_year`가 같은 후보 목록 `_seed_candidates`를 쓰고, 저장은 미리보기에서 고른 `keys`만 넣는다(출처 안에서 고유 — `plan:`·`recurring:`·`category:`; 없으면 전부, 하나도 안 남으면 400). 최근 12개월 평균은 비정기 카테고리를 `irregular_spending_service.plan_months`로 채운다 — 기록한 달의 1/3 이하에만 쓴 돈(명절비·자동차세)은 평균이 아니라 쓴 달에 넣고(명절은 그해 달로), 지출 묶음은 뺀다. 매달 나누면 "다가오는 큰 지출"과 "이번 달 남은 돈"이 언제 나갈지 모른다.
 - `copy_from_previous_month` 중복 판정은 `_budget_line_key`(카테고리 항목은 `(section, category_id)`, 자유 텍스트는 `(section, name)`). 1월로 복사할 때는 올해의 같은 항목(`_item_key`)을 찾거나 새로 만든다.
 
 ### plan_targets.py 공용 헬퍼

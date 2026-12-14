@@ -13,13 +13,21 @@ from app.models.category import Category
 from app.services import (
     budget_service,
     coaching_settings_service,
+    irregular_spending_service,
     plan_targets,
     recurring_service,
     transaction_report_service,
     transaction_trend_service,
     user_service,
 )
-from app.utils.dates import parse_year_month, year_bounds, year_month_of, year_month_str
+from app.utils.dates import (
+    parse_year_month,
+    recent_month_starts,
+    span_bounds,
+    year_bounds,
+    year_month_of,
+    year_month_str,
+)
 from app.utils.money import monthly_equivalent, whole_won
 from app.utils.plan_status import pct_of
 
@@ -433,7 +441,8 @@ def _seed_candidates(
         저장된 작년 값이 아니라 지금 반복거래 값(read-through와 같게)
       - recurring: 활성 반복거래(수입·지출)로 항목 생성 — 저축 카테고리는 저축·투자 계획이 따로 있어 제외
       - recent_average / recent_year_average: today 기준 직전 3개월 / 12개월(이번 달 제외, 기록이 있는 달만 나눔)
-        카테고리별 평균 실적으로 매달 같은 금액의 항목 생성 — 12개월은 경조사·연 1회 지출 같은 비정기 지출까지 담는다
+        카테고리별 평균 실적으로 매달 같은 금액의 항목 생성 — 12개월은 경조사·연 1회 지출 같은 비정기 지출까지 담되,
+        몇 달에만 쓴 비정기 카테고리는 평균 대신 쓴 달에 그 금액을 넣고 지출 묶음은 뺀다(`irregular_spending_service.plan_months`)
     """
     if source not in SEED_SOURCES:
         raise InvalidInputError(f"알 수 없는 source: {source}")
@@ -486,6 +495,10 @@ def _seed_candidates(
                 db, today, months=months, type_="income", active_months_only=True
             ),
         }
+        irregular: dict[int, dict[str, Decimal]] | None = None
+        if source == "recent_year_average":
+            start, end = span_bounds(recent_month_starts(today, months, include_anchor=False))
+            irregular = irregular_spending_service.plan_months(db, start, end, year)
         categories = {c.id: c for c in db.query(Category).filter(Category.id.in_(list(averages))).all()}
         for order, (category_id, avg) in enumerate(sorted(averages.items())):
             category = categories.get(category_id)
@@ -493,6 +506,10 @@ def _seed_candidates(
             if category is None or category.is_savings or amount <= 0:
                 continue
             monthly = {year_month_of(year, m): amount for m in range(1, 13)}
+            if irregular is not None and category.type == "irregular":
+                monthly = irregular.get(category_id)
+                if monthly is None:  # 지출 묶음에만 쓴 카테고리
+                    continue
             item = _seed_item(year, _section_for(category), category.name, category.id, order, updated_by, monthly)
             created.append((f"category:{category.id}", item))
     return created
@@ -512,6 +529,7 @@ def seed_preview(db: Session, year: int, source: str, today: date) -> dict:
             "owner_user_id": item.owner_user_id,
             "recurring_linked": item.recurring_expense_id is not None,
             "months": len(item.monthly_targets),
+            "year_months": sorted(mt.year_month for mt in item.monthly_targets),
             "monthly_average": whole_won(total / len(item.monthly_targets)),
             "year_total": total,
         })

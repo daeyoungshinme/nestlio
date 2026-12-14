@@ -10,7 +10,7 @@ import { neutralBadgeClass } from "@/utils/colors";
 import { formatKrw, formatKrwCompact } from "@/utils/format";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
-import type { AnnualPlanSeedPreviewOut, AnnualPlanSeedSource } from "@/types";
+import type { AnnualPlanSeedCandidateOut, AnnualPlanSeedPreviewOut, AnnualPlanSeedSource } from "@/types";
 
 const OPTIONS: { source: AnnualPlanSeedSource; icon: ReactNode; title: string; description: string }[] = [
   {
@@ -23,7 +23,7 @@ const OPTIONS: { source: AnnualPlanSeedSource; icon: ReactNode; title: string; d
     source: "recent_year_average",
     icon: <CalendarDays size={18} aria-hidden="true" />,
     title: "최근 1년 평균으로 채우기",
-    description: "가계부의 최근 12개월 카테고리별 월평균으로 채워요. 경조사처럼 가끔 나가는 돈까지 담겨요.",
+    description: "가계부의 최근 12개월 카테고리별 월평균으로 채워요. 명절비처럼 가끔 나가는 돈은 쓴 달에 그대로 넣어요.",
   },
   {
     source: "recent_average",
@@ -78,6 +78,16 @@ export default function PlanYearStartWizard({ year }: { year: number }) {
       )}
     </div>
   );
+}
+
+/** 몇 달에만 나가는 목돈(명절비·자동차세) — 월 금액보다 한 해 합과 나가는 달이 중요하다. */
+function isLump(item: AnnualPlanSeedCandidateOut): boolean {
+  return item.months <= 4;
+}
+
+/** ["2027-02", "2027-09"] → "2·9월" */
+function monthNames(yearMonths: string[]): string {
+  return `${yearMonths.map((ym) => Number(ym.slice(5))).join("·")}월`;
 }
 
 function SeedPreview({
@@ -140,7 +150,7 @@ function SeedChecklist({
   const monthly = (section: "income" | "expense") =>
     chosen
       .filter((item) => (section === "income") === (item.section === "income"))
-      .reduce((sum, item) => sum + Number(item.monthly_average), 0);
+      .reduce((sum, item) => sum + Number(item.year_total), 0) / 12;
   const toggle = (key: string) =>
     setExcluded((prev) => {
       const next = new Set(prev);
@@ -168,9 +178,12 @@ function SeedChecklist({
                   {item.recurring_linked && <span className={`ml-1.5 ${neutralBadgeClass()}`}>반복 거래 연동</span>}
                 </span>
                 <span className="text-right text-sm tabular-nums text-gray-700 dark:text-gray-300">
-                  월 {formatKrw(item.monthly_average)}
+                  {isLump(item) ? "연 " : "월 "}
+                  {formatKrw(isLump(item) ? item.year_total : item.monthly_average)}
                   {item.months < 12 && (
-                    <span className="block text-[11px] text-gray-500 dark:text-gray-400">{item.months}개월</span>
+                    <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+                      {isLump(item) ? monthNames(item.year_months) : `${item.months}개월`}
+                    </span>
                   )}
                 </span>
               </label>

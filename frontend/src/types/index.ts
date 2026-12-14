@@ -1587,6 +1587,8 @@ export interface AnnualPlanSeedCandidateOut {
   owner_user_id: string | null;
   recurring_linked: boolean;
   months: number;
+  /** 금액을 채운 달(YYYY-MM) */
+  year_months: string[];
   monthly_average: string;
   year_total: string;
 }
