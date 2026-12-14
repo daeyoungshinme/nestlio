@@ -11,7 +11,7 @@ from app.models.tag import Tag, transaction_tags
 from app.models.transaction import Transaction
 from app.services import user_service
 from app.utils.dates import recent_month_starts, span_bounds
-from app.utils.money import whole_won
+from app.utils.money import parse_won, whole_won
 
 
 def _period_filters(date_from: date, date_to: date):
@@ -147,7 +147,8 @@ def period_totals(db: Session, date_from: date, date_to: date, **filters) -> dic
 
 
 def search_condition(q: str):
-    """가계부 검색어 조건(메모·카테고리 이름·태그 이름에 포함, 태그는 앞의 `#`를 떼고 본다) — 목록과 합계가 같은 집합을
+    """가계부 검색어 조건(메모·카테고리 이름·태그 이름에 포함, 태그는 앞의 `#`를 떼고 본다. 금액처럼 적은 검색어는 금액이
+    똑같은 거래도 — 환불은 양수로 본다) — 목록과 합계가 같은 집합을
     보게 한 곳에서 만든다. 호출자가 Category를 조인해 둔다. `%`·`_`는 글자 그대로 찾는다(이스케이프 안 하면 "50%"가
     "50"으로 시작하는 모든 메모와 맞는다). 태그는 EXISTS라 거래 행이 곱해지지 않는다."""
 
@@ -161,7 +162,11 @@ def search_condition(q: str):
         Tag.name.ilike(like_of(text.lstrip("#").strip() or text), escape="\\"),
     )
     like = like_of(text)
-    return or_(Transaction.description.ilike(like, escape="\\"), Category.name.ilike(like, escape="\\"), tagged)
+    matches = [Transaction.description.ilike(like, escape="\\"), Category.name.ilike(like, escape="\\"), tagged]
+    amount = parse_won(text)
+    if amount is not None:
+        matches.append(func.abs(Transaction.amount) == amount)
+    return or_(*matches)
 
 
 def totals_from_rows(rows) -> dict:

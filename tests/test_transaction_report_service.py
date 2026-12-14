@@ -4,7 +4,7 @@ test_transaction_refund_service.py가 본다. 여기는 가계부 목록 필터�
 from datetime import date
 from decimal import Decimal
 
-from app.services import transaction_report_service, transaction_service
+from app.services import transaction_refund_service, transaction_report_service, transaction_service
 from tests.factories import make_transaction, make_user
 
 AUG = (date(2026, 8, 1), date(2026, 8, 31))
@@ -124,3 +124,23 @@ def test_tag_filter_and_search_by_tag_name_match_list_and_totals(seeded_db):
         listed = transaction_service.list_transactions(db, *AUG, **filters)
         assert totals["expense"] == Decimal(expense), filters
         assert sum(t.amount for t in listed) == Decimal(expense), filters
+
+
+def test_search_by_amount_finds_same_amount_across_all_time(seeded_db):
+    """명세서의 "35,000원"이 언제 무엇이었는지 — 메모를 몰라도 전체 기간에서 찾는다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    old = make_transaction(db, user, food, "35000", date(2025, 3, 2), description="미용실")
+    make_transaction(db, user, food, "350000", date(2026, 8, 3), description="가전")
+    transaction_refund_service.create_refund(
+        db, old.id, user_id=user.id, amount=Decimal("35000"), transaction_date=date(2025, 3, 5)
+    )
+    make_transaction(db, user, food, "100", date(2026, 8, 4), description="주문번호 35000")
+
+    def found(q):
+        result = transaction_service.list_with_totals(db, date(2026, 8, 15), q=q)
+        return [(t.transaction_date.isoformat(), t.amount) for t in result["items"]]
+
+    same_amount = [("2025-03-05", Decimal("-35000")), ("2025-03-02", Decimal("35000"))]
+    assert found("35,000원") == found("3만5천원") == found("3.5만") == same_amount
+    assert found("35000") == [("2026-08-04", Decimal("100")), *same_amount]
+    assert found("35,000") and found("미용실")  # 금액이 아닌 말은 그대로

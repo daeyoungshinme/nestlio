@@ -329,7 +329,7 @@ export interface paths {
         /**
          * List Transactions
          * @description 기간 미지정이면 이번 달. 검색어(q)만 주면 전체 기간에서 최근 500건까지(`truncated`). 검색어는 메모·카테고리
-         *     이름·태그 이름에 걸린다.
+         *     이름·태그 이름에 걸리고, 금액처럼 적으면("35,000원"·"3만5천") 금액이 같은 거래도 찾는다.
          */
         get: operations["list_transactions_api_v1_transactions_get"];
         put?: never;

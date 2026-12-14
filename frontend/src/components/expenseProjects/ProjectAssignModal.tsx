@@ -80,7 +80,7 @@ export default function ProjectAssignModal({ project, onClose }: { project: Expe
         </div>
         <FormInput
           id={`${fieldId}-q`}
-          label="메모·카테고리 검색"
+          label="메모·카테고리·금액 검색"
           type="search"
           value={search}
           maxLength={100}

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from app.constants.severity import severity_rank
-from app.utils.money import format_won, whole_won
+from app.utils.money import format_won, parse_won, whole_won
 
 
 # 기본 Decimal 컨텍스트(ROUND_HALF_EVEN) — .5는 짝수 쪽으로. 바꾸면 저장된 제안값과 어긋나므로 고정해 둔다.
@@ -21,3 +21,16 @@ def test_format_won():
 
 def test_severity_rank_orders_critical_first_unknown_last():
     assert sorted(["info", "bogus", "critical", "warning"], key=severity_rank) == ["critical", "warning", "info", "bogus"]
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("35000", 35000), ("35,000", 35000), (" 35,000원 ", 35000), ("₩1,234,567", 1234567), ("0", 0),
+        ("3만5천", 35000), ("3만 5천원", 35000), ("3.5만원", 35000), ("120만", 1200000), ("5천원", 5000),
+        ("", None), ("원", None), ("만원", None), ("3,50", None), ("이마트24", None), ("24시", None), ("-500", None),
+        ("2026-08", None), ("1" * 13, None),
+    ],
+)
+def test_parse_won(text, expected):
+    assert parse_won(text) == expected
