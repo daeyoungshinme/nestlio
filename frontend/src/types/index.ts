@@ -909,6 +909,7 @@ export interface MonthOutlookOut {
   saved: string;
   remaining_fixed: string;
   remaining_flexible: string;
+  remaining_irregular: string;
   remaining_savings: string;
   available: string;
   days_left: number;

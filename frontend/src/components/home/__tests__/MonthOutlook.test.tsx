@@ -9,7 +9,7 @@ vi.mock("@/api/dashboard", () => ({ fetchMonthOutlook: vi.fn() }));
 
 const outlook: MonthOutlookOut = {
   year_month: "2026-12", expected_income: "5000000", spent: "1000000", saved: "500000", remaining_fixed: "700000",
-  remaining_flexible: "0", remaining_savings: "0", available: "2800000", days_left: 28, daily: "100000",
+  remaining_flexible: "0", remaining_irregular: "0", remaining_savings: "0", available: "2800000", days_left: 28, daily: "100000",
 };
 
 function renderOutlook(over: Partial<MonthOutlookOut> = {}) {
