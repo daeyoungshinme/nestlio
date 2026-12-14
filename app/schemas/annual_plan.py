@@ -143,8 +143,9 @@ class AnnualPlanSeedCandidateOut(BaseModel):
     owner_user_id: uuid.UUID | None = None
     # 반복거래와 연동돼 금액이 반복거래를 따라간다
     recurring_linked: bool
-    # 금액을 채운 달 수(1~12)와 그 달들의 평균·합계
+    # 금액을 채운 달 수(1~12)와 그 달들, 그 달들의 평균·합계
     months: int
+    year_months: list[str]
     monthly_average: Decimal
     year_total: Decimal
 
