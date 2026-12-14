@@ -27,6 +27,7 @@ from app.schemas.transaction import (
     DeletedTransactionOut,
     DuplicateDismissIn,
     DuplicateListOut,
+    DuplicatePairOut,
     ImportResultOut,
     RefundCreateIn,
     TransactionCreateIn,
@@ -274,6 +275,12 @@ def restore_deleted_transaction(
     if tx.growlio_sync_failed:
         response.headers["X-Growlio-Sync-Warning"] = "1"
     return {"transaction": tx, "warnings": warnings}
+
+
+@router.get("/{tx_id}/duplicate", response_model=DuplicatePairOut | None)
+def transaction_duplicate(tx_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """이 거래와 두 번 적은 것 같은 쌍 하나(없으면 null) — 거래를 추가한 직후 화면이 묻는다."""
+    return transaction_duplicate_service.find_for(db, tx_id, today=today_kst())
 
 
 @router.post("/{tx_id}/refund", response_model=TransactionOut, status_code=status.HTTP_201_CREATED)

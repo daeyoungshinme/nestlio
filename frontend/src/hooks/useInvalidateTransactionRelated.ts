@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createTransaction, restoreDeletedTransaction } from "@/api/transactions";
+import {
+  createTransaction,
+  deleteTransaction,
+  fetchTransactionDuplicate,
+  restoreDeletedTransaction,
+} from "@/api/transactions";
 import { TRANSACTION_RELATED_KEYS } from "@/constants/queryKeys";
+import { formatDate, formatKrw } from "@/utils/format";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { TransactionOut } from "@/types";
@@ -13,16 +19,49 @@ export function useInvalidateTransactionRelated() {
   return () => invalidateKeys(queryClient, TRANSACTION_RELATED_KEYS);
 }
 
+/** "2026.08.10에 민지님이 적은 "고깃집" 45,000원" — 겹친 쪽 거래를 한 줄로. */
+function describeExisting(tx: TransactionOut): string {
+  const by = {
+    manual: `${tx.user.display_name}님이 적은`,
+    import: "가져온",
+    recurring: "반복 거래로 기록된",
+  }[tx.source];
+  return `${formatDate(tx.transaction_date)}에 ${by} "${tx.description || tx.category.name}" ${formatKrw(tx.amount)}`;
+}
+
 /** 거래 추가 mutation — 대시보드 빠른 추가, 거래내역 페이지, 현금흐름계획 "가계부에 추가"가 공유한다.
  * 연관 캐시 무효화와 실패 토스트는 여기서 하고, 모달 닫기·성공 토스트(문구/되돌리기 버튼이 화면마다
- * 다름)는 호출부의 `onCreated`가 맡는다. */
+ * 다름)는 호출부의 `onCreated`가 맡는다. 배우자·가져오기·반복거래가 이미 적은 돈 같으면 저장 뒤에 한 번 알린다 —
+ * 보조 안내라 조회에 실패하면 조용히 넘어가고, 그냥 두면 가계부의 "두 번 적은 것 같은 내역"에 남는다. */
 export function useCreateTransaction(onCreated: (created: TransactionOut) => void) {
   const invalidateAll = useInvalidateTransactionRelated();
+  const restore = useRestoreDeletedTransaction();
+  const removeCreated = useMutation({
+    mutationFn: (id: number) => deleteTransaction(id),
+    onSuccess: (_, id) => {
+      invalidateAll();
+      toast("방금 적은 내역을 지웠어요.", "success", { label: "되돌리기", onClick: () => restore.mutate(id) });
+    },
+  });
+  const warnIfDuplicate = async (createdId: number) => {
+    try {
+      const pair = await fetchTransactionDuplicate(createdId);
+      if (!pair) return;
+      const existing = pair.first.id === createdId ? pair.second : pair.first;
+      toast(`이미 있는 내역 같아요. ${describeExisting(existing)}`, "info", {
+        label: "방금 것 지우기",
+        onClick: () => removeCreated.mutate(createdId),
+      });
+    } catch {
+      // 바로 "취소"해 이미 지운 거래(404)이거나 조회 실패 — 저장은 끝났으니 알리지 않는다
+    }
+  };
   return useMutation({
     mutationFn: createTransaction,
     onSuccess: (created) => {
       invalidateAll();
       onCreated(created);
+      void warnIfDuplicate(created.id);
     },
   });
 }

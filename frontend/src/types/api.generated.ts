@@ -526,6 +526,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/{tx_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transaction Duplicate
+         * @description 이 거래와 두 번 적은 것 같은 쌍 하나(없으면 null) — 거래를 추가한 직후 화면이 묻는다.
+         */
+        get: operations["transaction_duplicate_api_v1_transactions__tx_id__duplicate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{tx_id}/refund": {
         parameters: {
             query?: never;
@@ -8051,6 +8071,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionRestoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transaction_duplicate_api_v1_transactions__tx_id__duplicate_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatePairOut"] | null;
                 };
             };
             /** @description Validation Error */
