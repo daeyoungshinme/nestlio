@@ -148,3 +148,39 @@ def test_total_counts_beyond_shown_limit(seeded_db, monkeypatch):
 
     assert (len(pairs), total) == (1, 2)
     assert pairs[0].first.amount == 2000  # 최근 것부터
+
+
+def _pair_for(db, tx):
+    pair = transaction_duplicate_service.find_for(db, tx.id, today=TODAY)
+    return pair and (pair.reason, pair.first.id, pair.second.id)
+
+
+def test_find_for_returns_closest_pair_of_that_transaction(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = make_user(db)
+    make_transaction(db, spouse, food, "45000", DAY, description="저녁")
+    near = make_transaction(db, spouse, food, "45000", DAY, description="고깃집 본점")
+    other = make_transaction(db, user, food, "9000", DAY, description="커피")
+    new = make_transaction(db, user, food, "45000", DAY, description="고깃집")
+
+    assert _pair_for(db, new) == ("both_recorded", near.id, new.id)  # 메모가 비슷한 쪽
+    assert _pair_for(db, other) is None
+
+    with pytest.raises(transaction_duplicate_service.DuplicateTransactionNotFoundError):
+        transaction_duplicate_service.find_for(db, 99999, today=TODAY)
+
+
+def test_find_for_skips_dismissed_and_habitual_pairs(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = make_user(db)
+    a = make_transaction(db, spouse, food, "45000", DAY)
+    b = make_transaction(db, user, food, "45000", DAY)
+    transaction_duplicate_service.dismiss(db, a.id, b.id)
+    assert _pair_for(db, b) is None
+
+    results = []
+    for offset in range(3):  # 부부가 각자 내는 출근 버스비 — 사흘째부터는 묻지 않는다
+        day = DAY + timedelta(days=offset)
+        make_transaction(db, spouse, food, "1500", day, description="버스")
+        results.append(_pair_for(db, make_transaction(db, user, food, "1500", day, description="지하철")) is not None)
+    assert results == [True, True, False]

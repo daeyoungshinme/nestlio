@@ -8,6 +8,7 @@ import type {
   DeletedTransactionOut,
   DuplicateDismissIn,
   DuplicateListOut,
+  DuplicatePairOut,
   ImportResultOut,
   RefundCreateIn,
   TransactionCreateIn,
@@ -73,6 +74,9 @@ export const bulkEditTransactions = (payload: BulkEditIn) =>
   apiPost<BulkEditOut>("/transactions/bulk-edit", payload, { timeout: BULK_TIMEOUT_MS });
 
 export const fetchTransactionDuplicates = () => apiGet<DuplicateListOut>("/transactions/duplicates");
+
+export const fetchTransactionDuplicate = (id: number) =>
+  apiGet<DuplicatePairOut | null>(`/transactions/${id}/duplicate`);
 
 export const dismissTransactionDuplicate = (payload: DuplicateDismissIn) =>
   apiPost<void>("/transactions/duplicates/dismiss", payload);

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -101,9 +101,8 @@ def _candidates(rows: list[_Row]) -> Iterator[tuple[DuplicateReason, _Row, _Row]
         yield reason, a, b
 
 
-def find_pairs(db: Session, *, today: date) -> tuple[list[DuplicatePair], int]:
-    """최근 1년의 후보 쌍(최근 날짜부터 `MAX_PAIRS`개)과 전체 쌍 수. 한 거래는 가장 그럴듯한 쌍 하나에만 든다 — 세 건이
-    겹치면 하나를 정리한 뒤 나머지가 다시 쌍으로 나온다. 환불(음수)과 0원은 보지 않는다."""
+def _load_buckets(db: Session, today: date, *conditions) -> dict[tuple, list[_Row]]:
+    """최근 1년의 거래를 (구분, 금액)별로 날짜순으로. 환불(음수)과 0원은 보지 않는다."""
     columns = (
         Transaction.id, Transaction.type, Transaction.amount, Transaction.transaction_date, Transaction.description,
         Transaction.category_id, Transaction.card_id, Transaction.user_id, Transaction.source,
@@ -111,10 +110,25 @@ def find_pairs(db: Session, *, today: date) -> tuple[list[DuplicatePair], int]:
     buckets: dict[tuple, list[_Row]] = defaultdict(list)
     for tx_id, type_, amount, day, memo, category_id, card_id, user_id, source in db.execute(
         select(*columns)
-        .where(Transaction.transaction_date >= today - timedelta(days=LOOKBACK_DAYS), Transaction.amount > 0)
+        .where(
+            Transaction.transaction_date >= today - timedelta(days=LOOKBACK_DAYS), Transaction.amount > 0, *conditions
+        )
         .order_by(Transaction.transaction_date, Transaction.id)
     ):
         buckets[(type_, amount)].append(_Row(tx_id, day, normalize_memo(memo), category_id, card_id, user_id, source))
+    return buckets
+
+
+def _closeness(pair: tuple[DuplicateReason, _Row, _Row]) -> tuple:
+    """날짜가 가깝고 메모가 비슷한 쌍이 먼저."""
+    _, a, b = pair
+    return abs((a.day - b.day).days), not _same_memo(a, b), a.id, b.id
+
+
+def find_pairs(db: Session, *, today: date) -> tuple[list[DuplicatePair], int]:
+    """최근 1년의 후보 쌍(최근 날짜부터 `MAX_PAIRS`개)과 전체 쌍 수. 한 거래는 가장 그럴듯한 쌍 하나에만 든다 — 세 건이
+    겹치면 하나를 정리한 뒤 나머지가 다시 쌍으로 나온다."""
+    buckets = _load_buckets(db, today)
     dismissed = {tuple(row) for row in db.execute(select(DuplicateDismissal.first_id, DuplicateDismissal.second_id))}
 
     found = [
@@ -124,8 +138,7 @@ def find_pairs(db: Session, *, today: date) -> tuple[list[DuplicatePair], int]:
         for reason, a, b in _candidates(rows)
         if _key(a.id, b.id) not in dismissed
     ]
-    # 날짜가 가깝고 메모가 비슷한 쌍부터 짝을 짓는다
-    found.sort(key=lambda p: (abs((p[1].day - p[2].day).days), not _same_memo(p[1], p[2]), p[1].id, p[2].id))
+    found.sort(key=_closeness)
     used: set[int] = set()
     chosen = []
     for reason, a, b in found:
@@ -142,6 +155,34 @@ def find_pairs(db: Session, *, today: date) -> tuple[list[DuplicatePair], int]:
         DuplicatePair(reason, by_id[a.id], by_id[b.id]) for reason, a, b in shown if a.id in by_id and b.id in by_id
     ]
     return pairs, len(chosen)
+
+
+def find_for(db: Session, tx_id: int, *, today: date) -> DuplicatePair | None:
+    """방금 적은 거래와 겹쳐 보이는 거래(가장 그럴듯한 하나) — 저장 직후 안내용. `find_pairs`와 같은 기준이라 버릇처럼
+    되풀이되는 지출은 묻지 않는다."""
+    tx = db.get(Transaction, tx_id)
+    if tx is None:
+        raise DuplicateTransactionNotFoundError("거래 내역을 찾을 수 없습니다.")
+    buckets = _load_buckets(db, today, Transaction.type == tx.type, Transaction.amount == tx.amount)
+    dismissed = {
+        tuple(row)
+        for row in db.execute(
+            select(DuplicateDismissal.first_id, DuplicateDismissal.second_id).where(
+                or_(DuplicateDismissal.first_id == tx_id, DuplicateDismissal.second_id == tx_id)
+            )
+        )
+    }
+    found = [
+        pair
+        for rows in buckets.values()
+        for pair in _candidates(rows)
+        if tx_id in (pair[1].id, pair[2].id) and _key(pair[1].id, pair[2].id) not in dismissed
+    ]
+    if not found:
+        return None
+    reason, a, b = min(found, key=_closeness)
+    first, second = db.get(Transaction, a.id), db.get(Transaction, b.id)
+    return DuplicatePair(reason, first, second) if first is not None and second is not None else None
 
 
 def _key(a: int, b: int) -> tuple[int, int]:
