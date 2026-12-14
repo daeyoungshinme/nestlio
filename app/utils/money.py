@@ -1,3 +1,4 @@
+import re
 from decimal import ROUND_FLOOR, Decimal
 
 _WON = Decimal("1")
@@ -22,3 +23,20 @@ def monthly_equivalent(amount: Decimal, frequency: str, occurrences_per_month: i
 def format_won(amount: Decimal | int) -> str:
     """메일·점검 문구용 "1,234원" — 원 단위로 반올림해 표시한다."""
     return f"{amount:,.0f}원"
+
+
+_WON_DIGITS = re.compile(r"₩?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원?")
+_WON_KOREAN = re.compile(r"(?:(\d{1,6}(?:\.\d{1,4})?)\s*만)?\s*(?:(\d)\s*천)?\s*원?")
+
+
+def parse_won(text: str) -> Decimal | None:
+    """사람이 적은 금액("35000", "35,000원", "3만5천", "3.5만원")을 원으로. 금액으로 읽히지 않거나 12자리를 넘으면 None."""
+    text = text.strip()
+    if match := _WON_DIGITS.fullmatch(text):
+        digits = match.group(1).replace(",", "")
+        return Decimal(digits) if len(digits) <= 12 else None
+    match = _WON_KOREAN.fullmatch(text)
+    if match is None or not any(match.groups()):
+        return None
+    man, cheon = match.groups()
+    return Decimal(man or 0) * 10000 + Decimal(cheon or 0) * 1000

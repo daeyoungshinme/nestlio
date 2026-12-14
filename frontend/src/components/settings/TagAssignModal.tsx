@@ -135,7 +135,7 @@ export default function TagAssignModal({ initialName = "", onClose }: { initialN
         </div>
         <FormInput
           id={`${fieldId}-q`}
-          label="메모·카테고리·태그 검색"
+          label="메모·카테고리·태그·금액 검색"
           type="search"
           value={search}
           maxLength={100}
