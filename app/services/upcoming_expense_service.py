@@ -1,27 +1,35 @@
 """다가오는 큰 지출 — 다음 달부터 몇 달 안에 올 비정기 지출을 미리 모아 보인다(명절·자동차세·연납 보험 등).
 
 세 곳에서 찾고 같은 돈은 한 번만 센다: 연간계획의 비정기 항목(몇 달에만 있는 것), 매년 반복거래, 그리고 계획에도 반복거래에도
-없는 **작년 같은 달**의 비정기 지출. 이번 달 안의 일은 `month_outlook_service`가 본다."""
+없는 **작년 같은 달**의 비정기 지출(설·추석은 음력 날짜에 맞춘다). 이번 달 안의 일은 `month_outlook_service`가 본다."""
 
 from collections import defaultdict
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy.orm import Session
+from sqlalchemy import func
+from sqlalchemy.orm import Session, aliased
 
 from app.config import settings
+from app.models.annual_plan_item import AnnualPlanItem
 from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services import annual_plan_service, recurring_service
 from app.services.transaction_report_service import period_expense_filters
+from app.utils import lunar_holidays
 from app.utils.dates import month_bounds, shift_month, year_month_str
 from app.utils.money import whole_won
 
 UpcomingSource = Literal["plan", "recurring", "last_year"]
+# 작년 기준 항목을 계획에 넣는 길 — add=바로 넣기, start_plan=그해 계획이 비어 있어 새해 계획부터(항목이 하나라도 있으면
+# 마법사가 막힌다). None이면 그 달 계획에 이미 금액이 있다(매달 나눠 잡은 예산).
+PlanAction = Literal["add", "start_plan"]
 
 MONTHS_AHEAD = 3
+# 명절이 작년과 다른 달로 옮겨 올 수 있어 작년 거래를 앞뒤로 넉넉히 읽는다(설·추석은 해마다 최대 19일 움직인다)
+_HOLIDAY_MARGIN = timedelta(days=20)
 # 이보다 여러 달에 금액이 있는 계획 항목은 매달 나눠 잡은 예산(평균·할부)이지 한 번에 나갈 돈이 아니다 — 분기마다 내는 것까지
 _ONE_OFF_MAX_MONTHS = 4
 
@@ -34,6 +42,7 @@ class UpcomingExpense:
     category_id: int | None = None
     due_date: date | None = None  # 매년 반복거래만 날짜를 안다
     memo: str | None = None  # 작년 지출 중 가장 큰 것의 메모
+    plan_action: PlanAction | None = None  # last_year만
 
 
 def monthly_reserve(totals: list[Decimal]) -> Decimal:
@@ -68,14 +77,23 @@ def _recurring(db: Session, start: date, end: date) -> list[UpcomingExpense]:
     ]
 
 
-def _last_year(db: Session, start: date, end: date) -> list[UpcomingExpense]:
-    """작년 그 달의 비정기 카테고리 지출(카테고리별, 환불 차감). 반복거래로 적힌 것은 지금 살아 있으면 반복거래로 잡히고,
+def _last_year(db: Session, month: date) -> list[UpcomingExpense]:
+    """작년 그 달의 비정기 카테고리 지출(카테고리별, 환불 차감). 설·추석 지출은 올해 그 명절이 있는 달로 옮긴다. 반복거래로 적힌 것은 지금 살아 있으면 반복거래로 잡히고,
     지출 묶음(결혼 준비 등)은 한 번뿐인 일이라 뺀다."""
+    start, end = month_bounds(shift_month(month, -12))
+    original = aliased(Transaction)  # 환불은 원 거래의 메모로 명절인지 본다
     rows = (
-        db.query(Category.id, Category.name, Transaction.amount, Transaction.description)
+        db.query(
+            Category.id,
+            Category.name,
+            Transaction.amount,
+            Transaction.transaction_date,
+            func.coalesce(original.description, Transaction.description),
+        )
         .join(Category, Transaction.category_id == Category.id)
+        .outerjoin(original, Transaction.refund_of_id == original.id)
         .filter(
-            *period_expense_filters(start, end),
+            *period_expense_filters(start - _HOLIDAY_MARGIN, end + _HOLIDAY_MARGIN),
             Transaction.type == "expense",
             Category.type == "irregular",
             Category.is_active.is_(True),
@@ -87,7 +105,11 @@ def _last_year(db: Session, start: date, end: date) -> list[UpcomingExpense]:
     )
     totals: dict[tuple[int, str], Decimal] = defaultdict(lambda: Decimal("0"))
     memos: dict[int, str | None] = {}
-    for category_id, name, amount, memo in rows:
+    for category_id, name, amount, spent_on, memo in rows:
+        # 메모가 어느 명절인지 말하면 메모로, 아니면 카테고리 이름("명절비")으로
+        moved = lunar_holidays.next_year_date(spent_on, memo or "") or lunar_holidays.next_year_date(spent_on, name)
+        if year_month_str(moved or shift_month(spent_on, 12)) != year_month_str(month):
+            continue
         totals[(category_id, name)] += amount
         memos.setdefault(category_id, (memo or "").strip() or None)  # 금액이 큰 순이라 첫 행이 가장 큰 지출
     return [
@@ -114,24 +136,31 @@ def combine(
     return sorted(known, key=lambda e: (-e.amount, e.name))
 
 
+def _plan_action(plan: list[AnnualPlanItem], year_month: str, expense: UpcomingExpense) -> PlanAction | None:
+    if not plan:
+        return "start_plan"
+    return None if annual_plan_service.irregular_items_in_month(plan, year_month, expense.category_id) else "add"
+
+
 def build(db: Session, today: date) -> dict:
     """다음 달부터 `MONTHS_AHEAD`개월. 큰 지출(`upcoming_expense_min_amount` 이상)이 없는 달은 뺀다."""
     minimum = Decimal(settings.upcoming_expense_min_amount)
     this_month = month_bounds(today)[0]
+    plans: dict[int, list[AnnualPlanItem]] = {}
     months = []
     for ahead in range(1, MONTHS_AHEAD + 1):
         start, end = month_bounds(shift_month(this_month, ahead))
-        last_start, last_end = month_bounds(shift_month(start, -12))
+        year_month = year_month_str(start)
+        if start.year not in plans:
+            plans[start.year] = annual_plan_service.list_items(db, start.year)
         items = [
-            e
-            for e in combine(
-                _planned(db, year_month_str(start)), _recurring(db, start, end), _last_year(db, last_start, last_end)
-            )
+            replace(e, plan_action=_plan_action(plans[start.year], year_month, e)) if e.source == "last_year" else e
+            for e in combine(_planned(db, year_month), _recurring(db, start, end), _last_year(db, start))
             if e.amount >= minimum
         ]
         months.append(
             {
-                "year_month": year_month_str(start),
+                "year_month": year_month,
                 "total": sum((e.amount for e in items), Decimal("0")),
                 "items": items,
             }

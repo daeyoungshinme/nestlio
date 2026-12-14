@@ -70,6 +70,14 @@ class AnnualPlanItemUpsertIn(BaseModel):
         return self
 
 
+class AnnualPlanIrregularMonthIn(BaseModel):
+    """다가오는 큰 지출(작년 기준)을 그 달 비정기 계획에 바로 넣기."""
+
+    year_month: YearMonth
+    category_id: DbInt
+    amount: KrwAmount = Field(gt=0)
+
+
 class AnnualPlanSectionMonthOut(BaseModel):
     year_month: str
     target_amount: Decimal

@@ -130,3 +130,39 @@ def test_last_year_skips_recurring_and_project_spending(seeded_db):
     )
 
     assert _found(db) == {}
+
+
+def test_lunar_holiday_moves_to_this_years_month(seeded_db):
+    """2025년 추석은 10월 6일, 2026년은 9월 25일 — 작년 10월에 쓴 추석 돈은 올해 9월 것이다."""
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    chuseok = make_transaction(db, user, events, "500000", date(2025, 10, 4), description="추석 선물")
+    transaction_refund_service.create_refund(
+        db, chuseok.id, user_id=user.id, amount=D("100000"), transaction_date=date(2025, 10, 8)
+    )
+    make_transaction(db, user, events, "80000", date(2025, 10, 4), description="축의금")
+
+    out = upcoming_expense_service.build(db, date(2026, 8, 10))
+
+    assert [(m["year_month"], [(e.amount, e.memo) for e in m["items"]]) for m in out["months"]] == [
+        ("2026-09", [(D("400000"), "추석 선물")]),
+        ("2026-10", [(D("80000"), "축의금")]),
+    ]
+
+
+def test_plan_action(seeded_db):
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    make_transaction(db, user, events, "300000", date(2025, 12, 3))
+    make_transaction(db, user, events, "200000", date(2026, 1, 3))
+
+    def actions():
+        months = upcoming_expense_service.build(db, TODAY)["months"]
+        return [(m["year_month"], m["items"][0].source, m["items"][0].plan_action) for m in months]
+
+    _plan(db, user, "재산세", {"2026-07": "200000"})
+    assert actions() == [("2026-12", "last_year", "add"), ("2027-01", "last_year", "start_plan")]
+
+    annual_plan_service.add_irregular_month(db, "2026-12", events.id, D("300000"), user.id)
+    assert actions()[0] == ("2026-12", "plan", None)
+
+    _plan(db, user, "매달 경조사", {f"2027-{m:02d}": "60000" for m in range(1, 13)}, events)
+    assert actions()[1] == ("2027-01", "last_year", None)

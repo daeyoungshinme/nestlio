@@ -6,6 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.annual_plan import (
+    AnnualPlanIrregularMonthIn,
     AnnualPlanItemUpsertIn,
     AnnualPlanListOut,
     AnnualPlanSeedIn,
@@ -51,6 +52,19 @@ def upsert_plan_item(
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="연간계획 항목을 찾을 수 없습니다.")
     return annual_plan_service.plan_view(db, payload.year, today_kst())
+
+
+@router.post("/irregular-month", response_model=AnnualPlanListOut)
+def add_irregular_month(
+    payload: AnnualPlanIrregularMonthIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """다가오는 큰 지출을 그 달 비정기 계획에 넣는다(그해 계획이 비었거나 이미 들어 있으면 409)."""
+    item = annual_plan_service.add_irregular_month(
+        db, payload.year_month, payload.category_id, payload.amount, current_user.id
+    )
+    return annual_plan_service.plan_view(db, item.year, today_kst())
 
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

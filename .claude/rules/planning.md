@@ -34,7 +34,8 @@ paths:
 
 ## 다가오는 큰 지출 (upcoming_expense_service)
 
-- 다음 달부터 석 달, 한 번에 `upcoming_expense_min_amount` 이상 나갈 비정기 지출. 연간계획 비정기 항목(금액 있는 달이 4개 이하 — 매달 나눠 잡은 예산·할부·반복거래 연동은 제외) + 매년 반복거래 + 작년 같은 달의 비정기 카테고리 지출(계획·반복거래가 그 달 그 카테고리를 다루지 않을 때만, 반복거래로 적힌 것과 지출 묶음 제외). 같은 돈 판정은 `combine` 한 곳.
+- 다음 달부터 석 달, 한 번에 `upcoming_expense_min_amount` 이상 나갈 비정기 지출. 연간계획 비정기 항목(금액 있는 달이 4개 이하 — 매달 나눠 잡은 예산·할부·반복거래 연동은 제외) + 매년 반복거래 + 작년 같은 달의 비정기 카테고리 지출(계획·반복거래가 그 달 그 카테고리를 다루지 않을 때만, 반복거래로 적힌 것과 지출 묶음 제외). 같은 돈 판정은 `combine` 한 곳. 메모나 카테고리 이름이 설·추석·명절이면 작년 달이 아니라 올해 그 명절이 있는 달로 옮긴다(`utils/lunar_holidays.py`, 2040년까지의 날짜 표).
+- 작년 기준 항목은 `annual_plan_service.add_irregular_month`(`POST /annual-plan/irregular-month`)로 바로 계획에 넣는다. 그해 계획이 비어 있으면 거절하고 마법사로 잇는다(`plan_action="start_plan"`) — 항목이 하나라도 있으면 `seed_year`가 409라 새해 계획 마법사를 못 쓴다.
 
 ## 이번 달 남은 돈 (month_outlook_service)
 

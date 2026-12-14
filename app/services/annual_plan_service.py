@@ -133,6 +133,52 @@ def upsert_item(
     return item
 
 
+def irregular_items_in_month(items: list[AnnualPlanItem], year_month: str, category_id: int | None) -> list[AnnualPlanItem]:
+    """그 달에 이 카테고리로 금액을 잡아 둔 비정기 항목들."""
+    return [
+        item
+        for item in items
+        if item.section == "irregular"
+        and item.effective_category_id == category_id
+        and any(t.year_month == year_month and t.target_amount > 0 for t in item.monthly_targets)
+    ]
+
+
+def add_irregular_month(
+    db: Session, year_month: str, category_id: int, amount: Decimal, updated_by: uuid.UUID
+) -> AnnualPlanItem:
+    """"다가오는 큰 지출"에서 바로 넣기 — 이 카테고리의 공동 비정기 항목이 있으면 그 달 금액만 더하고, 없으면 만든다.
+    그해 계획이 비어 있으면 거절한다: 항목이 하나라도 생기면 새해 계획 마법사(`seed_year`)를 쓸 수 없게 된다."""
+    year = int(year_month[:4])
+    items = list_items(db, year)
+    if not items:
+        raise ConflictError(f"{year}년 계획이 아직 비어 있어요. 새해 계획부터 시작해 주세요.")
+    if irregular_items_in_month(items, year_month, category_id):
+        raise ConflictError("그 달 계획에 이미 들어 있어요.")
+    category = db.get(Category, category_id)
+    if category is None:
+        raise InvalidPlanReferenceError("카테고리를 찾을 수 없습니다.")
+    irregular = [item for item in items if item.section == "irregular"]
+    target = {"year_month": year_month, "target_amount": amount}
+    for item in irregular:
+        if (
+            item.category_id == category_id
+            and item.owner_user_id is None
+            and item.recurring_expense_id is None
+            and item.installment_total is None
+        ):
+            months = {t.year_month: t.target_amount for t in item.monthly_targets} | {year_month: amount}
+            return upsert_item(
+                db, item.id, year, item.section, None, item.name, category_id, item.sort_order, updated_by,
+                min(item.start_month, year_month), max(item.end_month, year_month),
+                [{"year_month": m, "target_amount": a} for m, a in sorted(months.items())],
+            )  # fmt: skip
+    sort_order = max((item.sort_order for item in irregular), default=-1) + 1
+    return upsert_item(
+        db, None, year, "irregular", None, category.name, category_id, sort_order, updated_by, year_month, year_month, [target]
+    )
+
+
 def delete_item(db: Session, id: int) -> bool:
     """대상 항목이 있으면 삭제하고 True, 없으면 False (라우터가 404로 변환)."""
     item = db.get(AnnualPlanItem, id)

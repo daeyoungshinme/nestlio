@@ -922,9 +922,12 @@ export interface UpcomingExpenseOut {
   source: UpcomingExpenseSource;
   name: string;
   amount: string;
+  category_id: number | null;
   due_date: string | null;
   /** last_year만 — 작년에 가장 크게 쓴 것의 메모 */
   memo: string | null;
+  /** last_year만 — add=계획에 바로 넣기, start_plan=그해 계획이 비어 새해 계획부터, null=그 달 계획에 이미 금액이 있음 */
+  plan_action: "add" | "start_plan" | null;
 }
 
 export interface UpcomingExpenseMonthOut {
@@ -1606,6 +1609,13 @@ export interface AnnualPlanItemUpsertIn {
   start_month: string;
   end_month: string;
   monthly_targets: AnnualPlanItemMonthlyTargetIn[];
+}
+
+/** 다가오는 큰 지출을 그 달 비정기 계획에 바로 넣기 */
+export interface AnnualPlanIrregularMonthIn {
+  year_month: string;
+  category_id: number;
+  amount: string;
 }
 
 export interface AnnualPlanSectionMonthOut {
