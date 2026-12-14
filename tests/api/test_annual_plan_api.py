@@ -291,3 +291,37 @@ def test_seed_preview_then_seed_only_the_chosen_items(client, seeded_db, frozen_
 def test_seed_rejects_unknown_source(client):
     assert client.post("/api/v1/annual-plan/seed", json={"year": 2026, "source": "magic"}).status_code == 422
     assert client.get("/api/v1/annual-plan/seed-preview", params={"year": 2026, "source": "magic"}).status_code == 422
+
+
+def test_add_irregular_month(client, seeded_db, frozen_today):
+    from app.services import annual_plan_service
+
+    db, user, events = seeded_db["db"], seeded_db["user"], seeded_db["events"]
+    url = "/api/v1/annual-plan/irregular-month"
+
+    def add(year_month, amount="300000", category_id=events.id):
+        return client.post(url, json={"year_month": year_month, "category_id": category_id, "amount": amount})
+
+    # 빈 계획에 하나만 넣으면 새해 계획 마법사가 막히므로 거절한다
+    assert add("2026-09").status_code == 409
+    assert annual_plan_service.list_items(db, 2026) == []
+
+    annual_plan_service.upsert_item(
+        db, None, 2026, "irregular", user.id, "내 경조사", events.id, 4, user.id, "2026-01", "2026-12",
+        [{"year_month": "2026-03", "target_amount": Decimal("50000")}],
+    )  # fmt: skip
+    assert add("2026-09").status_code == 200
+    body = add("2026-11", "200000").json()  # 방금 만든 공동 항목에 달만 더한다(개인 항목은 건드리지 않는다)
+
+    mine, shared = sorted(body["items"], key=lambda i: i["sort_order"])
+    assert len(mine["monthly_targets"]) == 1
+    assert (shared["name"], shared["owner_user_id"], shared["sort_order"]) == ("경조사비", None, 5)
+    assert (shared["start_month"], shared["end_month"]) == ("2026-09", "2026-11")
+    assert {t["year_month"]: Decimal(t["target_amount"]) for t in shared["monthly_targets"]} == {
+        "2026-09": 300000, "2026-11": 200000,
+    }  # fmt: skip
+
+    assert add("2026-09").status_code == 409  # 두 번 누름
+    assert add("2026-03").status_code == 409
+    assert add("2026-12", category_id=999999).status_code == 400
+    assert add("2026-12", "0").status_code == 422

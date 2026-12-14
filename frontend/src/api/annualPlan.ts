@@ -1,5 +1,6 @@
 import { apiDelete, apiGet, apiPost, apiPut } from "@/api/client";
 import type {
+  AnnualPlanIrregularMonthIn,
   AnnualPlanItemUpsertIn,
   AnnualPlanListOut,
   AnnualPlanSeedIn,
@@ -11,6 +12,10 @@ export const fetchAnnualPlan = (year: number) => apiGet<AnnualPlanListOut>("/ann
 
 export const upsertAnnualPlanItem = (payload: AnnualPlanItemUpsertIn) =>
   apiPut<AnnualPlanListOut>("/annual-plan/items", payload);
+
+/** 다가오는 큰 지출을 그 달 비정기 계획에 넣는다(그해 계획이 비었거나 이미 들어 있으면 409). */
+export const addAnnualPlanIrregularMonth = (payload: AnnualPlanIrregularMonthIn) =>
+  apiPost<AnnualPlanListOut>("/annual-plan/irregular-month", payload);
 
 export const deleteAnnualPlanItem = (id: number) => apiDelete(`/annual-plan/items/${id}`);
 

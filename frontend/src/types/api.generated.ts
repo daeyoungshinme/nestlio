@@ -2299,6 +2299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/annual-plan/irregular-month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Irregular Month
+         * @description 다가오는 큰 지출을 그 달 비정기 계획에 넣는다(그해 계획이 비었거나 이미 들어 있으면 409).
+         */
+        post: operations["add_irregular_month_api_v1_annual_plan_irregular_month_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/annual-plan/items/{item_id}": {
         parameters: {
             query?: never;
@@ -2890,6 +2910,18 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "warn" | "critical";
+        };
+        /**
+         * AnnualPlanIrregularMonthIn
+         * @description 다가오는 큰 지출(작년 기준)을 그 달 비정기 계획에 바로 넣기.
+         */
+        AnnualPlanIrregularMonthIn: {
+            /** Year Month */
+            year_month: string;
+            /** Category Id */
+            category_id: number;
+            /** Amount */
+            amount: number | string;
         };
         /** AnnualPlanItemMonthlyTargetIn */
         AnnualPlanItemMonthlyTargetIn: {
@@ -6929,10 +6961,14 @@ export interface components {
             name: string;
             /** Amount */
             amount: string;
+            /** Category Id */
+            category_id: number | null;
             /** Due Date */
             due_date: string | null;
             /** Memo */
             memo: string | null;
+            /** Plan Action */
+            plan_action: ("add" | "start_plan") | null;
         };
         /**
          * UpcomingExpensesOut
@@ -12046,6 +12082,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnnualPlanItemUpsertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualPlanListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_irregular_month_api_v1_annual_plan_irregular_month_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualPlanIrregularMonthIn"];
             };
         };
         responses: {

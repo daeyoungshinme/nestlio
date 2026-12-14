@@ -12,7 +12,7 @@ from app.schemas.net_worth import NetWorthOut
 from app.schemas.savings_product import SavingsProductOut
 from app.schemas.settings import SettingsOut
 from app.schemas.user import UserOut
-from app.services.upcoming_expense_service import UpcomingSource
+from app.services.upcoming_expense_service import PlanAction, UpcomingSource
 
 
 class OwnerOverspendHighlightOut(BaseModel):
@@ -64,8 +64,11 @@ class UpcomingExpenseOut(BaseModel):
     source: UpcomingSource
     name: str
     amount: Decimal
+    category_id: int | None
     due_date: date | None
     memo: str | None
+    # 작년 기준 항목을 계획에 넣는 길. None이면 이미 그 달 계획에 금액이 있다
+    plan_action: PlanAction | None
 
 
 class UpcomingExpenseMonthOut(BaseModel):
