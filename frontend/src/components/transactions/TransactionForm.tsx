@@ -7,6 +7,7 @@ import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import CategoryChipPicker from "@/components/common/CategoryChipPicker";
 import FormInput from "@/components/common/FormInput";
+import SegmentedControl from "@/components/common/SegmentedControl";
 import TagInput from "@/components/common/TagInput";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
 import {
@@ -24,6 +25,7 @@ import { useTransactionForm, type TransactionFormValues } from "@/components/tra
 import { LABEL_SM } from "@/constants/inputStyles";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
+import { currentDateIso, shiftDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useExpenseProjects, useTags } from "@/hooks/useReferenceData";
@@ -39,6 +41,15 @@ import type {
 } from "@/types";
 
 export type { TransactionFormValues } from "@/components/transactions/useTransactionForm";
+
+function quickDateOptions() {
+  const today = currentDateIso();
+  return [
+    { value: today, label: "오늘" },
+    { value: shiftDateIso(today, -1), label: "어제" },
+    { value: shiftDateIso(today, -2), label: "그제" },
+  ];
+}
 
 interface Props {
   categories: CategoryOut[];
@@ -223,6 +234,15 @@ export default function TransactionForm({
         onChange={(e) => setField("transaction_date", e.target.value)}
         required
         className="w-full"
+      />
+      {/* 휴대폰 날짜 입력기는 하루 늦게 적을 때 손이 많이 간다 — 다른 날이면 아무 칩도 눌리지 않은 채로 둔다 */}
+      <SegmentedControl
+        ariaLabel="빠른 날짜"
+        options={quickDateOptions()}
+        value={values.transaction_date}
+        onChange={(date) => setField("transaction_date", date)}
+        size="sm"
+        className="-mt-1 self-start"
       />
 
       <FormInput

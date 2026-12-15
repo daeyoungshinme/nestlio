@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchCards } from "@/api/cards";
 import { fetchCategorySuggestion, fetchMemoSuggestions, fetchRecentTransactions } from "@/api/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
+import { currentDateIso, shiftDateIso } from "@/utils/date";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
 vi.mock("@/api/transactions", () => ({
@@ -335,6 +336,24 @@ describe("TransactionForm category suggestion", () => {
     expect(screen.getByRole("button", { name: "교통" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2, description: "지하철" }));
+  });
+});
+
+// 하루 이틀 늦게 적을 때 날짜 입력기를 열지 않고 고른다.
+describe("TransactionForm quick date", () => {
+  it("sets yesterday from the chip", () => {
+    const { onSubmit } = renderForm();
+    const today = currentDateIso();
+    expect(screen.getByRole("button", { name: "오늘" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "어제" }));
+
+    expect(screen.getByLabelText(/^날짜/)).toHaveValue(shiftDateIso(today, -1));
+    expect(screen.getByRole("button", { name: "오늘" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "1500" } });
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ transaction_date: shiftDateIso(today, -1) }));
   });
 });
 
