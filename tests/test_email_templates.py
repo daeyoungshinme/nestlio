@@ -252,3 +252,33 @@ def test_monthly_html_big_expenses_escaped():
     assert "1월에 나갈 큰 지출" in html
     assert "&lt;b&gt;돌잔치&lt;/b&gt;" in html
     assert "나갈 큰 지출" not in email_templates.build_monthly_summary_html(*period, totals, [], [])
+
+
+def test_month_pace_line_wording():
+    pace = {
+        "day": 15,
+        "last_day": 15,
+        "diff": Decimal("85000"),
+        "increases": [{"name": "식비", "diff": Decimal("80000")}],
+    }
+    assert email_templates.month_pace_line(pace) == "지난달 15일까지보다 생활비를 85,000원 더 썼어요 (식비 +80,000원)"
+    assert email_templates.month_pace_line({**pace, "diff": Decimal("-20000")}) == "지난달 15일까지보다 생활비를 20,000원 덜 썼어요"
+    assert email_templates.month_pace_line({**pace, "diff": Decimal("9999")}) == "지난달 15일까지와 비슷하게 생활비를 쓰고 있어요"
+    assert email_templates.month_pace_line({**pace, "day": 31, "last_day": 30}).startswith("지난달 말일(30일)까지보다")
+    assert email_templates.month_pace_line(None) is None
+
+
+def test_month_outlook_line_wording():
+    outlook = {"expected_income": Decimal("3000000"), "available": Decimal("600000"), "daily": Decimal("30000"), "days_left": 20}
+    assert email_templates.month_outlook_line(outlook) == "이번 달 앞으로 쓸 수 있는 돈 600,000원 (하루 30,000원, 오늘 포함 20일)"
+    assert email_templates.month_outlook_line({**outlook, "available": Decimal("-50000"), "daily": None}) == (
+        "이번 달 이대로면 50,000원 부족해요"
+    )
+    assert email_templates.month_outlook_line({**outlook, "expected_income": Decimal("0")}) is None
+
+
+def test_weekly_html_has_month_so_far_section_only_with_lines():
+    start, end, totals, breakdown = _summary_inputs()
+    with_lines = email_templates.build_weekly_summary_html(start, end, totals, breakdown, month_lines=["a<b"])
+    assert "이번 달 지금까지" in with_lines and "a&lt;b" in with_lines
+    assert "이번 달 지금까지" not in email_templates.build_weekly_summary_html(start, end, totals, breakdown)

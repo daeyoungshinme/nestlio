@@ -28,6 +28,8 @@ from app.services import (
     insurance_service,
     loan_projection_service,
     loan_service,
+    month_outlook_service,
+    month_pace_service,
     notification_log_service,
     notification_settings_service,
     savings_coaching_service,
@@ -156,8 +158,19 @@ def _weekly_mail(db: Session, today: date) -> tuple[str, str, str]:
     body = email_templates.summary_text(
         "주간 가계부 요약", start, end, totals, breakdown, owner_totals=owner_totals, streak=streak
     )
+    # 요약은 지난주지만 이번 달 흐름은 발송일(월요일) 기준 — 홈 "이번 달 흐름"과 같은 두 줄
+    month_lines = [
+        line
+        for line in (
+            email_templates.month_pace_line(month_pace_service.build(db, today)),
+            email_templates.month_outlook_line(month_outlook_service.build(db, today)),
+        )
+        if line
+    ]
+    if month_lines:
+        body += "\n\n이번 달 지금까지:\n  - " + "\n  - ".join(month_lines)
     html = email_templates.build_weekly_summary_html(
-        start, end, totals, breakdown, owner_totals=owner_totals, streak=streak
+        start, end, totals, breakdown, owner_totals=owner_totals, streak=streak, month_lines=month_lines
     )
     return f"[Nestlio] 주간 요약 ({start} ~ {end})", body, html
 

@@ -45,6 +45,32 @@ def test_weekly_summary_on_monday_covers_the_week_that_just_ended(mock_send, see
 
 
 @patch("app.services.notification_service.gmail_service.send_email")
+def test_weekly_summary_adds_this_month_so_far(mock_send, seeded_db, gmail_connected):
+    """요약은 지난주지만 "이번 달 지금까지"는 발송일 기준 — 지난달 같은 날까지와 견준 생활비, 앞으로 쓸 수 있는 돈."""
+    db, user, food, salary = seeded_db["db"], seeded_db["user"], seeded_db["food"], seeded_db["salary"]
+    make_transaction(db, user, food, "100000", date(2026, 7, 10))
+    make_transaction(db, user, food, "180000", date(2026, 8, 5))
+    make_transaction(db, user, salary, "3000000", date(2026, 8, 1), type_="income")
+
+    assert notification_service.send_weekly_summary(db, today=date(2026, 8, 10)) is True
+
+    body, html = mock_send.call_args.args[1], mock_send.call_args.kwargs["html_body"]
+    assert "지난달 10일까지보다 생활비를 80,000원 더 썼어요 (식비 +80,000원)" in body
+    assert "이번 달 앞으로 쓸 수 있는 돈 2,820,000원" in body
+    assert "이번 달 지금까지" in html
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_weekly_summary_skips_month_lines_without_a_comparison(mock_send, seeded_db, gmail_connected):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    make_transaction(db, user, food, "50000", date(2026, 7, 28))
+
+    assert notification_service.send_weekly_summary(db, today=date(2026, 8, 3)) is True
+
+    assert "이번 달 지금까지" not in mock_send.call_args.args[1]
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
 def test_weekly_summary_dedup_key_stays_the_sending_weeks_monday(mock_send, seeded_db, gmail_connected):
     """키가 지난주 월요일이면 배포 직전 주에 옛 코드가 남긴 같은 키에 막혀 첫 주 메일이 빠진다."""
     db = seeded_db["db"]
