@@ -4912,6 +4912,11 @@ export interface components {
              * @default 0
              */
             updated: number;
+            /**
+             * Confirmed
+             * @default 0
+             */
+            confirmed: number;
         };
         /** InsightOut */
         InsightOut: {
