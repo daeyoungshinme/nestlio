@@ -106,6 +106,8 @@ export const QUERY_KEYS = {
   /** netWorthAll 하위 — 자산 변경·전체 동기화 때 함께 다시 조회된다. */
   growlioPushFailures: ["net-worth", "growlio-pushes", "failed"] as const,
   recurring: ["recurring"] as const,
+  /** recurring 하위 — 반복거래 저장이 함께 무효화하고, 실제 금액을 확인하는 거래 저장은 TRANSACTION 묶음이 무효화한다. */
+  recurringAmountSuggestions: ["recurring", "amount-suggestions"] as const,
   /** 절감 점검 — dashboardAll 하위. 거래·계획·예산·반복거래·카테고리·사용자 이름·코칭 임계값을 모두 읽는데,
    * 그 변경들은 이미 dashboardAll을 무효화하므로 자동으로 함께 갱신된다(monthlyRetrospective와 같은 이유).
    * 보험 계약·적정 기준은 대시보드와 무관하니 그쪽 저장만 savingsReviewAll을 직접 무효화한다. */
@@ -239,6 +241,7 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.recentTransactionsAll,
   QUERY_KEYS.transactionDuplicates,
   QUERY_KEYS.estimatedTransactions,
+  QUERY_KEYS.recurringAmountSuggestions,
   QUERY_KEYS.yearlyReportAll,
   QUERY_KEYS.categoryTrendAll,
   QUERY_KEYS.monthlyRetrospectiveAll,

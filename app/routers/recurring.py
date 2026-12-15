@@ -6,6 +6,7 @@ from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import DbIntPath
 from app.schemas.recurring import (
+    RecurringAmountSuggestionOut,
     RecurringCreateIn,
     RecurringListOut,
     RecurringOut,
@@ -31,6 +32,12 @@ def list_recurring(
         "items": recurring_service.list_recurring(db, active_only=not include_inactive),
         "upcoming": recurring_service.upcoming(db, within_days=14, today=today_kst()),
     }
+
+
+@router.get("/amount-suggestions", response_model=list[RecurringAmountSuggestionOut])
+def amount_suggestions(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """금액이 매번 다른 반복거래 중 최근 실제 금액 평균이 예상 금액과 다른 것 — 반복 내역 관리가 "예상 금액으로" 버튼을 띄운다."""
+    return recurring_service.amount_suggestions(db)
 
 
 @router.post("", response_model=RecurringOut, status_code=status.HTTP_201_CREATED)

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.errors import ConflictError, InvalidInputError, PartialFailureError
 from app.models.category import Category
@@ -15,6 +15,7 @@ from app.services import loan_repayment_service, tag_service
 from app.services.transaction_service import apply_card, create_transaction, validate_references
 from app.services.transaction_validation import validate_category_kind, validate_savings_link
 from app.utils.dates import advance_recurring_date, first_monthly_date_on_or_after, today_kst
+from app.utils.money import whole_won
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,10 @@ logger = logging.getLogger(__name__)
 _ADVANCE_GUARD = 240
 # 바꾸면 다음 기한을 다시 계산해야 하는 일정 칸.
 _SCHEDULE_FIELDS = ("frequency", "start_date", "days_of_month")
+# 금액이 매번 다른 반복거래의 예상 금액 제안 — 최근 확인된 실제 금액 몇 건의 평균, 최소 몇 건, 얼마 이상 다를 때만.
+_SUGGESTION_SAMPLE = 3
+_SUGGESTION_MIN_SAMPLES = 2
+_SUGGESTION_MIN_GAP = Decimal("1000")
 # 자동 생성 거래로 넘기는 결제 칸.
 _PAYMENT_FIELDS = frozenset({"account_id", "card_id", "owner_user_id", "payment_method"})
 
@@ -117,6 +122,54 @@ def list_recurring(db: Session, active_only: bool = True) -> list[RecurringExpen
     if active_only:
         query = query.filter(RecurringExpense.is_active.is_(True))
     return query.order_by(RecurringExpense.next_due_date).all()
+
+
+def amount_suggestions(db: Session) -> list[dict]:
+    """금액이 매번 다른(`amount_varies`) 켜진 반복거래마다 최근 확인된 실제 금액 평균이 예상 금액과 꽤 다르면 제안한다.
+    실제 금액 = 그 반복거래로 생긴 거래 중 확인한 것(`amount_estimated` 아님)의 금액. 나눈 거래는 원래 낸 돈을 알 수 없어
+    빼고, 환불(음수)도 뺀다. 예상 금액이 그대로 남으면 계획·이번 달 남은 돈·자동 기록이 계속 어긋난다."""
+    varies = (
+        db.query(RecurringExpense)
+        .filter(RecurringExpense.is_active.is_(True), RecurringExpense.amount_varies.is_(True))
+        .order_by(RecurringExpense.next_due_date, RecurringExpense.id)
+        .all()
+    )
+    if not varies:
+        return []
+    piece = aliased(Transaction)
+    rows = (
+        db.query(Transaction.recurring_expense_id, Transaction.amount)
+        .filter(
+            Transaction.recurring_expense_id.in_([r.id for r in varies]),
+            Transaction.amount_estimated.is_(False),
+            Transaction.amount > 0,
+            ~select(piece.id).where(piece.split_of_id == Transaction.id).exists(),
+        )
+        .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
+    )
+    recent: dict[int, list[Decimal]] = {}
+    for recurring_id, amount in rows:
+        amounts = recent.setdefault(recurring_id, [])
+        if len(amounts) < _SUGGESTION_SAMPLE:
+            amounts.append(amount)
+    out = []
+    for recurring in varies:
+        amounts = recent.get(recurring.id, [])
+        if len(amounts) < _SUGGESTION_MIN_SAMPLES:
+            continue
+        average = whole_won(sum(amounts) / len(amounts))
+        if abs(average - recurring.amount) < _SUGGESTION_MIN_GAP:
+            continue
+        out.append(
+            {
+                "recurring_id": recurring.id,
+                "name": recurring.name,
+                "amount": recurring.amount,
+                "suggested_amount": average,
+                "sample_count": len(amounts),
+            }
+        )
+    return out
 
 
 def _not_past_end():
