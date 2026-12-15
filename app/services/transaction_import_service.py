@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -404,6 +404,59 @@ def _match_existing(group: _ImportGroup, same_day: list[Transaction]) -> list[tu
     return []
 
 
+# 예상 금액으로 자동 기록된 반복거래(관리비 등)와 같은 청구로 보는 날짜 차이 — 자동이체는 주말·연휴에 며칠 밀린다
+_ESTIMATED_GAP_DAYS = 3
+
+
+def _estimated(db: Session) -> list[Transaction]:
+    """실제 금액을 아직 모르는 거래 — 저축·대출 상환은 금액을 바꾸면 잔액도 다시 계산해야 해서 거래 수정 화면에 맡긴다."""
+    return (
+        db.query(Transaction)
+        .filter(
+            Transaction.amount_estimated.is_(True),
+            Transaction.amount > 0,
+            Transaction.savings_product_id.is_(None),
+            Transaction.loan_id.is_(None),
+        )
+        .order_by(Transaction.transaction_date, Transaction.id)
+        .all()
+    )
+
+
+def _take_estimated(db: Session, estimated: list[Transaction], group: _ImportGroup) -> Transaction | None:
+    """파일의 묶음이 예상 금액으로 적어 둔 청구서의 실제 금액이면 그 거래의 금액을 고치고 확인한 것으로 돌려준다(같은 구분,
+    날짜가 `_ESTIMATED_GAP_DAYS` 안, 메모가 비슷). 그 사이 확인했거나 환불 합보다 작아지면 건드리지 않는다.
+    날짜도 파일 날짜(실제로 나간 날)로 옮긴다 — 같은 파일을 다시 올려도 기존 거래로 맞춰지게. 남은 반복 회차는 다음
+    기한부터 세므로 다시 세지 않는다. 환불이 있으면 가장 이른 환불 날짜 뒤로는 옮기지 않는다."""
+    if group.amount <= 0:
+        return None
+    tx = next(
+        (
+            t
+            for t in estimated
+            if t.type == group.tx_type
+            and abs((t.transaction_date - group.transaction_date).days) <= _ESTIMATED_GAP_DAYS
+            and group.has_similar_memo(parsing.normalize_memo(t.description))
+        ),
+        None,
+    )
+    if tx is None:
+        return None
+    estimated.remove(tx)
+    lock_transactions(db, [tx.id])
+    db.refresh(tx)
+    if not tx.amount_estimated or group.amount < transaction_refund_service.refunded_total(db, tx.id):
+        return None
+    tx.amount = group.amount
+    tx.amount_estimated = False
+    earliest_refund = (
+        db.query(func.min(Transaction.transaction_date)).filter(Transaction.refund_of_id == tx.id).scalar()
+    )
+    if earliest_refund is None or group.transaction_date <= earliest_refund:
+        tx.transaction_date = group.transaction_date
+    return tx
+
+
 def _skip_lines(skipped: list[dict], lines: list[_ImportLine], reason: str) -> None:
     skipped.extend({"line": ln.line_no, "row": ln.row, "reason": reason} for ln in lines)
 
@@ -484,7 +537,7 @@ def import_rows(
     서로 다른 기존 거래가 있으면(합치지 않고 들어간 예전 데이터) 줄 단위로 같은 처리를 한다.
 
     단계: 1) 행 해석 + 파일 안 병합(`_parse_rows`) 2) 기존 거래 조회(`_existing_by_day`) 3) 묶음마다 기존 거래
-    채우기·건너뛰기(`_match_existing`/`_backfill`) 또는 생성(`_create_group`), 마지막에 한 번 commit."""
+    채우기·건너뛰기(`_match_existing`/`_backfill`), 예상 금액으로 적힌 반복거래의 실제 금액 확인(`_take_estimated`) 또는 생성(`_create_group`), 마지막에 한 번 commit."""
     ctx = _load_context(db, fallback_category_id, project_item_id)
     columns = parsing.column_map(rows[0]) if rows else None
     if columns is not None:
@@ -496,10 +549,12 @@ def import_rows(
 
     parsed = _parse_rows(ctx, rows, columns)
     existing = _existing_by_day(db, parsed.groups)
+    estimated = _estimated(db)
 
     skipped = parsed.skipped
     created_transactions: list[Transaction] = []
     updated_ids: list[int] = []
+    confirmed_ids: list[int] = []
     auto_categorized: list[dict] = []
     merged: list[dict] = []
     for group in parsed.groups:
@@ -508,8 +563,17 @@ def import_rows(
             for lines, txs in matched:
                 filled = [tx.id for tx in txs if _backfill(db, tx, lines, ctx.default_item)]
                 updated_ids.extend(filled)
-                if not filled:
+                # 예상 금액이 마침 맞았다 — 파일이 실제 금액을 알려 준 것이다
+                sure = [tx.id for tx in txs if tx.amount_estimated]
+                for tx in txs:
+                    tx.amount_estimated = False
+                confirmed_ids.extend(sure)
+                if not filled and not sure:
                     _skip_lines(skipped, lines, DUPLICATE_REASON)
+            continue
+        if (tx := _take_estimated(db, estimated, group)) is not None:
+            confirmed_ids.append(tx.id)
+            _backfill(db, tx, group.lines, ctx.default_item)
             continue
         if abs(group.amount) >= parsing.AMOUNT_LIMIT:
             _skip_lines(
@@ -533,6 +597,7 @@ def import_rows(
     return {
         "created": len(created_transactions),
         "updated": len(updated_ids),
+        "confirmed": len(confirmed_ids),
         "skipped": skipped,
         "created_ids": [tx.id for tx in created_transactions],
         "unmatched_accounts": list(parsed.unmatched_accounts),

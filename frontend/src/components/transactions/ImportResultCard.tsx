@@ -31,6 +31,7 @@ export default function ImportResultCard({ result, projectItemChosen = false, on
     <div className="card space-y-2">
       <p className="text-sm font-medium text-gray-900 dark:text-gray-50">
         {result.created}건 생성됨, {result.updated > 0 && `${result.updated}건 채움, `}
+        {(result.confirmed ?? 0) > 0 && `${result.confirmed}건 실제 금액 확인, `}
         {result.skipped.length}건 건너뜀
       </p>
       {autoCategorized.length > 0 && (

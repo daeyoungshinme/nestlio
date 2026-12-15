@@ -41,6 +41,25 @@ describe("ImportResultCard", () => {
     expect(screen.getByText("3행 스타벅스 강남점 → 식비 (가맹점)")).toBeInTheDocument();
   });
 
+  // 예상 금액으로 자동 기록된 청구서를 파일 금액으로 고친 건수.
+  it("shows how many estimated amounts the file confirmed", () => {
+    const result: ImportResultOut = {
+      created: 1,
+      created_ids: [1],
+      skipped: [],
+      auto_categorized: [],
+      merged: [],
+      unmatched_accounts: [],
+      unmatched_owners: [],
+      unmatched_cards: [],
+      unmatched_project_items: [],
+      updated: 0,
+      confirmed: 2,
+    };
+    render(<ImportResultCard result={result} />);
+    expect(screen.getByText(/2건 실제 금액 확인/)).toBeInTheDocument();
+  });
+
   it("lists rows merged into one transaction", () => {
     const result: ImportResultOut = {
       created: 1,

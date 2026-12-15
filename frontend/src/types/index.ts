@@ -594,6 +594,8 @@ export interface ImportResultOut {
   unmatched_cards: string[];
   unmatched_project_items: string[];
   updated: number;
+  /** 예상 금액으로 자동 기록된 반복거래에 파일의 실제 금액을 적은 건수. 구버전 응답에는 없다 */
+  confirmed?: number;
 }
 
 export interface BulkDeleteResultOut {

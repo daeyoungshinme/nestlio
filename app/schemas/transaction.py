@@ -181,6 +181,8 @@ class ImportResultOut(BaseModel):
     unmatched_owners: list[str] = []
     # 이미 있는 거래로 판정돼 비어 있던 계좌·카드·결제수단·소유자·묶음 항목·태그(하나도 없을 때)를 채운 건수
     updated: int = 0
+    # 예상 금액으로 자동 기록된 반복거래(관리비 등)에 파일의 실제 금액을 적은 건수
+    confirmed: int = 0
 
 
 BULK_DELETE_MAX = 500
