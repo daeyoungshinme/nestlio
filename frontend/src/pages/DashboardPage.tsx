@@ -13,6 +13,7 @@ import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
 import HomeSettlementCard from "@/components/home/HomeSettlementCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthOutlook from "@/components/home/MonthOutlook";
+import MonthPaceLine from "@/components/home/MonthPaceLine";
 import MonthlyRetrospectiveCard from "@/components/dashboard/MonthlyRetrospectiveCard";
 import TodayScheduleCard from "@/components/dashboard/TodayScheduleCard";
 import TodoCard from "@/components/dashboard/TodoCard";
@@ -189,7 +190,12 @@ export default function DashboardPage() {
           void savingsPlanQuery.refetch();
         }}
         savingsPlan={savingsPlanQuery.data}
-        header={<MonthOutlook today={today} />}
+        header={
+          <>
+            <MonthOutlook today={today} />
+            <MonthPaceLine today={today} />
+          </>
+        }
         footer={
           <InvestSurplusCard
             embedded
