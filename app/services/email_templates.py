@@ -252,6 +252,44 @@ def _summary_body(totals: dict, breakdown: list[dict], owner_totals: list[dict] 
     )
 
 
+_SIMILAR_PACE = Decimal("10000")
+
+
+def month_pace_line(pace: dict | None) -> str | None:
+    """지난달 같은 날까지와 견준 이번 달 생활비 한 줄(`month_pace_service.build`, 홈 `MonthPaceLine`과 같은 문장 — 메일은
+    원 단위). 더 썼으면 많이 늘어난 카테고리를 붙인다. 견줄 수 없으면 None."""
+    if not pace:
+        return None
+    when = f"지난달 {pace['day']}일까지" if pace["last_day"] == pace["day"] else f"지난달 말일({pace['last_day']}일)까지"
+    diff = pace["diff"]
+    if abs(diff) < _SIMILAR_PACE:
+        return f"{when}와 비슷하게 생활비를 쓰고 있어요"
+    line = f"{when}보다 생활비를 {format_won(abs(diff))} {'더' if diff > 0 else '덜'} 썼어요"
+    if diff > 0 and pace["increases"]:
+        line += " (" + ", ".join(f"{r['name']} +{format_won(r['diff'])}" for r in pace["increases"]) + ")"
+    return line
+
+
+def month_outlook_line(outlook: dict | None) -> str | None:
+    """이번 달 앞으로 쓸 수 있는 돈 한 줄(`month_outlook_service.build`, 홈 `MonthOutlook`과 같은 값). 수입 계획도 기록도
+    없으면 None."""
+    if not outlook or outlook["expected_income"] <= 0:
+        return None
+    if outlook["available"] < 0:
+        return f"이번 달 이대로면 {format_won(-outlook['available'])} 부족해요"
+    line = f"이번 달 앞으로 쓸 수 있는 돈 {format_won(outlook['available'])}"
+    if outlook["daily"] is not None:
+        line += f" (하루 {format_won(outlook['daily'])}, 오늘 포함 {outlook['days_left']}일)"
+    return line
+
+
+def _month_so_far_section(lines: list[str] | None) -> str:
+    if not lines:
+        return ""
+    rows = "".join(f'<div style="font-size:13px; color:{_TEXT}; line-height:1.7;">{_esc(line)}</div>' for line in lines)
+    return _section_title("이번 달 지금까지") + rows
+
+
 def build_weekly_summary_html(
     start: date,
     end: date,
@@ -259,8 +297,9 @@ def build_weekly_summary_html(
     breakdown: list[dict],
     owner_totals: list[dict] | None = None,
     streak: int = 0,
+    month_lines: list[str] | None = None,
 ) -> str:
-    body = _summary_body(totals, breakdown, owner_totals, streak)
+    body = _summary_body(totals, breakdown, owner_totals, streak) + _month_so_far_section(month_lines)
     subtitle = f"{start.isoformat()} ~ {end.isoformat()}"
     return _shell(f"이번 주 지출 {format_won(totals['expense'])}", "주간 가계부 요약", subtitle, body)
 
