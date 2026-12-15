@@ -41,6 +41,26 @@ class DashboardOut(BaseModel):
     plan_year_to_start: int | None = None
 
 
+class MonthPaceCategoryOut(BaseModel):
+    category_id: int
+    name: str
+    amount: Decimal  # 이번 달 오늘까지
+    last_amount: Decimal  # 지난달 같은 날까지
+    diff: Decimal
+
+
+class MonthPaceOut(BaseModel):
+    """지난달 같은 날까지와 견준 이번 달 생활비(변동 지출, 환불 차감·저축 제외). 많이 늘어난 카테고리 최대 2개."""
+
+    year_month: str
+    day: int  # 이번 달 오늘
+    last_day: int  # 지난달 견준 날(지난달이 짧으면 말일)
+    this_total: Decimal
+    last_total: Decimal
+    diff: Decimal
+    increases: list[MonthPaceCategoryOut]
+
+
 class MonthOutlookOut(BaseModel):
     """이번 달 앞으로 쓸 수 있는 돈과 계산 내역. `available`이 음수면 부족액이고 `daily`는 null이다.
     `expected_income`이 0이면(수입 계획·기록 없음) 화면은 보여주지 않는다."""

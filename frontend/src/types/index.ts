@@ -948,6 +948,28 @@ export interface AllowanceStatusOut {
 }
 
 /** 이번 달 앞으로 쓸 수 있는 돈 — available이 음수면 부족액이고 daily는 null. */
+export interface MonthPaceCategoryOut {
+  category_id: number;
+  name: string;
+  /** 이번 달 오늘까지 */
+  amount: string;
+  /** 지난달 같은 날까지 */
+  last_amount: string;
+  diff: string;
+}
+
+/** 지난달 같은 날까지와 견준 이번 달 생활비(변동 지출) — `GET /dashboard/month-pace`, 월초 이틀·지난달 기록이 없으면 null. */
+export interface MonthPaceOut {
+  year_month: string;
+  day: number;
+  /** 지난달 견준 날(지난달이 짧으면 말일) */
+  last_day: number;
+  this_total: string;
+  last_total: string;
+  diff: string;
+  increases: MonthPaceCategoryOut[];
+}
+
 export interface MonthOutlookOut {
   year_month: string;
   expected_income: string;

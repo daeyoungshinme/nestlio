@@ -16,6 +16,7 @@ from app.schemas.dashboard import (
     DashboardOut,
     MonthlyRetrospectiveOut,
     MonthOutlookOut,
+    MonthPaceOut,
     UpcomingExpensesOut,
 )
 from app.schemas.housing_deduction import HousingDeductionOut
@@ -29,6 +30,7 @@ from app.services import (
     housing_deduction_service,
     medical_credit_service,
     month_outlook_service,
+    month_pace_service,
     net_worth_service,
     pension_credit_service,
     upcoming_expense_service,
@@ -79,6 +81,12 @@ def allowance_status(
 def month_outlook(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """이번 달 앞으로 쓸 수 있는 돈(오늘 기준, 이번 달만)."""
     return month_outlook_service.build(db, today_kst())
+
+
+@router.get("/month-pace", response_model=MonthPaceOut | None)
+def month_pace(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """지난달 같은 날까지와 견준 이번 달 생활비(월초 이틀·지난달 기록 없으면 null)."""
+    return month_pace_service.build(db, today_kst())
 
 
 @router.get("/upcoming-expenses", response_model=UpcomingExpensesOut)

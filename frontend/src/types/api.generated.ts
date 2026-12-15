@@ -198,6 +198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/month-pace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Month Pace
+         * @description 지난달 같은 날까지와 견준 이번 달 생활비(월초 이틀·지난달 기록 없으면 null).
+         */
+        get: operations["month_pace_api_v1_dashboard_month_pace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/upcoming-expenses": {
         parameters: {
             query?: never;
@@ -5606,6 +5626,39 @@ export interface components {
             /** Daily */
             daily: string | null;
         };
+        /** MonthPaceCategoryOut */
+        MonthPaceCategoryOut: {
+            /** Category Id */
+            category_id: number;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            /** Last Amount */
+            last_amount: string;
+            /** Diff */
+            diff: string;
+        };
+        /**
+         * MonthPaceOut
+         * @description 지난달 같은 날까지와 견준 이번 달 생활비(변동 지출, 환불 차감·저축 제외). 많이 늘어난 카테고리 최대 2개.
+         */
+        MonthPaceOut: {
+            /** Year Month */
+            year_month: string;
+            /** Day */
+            day: number;
+            /** Last Day */
+            last_day: number;
+            /** This Total */
+            this_total: string;
+            /** Last Total */
+            last_total: string;
+            /** Diff */
+            diff: string;
+            /** Increases */
+            increases: components["schemas"]["MonthPaceCategoryOut"][];
+        };
         /** MonthlyRetrospectiveOut */
         MonthlyRetrospectiveOut: {
             /** Year Month */
@@ -7788,6 +7841,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthOutlookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    month_pace_api_v1_dashboard_month_pace_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthPaceOut"] | null;
                 };
             };
             /** @description Validation Error */
