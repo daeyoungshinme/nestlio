@@ -696,6 +696,18 @@ export interface RecurringListOut {
   upcoming: RecurringOut[];
 }
 
+/** 금액이 매번 다른 반복거래의 예상 금액을 최근 실제 금액 평균으로 바꾸자는 제안. */
+export interface RecurringAmountSuggestionOut {
+  recurring_id: number;
+  name: string;
+  /** 지금 예상 금액 */
+  amount: string;
+  /** 최근 확인된 실제 금액 평균(원 단위) */
+  suggested_amount: string;
+  /** 평균에 쓴 건수 */
+  sample_count: number;
+}
+
 export interface RecurringCreateIn {
   name: string;
   category_id: number;

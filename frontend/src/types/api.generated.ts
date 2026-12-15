@@ -682,6 +682,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring/amount-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Amount Suggestions
+         * @description 금액이 매번 다른 반복거래 중 최근 실제 금액 평균이 예상 금액과 다른 것 — 반복 내역 관리가 "예상 금액으로" 버튼을 띄운다.
+         */
+        get: operations["amount_suggestions_api_v1_recurring_amount_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recurring/{recurring_id}": {
         parameters: {
             query?: never;
@@ -5906,6 +5926,22 @@ export interface components {
             savings_product: components["schemas"]["SavingsProductOut"];
             loan?: components["schemas"]["LoanOut"] | null;
         };
+        /**
+         * RecurringAmountSuggestionOut
+         * @description 금액이 매번 다른 반복거래의 예상 금액을 최근 실제 금액 평균으로 바꾸자는 제안.
+         */
+        RecurringAmountSuggestionOut: {
+            /** Recurring Id */
+            recurring_id: number;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            /** Suggested Amount */
+            suggested_amount: string;
+            /** Sample Count */
+            sample_count: number;
+        };
         /** RecurringCreateIn */
         RecurringCreateIn: {
             /** Name */
@@ -8682,6 +8718,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecurringOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    amount_suggestions_api_v1_recurring_amount_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringAmountSuggestionOut"][];
                 };
             };
             /** @description Validation Error */

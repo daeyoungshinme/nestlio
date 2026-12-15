@@ -57,6 +57,16 @@ class RecurringListOut(BaseModel):
     upcoming: list[RecurringOut]
 
 
+class RecurringAmountSuggestionOut(BaseModel):
+    """금액이 매번 다른 반복거래의 예상 금액을 최근 실제 금액 평균으로 바꾸자는 제안."""
+
+    recurring_id: int
+    name: str
+    amount: Decimal  # 지금 예상 금액
+    suggested_amount: Decimal  # 최근 확인된 실제 금액 평균(원 단위)
+    sample_count: int  # 평균에 쓴 건수
+
+
 class RecurringCreateIn(BaseModel):
     name: bounded_str(150)
     category_id: DbInt

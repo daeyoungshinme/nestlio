@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ChevronLeft, Plus, Power, RotateCcw } from "lucide-react";
+import { fetchRecurringAmountSuggestions } from "@/api/recurring";
 import Button from "@/components/common/Button";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import ConfirmModal from "@/components/common/ConfirmModal";
@@ -14,7 +16,8 @@ import { useRecurringAll } from "@/hooks/useReferenceData";
 import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { transactionTypeBadgeStyle } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
-import type { CategoryOut, RecurringOut } from "@/types";
+import type { CategoryOut, RecurringAmountSuggestionOut, RecurringOut } from "@/types";
+import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
 const FREQUENCY_LABEL: Record<RecurringOut["frequency"], string> = {
@@ -39,10 +42,16 @@ function RecurringRow({
   item,
   onEdit,
   action,
+  suggestion,
+  onApplySuggestion,
+  applying = false,
 }: {
   item: RecurringOut;
   onEdit?: () => void;
   action: { label: string; icon: ReactNode; onClick: () => void };
+  suggestion?: RecurringAmountSuggestionOut;
+  onApplySuggestion?: () => void;
+  applying?: boolean;
 }) {
   return (
     <div className="py-3 flex items-center justify-between gap-3">
@@ -57,8 +66,19 @@ function RecurringRow({
           <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">{scheduleLabel(item)}</span>
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-          {item.category.name} · {formatKrw(item.amount)} · 다음 예정일 {item.next_due_date}
+          {item.category.name} · {formatKrw(item.amount)}
+          {item.amount_varies && " (예상)"} · 다음 예정일 {item.next_due_date}
         </p>
+        {suggestion && onApplySuggestion && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-gray-600 dark:text-gray-300">
+              최근 {suggestion.sample_count}번 실제 평균 {formatKrw(suggestion.suggested_amount)}
+            </span>
+            <Button size="sm" variant="outline" loading={applying} onClick={onApplySuggestion}>
+              예상 금액으로
+            </Button>
+          </div>
+        )}
       </div>
       <RowActionButtons
         onEdit={onEdit}
@@ -75,6 +95,15 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
   const [deactivateTarget, setDeactivateTarget] = useState<RecurringOut | null>(null);
 
   const recurringQuery = useRecurringAll();
+  // 금액이 매번 다른 반복거래의 예상 금액이 실제와 벌어지면 계획·남은 돈·자동 기록이 계속 어긋난다.
+  const suggestionsQuery = useQuery({
+    queryKey: QUERY_KEYS.recurringAmountSuggestions,
+    queryFn: fetchRecurringAmountSuggestions,
+  });
+  const suggestions = useMemo(
+    () => new Map((suggestionsQuery.data ?? []).map((s) => [s.recurring_id, s])),
+    [suggestionsQuery.data],
+  );
 
   const {
     createMutation,
@@ -156,6 +185,12 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                   key={item.id}
                   item={item}
                   onEdit={() => setFormTarget(item)}
+                  suggestion={suggestions.get(item.id)}
+                  onApplySuggestion={() => {
+                    const suggestion = suggestions.get(item.id);
+                    if (suggestion) updateMutation.mutate({ id: item.id, payload: { amount: suggestion.suggested_amount } });
+                  }}
+                  applying={updateMutation.isPending && updateMutation.variables?.id === item.id}
                   action={{
                     label: "비활성화",
                     icon: <Power size={16} />,

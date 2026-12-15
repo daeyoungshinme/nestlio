@@ -1,8 +1,19 @@
 import { apiGet, apiPost, apiPut } from "@/api/client";
-import type { RecurringCreateIn, RecurringListOut, RecurringOut, RecurringSkipIn, RecurringUpdateIn } from "@/types";
+import type {
+  RecurringAmountSuggestionOut,
+  RecurringCreateIn,
+  RecurringListOut,
+  RecurringOut,
+  RecurringSkipIn,
+  RecurringUpdateIn,
+} from "@/types";
 
 export const fetchRecurring = (params?: { include_inactive?: boolean }) =>
   apiGet<RecurringListOut>("/recurring", { params });
+
+/** 금액이 매번 다른 반복거래 중 최근 실제 금액 평균이 예상 금액과 다른 것. */
+export const fetchRecurringAmountSuggestions = () =>
+  apiGet<RecurringAmountSuggestionOut[]>("/recurring/amount-suggestions");
 
 export const createRecurring = (payload: RecurringCreateIn) => apiPost<RecurringOut>("/recurring", payload);
 
