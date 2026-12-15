@@ -13,6 +13,7 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import QuickAddFab from "@/components/common/QuickAddFab";
 import BulkEditModal from "@/components/transactions/BulkEditModal";
 import DuplicateReviewCard from "@/components/transactions/DuplicateReviewCard";
+import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
 import LedgerCalendar from "@/components/transactions/LedgerCalendar";
 import LedgerListControls, { type SearchScope } from "@/components/transactions/LedgerListControls";
 import LedgerResults from "@/components/transactions/LedgerResults";
@@ -214,6 +215,7 @@ export default function TransactionsPage() {
           />
         )}
 
+        {view === "내역" && <EstimatedAmountCard />}
         {view === "내역" && <DuplicateReviewCard />}
 
         <Tabs tabs={LEDGER_VIEWS} activeTab={view} onChange={changeView} variant="pill" fullWidth />

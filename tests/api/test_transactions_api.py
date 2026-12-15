@@ -561,3 +561,19 @@ def test_split_endpoint(client, seeded_db):
     too_much = {"original_amount": "60000", "parts": [{"category_id": rent.id, "amount": "60000"}]}
     assert client.post(url, json=too_much).status_code == 400
     assert client.post("/api/v1/transactions/99999/split", json=body).status_code == 404
+
+
+def test_confirm_estimated_amount(client, seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    tx = make_transaction(db, user, rent, "200000", description="관리비", amount_estimated=True)
+    url = f"/api/v1/transactions/{tx.id}/confirm-amount"
+
+    listed = client.get("/api/v1/transactions/estimated").json()
+    assert [(row["id"], row["amount_estimated"]) for row in listed] == [(tx.id, True)]
+    assert client.post(url, json={"amount": "-1"}).status_code == 422
+    saved = client.post(url, json={"amount": "187400"})
+
+    assert (saved.status_code, Decimal(saved.json()["amount"])) == (200, Decimal("187400"))
+    assert client.get("/api/v1/transactions/estimated").json() == []
+    assert client.post(url, json={"amount": "1"}).status_code == 409
+    assert client.post("/api/v1/transactions/99999/confirm-amount", json={"amount": "1"}).status_code == 404

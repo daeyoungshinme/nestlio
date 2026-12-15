@@ -246,6 +246,14 @@ def test_price_increase_says_when_and_how_much():
     assert found.estimated_monthly_saving == D("19900")
 
 
+def test_price_increase_skips_recurring_whose_amount_varies():
+    rows = [_tx(4, a, f"2026-0{m}", desc="관리비", rec=1) for m, a in ((6, "10000"), (7, "10000"), (8, "10000"), (9, "13500"))]
+    assert _increase(rows, [_rec(name="관리비")])
+    varying = _rec(name="관리비")
+    varying.amount_varies = True
+    assert _increase(rows, [varying]) == []
+
+
 def test_price_increase_skips_refunds_multiple_payments_and_non_cuttable():
     base = [_tx(4, "10000", ym, desc="왓챠") for ym in LONG[:-1]]
     assert _increase([*base, _tx(4, "12000", desc="왓챠"), _tx(4, "-12000", desc="왓챠")])  # 환불 행은 결제로 세지 않는다

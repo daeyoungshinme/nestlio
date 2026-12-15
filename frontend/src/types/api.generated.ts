@@ -469,6 +469,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/estimated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Estimated
+         * @description 예상 금액으로 자동 기록돼 실제 금액을 확인할 거래.
+         */
+        get: operations["list_estimated_api_v1_transactions_estimated_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/duplicates": {
         parameters: {
             query?: never;
@@ -580,6 +600,26 @@ export interface paths {
          * @description 지출의 환불·취소 기록 — 카테고리·계좌·카드 등은 원 거래를 따른다.
          */
         post: operations["create_refund_api_v1_transactions__tx_id__refund_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/{tx_id}/confirm-amount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Amount
+         * @description 예상 금액으로 적힌 거래의 실제 금액을 적는다.
+         */
+        post: operations["confirm_amount_api_v1_transactions__tx_id__confirm_amount_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3849,6 +3889,11 @@ export interface components {
             synced_at?: string | null;
             growlio?: components["schemas"]["GrowlioGoalSnapshotOut"] | null;
         };
+        /** ConfirmAmountIn */
+        ConfirmAmountIn: {
+            /** Amount */
+            amount: number | string;
+        };
         /** CoverageStatusOut */
         CoverageStatusOut: {
             /** Insured Label */
@@ -5865,6 +5910,11 @@ export interface components {
             /** Amount */
             amount: number | string;
             /**
+             * Amount Varies
+             * @default false
+             */
+            amount_varies: boolean;
+            /**
              * Type
              * @default expense
              * @enum {string}
@@ -5932,6 +5982,11 @@ export interface components {
             /** Amount */
             amount: string;
             /**
+             * Amount Varies
+             * @default false
+             */
+            amount_varies: boolean;
+            /**
              * Type
              * @default expense
              * @enum {string}
@@ -5997,6 +6052,8 @@ export interface components {
             category_id?: number | null;
             /** Amount */
             amount?: (number | string) | null;
+            /** Amount Varies */
+            amount_varies?: boolean | null;
             /** Type */
             type?: ("income" | "expense") | null;
             /** Frequency */
@@ -6889,6 +6946,11 @@ export interface components {
              * @default 0
              */
             refunded_amount: string;
+            /**
+             * Amount Estimated
+             * @default false
+             */
+            amount_estimated: boolean;
             /**
              * Source
              * @default manual
@@ -8189,6 +8251,37 @@ export interface operations {
             };
         };
     };
+    list_estimated_api_v1_transactions_estimated_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_duplicates_api_v1_transactions_duplicates_get: {
         parameters: {
             query?: never;
@@ -8369,6 +8462,43 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_amount_api_v1_transactions__tx_id__confirm_amount_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmAmountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

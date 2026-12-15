@@ -33,7 +33,7 @@ export default function RecurringDueCards({ recurringDue, date }: { recurringDue
             <Repeat size={14} className={`shrink-0 ${recurringAccentIconClass()}`} aria-hidden="true" />
             <div className="min-w-0">
               <p className="text-sm font-medium text-gray-900 dark:text-gray-50 truncate">{recurring.name}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">반복 내역 예정 · {date}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">반복 내역 예정 · {date}{recurring.amount_varies && " · 예상 금액"}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">

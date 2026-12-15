@@ -385,6 +385,8 @@ def price_increase_opportunities(
         name = normalize_description(row.description)
         rec = by_id.get(row.recurring_expense_id) or (by_name.get(name) if name else None)
         if rec is not None:
+            if rec.amount_varies:
+                continue  # 관리비처럼 원래 매번 다른 금액이라 오른 것이 아니다
             key = _recurring_key(rec)
             registered[key] = rec
         elif name and row.recurring_expense_id is None:

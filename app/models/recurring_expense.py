@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import JSON, Boolean, Date, ForeignKey, Integer, Numeric, String
+from sqlalchemy import JSON, Boolean, Date, ForeignKey, Integer, Numeric, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +23,8 @@ class RecurringExpense(Base):
     name: Mapped[str] = mapped_column(String(150))
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # 관리비·공과금처럼 금액이 매번 다르다 — amount는 예상 금액이고, 자동 생성 거래에 확인 전 표시(amount_estimated)를 남긴다
+    amount_varies: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     type: Mapped[str] = mapped_column(
         String(10), default="expense", server_default="expense"
     )  # 'income' | 'expense'

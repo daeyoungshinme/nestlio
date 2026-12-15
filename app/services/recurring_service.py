@@ -214,6 +214,7 @@ def create_recurring(
     payment_method: str | None = None,
     tags: list[str] | None = None,
     loan_id: int | None = None,
+    amount_varies: bool = False,
 ) -> RecurringExpense:
     # 어긋난 채 등록되면 generate_due_transactions가 예외를 삼키고 매번 거래를 만들지 못한다.
     validate_category_kind(db, category_id, type_)
@@ -226,6 +227,7 @@ def create_recurring(
         name=name,
         category_id=category_id,
         amount=amount,
+        amount_varies=amount_varies,
         type=type_,
         frequency=frequency,
         day_of_month=day_of_month,
@@ -385,6 +387,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                     category_id=recurring.category_id,
                     type_=recurring.type,
                     amount=recurring.amount,
+                    amount_estimated=recurring.amount_varies,
                     transaction_date=due_date,
                     description=recurring.name,
                     recurring_expense_id=recurring.id,

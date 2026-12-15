@@ -74,6 +74,7 @@ def split(db: Session, tx_id: int, *, expected_amount: Decimal, parts: list[Spli
         raise SplitNotAllowedError(f"이미 {format_won(refunded)}을 환불로 기록해서 그만큼은 원래 내역에 남겨야 합니다.")
 
     original.amount = remaining
+    original.amount_estimated = False  # 실제 금액을 보고 나눈 것이다
     pieces = [
         Transaction(
             **{field: getattr(original, field) for field in _COPIED_FIELDS},

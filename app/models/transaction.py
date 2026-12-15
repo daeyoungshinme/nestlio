@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, func, select
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, func, select, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, relationship
 
@@ -76,6 +76,9 @@ class Transaction(Base):
         ForeignKey("loans.id", name="fk_transactions_loan_id_loans"), nullable=True, index=True
     )
     loan_principal: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # 금액이 매번 다른 반복거래가 예상 금액으로 적은 거래 — 실제 금액을 확인하거나 금액을 고치면 풀린다
+    # (transaction_service.confirm_amount·update_transaction)
+    amount_estimated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")  # TRANSACTION_SOURCES
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

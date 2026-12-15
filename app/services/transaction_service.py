@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants.payment_methods import PAYMENT_METHOD_BY_CARD_TYPE
-from app.errors import InvalidInputError
+from app.errors import ConflictError, InvalidInputError
 from app.models.account import Account
 from app.models.category import Category
 from app.models.growlio_push_queue import GrowlioPushQueue
@@ -44,6 +44,10 @@ SEARCH_ALL_LIMIT = 500
 
 
 class InvalidTransactionReferenceError(InvalidInputError):
+    pass
+
+
+class AmountAlreadyConfirmedError(ConflictError):
     pass
 
 
@@ -100,6 +104,7 @@ def create_transaction(
     bearer_token: str | None = None,
     source: str = "manual",
     tags: list[str] | None = None,
+    amount_estimated: bool = False,
 ) -> Transaction:
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
@@ -126,6 +131,7 @@ def create_transaction(
         loan_id=loan_id,
         owner_user_id=owner_user_id,
         source=source,
+        amount_estimated=amount_estimated,
         tags=tag_service.resolve_tags(db, tags or []),
     )
     db.add(tx)
@@ -245,6 +251,8 @@ def update_transaction(
     new_tags = tag_service.resolve_tags(db, tag_names) if tag_names is not None else None
     _apply_refund_rules(db, tx, fields, new_tags)
 
+    if fields.get("amount", tx.amount) != tx.amount:
+        fields.setdefault("amount_estimated", False)  # 금액을 직접 고쳤으면 더는 예상 금액이 아니다
     old_amount = tx.amount
     old_savings_product_id = tx.savings_product_id
     old_transaction_date = tx.transaction_date
@@ -293,6 +301,30 @@ def update_transaction(
     db.refresh(tx)
     growlio_push_service.send_staged_for(db, tx, pushes, bearer_token, caller_id)
     return tx
+
+
+def list_estimated(db: Session) -> list[Transaction]:
+    """금액이 매번 다른 반복거래가 예상 금액으로 적어 두고 아직 확인하지 않은 거래(오래된 것부터)."""
+    return (
+        db.query(Transaction)
+        .filter(Transaction.amount_estimated.is_(True))
+        .order_by(Transaction.transaction_date, Transaction.id)
+        .all()
+    )
+
+
+def confirm_amount(
+    db: Session, tx_id: int, amount: Decimal, bearer_token: str | None = None, caller_id: uuid.UUID | None = None
+) -> Transaction | None:
+    """예상 금액으로 적힌 거래의 실제 금액을 적는다(같아도 된다). 이미 확인했으면 409 — 배우자가 먼저 적은 금액을 낡은
+    화면이 덮지 않게. 없는 거래면 None(404)."""
+    lock_transactions(db, [tx_id])
+    tx = db.get(Transaction, tx_id)
+    if tx is None:
+        return None
+    if not tx.amount_estimated:
+        raise AmountAlreadyConfirmedError("이미 금액을 확인한 내역이에요. 새로고침해 주세요.")
+    return update_transaction(db, tx_id, bearer_token, caller_id, amount=amount, amount_estimated=False)
 
 
 def _stage_delete(

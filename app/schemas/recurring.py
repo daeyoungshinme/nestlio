@@ -31,6 +31,8 @@ class RecurringOut(BaseModel):
     name: str
     category_id: int
     amount: Decimal
+    # 금액이 매번 다르면 amount는 예상 금액이다
+    amount_varies: bool = False
     type: Literal["income", "expense"] = "expense"
     frequency: Literal["weekly", "monthly", "yearly"]
     day_of_month: int | None = None
@@ -59,6 +61,8 @@ class RecurringCreateIn(BaseModel):
     name: bounded_str(150)
     category_id: DbInt
     amount: KrwAmount
+    # 관리비·공과금처럼 금액이 매번 다르면 — 예상 금액으로 적고 실제 금액을 확인받는다
+    amount_varies: bool = False
     type: Literal["income", "expense"] = "expense"
     frequency: Literal["weekly", "monthly", "yearly"]
     days_of_month: list[DbInt] | None = None
@@ -87,6 +91,7 @@ class RecurringUpdateIn(BaseModel):
     name: bounded_str(150) | None = None
     category_id: DbInt | None = None
     amount: KrwAmount | None = None
+    amount_varies: bool | None = None
     type: Literal["income", "expense"] | None = None
     frequency: Literal["weekly", "monthly", "yearly"] | None = None
     days_of_month: list[DbInt] | None = None
@@ -109,5 +114,5 @@ class RecurringUpdateIn(BaseModel):
     def _reject_nulls(cls, data):
         # null로 비울 수 있는 건 종료일·지정일(→ 시작일 기준)·저축상품·대출·결제 칸(계좌·카드·쓴 사람·결제수단)뿐
         return reject_explicit_nulls(
-            data, ("name", "category_id", "amount", "type", "frequency", "start_date", "reminder_days_before")
+            data, ("name", "category_id", "amount", "amount_varies", "type", "frequency", "start_date", "reminder_days_before")
         )

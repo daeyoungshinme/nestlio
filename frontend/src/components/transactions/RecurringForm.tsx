@@ -37,6 +37,8 @@ export interface RecurringFormValues {
   name: string;
   category_id: string;
   amount: string;
+  /** 관리비·공과금처럼 금액이 매번 다름 — 예상 금액으로 기록하고 실제 금액을 확인받는다. */
+  amount_varies: boolean;
   type: TransactionType;
   frequency: RecurringFrequency;
   days_of_month: number[];
@@ -70,6 +72,7 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     name: values.name,
     category_id: Number(values.category_id),
     amount: values.amount,
+    amount_varies: values.amount_varies,
     type: values.type,
     frequency: values.frequency,
     days_of_month: values.frequency === "monthly" && values.days_of_month.length > 0 ? values.days_of_month : null,
@@ -100,7 +103,7 @@ const DAYS_IN_MONTH = Array.from({ length: 31 }, (_, i) => i + 1);
 type RecurringPrefill = Partial<
   Pick<
     RecurringOut,
-    "name" | "category_id" | "amount" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id" | "loan_id"
+    "name" | "category_id" | "amount" | "amount_varies" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id" | "loan_id"
     | "card_id" | "account_id" | "payment_method" | "owner_user_id" | "tags"
   >
 >;
@@ -121,6 +124,7 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
     name: initial?.name ?? "",
     category_id: initial?.category_id != null ? String(initial.category_id) : "",
     amount: toAmountInputValue(initial?.amount),
+    amount_varies: initial?.amount_varies ?? false,
     type: initial?.type ?? "expense",
     frequency: initial?.frequency ?? "monthly",
     days_of_month: initial?.days_of_month ?? [],
@@ -209,11 +213,25 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
         />
       )}
       <AmountInput
-        label="금액"
+        label={values.amount_varies ? "예상 금액" : "금액"}
         value={values.amount}
         onChange={(amount) => setValues((v) => ({ ...v, amount }))}
         required
       />
+      <label className={`flex items-start gap-2 ${LABEL_SM}`}>
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={values.amount_varies}
+          onChange={(e) => setValues((v) => ({ ...v, amount_varies: e.target.checked }))}
+        />
+        <span>
+          금액이 매번 달라요 (관리비·공과금 등)
+          <span className="block text-xs text-gray-500 dark:text-gray-400">
+            예상 금액으로 먼저 기록하고, 실제 금액을 적도록 홈과 가계부에서 알려 드려요
+          </span>
+        </span>
+      </label>
       {users && users.length > 1 && (
         <OwnerSegment
           users={users}
