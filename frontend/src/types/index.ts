@@ -570,6 +570,14 @@ export interface AutoCategorizedRowOut {
   source: AutoCategorySource;
 }
 
+/** 거래 입력 폼의 메모 자동완성(`GET /transactions/memo-suggestions`) — 예전 메모와 그 메모로 가장 최근에 고른 카테고리. */
+export interface MemoSuggestionOut {
+  description: string;
+  category_id: number;
+  /** 최근 1년 그 메모로 적은 건수 */
+  count: number;
+}
+
 /** 거래 입력 폼의 메모 → 카테고리 제안(`GET /transactions/category-suggestion`, 없으면 null). */
 export interface CategorySuggestionOut {
   category_id: number;

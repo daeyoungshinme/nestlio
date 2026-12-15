@@ -146,15 +146,17 @@ def period_totals(db: Session, date_from: date, date_to: date, **filters) -> dic
     return totals_from_rows(query.group_by(Transaction.type, Category.type).all())
 
 
+def contains_pattern(text: str) -> str:
+    """`text`를 포함하는 ILIKE 패턴(`escape="\\"`와 함께) — `%`·`_`를 글자 그대로 찾는다."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 def search_condition(q: str):
     """가계부 검색어 조건(메모·카테고리 이름·태그 이름에 포함, 태그는 앞의 `#`를 떼고 본다. 금액처럼 적은 검색어는 금액이
     똑같은 거래도 — 환불은 양수로 본다) — 목록과 합계가 같은 집합을
     보게 한 곳에서 만든다. 호출자가 Category를 조인해 둔다. `%`·`_`는 글자 그대로 찾는다(이스케이프 안 하면 "50%"가
     "50"으로 시작하는 모든 메모와 맞는다). 태그는 EXISTS라 거래 행이 곱해지지 않는다."""
-
-    def like_of(text: str) -> str:
-        return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
+    like_of = contains_pattern
     text = q.strip()
     tagged = exists().where(
         transaction_tags.c.transaction_id == Transaction.id,

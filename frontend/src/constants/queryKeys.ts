@@ -31,6 +31,8 @@ export const QUERY_KEYS = {
   /** 예상 금액으로 자동 기록돼 확인할 거래. */
   estimatedTransactions: ["transactions-estimated"] as const,
   /** 메모 → 카테고리 제안. 거래 이력에서 배우므로 recentTransactionsAll 하위에 두어 거래 저장 때 함께 무효화된다. */
+  /** recentTransactionsAll 하위 — 거래를 저장하면 다시 받는다. */
+  memoSuggestions: (type: "income" | "expense", q: string) => ["recent-transactions", "memo-suggestions", type, q] as const,
   categorySuggestion: (type: "income" | "expense", memo: string) =>
     ["recent-transactions", "category-suggestion", type, memo] as const,
   categoryBreakdown: (filters: Record<string, string | number | undefined>) =>

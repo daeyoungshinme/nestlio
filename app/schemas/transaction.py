@@ -148,6 +148,14 @@ class AutoCategorizedRowOut(BaseModel):
     source: Literal["history", "keyword", "fallback"]
 
 
+class MemoSuggestionOut(BaseModel):
+    """거래 입력 폼의 메모 자동완성 — 예전에 쓴 메모와 그 메모로 가장 최근에 고른 카테고리."""
+
+    description: str
+    category_id: int
+    count: int  # 최근 1년 그 메모로 적은 건수
+
+
 class CategorySuggestionOut(BaseModel):
     """거래 입력 폼의 메모 → 카테고리 제안(`transaction_import_inference.suggest_category`)."""
 

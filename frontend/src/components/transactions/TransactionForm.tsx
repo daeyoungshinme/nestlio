@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { fetchCategorySuggestion } from "@/api/transactions";
+import { fetchCategorySuggestion, fetchMemoSuggestions } from "@/api/transactions";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import CategoryChipPicker from "@/components/common/CategoryChipPicker";
@@ -13,6 +13,7 @@ import {
   AccountSelect,
   CategorySuggestionChip,
   LoanSelect,
+  MemoSuggestionChips,
   OwnerSegment,
   PaymentSelect,
   ProjectItemSelect,
@@ -126,6 +127,18 @@ export default function TransactionForm({
     staleTime: 60_000,
   });
 
+  // 메모를 적는 중이면 예전 메모를 칩으로 권한다(새 거래만 — 고르거나 프리필한 메모에는 띄우지 않는다).
+  const [memoTyped, setMemoTyped] = useState(false);
+  const memoPrefix = useDebouncedValue(values.description.trim(), 250);
+  const memoSuggestionsQuery = useQuery({
+    queryKey: QUERY_KEYS.memoSuggestions(suggestionType, memoPrefix),
+    queryFn: () => fetchMemoSuggestions({ type: suggestionType, q: memoPrefix }),
+    enabled: isNew && uiType !== "savings" && memoTyped && memoPrefix.length >= 1,
+    staleTime: 60_000,
+    placeholderData: (previous) => previous,
+  });
+  const showMemoSuggestions = isNew && uiType !== "savings" && memoTyped && values.description.trim().length >= 1;
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     form.handleSubmit();
@@ -217,9 +230,25 @@ export default function TransactionForm({
         type="text"
         value={values.description}
         maxLength={255}
-        onChange={(e) => setField("description", e.target.value)}
+        onChange={(e) => {
+          setField("description", e.target.value);
+          setMemoTyped(true);
+        }}
         className="w-full"
       />
+      {showMemoSuggestions && (
+        <MemoSuggestionChips
+          suggestions={memoSuggestionsQuery.data}
+          categories={form.kindCategories}
+          onPick={(s) => {
+            setField("description", s.description);
+            if (!values.category_id && form.kindCategories.some((c) => c.id === s.category_id)) {
+              setField("category_id", String(s.category_id));
+            }
+            setMemoTyped(false);
+          }}
+        />
+      )}
       {uiType !== "savings" && !values.category_id && (
         <CategorySuggestionChip
           suggestion={suggestionQuery.data}

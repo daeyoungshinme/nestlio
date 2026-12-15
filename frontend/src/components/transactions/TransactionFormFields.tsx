@@ -13,6 +13,7 @@ import type {
   CategorySuggestionOut,
   ExpenseProjectOut,
   LoanOut,
+  MemoSuggestionOut,
   PaymentMethod,
   SavingsProductOut,
   TransactionProjectItemOut,
@@ -281,6 +282,41 @@ export function OwnerSegment({
 }
 
 /** 메모로 찾은 카테고리 제안 — 누르면 고른다(자동으로 고르지 않는다: 틀린 제안을 그대로 저장하게 된다). */
+/** 메모 칸 아래 예전 메모 칩 — 고르면 메모를 채우고(카테고리가 비었으면 그 카테고리도) 칩은 사라진다. */
+export function MemoSuggestionChips({
+  suggestions,
+  categories,
+  onPick,
+}: {
+  suggestions: MemoSuggestionOut[] | undefined;
+  categories: CategoryOut[];
+  onPick: (suggestion: MemoSuggestionOut) => void;
+}) {
+  const labelId = useId();
+  if (!suggestions || suggestions.length === 0) return null;
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-1.5 -mt-1">
+      <span id={labelId} className="text-xs text-gray-500 dark:text-gray-400">
+        예전 메모
+      </span>
+      {suggestions.map((s) => {
+        const category = categories.find((c) => c.id === s.category_id);
+        return (
+          <button
+            key={s.description}
+            type="button"
+            onClick={() => onPick(s)}
+            className={`max-w-full inline-flex items-center gap-1 px-3 ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} rounded-full text-sm ${accentOutlineClass()}`}
+          >
+            <span className="truncate">{s.description}</span>
+            {category && <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{category.name}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function CategorySuggestionChip({
   suggestion,
   categories,

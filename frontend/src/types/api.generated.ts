@@ -378,6 +378,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/memo-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memo Suggestions
+         * @description 메모 칸에 적는 중인 글자가 들어간 예전 메모(최대 5개) — 폼이 칩으로 보여주고, 고르면 메모(카테고리가 비었으면
+         *     카테고리도)를 채운다.
+         */
+        get: operations["memo_suggestions_api_v1_transactions_memo_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/recent-items": {
         parameters: {
             query?: never;
@@ -5496,6 +5517,18 @@ export interface components {
             family_paid: string;
             estimate: components["schemas"]["MedicalCreditEstimateOut"] | null;
         };
+        /**
+         * MemoSuggestionOut
+         * @description 거래 입력 폼의 메모 자동완성 — 예전에 쓴 메모와 그 메모로 가장 최근에 고른 카테고리.
+         */
+        MemoSuggestionOut: {
+            /** Description */
+            description: string;
+            /** Category Id */
+            category_id: number;
+            /** Count */
+            count: number;
+        };
         /** MerchantSpendingItemOut */
         MerchantSpendingItemOut: {
             /** Name */
@@ -8105,6 +8138,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategorySuggestionOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    memo_suggestions_api_v1_transactions_memo_suggestions_get: {
+        parameters: {
+            query: {
+                type: "income" | "expense";
+                q: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoSuggestionOut"][];
                 };
             };
             /** @description Validation Error */
