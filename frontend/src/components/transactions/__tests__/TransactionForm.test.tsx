@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchCards } from "@/api/cards";
-import { fetchCategorySuggestion, fetchRecentTransactions } from "@/api/transactions";
+import { fetchCategorySuggestion, fetchMemoSuggestions, fetchRecentTransactions } from "@/api/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import type { AccountWithBalanceOut, CategoryOut, SavingsProductOut, TransactionOut, UserOut } from "@/types";
 
 vi.mock("@/api/transactions", () => ({
   fetchRecentTransactions: vi.fn().mockResolvedValue([]),
   fetchCategorySuggestion: vi.fn().mockResolvedValue(null),
+  fetchMemoSuggestions: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan: vi.fn().mockResolvedValue({ items: [] }) }));
 const { fetchExpenseProjects } = vi.hoisted(() => ({ fetchExpenseProjects: vi.fn() }));
@@ -334,6 +335,24 @@ describe("TransactionForm category suggestion", () => {
     expect(screen.getByRole("button", { name: "교통" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2, description: "지하철" }));
+  });
+});
+
+// 메모를 적는 중이면 예전 메모를 권하고, 고르면 메모와 (비어 있던) 카테고리를 채운다.
+describe("TransactionForm memo suggestions", () => {
+  it("fills the memo and its last category from a past memo", async () => {
+    vi.mocked(fetchMemoSuggestions).mockResolvedValue([{ description: "스타벅스 강남점", category_id: 2, count: 3 }]);
+    const { onSubmit } = renderForm();
+    fireEvent.change(screen.getByLabelText(/금액/), { target: { value: "5000" } });
+    fireEvent.change(screen.getByLabelText("메모"), { target: { value: "스타" } });
+
+    const chip = await screen.findByRole("button", { name: /스타벅스 강남점/ }, { timeout: 2000 });
+    fireEvent.click(chip);
+
+    expect(screen.getByLabelText("메모")).toHaveValue("스타벅스 강남점");
+    expect(screen.queryByRole("group", { name: "예전 메모" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2, description: "스타벅스 강남점" }));
   });
 });
 

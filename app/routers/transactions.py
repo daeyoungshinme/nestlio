@@ -30,6 +30,7 @@ from app.schemas.transaction import (
     DuplicateListOut,
     DuplicatePairOut,
     ImportResultOut,
+    MemoSuggestionOut,
     RefundCreateIn,
     SplitIn,
     TransactionCreateIn,
@@ -168,6 +169,18 @@ def category_suggestion(
         return None
     category, source = found
     return CategorySuggestionOut(category_id=category.id, category_name=category.name, source=source)
+
+
+@router.get("/memo-suggestions", response_model=list[MemoSuggestionOut])
+def memo_suggestions(
+    type: Literal["income", "expense"],
+    q: str = Query(min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """메모 칸에 적는 중인 글자가 들어간 예전 메모(최대 5개) — 폼이 칩으로 보여주고, 고르면 메모(카테고리가 비었으면
+    카테고리도)를 채운다."""
+    return transaction_service.memo_suggestions(db, type, q, today_kst())
 
 
 @router.get("/recent-items", response_model=list[TransactionOut])

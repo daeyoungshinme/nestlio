@@ -485,6 +485,45 @@ def list_transactions(
     return (query.limit(limit) if limit is not None else query).all()
 
 
+_MEMO_SUGGESTION_DAYS = 365
+_MEMO_SUGGESTION_SCAN = 500
+
+
+def memo_suggestions(db: Session, type_: str, query: str, today: date, limit: int = 5) -> list[dict]:
+    """메모 칸에 적는 중인 글자가 들어간 예전 메모(최근 1년, 대소문자·앞뒤 공백 무시하고 한 메모로) — 그 글자로 시작하는
+    메모 먼저, 그다음 많이 쓴 순, 같으면 최근 순. 카테고리는 그 메모로 가장 최근에 적은 거래의 것. 환불·저축은 뺀다.
+    지금 적은 것과 같은 메모는 다시 권하지 않는다."""
+    text = query.strip()
+    if not text:
+        return []
+    rows = (
+        db.query(Transaction.description, Transaction.category_id)
+        .join(Category, Transaction.category_id == Category.id)
+        .filter(
+            Transaction.type == type_,
+            Transaction.amount > 0,
+            Category.is_savings.is_(False),
+            Transaction.savings_product_id.is_(None),
+            Transaction.transaction_date >= today - timedelta(days=_MEMO_SUGGESTION_DAYS),
+            Transaction.description.ilike(transaction_report_service.contains_pattern(text), escape="\\"),
+        )
+        .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
+        .limit(_MEMO_SUGGESTION_SCAN)
+    )
+    typed = text.casefold()
+    groups: dict[str, dict] = {}
+    for description, category_id in rows:
+        memo = (description or "").strip()
+        key = memo.casefold()
+        if not memo or key == typed:
+            continue
+        group = groups.setdefault(key, {"description": memo, "category_id": category_id, "count": 0})
+        group["count"] += 1
+    # 정렬은 안정적이라 같은 순위면 처음 본 순서(최근 순)가 남는다
+    ranked = sorted(groups.values(), key=lambda g: (not g["description"].casefold().startswith(typed), -g["count"]))
+    return ranked[:limit]
+
+
 def frequent_unique_transactions(
     db: Session,
     type_: str,

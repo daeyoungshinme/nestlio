@@ -11,6 +11,7 @@ import type {
   DuplicateListOut,
   DuplicatePairOut,
   ImportResultOut,
+  MemoSuggestionOut,
   RefundCreateIn,
   SplitIn,
   TransactionCreateIn,
@@ -32,6 +33,10 @@ export const fetchCategoryBreakdown = (filters: {
   /** 실제로 쓴 사람 — 사용자 id 또는 "shared"(공통). */
   owner?: string;
 }) => apiGet<CategoryAmountOut[]>("/transactions/category-breakdown", { params: filters });
+
+/** 메모 칸에 적는 중인 글자가 들어간 예전 메모(최대 5개). */
+export const fetchMemoSuggestions = (params: { type: "income" | "expense"; q: string }) =>
+  apiGet<MemoSuggestionOut[]>("/transactions/memo-suggestions", { params });
 
 export const fetchCategorySuggestion = (params: { type: "income" | "expense"; memo: string }) =>
   apiGet<CategorySuggestionOut | null>("/transactions/category-suggestion", { params });
