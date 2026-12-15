@@ -14,6 +14,8 @@ vi.mock("@/api/transactions", () => ({
   deleteTransaction: vi.fn(),
   restoreDeletedTransaction: vi.fn(),
   bulkEditTransactions: vi.fn(),
+  fetchEstimatedTransactions: vi.fn(async () => []),
+  confirmTransactionAmount: vi.fn(),
 }));
 const fetchEvents = vi.fn();
 vi.mock("@/api/events", () => ({

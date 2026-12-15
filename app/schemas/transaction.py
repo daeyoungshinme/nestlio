@@ -67,6 +67,8 @@ class TransactionOut(BaseModel):
     refund_of_id: int | None = None
     # 이 거래에 기록된 환불 합(양수)
     refunded_amount: Decimal = Decimal("0")
+    # 금액이 매번 다른 반복거래가 예상 금액으로 적었고 아직 확인하지 않음
+    amount_estimated: bool = False
     # 어디서 생겼나 — manual(화면 입력)·import(CSV)·recurring(반복거래 자동 생성). 가계부 "출처" 필터
     source: Literal[TRANSACTION_SOURCES] = "manual"
     # 이름순
@@ -105,6 +107,10 @@ class RefundCreateIn(BaseModel):
     amount: KrwAmount
     transaction_date: date
     description: bounded_str(255) | None = None
+
+
+class ConfirmAmountIn(BaseModel):
+    amount: KrwAmount
 
 
 class SplitPartIn(BaseModel):

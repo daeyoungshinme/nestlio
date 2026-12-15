@@ -45,6 +45,9 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
           {refund && (
             <span className={`shrink-0 px-1.5 py-0.5 rounded-sm text-[11px] font-medium ${neutralBadgeClass()}`}>환불</span>
           )}
+          {tx.amount_estimated && (
+            <span className={`shrink-0 px-1.5 py-0.5 rounded-sm text-[11px] font-medium ${neutralBadgeClass()}`}>예상 금액</span>
+          )}
           {tx.expense_project_item && !hideProjectBadge && (
             <span
               title={`${tx.expense_project_item.project_name} › ${tx.expense_project_item.name}`}

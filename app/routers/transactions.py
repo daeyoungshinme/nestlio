@@ -24,6 +24,7 @@ from app.schemas.transaction import (
     BulkEditIn,
     BulkEditOut,
     CategorySuggestionOut,
+    ConfirmAmountIn,
     DeletedTransactionOut,
     DuplicateDismissIn,
     DuplicateListOut,
@@ -236,6 +237,12 @@ def bulk_edit_transactions(payload: BulkEditIn, db: Session = Depends(get_db), _
     return {"updated": transaction_bulk_edit_service.bulk_edit(db, payload.transaction_ids, payload.changes())}
 
 
+@router.get("/estimated", response_model=list[TransactionOut])
+def list_estimated(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """예상 금액으로 자동 기록돼 실제 금액을 확인할 거래."""
+    return transaction_service.list_estimated(db)
+
+
 @router.get("/duplicates", response_model=DuplicateListOut)
 def list_duplicates(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """최근 1년에서 두 번 적은 것 같은 거래 쌍."""
@@ -304,6 +311,28 @@ def create_refund(
     if refund is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")
     return refund
+
+
+@router.post("/{tx_id}/confirm-amount", response_model=TransactionOut)
+def confirm_amount(
+    background_tasks: BackgroundTasks,
+    tx_id: DbIntPath,
+    payload: ConfirmAmountIn,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    bearer_token: str = Depends(get_bearer_token),
+):
+    """예상 금액으로 적힌 거래의 실제 금액을 적는다."""
+    tx = transaction_service.confirm_amount(
+        db, tx_id, payload.amount, bearer_token=bearer_token, caller_id=current_user.id
+    )
+    if tx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")
+    notification_service.alert_budget_after_transaction_save(db, tx, background_tasks)
+    if tx.growlio_sync_failed:
+        response.headers["X-Growlio-Sync-Warning"] = "1"
+    return tx
 
 
 @router.post("/{tx_id}/split", response_model=list[TransactionOut], status_code=status.HTTP_201_CREATED)

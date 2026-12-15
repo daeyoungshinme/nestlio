@@ -44,6 +44,7 @@ def create_recurring(
         name=payload.name,
         category_id=payload.category_id,
         amount=payload.amount,
+        amount_varies=payload.amount_varies,
         frequency=payload.frequency,
         start_date=payload.start_date,
         created_by=current_user.id,

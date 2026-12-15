@@ -287,3 +287,18 @@ def test_recurring_tags_in_and_out_and_put_omission_keeps(client, seeded_db, fro
 
     too_many = client.put(f"/api/v1/recurring/{body['id']}", json={"tags": [f"t{i}" for i in range(11)]})
     assert too_many.status_code == 422
+
+
+def test_amount_varies_round_trip_and_omitted_keeps_it(client, seeded_db, frozen_today):
+    body = {
+        "name": "관리비", "category_id": seeded_db["rent"].id, "amount": "200000",
+        "frequency": "monthly", "start_date": "2026-07-01",
+    }
+    assert client.post("/api/v1/recurring", json=body).json()["amount_varies"] is False
+    created = client.post("/api/v1/recurring", json={**body, "amount_varies": True}).json()
+    assert created["amount_varies"] is True
+
+    url = f"/api/v1/recurring/{created['id']}"
+    assert client.put(url, json={"amount": "210000"}).json()["amount_varies"] is True
+    assert client.put(url, json={"amount_varies": False}).json()["amount_varies"] is False
+    assert client.put(url, json={"amount_varies": None}).status_code == 422

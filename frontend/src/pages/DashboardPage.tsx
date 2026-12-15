@@ -9,6 +9,7 @@ import AllowanceCard from "@/components/home/AllowanceCard";
 import HomeCardTargetCard from "@/components/home/HomeCardTargetCard";
 import HomeMaturityCard from "@/components/home/HomeMaturityCard";
 import HomeUpcomingExpenseCard from "@/components/home/HomeUpcomingExpenseCard";
+import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
 import HomeSettlementCard from "@/components/home/HomeSettlementCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthOutlook from "@/components/home/MonthOutlook";
@@ -158,6 +159,7 @@ export default function DashboardPage() {
       {bootstrap.data?.jobs_stale && <JobsStaleBanner />}
       {!bootstrap.data?.jobs_stale && bootstrap.data?.failing_jobs && <JobsFailingBanner jobs={bootstrap.data.failing_jobs} />}
       {showRetrospective && <MonthlyRetrospectiveCard yearMonth={yearMonth} />}
+      <EstimatedAmountCard />
       <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
       <HomeMaturityCard products={savingsProducts} today={today} />
       <HomeCardTargetCard today={today} />

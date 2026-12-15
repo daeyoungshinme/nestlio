@@ -414,6 +414,8 @@ export interface TransactionOut {
   refund_of_id: number | null;
   /** 이 거래에 기록된 환불 합(양수). */
   refunded_amount: string;
+  /** 예상 금액으로 자동 기록돼 아직 확인하지 않음. 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
+  amount_estimated?: boolean;
   /** 어디서 생겼나 — 화면 입력·CSV 가져오기·반복거래 자동 생성 */
   source: TransactionSource;
   /** 이름순. 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
@@ -427,6 +429,10 @@ export interface RefundCreateIn {
   amount: string;
   transaction_date: string;
   description?: string | null;
+}
+
+export interface ConfirmAmountIn {
+  amount: string;
 }
 
 export interface SplitPartIn {
@@ -659,6 +665,8 @@ export interface RecurringOut {
   name: string;
   category_id: number;
   amount: string;
+  /** 금액이 매번 다르면 amount는 예상 금액이다. 구버전 응답에는 없을 수 있다 */
+  amount_varies?: boolean;
   type: TransactionType;
   frequency: RecurringFrequency;
   day_of_month: number | null;
@@ -690,6 +698,7 @@ export interface RecurringCreateIn {
   name: string;
   category_id: number;
   amount: string;
+  amount_varies?: boolean;
   type: TransactionType;
   frequency: RecurringFrequency;
   days_of_month?: number[] | null;
@@ -714,6 +723,7 @@ export interface RecurringUpdateIn {
   name?: string;
   category_id?: number;
   amount?: string;
+  amount_varies?: boolean;
   type?: TransactionType;
   frequency?: RecurringFrequency;
   days_of_month?: number[] | null;

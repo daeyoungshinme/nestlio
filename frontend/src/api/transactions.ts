@@ -5,6 +5,7 @@ import type {
   BulkEditOut,
   CategoryAmountOut,
   CategorySuggestionOut,
+  ConfirmAmountIn,
   DeletedTransactionOut,
   DuplicateDismissIn,
   DuplicateListOut,
@@ -46,6 +47,11 @@ export const updateTransaction = (id: number, payload: TransactionUpdateIn) =>
 
 export const createRefund = (id: number, payload: RefundCreateIn) =>
   apiPost<TransactionOut>(`/transactions/${id}/refund`, payload);
+
+export const fetchEstimatedTransactions = () => apiGet<TransactionOut[]>("/transactions/estimated");
+
+export const confirmTransactionAmount = (id: number, payload: ConfirmAmountIn) =>
+  apiPost<TransactionOut>(`/transactions/${id}/confirm-amount`, payload);
 
 /** 줄어든 원래 내역과 새로 생긴 조각들. */
 export const splitTransaction = (id: number, payload: SplitIn) =>

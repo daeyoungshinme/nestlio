@@ -9,6 +9,7 @@ const categories = [
 ] as unknown as CategoryOut[];
 
 const base: RecurringFormValues = {
+  amount_varies: false,
   name: "적금",
   category_id: "9",
   amount: "500000",
