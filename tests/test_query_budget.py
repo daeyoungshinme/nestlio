@@ -13,9 +13,9 @@ import pytest
 from app.services import account_service, cashflow_plan_service, recurring_service, savings_product_service
 from tests.factories import make_transaction, make_user
 
-# 2026-12-07 측정값. PR H 30·20 → 요청 단위 캐시(`request_cache`)로 21·13.
+# 2026-12-07 측정값. PR H 30·20 → 요청 단위 캐시(`request_cache`)로 21·13. 2026-12-15 홈 마지막 기록일 +1 → 22.
 BUDGETS = {
-    "/api/v1/dashboard": 21,
+    "/api/v1/dashboard": 22,
     "/api/v1/dashboard/bootstrap": 13,
 }
 

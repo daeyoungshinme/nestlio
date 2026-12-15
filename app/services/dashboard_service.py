@@ -91,6 +91,8 @@ def build(db: Session, *, year_month: str | None = None, today: date | None = No
         "surplus_allocation": surplus_allocation,
         # 화면을 연 달과 무관하게 오늘 기준 — 12~1월에 새해 연간계획이 비어 있으면 그 해(홈 "계획 세우기" 줄)
         "plan_year_to_start": annual_plan_service.plan_year_to_start(db, today),
+        # 마지막으로 거래를 적은 날 — 홈이 오늘과 견줘 며칠째 기록이 없으면 한 줄로 알린다(화면을 연 달과 무관)
+        "last_recorded_on": transaction_report_service.last_recorded_on(db),
     }
 
 

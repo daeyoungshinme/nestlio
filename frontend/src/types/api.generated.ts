@@ -4036,6 +4036,8 @@ export interface components {
             surplus_allocation: components["schemas"]["SurplusAllocationOut"];
             /** Plan Year To Start */
             plan_year_to_start?: number | null;
+            /** Last Recorded On */
+            last_recorded_on?: string | null;
         };
         /**
          * DeletedTransactionOut
