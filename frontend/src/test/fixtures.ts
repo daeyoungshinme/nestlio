@@ -54,6 +54,7 @@ export const SETTINGS: SettingsOut = {
     insurance_renewal: true,
     savings_maturity: true,
     loan_maturity: true,
+    low_balance: true,
     deduction_deadline: true,
     partner_saving: true,
     partner_daily_spending: false,

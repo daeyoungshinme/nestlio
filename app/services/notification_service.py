@@ -17,6 +17,7 @@ from app.models.transaction import Transaction
 from app.services import (
     allowance_service,
     annual_plan_service,
+    balance_forecast_service,
     budget_service,
     coaching_settings_service,
     dashboard_service,
@@ -537,6 +538,25 @@ def check_loan_maturity(db: Session, today: date | None = None) -> int:
         message = email_templates.loan_maturity_message(loan.name, maturity_month, months_left, loan.balance, link)
         items.append((loan.id, f"{year_month_str(maturity_month)}:{stage}", message))
     return _notify_each_once(db, "loan_maturity", "대출 만기 알림", "loan", items, today)
+
+
+def check_low_balance(db: Session, today: date | None = None) -> int:
+    """일주일 안에 모자라게 될 통장(홈 "통장 잔액"과 같은 계산)을 통장마다 한 번 알린다. 키는 모자라게 되는 날이고, 알린 날이
+    지나기 전에는 그 통장을 다시 알리지 않는다 — 잔액이 바뀔 때마다 예상 날짜가 움직여 매일 울리지 않게."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, "low_balance"):
+        return 0
+    rows = balance_forecast_service.build(db, today)
+    if not rows:
+        return 0
+    already = notification_log_service.ids_with_key_from(db, "low_balance", today.isoformat())
+    link = email_templates.accounts_section_link(settings.app_base_url)
+    items = [
+        (row["account_id"], row["short_on"].isoformat(), email_templates.low_balance_message(row, link))
+        for row in rows
+        if row["account_id"] not in already
+    ]
+    return _notify_each_once(db, "low_balance", "통장 잔액 부족 알림", "account", items, today)
 
 
 def check_loan_paid_off(db: Session, today: date | None = None) -> int:

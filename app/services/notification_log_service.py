@@ -27,6 +27,17 @@ def already_sent(db: Session, notif_type: str, period_key: str, related_id: int 
     )
 
 
+def ids_with_key_from(db: Session, notif_type: str, first_key: str) -> set[int]:
+    """기간 키가 `first_key` 이상인 알림을 이미 보낸 대상들 — 키가 날짜(`YYYY-MM-DD`)인 알림에서 "알린 날이 아직 안 지났다"를
+    볼 때 쓴다."""
+    rows = db.query(NotificationLog.related_id).filter(
+        NotificationLog.notif_type == notif_type,
+        NotificationLog.year_month >= first_key,
+        NotificationLog.related_id.isnot(None),
+    )
+    return {related_id for (related_id,) in rows}
+
+
 def log_sent(
     db: Session,
     notif_type: str,

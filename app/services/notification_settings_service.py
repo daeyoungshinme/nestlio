@@ -34,6 +34,7 @@ NOTIF_TYPES = (
     "insurance_renewal",
     "savings_maturity",
     "loan_maturity",
+    "low_balance",
     "deduction_deadline",
     "partner_saving",
     "partner_daily_spending",
