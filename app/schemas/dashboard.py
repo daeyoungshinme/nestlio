@@ -63,6 +63,19 @@ class MonthPaceOut(BaseModel):
     increases: list[MonthPaceCategoryOut]
 
 
+class LowBalanceOut(BaseModel):
+    """일주일 안에 나갈 돈(반복거래·미리 적은 거래, 신용카드 제외) 때문에 모자라게 될 통장."""
+
+    account_id: int
+    account_name: str
+    balance: Decimal  # 앱에 적힌 오늘 잔액
+    short_on: date  # 처음 모자라는 날
+    short_by: Decimal  # 일주일 안에 가장 많이 모자라는 금액
+    outgoing_total: Decimal
+    outgoing_count: int
+    largest_outgoing_name: str
+
+
 class MonthOutlookOut(BaseModel):
     """이번 달 앞으로 쓸 수 있는 돈과 계산 내역. `available`이 음수면 부족액이고 `daily`는 null이다.
     `expected_income`이 0이면(수입 계획·기록 없음) 화면은 보여주지 않는다."""

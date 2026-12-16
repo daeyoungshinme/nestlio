@@ -960,6 +960,20 @@ export interface MonthPaceCategoryOut {
   diff: string;
 }
 
+/** 일주일 안에 나갈 돈 때문에 모자라게 될 통장 — `GET /dashboard/low-balance`. */
+export interface LowBalanceOut {
+  account_id: number;
+  account_name: string;
+  /** 앱에 적힌 오늘 잔액 */
+  balance: string;
+  /** 처음 모자라는 날 */
+  short_on: string;
+  short_by: string;
+  outgoing_total: string;
+  outgoing_count: number;
+  largest_outgoing_name: string;
+}
+
 /** 지난달 같은 날까지와 견준 이번 달 생활비(변동 지출) — `GET /dashboard/month-pace`, 월초 이틀·지난달 기록이 없으면 null. */
 export interface MonthPaceOut {
   year_month: string;
