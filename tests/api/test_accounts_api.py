@@ -237,3 +237,21 @@ def test_account_role_without_owner_400_and_unknown_role_422(client):
 
     resp = client.post("/api/v1/accounts", json={"name": "x", "account_type": "bank", "role": "emergency"})
     assert resp.status_code == 422
+
+
+def test_balance_check_round_trip(client):
+    account_id = client.post(
+        "/api/v1/accounts", json={"name": "통장", "account_type": "bank", "initial_balance": "100000"}
+    ).json()["id"]
+    url = "/api/v1/accounts/balance-check"
+
+    resp = client.post(url, json={"items": [{"account_id": account_id, "actual_balance": "-5000"}]})
+    assert resp.status_code == 200
+    [row] = [r for r in client.get(url).json() if r["account_id"] == account_id]
+    assert Decimal(row["balance"]) == Decimal("-5000")
+    assert row["checked_at"] is not None
+
+    twice = [{"account_id": account_id, "actual_balance": "1"}] * 2
+    assert client.post(url, json={"items": twice}).status_code == 422
+    assert client.post(url, json={"items": []}).status_code == 422
+    assert client.post(url, json={"items": [{"account_id": 999999, "actual_balance": "1"}]}).status_code == 404

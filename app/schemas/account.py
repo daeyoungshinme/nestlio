@@ -3,10 +3,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.constants.account_roles import AccountRole
-from app.schemas.common import SignedKrwBalance, bounded_str
+from app.schemas.common import DbInt, SignedKrwBalance, bounded_str
 from app.schemas.growlio import GrowlioImportIn, GrowlioSyncAllOut
 
 
@@ -45,6 +45,31 @@ class AccountUpdateIn(BaseModel):
     owner_user_id: uuid.UUID | None = None
     # 생략하면 기존 용도를 유지한다(라우터가 model_fields_set으로 판단) — 용도 칸이 없는 구버전 화면이 지우지 않게.
     role: AccountRole | None = None
+
+
+class BalanceCheckOut(BaseModel):
+    """"잔액 맞추기" 한 줄."""
+
+    account_id: int
+    account_name: str
+    balance: Decimal  # 오늘까지의 거래로 계산한 잔액(미래 날짜로 적은 거래 제외)
+    checked_at: datetime | None  # 실제 잔액과 마지막으로 맞춘 시각, 없으면 null
+
+
+class BalanceCheckItemIn(BaseModel):
+    account_id: DbInt
+    actual_balance: SignedKrwBalance
+
+
+class BalanceCheckIn(BaseModel):
+    items: list[BalanceCheckItemIn] = Field(min_length=1, max_length=100)
+
+    @field_validator("items")
+    @classmethod
+    def _unique_accounts(cls, items: list[BalanceCheckItemIn]) -> list[BalanceCheckItemIn]:
+        if len({i.account_id for i in items}) != len(items):
+            raise ValueError("같은 계좌가 두 번 들어 있습니다.")
+        return items
 
 
 AccountGrowlioImportIn = GrowlioImportIn

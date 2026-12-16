@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import AccountsSection from "@/components/accounts/AccountsSection";
 import AccountStructureSection from "@/components/accounts/AccountStructureSection";
+import BalanceCheckBar from "@/components/accounts/BalanceCheckBar";
 import CardsSection from "@/components/accounts/CardsSection";
 import AccountsSnapshotCard from "@/components/accounts/AccountsSnapshotCard";
 import RecurringWithoutAccountLine from "@/components/accounts/RecurringWithoutAccountLine";
@@ -77,6 +78,7 @@ export default function AccountsPage() {
         >
           <div className="space-y-6">
             <RecurringWithoutAccountLine />
+            <BalanceCheckBar />
             <AccountsSection users={users} />
             <CardsSection users={users} />
           </div>

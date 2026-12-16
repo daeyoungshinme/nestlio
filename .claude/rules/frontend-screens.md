@@ -36,6 +36,7 @@ paths:
 - 예적금 만기: 상품 폼의 "만기" 칸은 유형이 저축일 때만. 행의 남은 날·예상 수령액은 `GET /savings-products/maturity`(만기일을 넣은 상품이 있을 때만 요청, 단리·일반과세 추정 — `savings_maturity_service`).
 - `?section=`.
 - 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기).
+- 계좌 섹션 위 "잔액 맞추기"(`BalanceCheckBar` → `BalanceCheckModal`, `GET`·`POST /accounts/balance-check`): 여러 통장의 실제 잔액을 한 번에 적는다(빈 칸은 그대로). 견주는 값은 **오늘까지의** 잔액(`account_service.balances_on` — 미래 날짜로 적은 거래 제외)이라 목록의 잔액과 다를 수 있다. 마지막으로 맞춘 시각(`accounts.balance_checked_at`·growlio 동기화 중 최근)이 30일을 넘으면 알린다.
 - 상단 `AccountsSnapshotCard`의 "전체 동기화"가 **growlio 잔액 동기화의 유일한 수동 진입점**.
 - 네 섹션은 같은 골격 — 상태·뮤테이션 `hooks/useAssetSection`(대출은 가져오기·행 동기화 없음) + `AssetSectionShell`, 행 `AssetRow`(growlio 배지·행 동기화 버튼·마지막 동기화 시각), 저축·부동산 행 조각 `productRowParts`(유형·목표 배지, 원금/매입가 줄), 폼은 섹션마다 `*FormModal.tsx`.
 - 대출 행의 만기 달(`utils/loanMaturity.ts`, 대출연월·기간이 있을 때)은 한꺼번에 갚을 대출이면 3개월 전부터 주의 색으로 바뀌고, 지났으면 대출기간을 고치라고 안내한다.

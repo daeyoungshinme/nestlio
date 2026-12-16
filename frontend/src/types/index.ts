@@ -83,6 +83,23 @@ export interface AccountWithBalanceOut {
   balance: string;
 }
 
+/** "잔액 맞추기" 한 줄 — `balance`는 오늘까지의 거래로 계산한 잔액(미래 날짜로 적은 거래 제외). */
+export interface BalanceCheckOut {
+  account_id: number;
+  account_name: string;
+  balance: string;
+  checked_at: string | null;
+}
+
+export interface BalanceCheckItemIn {
+  account_id: number;
+  actual_balance: string;
+}
+
+export interface BalanceCheckIn {
+  items: BalanceCheckItemIn[];
+}
+
 export interface AccountCreateIn {
   name: string;
   account_type: AccountType;

@@ -11,11 +11,13 @@ from app.schemas.account import (
     AccountSyncAllOut,
     AccountUpdateIn,
     AccountWithBalanceOut,
+    BalanceCheckIn,
+    BalanceCheckOut,
 )
 from app.schemas.common import DbIntPath
 from app.schemas.savings_product import GrowlioAccountOut
 from app.services import account_service
-from app.utils.dates import now_kst
+from app.utils.dates import now_kst, today_kst
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -33,6 +35,22 @@ def list_growlio_accounts(bearer_token: str = Depends(get_bearer_token), _: User
     (app/exception_handlers.py 전역 핸들러).
     """
     return account_service.list_growlio_bank_accounts(bearer_token)
+
+
+@router.get("/balance-check", response_model=list[BalanceCheckOut])
+def list_balance_checks(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """활성 계좌의 오늘 잔액과 마지막으로 맞춘 시각."""
+    return account_service.list_balance_checks(db, today_kst())
+
+
+@router.post("/balance-check", response_model=list[BalanceCheckOut])
+def reconcile_balances(
+    payload: BalanceCheckIn, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+):
+    """적은 계좌의 잔액을 오늘 실제 잔액에 맞춘다."""
+    now = now_kst()
+    account_service.reconcile_balances(db, {i.account_id: i.actual_balance for i in payload.items}, now=now)
+    return account_service.list_balance_checks(db, now.date())
 
 
 @router.post("", response_model=AccountOut, status_code=status.HTTP_201_CREATED)

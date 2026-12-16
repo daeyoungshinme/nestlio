@@ -6,11 +6,18 @@ import type {
   AccountStructureOut,
   AccountUpdateIn,
   AccountWithBalanceOut,
+  BalanceCheckIn,
+  BalanceCheckOut,
   GrowlioAccountOut,
   GrowlioSyncAllOut,
 } from "@/types";
 
 export const fetchAccounts = () => apiGet<AccountWithBalanceOut[]>("/accounts");
+
+export const fetchBalanceChecks = () => apiGet<BalanceCheckOut[]>("/accounts/balance-check");
+
+export const reconcileBalances = (payload: BalanceCheckIn) =>
+  apiPost<BalanceCheckOut[]>("/accounts/balance-check", payload);
 
 export const createAccount = (payload: AccountCreateIn) => apiPost<AccountOut>("/accounts", payload);
 
