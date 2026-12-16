@@ -38,6 +38,29 @@ def test_update_account_changes_fields(client):
     assert Decimal(body["initial_balance"]) == Decimal("200000")
 
 
+def test_update_account_without_balance_keeps_transactions_recorded_meanwhile(client, seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    account_id = client.post(
+        "/api/v1/accounts", json={"name": "생활비", "account_type": "bank", "initial_balance": "100000"}
+    ).json()["id"]
+    # 수정 폼을 연 뒤 배우자가 지출을 적었다
+    transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("30000"),
+        transaction_date=date(2026, 7, 2), account_id=account_id,
+    )
+
+    for body in ({}, {"current_balance": None}):
+        resp = client.put(
+            f"/api/v1/accounts/{account_id}", json={"name": "생활비 통장", "account_type": "bank", **body}
+        )
+        assert resp.status_code == 200
+        assert Decimal(resp.json()["initial_balance"]) == Decimal("100000")
+
+    row = next(r for r in client.get("/api/v1/accounts").json() if r["account"]["id"] == account_id)
+    assert row["account"]["name"] == "생활비 통장"
+    assert Decimal(row["balance"]) == Decimal("70000")
+
+
 def test_update_account_with_existing_transactions_sets_displayed_balance_exactly(client, seeded_db):
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
     create_resp = client.post(

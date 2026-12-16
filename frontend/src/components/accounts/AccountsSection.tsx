@@ -49,7 +49,12 @@ export default function AccountsSection({ users }: Props) {
       owner_user_id: draft.owner_user_id || null,
       role: draft.role || null,
     };
-    section.submit({ ...base, initial_balance: draft.amount }, { ...base, current_balance: draft.amount });
+    // 잔액을 고치지 않았으면 보내지 않는다 — 폼을 연 사이 배우자가 적은 거래를 옛 잔액으로 지우지 않게.
+    const balanceChanged = !section.editing || draft.amount !== draftFromAccount(section.editing).amount;
+    section.submit(
+      { ...base, initial_balance: draft.amount },
+      balanceChanged ? { ...base, current_balance: draft.amount } : base,
+    );
   };
 
   return (

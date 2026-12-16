@@ -94,7 +94,8 @@ export interface AccountCreateIn {
 export interface AccountUpdateIn {
   name: string;
   account_type: AccountType;
-  current_balance: string;
+  /** 생략하면 잔액은 그대로 — 폼을 연 사이 적힌 거래를 옛 잔액으로 지우지 않게 고쳤을 때만 보낸다. */
+  current_balance?: string | null;
   owner_user_id?: string | null;
   /** 생략하면 기존 용도 유지 */
   role?: AccountRole | null;

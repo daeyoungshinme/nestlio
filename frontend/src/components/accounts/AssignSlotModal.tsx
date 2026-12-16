@@ -45,7 +45,6 @@ export default function AssignSlotModal({ slot, accounts, onClose }: Props) {
       return updateAccount(account.id, {
         name: account.name,
         account_type: account.account_type,
-        current_balance: row.balance,
         // 공동 칸(고정비·생활비)은 명의를 그대로 두고, 사람 칸(월급·용돈)은 그 사람 통장으로 바꾼다.
         owner_user_id: slot.owner_user_id ?? account.owner_user_id,
         role: slot.role,

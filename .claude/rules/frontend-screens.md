@@ -38,6 +38,7 @@ paths:
 - 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기).
 - 상단 `AccountsSnapshotCard`의 "전체 동기화"가 **growlio 잔액 동기화의 유일한 수동 진입점**.
 - 네 섹션은 같은 골격 — 상태·뮤테이션 `hooks/useAssetSection`(대출은 가져오기·행 동기화 없음) + `AssetSectionShell`, 행 `AssetRow`(growlio 배지·행 동기화 버튼·마지막 동기화 시각), 저축·부동산 행 조각 `productRowParts`(유형·목표 배지, 원금/매입가 줄), 폼은 섹션마다 `*FormModal.tsx`.
+- 수정 폼(계좌·저축/투자·부동산·대출)은 **잔액을 실제로 고쳤을 때만** 잔액을 보낸다(생략하면 서버가 그대로 둔다) — 항상 보내면 이름만 고쳐도 폼을 연 사이 적힌 거래·동기화가 옛 잔액으로 되돌아간다. 통장 용도만 지정하는 `AssignSlotModal`도 보내지 않는다.
 - 대출 행의 만기 달(`utils/loanMaturity.ts`, 대출연월·기간이 있을 때)은 한꺼번에 갚을 대출이면 3개월 전부터 주의 색으로 바뀌고, 지났으면 대출기간을 고치라고 안내한다.
 - 대출 행 "상환 전망"(`LoanProjectionModal`, `GET /loans/{id}/projection?extra_monthly=`): 다 갚는 달·남은 이자와 매달 더 갚을 때 줄어드는 기간·이자. 저장하지 않는 추정이고(`loan_projection_service`, 다음 달 상환부터), 계산할 수 없으면 오류가 아니라 `unavailable_reason`(빠진 칸·만기 지남·납입액 부족)을 안내한다.
 - 대출 행 "지난 상환 연결"(`LoanLinkPastModal`, 직접 등록한 대출만): 이미 적어 둔 상환 거래를 잔액은 두고 대출에 잇는다 — 연말정산 전세대출 상환액이 이 연결을 센다. 연결된 상환이 없으면 `HousingDeductionSection`이 안내한다.
