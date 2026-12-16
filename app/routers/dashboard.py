@@ -14,6 +14,7 @@ from app.schemas.common import PLAN_YEAR_MAX, PLAN_YEAR_MIN, YearMonth
 from app.schemas.dashboard import (
     DashboardBootstrapOut,
     DashboardOut,
+    LowBalanceOut,
     MonthlyRetrospectiveOut,
     MonthOutlookOut,
     MonthPaceOut,
@@ -25,6 +26,7 @@ from app.schemas.pension_credit import PensionCreditOut
 from app.schemas.settings import AllowanceStatusOut
 from app.services import (
     allowance_service,
+    balance_forecast_service,
     card_deduction_service,
     dashboard_service,
     housing_deduction_service,
@@ -87,6 +89,12 @@ def month_outlook(db: Session = Depends(get_db), _: User = Depends(get_current_u
 def month_pace(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """지난달 같은 날까지와 견준 이번 달 생활비(월초 이틀·지난달 기록 없으면 null)."""
     return month_pace_service.build(db, today_kst())
+
+
+@router.get("/low-balance", response_model=list[LowBalanceOut])
+def low_balance(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """일주일 안에 나갈 돈 때문에 모자라게 될 통장(빠른 날짜 순)."""
+    return balance_forecast_service.build(db, today_kst())
 
 
 @router.get("/upcoming-expenses", response_model=UpcomingExpensesOut)

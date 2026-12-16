@@ -281,3 +281,17 @@ def test_dashboard_last_recorded_on_counts_manual_and_import_but_not_recurring(c
 
     # 거래 날짜(6월 1일)가 아니라 기록한 날, 반복거래 자동 생성(7월 14일)은 빼고
     assert client.get("/api/v1/dashboard").json()["last_recorded_on"] == "2026-07-12"
+
+
+def test_low_balance(client, seeded_db, frozen_today):
+    from datetime import timedelta
+
+    from app.services import account_service
+    from tests.factories import make_transaction
+
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    assert client.get("/api/v1/dashboard/low-balance").json() == []
+    account = account_service.create_account(db, name="통장", account_type="bank", initial_balance=Decimal("10000"))
+    make_transaction(db, user, rent, "30000", frozen_today + timedelta(days=1), account_id=account.id)
+    [row] = client.get("/api/v1/dashboard/low-balance").json()
+    assert (row["account_name"], Decimal(row["short_by"]), row["short_on"]) == ("통장", Decimal("20000"), "2026-07-16")

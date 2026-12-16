@@ -41,6 +41,7 @@ vi.mock("@/stores/authStore", () => ({
 vi.mock("@/components/home/CoachingInsights", () => ({ default: () => null }));
 vi.mock("@/components/review/SavingsReviewLinkCard", () => ({ default: () => null }));
 vi.mock("@/components/home/HomeGoalHero", () => ({ default: () => null }));
+vi.mock("@/components/home/HomeLowBalanceCard", () => ({ default: () => null }));
 vi.mock("@/components/home/MonthFlowCard", () => ({ default: () => null }));
 vi.mock("@/components/dashboard/MonthlyRetrospectiveCard", () => ({ default: () => null }));
 vi.mock("@/components/dashboard/TodayScheduleCard", () => ({ default: () => null }));

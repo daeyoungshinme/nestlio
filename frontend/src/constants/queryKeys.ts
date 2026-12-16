@@ -138,6 +138,8 @@ export const QUERY_KEYS = {
   monthOutlook: (today: string) => ["dashboard", "month-outlook", today] as const,
   /** dashboardAll 하위 — 거래 저장이 함께 무효화한다. `today`가 있어 날이 바뀌면 다시 받는다. */
   monthPace: (today: string) => ["dashboard", "month-pace", today] as const,
+  /** 일주일 안에 모자라게 될 통장 — dashboardAll 하위라 거래·반복거래·계좌·카드 저장이 함께 무효화한다. */
+  lowBalance: (today: string) => ["dashboard", "low-balance", today] as const,
   /** 다음 달부터 석 달 안의 큰 지출 — 거래·계획·반복거래를 읽어 dashboardAll과 함께 갱신된다. */
   upcomingExpenses: (yearMonth: string) => ["dashboard", "upcoming-expenses", yearMonth] as const,
   /** 연말정산 점검. 총급여가 실려 있어 localStorage에 남는 dashboardAll 하위에 두지 않는다 — 대신 아래 묶음에 넣는다. */

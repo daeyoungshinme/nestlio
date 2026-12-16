@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/low-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Low Balance
+         * @description 일주일 안에 나갈 돈 때문에 모자라게 될 통장(빠른 날짜 순).
+         */
+        get: operations["low_balance_api_v1_dashboard_low_balance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/upcoming-expenses": {
         parameters: {
             query?: never;
@@ -5465,6 +5485,31 @@ export interface components {
              */
             is_jeonse: boolean;
         };
+        /**
+         * LowBalanceOut
+         * @description 일주일 안에 나갈 돈(반복거래·미리 적은 거래, 신용카드 제외) 때문에 모자라게 될 통장.
+         */
+        LowBalanceOut: {
+            /** Account Id */
+            account_id: number;
+            /** Account Name */
+            account_name: string;
+            /** Balance */
+            balance: string;
+            /**
+             * Short On
+             * Format: date
+             */
+            short_on: string;
+            /** Short By */
+            short_by: string;
+            /** Outgoing Total */
+            outgoing_total: string;
+            /** Outgoing Count */
+            outgoing_count: number;
+            /** Largest Outgoing Name */
+            largest_outgoing_name: string;
+        };
         /** MarkAllReadOut */
         MarkAllReadOut: {
             /** Marked */
@@ -7874,6 +7919,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthPaceOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    low_balance_api_v1_dashboard_low_balance_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LowBalanceOut"][];
                 };
             };
             /** @description Validation Error */

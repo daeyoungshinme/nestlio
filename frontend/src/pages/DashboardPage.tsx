@@ -7,6 +7,7 @@ import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
 import HomeGoalHero from "@/components/home/HomeGoalHero";
 import AllowanceCard from "@/components/home/AllowanceCard";
 import HomeCardTargetCard from "@/components/home/HomeCardTargetCard";
+import HomeLowBalanceCard from "@/components/home/HomeLowBalanceCard";
 import HomeMaturityCard from "@/components/home/HomeMaturityCard";
 import HomeUpcomingExpenseCard from "@/components/home/HomeUpcomingExpenseCard";
 import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
@@ -163,6 +164,7 @@ export default function DashboardPage() {
       {showRetrospective && <MonthlyRetrospectiveCard yearMonth={yearMonth} />}
       <EstimatedAmountCard />
       <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
+      <HomeLowBalanceCard today={today} />
       <HomeMaturityCard products={savingsProducts} today={today} />
       <HomeCardTargetCard today={today} />
       <HomeUpcomingExpenseCard today={today} />
