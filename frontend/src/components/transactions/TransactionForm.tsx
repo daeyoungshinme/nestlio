@@ -9,6 +9,7 @@ import CategoryChipPicker from "@/components/common/CategoryChipPicker";
 import FormInput from "@/components/common/FormInput";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import TagInput from "@/components/common/TagInput";
+import AmountCalculator from "@/components/transactions/AmountCalculator";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
 import {
   AccountSelect,
@@ -212,6 +213,7 @@ export default function TransactionForm({
         className="w-full"
         inputSize="md"
       />
+      <AmountCalculator amount={values.amount} onChange={(amount) => setField("amount", amount)} />
       {refundedAmount && (
         <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
           환불 {formatKrw(refundedAmount)}이 기록돼 있어 그보다 작게 줄이거나 수입·저축으로 바꿀 수 없어요.
