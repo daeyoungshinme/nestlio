@@ -627,6 +627,8 @@ export interface ImportResultOut {
   updated: number;
   /** 예상 금액으로 자동 기록된 반복거래에 파일의 실제 금액을 적은 건수. 구버전 응답에는 없다 */
   confirmed?: number;
+  /** 가져온 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차. 구버전 응답에는 없다 */
+  upcoming_recurring?: ImportUpcomingRecurringOut[];
 }
 
 export interface BulkDeleteResultOut {
@@ -2440,4 +2442,11 @@ export interface UpcomingRecurringOut {
   recurring_id: number;
   name: string;
   due_date: string;
+}
+
+/** 가져온 거래(날짜·메모·금액)와 겹치는 반복거래의 다음 회차. */
+export interface ImportUpcomingRecurringOut extends UpcomingRecurringOut {
+  transaction_date: string;
+  description: string;
+  amount: string;
 }

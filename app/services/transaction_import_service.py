@@ -24,6 +24,7 @@ from app.models.user import User
 from app.services import (
     card_service,
     tag_service,
+    transaction_duplicate_service,
     transaction_refund_service,
     transaction_split_service,
     user_service,
@@ -537,7 +538,8 @@ def import_rows(
     서로 다른 기존 거래가 있으면(합치지 않고 들어간 예전 데이터) 줄 단위로 같은 처리를 한다.
 
     단계: 1) 행 해석 + 파일 안 병합(`_parse_rows`) 2) 기존 거래 조회(`_existing_by_day`) 3) 묶음마다 기존 거래
-    채우기·건너뛰기(`_match_existing`/`_backfill`), 예상 금액으로 적힌 반복거래의 실제 금액 확인(`_take_estimated`) 또는 생성(`_create_group`), 마지막에 한 번 commit."""
+    채우기·건너뛰기(`_match_existing`/`_backfill`), 예상 금액으로 적힌 반복거래의 실제 금액 확인(`_take_estimated`) 또는 생성(`_create_group`) 4) 새 거래가
+    곧 자동으로 기록될 반복거래 회차와 겹치는지 찾기(`upcoming_recurring` — 알리기만 한다), 마지막에 한 번 commit."""
     ctx = _load_context(db, fallback_category_id, project_item_id)
     columns = parsing.column_map(rows[0]) if rows else None
     if columns is not None:
@@ -592,6 +594,18 @@ def import_rows(
             merged.append(
                 {"lines": [ln.line_no for ln in group.lines], "description": group.description or "", "amount": group.amount}
             )
+    # 커밋하면 거래마다 다시 읽게 되므로 그 전에 찾는다
+    upcoming = [
+        {
+            "recurring_id": recurring.id,
+            "name": recurring.name,
+            "due_date": recurring.next_due_date,
+            "transaction_date": tx.transaction_date,
+            "description": tx.description or tx.category.name,
+            "amount": tx.amount,
+        }
+        for tx, recurring in transaction_duplicate_service.match_upcoming(db, created_transactions)
+    ]
     db.commit()
     skipped.sort(key=lambda s: s["line"])
     return {
@@ -606,6 +620,7 @@ def import_rows(
         "unmatched_project_items": list(parsed.unmatched_project_items),
         "auto_categorized": auto_categorized,
         "merged": merged,
+        "upcoming_recurring": upcoming,
     }
 
 
