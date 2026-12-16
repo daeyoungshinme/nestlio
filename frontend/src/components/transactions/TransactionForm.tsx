@@ -9,6 +9,7 @@ import CategoryChipPicker from "@/components/common/CategoryChipPicker";
 import FormInput from "@/components/common/FormInput";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import TagInput from "@/components/common/TagInput";
+import AllowanceLeftLine from "@/components/transactions/AllowanceLeftLine";
 import AmountCalculator from "@/components/transactions/AmountCalculator";
 import CategoryBudgetLine from "@/components/transactions/CategoryBudgetLine";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
@@ -27,6 +28,7 @@ import { useTransactionForm, type TransactionFormValues } from "@/components/tra
 import { LABEL_SM } from "@/constants/inputStyles";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
+import { countsAsAllowance } from "@/utils/categoryBudget";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -295,6 +297,17 @@ export default function TransactionForm({
           onChange={form.changeOwner}
         />
       )}
+      {isNew &&
+        uiType === "expense" &&
+        values.owner_user_id &&
+        countsAsAllowance(categories.find((c) => String(c.id) === values.category_id)) && (
+          <AllowanceLeftLine
+            ownerId={values.owner_user_id}
+            currentUserId={currentUserId}
+            transactionDate={values.transaction_date}
+            amount={values.amount}
+          />
+        )}
 
       {uiType === "expense" && !followsOriginal && (
         <ProjectItemSelect
