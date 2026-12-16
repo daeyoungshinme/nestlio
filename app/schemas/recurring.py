@@ -67,6 +67,29 @@ class RecurringAmountSuggestionOut(BaseModel):
     sample_count: int  # 평균에 쓴 건수
 
 
+class RecurringCandidateOut(BaseModel):
+    """매달 손으로 적고 있어 반복거래로 등록할 만한 것 — 등록 폼을 이 값으로 채운다."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    type: Literal["income", "expense"]
+    category_id: int
+    category_name: str
+    amount: Decimal  # amount_varies면 최근 세 번 평균
+    amount_varies: bool
+    day_of_month: int  # 보통 적히는 날
+    month_count: int  # 최근 몇 달에 적혔는지
+    start_date: date  # 등록하면 처음 기록될 날(이번 달 것을 이미 적었으면 다음 달)
+    card_id: int | None = None
+    account_id: int | None = None
+    payment_method: PaymentMethodOut | None = None
+    owner_user_id: uuid.UUID | None = None
+    savings_product_id: int | None = None
+    loan_id: int | None = None
+    tags: list[TagOut] = []
+
+
 class RecurringCreateIn(BaseModel):
     name: bounded_str(150)
     category_id: DbInt

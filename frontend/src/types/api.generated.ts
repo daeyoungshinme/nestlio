@@ -763,6 +763,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candidates
+         * @description 매달 손으로 적고 있는데 반복거래로 등록하지 않은 것 — 반복 내역 관리가 채워진 등록 폼을 연다.
+         */
+        get: operations["candidates_api_v1_recurring_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recurring/{recurring_id}": {
         parameters: {
             query?: never;
@@ -6137,6 +6157,53 @@ export interface components {
             /** Sample Count */
             sample_count: number;
         };
+        /**
+         * RecurringCandidateOut
+         * @description 매달 손으로 적고 있어 반복거래로 등록할 만한 것 — 등록 폼을 이 값으로 채운다.
+         */
+        RecurringCandidateOut: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "income" | "expense";
+            /** Category Id */
+            category_id: number;
+            /** Category Name */
+            category_name: string;
+            /** Amount */
+            amount: string;
+            /** Amount Varies */
+            amount_varies: boolean;
+            /** Day Of Month */
+            day_of_month: number;
+            /** Month Count */
+            month_count: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Card Id */
+            card_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Payment Method */
+            payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Savings Product Id */
+            savings_product_id?: number | null;
+            /** Loan Id */
+            loan_id?: number | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: components["schemas"]["TagOut"][];
+        };
         /** RecurringCreateIn */
         RecurringCreateIn: {
             /** Name */
@@ -9040,6 +9107,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecurringAmountSuggestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidates_api_v1_recurring_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringCandidateOut"][];
                 };
             };
             /** @description Validation Error */

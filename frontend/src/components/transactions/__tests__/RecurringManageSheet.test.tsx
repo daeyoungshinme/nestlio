@@ -115,3 +115,38 @@ describe("RecurringManageSheet", () => {
     );
   });
 });
+
+describe("RecurringManageSheet 등록 후보", () => {
+  it("매달 적는 내역을 채워진 폼으로 열어 그대로 등록한다", async () => {
+    mockApi({
+      "GET /recurring": { items: [], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+      "GET /recurring/candidates": [
+        {
+          name: "월세", type: "expense", category_id: 3, category_name: "주거", amount: "800000.00", amount_varies: false,
+          day_of_month: 5, month_count: 3, start_date: "2027-01-05", card_id: null, account_id: 4, payment_method: "transfer",
+          owner_user_id: null, savings_product_id: null, loan_id: null, tags: [{ id: 1, name: "집" }],
+        },
+      ],
+      "GET /accounts": [{ account: account({ id: 4 }), balance: "500000" }],
+      "GET /cards": [],
+      "POST /recurring": BILL,
+    });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    expect(await screen.findByText(/매월 5일쯤 · 800,000원/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "월세 등록" }));
+    expect(screen.getByLabelText(/^항목명/)).toHaveValue("월세");
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+
+    await waitFor(() => expect(apiWrites).toHaveLength(1));
+    expect(apiWrites[0]).toMatchObject({
+      method: "POST",
+      url: "/recurring",
+      data: {
+        name: "월세", category_id: 3, frequency: "monthly", days_of_month: [5], start_date: "2027-01-05",
+        account_id: 4, payment_method: "transfer", tags: ["집"],
+      },
+    });
+  });
+});

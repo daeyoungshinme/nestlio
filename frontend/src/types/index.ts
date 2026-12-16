@@ -739,6 +739,28 @@ export interface RecurringAmountSuggestionOut {
   sample_count: number;
 }
 
+/** 매달 손으로 적고 있어 반복 내역으로 등록할 만한 것 — 등록 폼을 이 값으로 채운다. */
+export interface RecurringCandidateOut {
+  name: string;
+  type: TransactionType;
+  category_id: number;
+  category_name: string;
+  /** `amount_varies`면 최근 세 번 평균 */
+  amount: string;
+  amount_varies: boolean;
+  day_of_month: number;
+  month_count: number;
+  /** 등록하면 처음 기록될 날 */
+  start_date: string;
+  card_id: number | null;
+  account_id: number | null;
+  payment_method: PaymentMethod | null;
+  owner_user_id: string | null;
+  savings_product_id: number | null;
+  loan_id: number | null;
+  tags: TagOut[];
+}
+
 export interface RecurringCreateIn {
   name: string;
   category_id: number;

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ChevronLeft, Plus, Power, RotateCcw } from "lucide-react";
-import { fetchRecurringAmountSuggestions } from "@/api/recurring";
+import { fetchRecurringAmountSuggestions, fetchRecurringCandidates } from "@/api/recurring";
 import Button from "@/components/common/Button";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import ConfirmModal from "@/components/common/ConfirmModal";
@@ -18,7 +18,7 @@ import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { useRecurringWithoutAccount } from "@/hooks/useRecurringWithoutAccount";
 import { cautionCalloutClass, cautionCalloutTextClass, transactionTypeBadgeStyle } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
-import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringOut } from "@/types";
+import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringCandidateOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
@@ -132,6 +132,12 @@ function RecurringRow({
 
 export default function RecurringManageSheet({ categories, onClose }: Props) {
   const [formTarget, setFormTarget] = useState<"new" | RecurringOut | null>(null);
+  /** "새로 등록" 폼을 채울 후보 — 목록의 "등록"으로 열었을 때만. */
+  const [prefill, setPrefill] = useState<RecurringCandidateOut | null>(null);
+  const openNew = (candidate: RecurringCandidateOut | null) => {
+    setPrefill(candidate);
+    setFormTarget("new");
+  };
   const [deactivateTarget, setDeactivateTarget] = useState<RecurringOut | null>(null);
 
   const recurringQuery = useRecurringAll();
@@ -147,6 +153,11 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
     () => new Map((suggestionsQuery.data ?? []).map((s) => [s.recurring_id, s])),
     [suggestionsQuery.data],
   );
+
+  const { data: candidates = [] } = useQuery({
+    queryKey: QUERY_KEYS.recurringCandidates,
+    queryFn: fetchRecurringCandidates,
+  });
 
   const {
     createMutation,
@@ -199,7 +210,13 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
             </button>
             <RecurringForm
               categories={categories}
-              initial={formTarget === "new" ? undefined : formTarget}
+              initial={
+                formTarget !== "new"
+                  ? formTarget
+                  : prefill
+                    ? { ...prefill, frequency: "monthly", days_of_month: [prefill.day_of_month] }
+                    : undefined
+              }
               submitLabel={formTarget === "new" ? "추가" : "저장"}
               submitting={createMutation.isPending || updateMutation.isPending}
               onSubmit={handleSubmit}
@@ -208,7 +225,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
           </div>
         ) : (
           <div className="p-4 space-y-3 overflow-y-auto">
-            <Button size="sm" icon={<Plus size={14} />} onClick={() => setFormTarget("new")}>
+            <Button size="sm" icon={<Plus size={14} />} onClick={() => openNew(null)}>
               반복 내역 추가
             </Button>
 
@@ -221,6 +238,31 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
             >
               {(data) => (data.items.length === 0 ? <EmptyState title="등록된 반복 내역이 없습니다" compact /> : null)}
             </QueryBoundary>
+
+            {candidates.length > 0 && (
+              <section aria-label="매달 적고 있는 내역" className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-50">매달 적고 있는 내역이에요</p>
+                <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  반복 내역으로 등록하면 다음부터 자동으로 적혀요. 이미 적은 내역은 그대로예요.
+                </p>
+                <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
+                  {candidates.map((c) => (
+                    <li key={`${c.type}:${c.name}`} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-gray-900 dark:text-gray-50">{c.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {c.category_name} · 매월 {c.day_of_month}일쯤 · {c.amount_varies && "평균 "}
+                          {formatKrw(c.amount)}
+                        </p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => openNew(c)} aria-label={`${c.name} 등록`}>
+                        등록
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {withoutAccount.length > 0 && (
               <p className={`rounded-lg px-3 py-2.5 text-xs ${cautionCalloutClass()} ${cautionCalloutTextClass()}`}>

@@ -7,13 +7,14 @@ from app.models.user import User
 from app.schemas.common import DbIntPath
 from app.schemas.recurring import (
     RecurringAmountSuggestionOut,
+    RecurringCandidateOut,
     RecurringCreateIn,
     RecurringListOut,
     RecurringOut,
     RecurringSkipIn,
     RecurringUpdateIn,
 )
-from app.services import recurring_service
+from app.services import recurring_candidate_service, recurring_service
 from app.utils.dates import today_kst
 
 # 자동 생성은 app/scheduler/jobs.py의 daily_due_date_check가 recurring_service를 직접
@@ -38,6 +39,12 @@ def list_recurring(
 def amount_suggestions(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """금액이 매번 다른 반복거래 중 최근 실제 금액 평균이 예상 금액과 다른 것 — 반복 내역 관리가 "예상 금액으로" 버튼을 띄운다."""
     return recurring_service.amount_suggestions(db)
+
+
+@router.get("/candidates", response_model=list[RecurringCandidateOut])
+def candidates(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """매달 손으로 적고 있는데 반복거래로 등록하지 않은 것 — 반복 내역 관리가 채워진 등록 폼을 연다."""
+    return recurring_candidate_service.list_candidates(db, today_kst())
 
 
 @router.post("", response_model=RecurringOut, status_code=status.HTTP_201_CREATED)
