@@ -263,6 +263,16 @@ def test_skip_next_api(client, seeded_db, frozen_today):
     resp = client.post("/api/v1/recurring/999/skip-next", json={"due_date": "2026-07-25"})
     assert resp.status_code == 404
 
+    listed = client.get("/api/v1/recurring").json()["items"][0]
+    assert listed["skipped_due_date"] == "2026-07-25"
+    resp = client.post(f"/api/v1/recurring/{recurring_id}/unskip", json={"due_date": "2026-07-25"})
+    assert resp.status_code == 200
+    assert resp.json()["next_due_date"] == "2026-07-25" and resp.json()["skipped_due_date"] is None
+    resp = client.post(f"/api/v1/recurring/{recurring_id}/unskip", json={"due_date": "2026-07-25"})
+    assert resp.status_code == 409
+    resp = client.post("/api/v1/recurring/999/unskip", json={"due_date": "2026-07-25"})
+    assert resp.status_code == 404
+
 
 def test_recurring_tags_in_and_out_and_put_omission_keeps(client, seeded_db, frozen_today):
     resp = client.post(

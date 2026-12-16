@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { skipNextRecurring } from "@/api/recurring";
+import { skipNextRecurring, unskipRecurring } from "@/api/recurring";
 import { deleteTransaction, fetchTransactionDuplicate, fetchUpcomingRecurringMatch } from "@/api/transactions";
 import { APP_EVENTS } from "@/constants/events";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -22,6 +22,7 @@ vi.mock("@/api/recurring", () => ({
   deactivateRecurring: vi.fn(),
   reactivateRecurring: vi.fn(),
   skipNextRecurring: vi.fn(),
+  unskipRecurring: vi.fn(),
   updateRecurring: vi.fn(),
 }));
 
@@ -95,6 +96,12 @@ describe("useCreateTransaction", () => {
     toasts[0].action?.onClick();
     await waitFor(() => expect(toasts[1]?.message).toContain("다음 예정일은 2026.09.15"));
     expect(skipNextRecurring).toHaveBeenCalledWith(7, { due_date: "2026-08-15" });
+
+    // 잘못 눌렀으면 그 토스트에서 바로 되돌린다
+    vi.mocked(unskipRecurring).mockResolvedValueOnce({ is_active: true, next_due_date: "2026-08-15" } as RecurringOut);
+    toasts[1].action?.onClick();
+    await waitFor(() => expect(toasts[2]?.message).toContain("2026.08.15 회차를 되살렸어요"));
+    expect(unskipRecurring).toHaveBeenCalledWith(7, { due_date: "2026-08-15" });
   });
 
   it("겹친 내역을 못 찾거나 조회에 실패하면 조용히 넘어간다", async () => {

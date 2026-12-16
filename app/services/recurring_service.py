@@ -344,6 +344,7 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
         recurring.next_due_date = _advance_until(
             db, recurring, _first_due_date(recurring.start_date, recurring.days_of_month), today
         )
+        recurring.skipped_due_date = None  # 옛 일정의 회차라 되살릴 자리가 없다
     db.commit()
     db.refresh(recurring)
     return recurring
@@ -355,29 +356,53 @@ def deactivate_recurring(db: Session, recurring_id: int) -> bool:
     if recurring is None:
         return False
     recurring.is_active = False
+    recurring.skipped_due_date = None
     db.commit()
     return True
+
+
+def _lock(db: Session, recurring_id: int) -> RecurringExpense | None:
+    """자동 생성 잡과 겹치면 같은 기한을 두 번 움직인다 — 행을 잠그고 본다(lazy="joined" 관계가 있어 id만 잠근다)."""
+    locked = db.execute(
+        select(RecurringExpense.id).where(RecurringExpense.id == recurring_id).with_for_update()
+    ).scalar_one_or_none()
+    return None if locked is None else db.get(RecurringExpense, recurring_id, populate_existing=True)
 
 
 def skip_next(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
     """다음 회차(`due_date`) 하나를 거래 없이 건너뛴다 — 다음 기한만 한 회차 앞당긴다. 화면이 본 회차와 지금 다음 기한이
     다르면 409(낡은 화면·자동 생성과 겹쳐 두 회차를 건너뛰지 않게). 앞당긴 기한이 종료일을 넘으면 마지막 회차를 건너뛴
     것이라 끈다(generate_due_transactions와 같은 기준). 없는 반복거래면 None(404)."""
-    # 자동 생성 잡과 겹치면 같은 기한을 두 번 앞당긴다 — 행을 잠그고 본다(lazy="joined" 관계가 있어 id만 잠근다).
-    locked = db.execute(
-        select(RecurringExpense.id).where(RecurringExpense.id == recurring_id).with_for_update()
-    ).scalar_one_or_none()
-    if locked is None:
+    recurring = _lock(db, recurring_id)
+    if recurring is None:
         return None
-    recurring = db.get(RecurringExpense, recurring_id, populate_existing=True)
     if not recurring.is_active or recurring.next_due_date != due_date:
         db.rollback()
         raise RecurringSkipConflictError("이미 지나갔거나 바뀐 회차예요. 새로고침한 뒤 다시 시도해 주세요.")
     recurring.next_due_date = advance_recurring_date(
         due_date, recurring.frequency, recurring.day_of_month, recurring.days_of_month
     )
+    recurring.skipped_due_date = due_date
     if recurring.end_date and recurring.next_due_date > recurring.end_date:
         recurring.is_active = False
+    db.commit()
+    db.refresh(recurring)
+    return recurring
+
+
+def unskip(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
+    """마지막으로 건너뛴 회차(`due_date`)를 되살린다 — 다음 기한을 그 회차로 되돌려 예정일(이미 지났으면 다음 자동 기록
+    때)에 거래가 생긴다. 마지막 회차를 건너뛰어 꺼진 것이면 다시 켠다. 그 뒤 다음 회차가 기록됐거나 일정·켜짐이 바뀌면
+    `skipped_due_date`가 비어 409. 없는 반복거래면 None(404)."""
+    recurring = _lock(db, recurring_id)
+    if recurring is None:
+        return None
+    if recurring.skipped_due_date != due_date:
+        db.rollback()
+        raise RecurringSkipConflictError("되살릴 수 없는 회차예요. 새로고침한 뒤 다시 확인해 주세요.")
+    recurring.next_due_date = due_date
+    recurring.skipped_due_date = None
+    recurring.is_active = True  # 직접 중지하면 skipped_due_date를 비우므로, 꺼져 있다면 마지막 회차를 건너뛴 탓이다
     db.commit()
     db.refresh(recurring)
     return recurring
@@ -399,6 +424,7 @@ def reactivate_recurring(db: Session, recurring_id: int, today: date | None = No
     if recurring.end_date and next_due > recurring.end_date:
         raise RecurringEndedError("종료일이 지난 고정지출이에요. 종료일을 먼저 바꾼 뒤 다시 켜 주세요.")
     recurring.next_due_date = next_due
+    recurring.skipped_due_date = None
     recurring.is_active = True
     db.commit()
     db.refresh(recurring)
@@ -434,6 +460,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                 recurring.next_due_date = advance_recurring_date(
                     due_date, recurring.frequency, recurring.day_of_month, recurring.days_of_month
                 )
+                recurring.skipped_due_date = None  # 뒤 회차가 기록됐으니 되살리면 이 회차까지 또 만들게 된다
                 tx = create_transaction(
                     db,
                     user_id=recurring.created_by,

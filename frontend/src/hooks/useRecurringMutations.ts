@@ -5,10 +5,13 @@ import {
   deactivateRecurring,
   reactivateRecurring,
   skipNextRecurring,
+  unskipRecurring,
   updateRecurring,
 } from "@/api/recurring";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
+import { currentDateIso } from "@/utils/date";
+import { formatDate } from "@/utils/format";
 import { toast } from "@/utils/toast";
 import type { RecurringCreateIn, RecurringOut, RecurringUpdateIn } from "@/types";
 
@@ -33,7 +36,7 @@ interface Options {
   onSkipSuccess?: (item: RecurringOut) => void;
 }
 
-/** 반복 내역(RecurringExpense) 생성/수정/비활성화/재활성화/회차 건너뛰기 mutation을 캡슐화한다.
+/** 반복 내역(RecurringExpense) 생성/수정/비활성화/재활성화/회차 건너뛰기·되살리기 mutation을 캡슐화한다.
  * "반복 내역 관리" 시트와 현금흐름계획의 "반복내역으로 등록" 흐름이 각자 페이로드 변환과
  * invalidate/toast 로직을 따로 구현하던 것을 하나로 모았다 — 페이로드 변환 자체는
  * `RecurringForm`의 `buildRecurringPayload`를 함께 쓴다. 재활성화는 useCrudMutations의
@@ -68,13 +71,29 @@ export function useRecurringMutations({
     },
   });
 
-  const skipMutation = useMutation({
-    mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) => skipNextRecurring(id, { due_date: dueDate }),
+  const unskipMutation = useMutation({
+    mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) => unskipRecurring(id, { due_date: dueDate }),
     onSuccess: (item) => {
       invalidate();
+      const when = item.next_due_date > currentDateIso() ? "그날" : "다음 자동 기록 때";
+      toast(`${formatDate(item.next_due_date)} 회차를 되살렸어요. ${when} 가계부에 적혀요.`, "success");
+    },
+  });
+
+  const skipMutation = useMutation({
+    mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) => skipNextRecurring(id, { due_date: dueDate }),
+    onSuccess: (item, variables) => {
+      invalidate();
+      toast(
+        item.is_active
+          ? `이번 회차를 건너뛰었어요. 다음 예정일은 ${formatDate(item.next_due_date)}이에요.`
+          : "마지막 회차를 건너뛰어 반복 내역이 끝났어요.",
+        "success",
+        { label: "되돌리기", onClick: () => unskipMutation.mutate(variables) },
+      );
       onSkipSuccess?.(item);
     },
   });
 
-  return { createMutation, updateMutation, removeMutation, reactivateMutation, skipMutation };
+  return { createMutation, updateMutation, removeMutation, reactivateMutation, skipMutation, unskipMutation };
 }

@@ -45,15 +45,7 @@ export function useCreateTransaction(onCreated: (created: TransactionOut) => voi
       toast("방금 적은 내역을 지웠어요.", "success", { label: "되돌리기", onClick: () => restore.mutate(id) });
     },
   });
-  const { skipMutation } = useRecurringMutations({
-    onSkipSuccess: (item) =>
-      toast(
-        item.is_active
-          ? `이번 회차는 자동으로 적지 않을게요. 다음 예정일은 ${formatDate(item.next_due_date)}이에요.`
-          : "마지막 회차를 건너뛰어 반복 내역이 끝났어요.",
-        "success",
-      ),
-  });
+  const { skipMutation } = useRecurringMutations();
   const warnIfDuplicate = async (createdId: number) => {
     try {
       const pair = await fetchTransactionDuplicate(createdId);

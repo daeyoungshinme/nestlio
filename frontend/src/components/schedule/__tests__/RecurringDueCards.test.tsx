@@ -9,6 +9,7 @@ vi.mock("@/api/recurring", () => ({
   updateRecurring: vi.fn(),
   deactivateRecurring: vi.fn(),
   reactivateRecurring: vi.fn(),
+  unskipRecurring: vi.fn(),
   skipNextRecurring: (id: number, payload: { due_date: string }) => skipNextRecurring(id, payload),
 }));
 

@@ -31,3 +31,7 @@ export const reactivateRecurring = (id: number) => apiPost<RecurringOut>(`/recur
 /** 다음 회차(`due_date`) 하나를 거래 없이 건너뛴다 — 서버의 다음 기한과 다르면 409. */
 export const skipNextRecurring = (id: number, payload: RecurringSkipIn) =>
   apiPost<RecurringOut>(`/recurring/${id}/skip-next`, payload);
+
+/** 마지막으로 건너뛴 회차(`due_date`)를 되살린다 — 그 뒤 다음 회차가 기록됐거나 일정이 바뀌었으면 409. */
+export const unskipRecurring = (id: number, payload: RecurringSkipIn) =>
+  apiPost<RecurringOut>(`/recurring/${id}/unskip`, payload);

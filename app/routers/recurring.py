@@ -116,3 +116,17 @@ def skip_next(
     if recurring is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
     return recurring
+
+
+@router.post("/{recurring_id}/unskip", response_model=RecurringOut)
+def unskip(
+    recurring_id: DbIntPath,
+    payload: RecurringSkipIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """마지막으로 건너뛴 회차를 되살린다. 그 뒤 다음 회차가 기록됐거나 일정이 바뀌었으면 409."""
+    recurring = recurring_service.unskip(db, recurring_id, payload.due_date)
+    if recurring is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
+    return recurring

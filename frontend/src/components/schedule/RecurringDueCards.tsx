@@ -5,7 +5,6 @@ import ConfirmModal from "@/components/common/ConfirmModal";
 import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { recurringAccentIconClass, transactionAmountTextColor } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
-import { toast } from "@/utils/toast";
 import type { RecurringOut } from "@/types";
 
 /** `date`에 예정된 반복 거래 카드 목록 — 일정 목록(`ScheduleEventList`)과 가계부 날짜 상세(`LedgerDayDetail`)가 공유한다.
@@ -14,15 +13,7 @@ import type { RecurringOut } from "@/types";
 export default function RecurringDueCards({ recurringDue, date }: { recurringDue: RecurringOut[]; date: string }) {
   const [skipTarget, setSkipTarget] = useState<RecurringOut | null>(null);
   const { skipMutation } = useRecurringMutations({
-    onSkipSuccess: (item) => {
-      setSkipTarget(null);
-      toast(
-        item.is_active
-          ? `이번 회차를 건너뛰었어요. 다음 예정일은 ${item.next_due_date}이에요.`
-          : "마지막 회차를 건너뛰어 반복 내역이 끝났어요.",
-        "success",
-      );
-    },
+    onSkipSuccess: () => setSkipTarget(null),
   });
   if (recurringDue.length === 0) return null;
   return (

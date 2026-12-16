@@ -83,6 +83,8 @@ function RecurringRow({
   onApplySuggestion,
   applying = false,
   accountPicker,
+  onUnskip,
+  unskipping = false,
 }: {
   item: RecurringOut;
   onEdit?: () => void;
@@ -91,6 +93,8 @@ function RecurringRow({
   onApplySuggestion?: () => void;
   applying?: boolean;
   accountPicker?: ReactNode;
+  onUnskip?: (dueDate: string) => void;
+  unskipping?: boolean;
 }) {
   return (
     <div className="py-3 flex items-center justify-between gap-3">
@@ -115,6 +119,22 @@ function RecurringRow({
             </span>
             <Button size="sm" variant="outline" loading={applying} onClick={onApplySuggestion}>
               예상 금액으로
+            </Button>
+          </div>
+        )}
+        {item.skipped_due_date && onUnskip && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-gray-600 dark:text-gray-300">
+              {item.skipped_due_date} 회차를 건너뛰었어요
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={unskipping}
+              aria-label={`${item.name} 건너뛴 회차 되살리기`}
+              onClick={() => onUnskip(item.skipped_due_date!)}
+            >
+              되살리기
             </Button>
           </div>
         )}
@@ -164,6 +184,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
     updateMutation,
     removeMutation: deactivateMutation,
     reactivateMutation,
+    unskipMutation,
   } = useRecurringMutations({
     messages: {
       create: "반복 내역을 등록했습니다.",
@@ -283,6 +304,8 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                     if (suggestion) updateMutation.mutate({ id: item.id, payload: { amount: suggestion.suggested_amount } });
                   }}
                   applying={updateMutation.isPending && updateMutation.variables?.id === item.id}
+                  onUnskip={(dueDate) => unskipMutation.mutate({ id: item.id, dueDate })}
+                  unskipping={unskipMutation.isPending && unskipMutation.variables?.id === item.id}
                   accountPicker={
                     withoutAccountIds.has(item.id) && (
                       <AccountPicker
@@ -322,6 +345,8 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                     <RecurringRow
                       key={item.id}
                       item={item}
+                      onUnskip={(dueDate) => unskipMutation.mutate({ id: item.id, dueDate })}
+                      unskipping={unskipMutation.isPending && unskipMutation.variables?.id === item.id}
                       action={{
                         label: "재활성화",
                         icon: <RotateCcw size={16} />,

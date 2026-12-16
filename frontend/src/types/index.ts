@@ -708,6 +708,8 @@ export interface RecurringOut {
   end_date: string | null;
   reminder_days_before: number;
   next_due_date: string;
+  /** 되살릴 수 있는 건너뛴 회차. 구버전 응답에는 없을 수 있다 */
+  skipped_due_date?: string | null;
   is_active: boolean;
   savings_product_id: number | null;
   loan_id?: number | null;
@@ -781,7 +783,7 @@ export interface RecurringCreateIn {
   tags?: string[] | null;
 }
 
-/** 다음 회차 건너뛰기 — 화면이 본 회차(서버의 다음 기한과 다르면 409) */
+/** 회차 건너뛰기·되살리기 — 화면이 본 회차(서버의 다음 기한·건너뛴 회차와 다르면 409) */
 export interface RecurringSkipIn {
   due_date: string;
 }
