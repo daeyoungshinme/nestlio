@@ -59,7 +59,7 @@ def test_generated_transaction_carries_payment_fields_and_reduces_balance(seeded
     )
     assert tx.user_id == seeded_db["user"].id  # 기록자는 그대로 만든 사람
     assert tx.recurring_expense_id == recurring.id
-    assert account_service.current_balance(db, account) == Decimal("945000")
+    assert account_service.balances_for(db, [account.id])[account.id] == Decimal("945000")
     by_owner = transaction_report_service.expense_by_owner(db, START, START, category_types=("fixed",))
     assert by_owner == {spouse.id: Decimal("55000")}
 

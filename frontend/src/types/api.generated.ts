@@ -2994,6 +2994,8 @@ export interface components {
             account: components["schemas"]["AccountOut"];
             /** Balance */
             balance: string;
+            /** Today Balance */
+            today_balance: string;
         };
         /** AllowanceItemIn */
         AllowanceItemIn: {

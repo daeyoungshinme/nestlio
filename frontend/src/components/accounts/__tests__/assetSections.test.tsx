@@ -150,11 +150,18 @@ describe("AccountsSection", () => {
     api.fetchAccounts.mockResolvedValue([
       {
         account: { id: 5, name: "급여통장", account_type: "bank", owner_user_id: null, role: null, is_active: true },
-        balance: "1200000.00",
+        balance: "400000.00",
+        today_balance: "1200000.00",
       } as unknown as AccountWithBalanceOut,
     ]);
     renderWithClient(<AccountsSection users={[]} />);
     await screen.findByText("급여통장");
+    expect(screen.getByText("미리 적은 내역 포함 · 오늘은 1,200,000원")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "수정" })[0]);
+    expect(within(await screen.findByRole("dialog")).getByLabelText(/^현재 잔액/)).toHaveValue("1,200,000");
+    expect(screen.getByText(/앞날짜로 미리 적은 내역은 빼고/)).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     const save = async (label: RegExp, value: string, calls: number) => {
       fireEvent.click(screen.getAllByRole("button", { name: "수정" })[0]);

@@ -53,7 +53,7 @@ def test_sync_account_reconciles_initial_balance_around_existing_transactions(se
 
     assert synced is not None
     assert synced.last_synced_at == datetime(2026, 8, 11, 9, 0)
-    assert account_service.current_balance(db, synced) == Decimal("999000.0")
+    assert account_service.balances_for(db, [synced.id])[synced.id] == Decimal("999000.0")
 
 
 def test_sync_account_no_matching_growlio_account_raises(db_session):
@@ -112,8 +112,8 @@ def test_sync_all_accounts_syncs_every_linked_account_in_one_growlio_call(db_ses
     mock_fetch.assert_called_once()
     assert synced_count == 2
     assert failed == []
-    assert account_service.current_balance(db_session, a1) == Decimal("100000.0")
-    assert account_service.current_balance(db_session, a2) == Decimal("200000.0")
+    assert account_service.balances_for(db_session, [a1.id])[a1.id] == Decimal("100000.0")
+    assert account_service.balances_for(db_session, [a2.id])[a2.id] == Decimal("200000.0")
     assert a1.last_synced_at == datetime(2026, 8, 11, 9, 0)
     assert a2.last_synced_at == datetime(2026, 8, 11, 9, 0)
 

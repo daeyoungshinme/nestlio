@@ -34,9 +34,7 @@ STALE_GROWLIO_LINK_AFTER = timedelta(hours=12)
 
 
 def compute_current(db: Session) -> dict:
-    accounts_total = sum(
-        (row["balance"] for row in account_service.list_with_balances(db)), Decimal("0")
-    )
+    accounts_total = account_service.total_balance(db)
     savings_total = sum(
         (product.current_balance for product in savings_product_service.list_products(db)), Decimal("0")
     )

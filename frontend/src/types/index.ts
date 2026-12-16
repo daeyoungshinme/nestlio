@@ -80,7 +80,10 @@ export interface AccountOut {
 
 export interface AccountWithBalanceOut {
   account: AccountOut;
+  /** 미래 날짜로 미리 적은 내역까지 든 잔액 */
   balance: string;
+  /** 오늘까지의 내역만 본 잔액. 영속 캐시에 남은 옛 응답엔 없다 — `utils/balanceCheck.todayBalance`로 읽는다. */
+  today_balance?: string;
 }
 
 /** "잔액 맞추기" 한 줄 — `balance`는 오늘까지의 거래로 계산한 잔액(미래 날짜로 적은 거래 제외). */
@@ -111,7 +114,7 @@ export interface AccountCreateIn {
 export interface AccountUpdateIn {
   name: string;
   account_type: AccountType;
-  /** 생략하면 잔액은 그대로 — 폼을 연 사이 적힌 거래를 옛 잔액으로 지우지 않게 고쳤을 때만 보낸다. */
+  /** 오늘 잔액. 생략하면 그대로 — 폼을 연 사이 적힌 거래를 옛 잔액으로 지우지 않게 고쳤을 때만 보낸다. */
   current_balance?: string | null;
   owner_user_id?: string | null;
   /** 생략하면 기존 용도 유지 */

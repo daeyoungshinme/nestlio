@@ -24,7 +24,7 @@ router = APIRouter(prefix="/accounts", tags=["accounts"])
 
 @router.get("", response_model=list[AccountWithBalanceOut])
 def list_accounts(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    return account_service.list_with_balances(db)
+    return account_service.list_with_balances(db, today_kst())
 
 
 @router.get("/growlio-accounts", response_model=list[GrowlioAccountOut])

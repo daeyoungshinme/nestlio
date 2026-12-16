@@ -659,7 +659,7 @@ def test_account_balance_reflects_initial_balance_plus_transactions(seeded_db):
     # a transaction on a *different* account (or no account) must not affect this balance
     transaction_service.create_transaction(db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("999999"), transaction_date=date(2026, 7, 3))
 
-    balance = account_service.current_balance(db, account)
+    balance = account_service.balances_for(db, [account.id])[account.id]
 
     assert balance == Decimal("130000")  # 100000 + 50000 - 20000
 
