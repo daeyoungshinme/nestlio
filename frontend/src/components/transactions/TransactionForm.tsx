@@ -10,6 +10,7 @@ import FormInput from "@/components/common/FormInput";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import TagInput from "@/components/common/TagInput";
 import AmountCalculator from "@/components/transactions/AmountCalculator";
+import CategoryBudgetLine from "@/components/transactions/CategoryBudgetLine";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
 import {
   AccountSelect,
@@ -227,6 +228,13 @@ export default function TransactionForm({
           onChange={(category_id) => setField("category_id", category_id)}
           recentCategoryIds={form.recentCategoryIds}
           showRequiredError={form.showCategoryError}
+        />
+      )}
+      {isNew && uiType === "expense" && values.category_id && (
+        <CategoryBudgetLine
+          categoryId={values.category_id}
+          transactionDate={values.transaction_date}
+          amount={values.amount}
         />
       )}
       <FormInput
