@@ -874,6 +874,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring/{recurring_id}/unskip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unskip
+         * @description 마지막으로 건너뛴 회차를 되살린다. 그 뒤 다음 회차가 기록됐거나 일정이 바뀌었으면 409.
+         */
+        post: operations["unskip_api_v1_recurring__recurring_id__unskip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -6338,6 +6358,8 @@ export interface components {
              * Format: date
              */
             next_due_date: string;
+            /** Skipped Due Date */
+            skipped_due_date?: string | null;
             /** Is Active */
             is_active: boolean;
             /** Savings Product Id */
@@ -9321,6 +9343,43 @@ export interface operations {
         };
     };
     skip_next_api_v1_recurring__recurring_id__skip_next_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                recurring_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSkipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unskip_api_v1_recurring__recurring_id__unskip_post: {
         parameters: {
             query?: never;
             header?: {

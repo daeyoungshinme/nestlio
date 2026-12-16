@@ -41,6 +41,8 @@ class RecurringOut(BaseModel):
     end_date: date | None = None
     reminder_days_before: int
     next_due_date: date
+    # 되살릴 수 있는 건너뛴 회차(없으면 null)
+    skipped_due_date: date | None = None
     is_active: bool
     savings_product_id: int | None = None
     loan_id: int | None = None
@@ -116,7 +118,7 @@ class RecurringCreateIn(BaseModel):
 
 
 class RecurringSkipIn(BaseModel):
-    # 화면이 본 다음 회차 — 서버의 다음 기한과 다르면 409(두 회차를 건너뛰지 않게)
+    # 화면이 본 회차 — 건너뛸 때는 서버의 다음 기한, 되살릴 때는 마지막으로 건너뛴 회차와 다르면 409
     due_date: date
 
 

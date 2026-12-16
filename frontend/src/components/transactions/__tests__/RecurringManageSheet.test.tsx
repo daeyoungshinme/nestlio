@@ -116,6 +116,24 @@ describe("RecurringManageSheet", () => {
   });
 });
 
+describe("RecurringManageSheet 건너뛴 회차", () => {
+  it("건너뛴 회차를 되살린다", async () => {
+    mockApi({
+      "GET /recurring": { items: [{ ...BILL, skipped_due_date: "2026-08-05" }], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+      "POST /recurring/7/unskip": { ...BILL, next_due_date: "2026-08-05" },
+    });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    expect(await screen.findByText("2026-08-05 회차를 건너뛰었어요")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "관리비 건너뛴 회차 되살리기" }));
+
+    await waitFor(() =>
+      expect(apiWrites).toContainEqual({ method: "POST", url: "/recurring/7/unskip", data: { due_date: "2026-08-05" } }),
+    );
+  });
+});
+
 describe("RecurringManageSheet 등록 후보", () => {
   it("매달 적는 내역을 채워진 폼으로 열어 그대로 등록한다", async () => {
     mockApi({

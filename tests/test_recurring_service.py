@@ -420,3 +420,48 @@ def test_skipping_the_last_occurrence_turns_it_off(seeded_db):
     skipped = recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
 
     assert skipped.is_active is False
+
+
+def test_unskip_brings_the_occurrence_back(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+    assert recurring_service.skip_next(db, recurring.id, date(2026, 8, 25)).skipped_due_date == date(2026, 8, 25)
+
+    restored = recurring_service.unskip(db, recurring.id, date(2026, 8, 25))
+
+    assert restored.next_due_date == date(2026, 8, 25) and restored.skipped_due_date is None
+    # 예정일이 지난 뒤 되살려도 그 날짜로 한 건만 생긴다
+    [tx] = recurring_service.generate_due_transactions(db, today=date(2026, 8, 28))
+    assert tx.transaction_date == date(2026, 8, 25)
+    with pytest.raises(recurring_service.RecurringSkipConflictError):
+        recurring_service.unskip(db, recurring.id, date(2026, 8, 25))
+
+
+def test_unskip_turns_the_last_occurrence_back_on(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db, end_date=date(2026, 9, 10))
+    recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+
+    restored = recurring_service.unskip(db, recurring.id, date(2026, 8, 25))
+
+    assert restored.is_active and restored.next_due_date == date(2026, 8, 25)
+
+
+@pytest.mark.parametrize("change", ["generate", "reschedule", "deactivate", "reactivate"])
+def test_unskip_is_refused_once_the_schedule_moved_on(seeded_db, change):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+    recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+
+    if change == "generate":
+        recurring_service.generate_due_transactions(db, today=date(2026, 9, 25))
+    elif change == "reschedule":
+        recurring_service.update_recurring(db, recurring.id, today=date(2026, 8, 20), days_of_month=[5])
+    else:
+        recurring_service.deactivate_recurring(db, recurring.id)
+        if change == "reactivate":
+            recurring_service.reactivate_recurring(db, recurring.id, today=date(2026, 8, 20))
+
+    with pytest.raises(recurring_service.RecurringSkipConflictError):
+        recurring_service.unskip(db, recurring.id, date(2026, 8, 25))
+    assert recurring_service.unskip(db, 999, date(2026, 8, 25)) is None
