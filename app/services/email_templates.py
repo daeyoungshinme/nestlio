@@ -636,6 +636,23 @@ def loan_maturity_message(
     return f"[가계부] {title}", f"{detail}\n\n대출 보기: {link}", detail
 
 
+def accounts_section_link(base_url: str) -> str:
+    """자산 › 계좌 — 프론트 `accountsSectionLink("계좌")`."""
+    return f"{base_url.rstrip('/')}/accounts?section={quote('계좌')}"
+
+
+def low_balance_message(row: dict, link: str) -> tuple[str, str, str]:
+    """통장 잔액 부족 알림의 (제목, 메일 본문, 알림함 문구). `row`는 `balance_forecast_service.build`의 한 줄."""
+    on = row["short_on"]
+    title = f"{row['account_name']} 잔액이 {on.month}월 {on.day}일에 {format_won(row['short_by'])} 모자랄 수 있어요"
+    more = f" 외 {row['outgoing_count'] - 1}건" if row["outgoing_count"] > 1 else ""
+    detail = (
+        f"{title}. 일주일 안에 나갈 돈이 {format_won(row['outgoing_total'])}({row['largest_outgoing_name']}{more})인데 "
+        f"앱 잔액은 {format_won(row['balance'])}이에요. 미리 옮겨 두거나, 실제 잔액과 다르면 앱 잔액을 맞춰 주세요."
+    )
+    return f"[가계부] {title}", f"{detail}\n\n계좌 보기: {link}", detail
+
+
 def recurring_manage_link(base_url: str) -> str:
     """가계부의 반복 내역 관리 시트 — 프론트 `recurringManageLink`."""
     return f"{base_url.rstrip('/')}/transactions?recurring=manage"

@@ -5794,7 +5794,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "savings_maturity" | "loan_maturity" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -5856,6 +5856,11 @@ export interface components {
              */
             loan_maturity: boolean;
             /**
+             * Low Balance
+             * @default true
+             */
+            low_balance: boolean;
+            /**
              * Deduction Deadline
              * @default true
              */
@@ -5915,6 +5920,11 @@ export interface components {
              * @default true
              */
             loan_maturity: boolean;
+            /**
+             * Low Balance
+             * @default true
+             */
+            low_balance: boolean;
             /**
              * Deduction Deadline
              * @default true

@@ -113,6 +113,20 @@ describe("Header 알림함", () => {
     expect(screen.getByRole("link", { name: "대출 보기" })).toHaveAttribute("href", "/accounts?section=대출");
   });
 
+  it("통장 잔액 부족 알림은 자산의 계좌로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "low_balance", year_month: "2026-12-20", detail: "생활비 통장 잔액" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByRole("link", { name: "계좌 보기" })).toHaveAttribute("href", "/accounts?section=계좌");
+  });
+
   it("연말 공제 마감 알림은 연말정산 점검으로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({
