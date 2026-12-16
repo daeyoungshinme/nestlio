@@ -1,12 +1,13 @@
 """두 번 적은 내역 찾기 — 후보 기준, 짝짓기, 버릇 제외, "둘 다 맞아요"."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 
 from app.models.duplicate_dismissal import DuplicateDismissal
 from app.models.transaction import Transaction
-from app.services import card_service, transaction_duplicate_service, transaction_service
+from app.services import card_service, recurring_service, transaction_duplicate_service, transaction_service
 from tests.factories import make_transaction, make_user
 
 TODAY = date(2026, 8, 31)
@@ -184,3 +185,54 @@ def test_find_for_skips_dismissed_and_habitual_pairs(seeded_db):
         make_transaction(db, spouse, food, "1500", day, description="버스")
         results.append(_pair_for(db, make_transaction(db, user, food, "1500", day, description="지하철")) is not None)
     assert results == [True, True, False]
+
+
+def _recurring(db, user, category, name, amount, due, **kw):
+    return recurring_service.create_recurring(
+        db, name, category.id, Decimal(amount), kw.pop("frequency", "monthly"), due, user.id, **kw
+    )
+
+
+def _upcoming(db, tx):
+    found = transaction_duplicate_service.find_upcoming_recurring(db, tx.id)
+    return found and found.name
+
+
+def test_upcoming_recurring_matches_amount_or_name(seeded_db):
+    db, user, food, rent = (seeded_db[k] for k in ("db", "user", "food", "rent"))
+    _recurring(db, user, rent, "월세", "800000", date(2026, 8, 15))
+    _recurring(db, user, rent, "관리비", "200000", date(2026, 8, 16), amount_varies=True)
+
+    def paid(category, amount, day, memo=None, **kw):
+        return _upcoming(db, make_transaction(db, user, category, amount, date(2026, 8, day), description=memo, **kw))
+
+    assert paid(rent, "800000", 12) == "월세"  # 메모가 없어도 같은 카테고리·같은 금액
+    assert paid(food, "230000", 14, "8월 관리비") == "관리비"  # 금액이 매번 다른 것은 이름으로
+    assert paid(food, "800000", 12, "가전") is None
+    assert paid(rent, "400000", 12, "월세 보증금 일부") is None  # 이름만 같고 금액이 크게 다름
+    assert paid(rent, "800000", 7) is None  # 예정일과 8일 차이
+    assert paid(rent, "800000", 12, source="import") is None
+
+
+def test_upcoming_recurring_weekly_window_is_narrow_and_ignores_stopped(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    weekly = _recurring(db, user, food, "수영", "15000", date(2026, 8, 15), frequency="weekly")
+    assert _upcoming(db, make_transaction(db, user, food, "15000", date(2026, 8, 11))) is None
+    tx = make_transaction(db, user, food, "15000", date(2026, 8, 13))
+    assert _upcoming(db, tx) == "수영"
+    recurring_service.deactivate_recurring(db, weekly.id)
+    assert _upcoming(db, tx) is None
+    with pytest.raises(transaction_duplicate_service.DuplicateTransactionNotFoundError):
+        transaction_duplicate_service.find_upcoming_recurring(db, 99999)
+
+
+def test_upcoming_recurring_api_then_skip(client, seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    bill = _recurring(db, user, rent, "월세", "800000", date(2026, 8, 15))
+    tx = make_transaction(db, user, rent, "800000", date(2026, 8, 13))
+    url = f"/api/v1/transactions/{tx.id}/upcoming-recurring"
+
+    assert client.get(url).json() == {"recurring_id": bill.id, "name": "월세", "due_date": "2026-08-15"}
+    assert client.post(f"/api/v1/recurring/{bill.id}/skip-next", json={"due_date": "2026-08-15"}).status_code == 200
+    assert client.get(url).json() is None
+    assert client.get("/api/v1/transactions/99999/upcoming-recurring").status_code == 404

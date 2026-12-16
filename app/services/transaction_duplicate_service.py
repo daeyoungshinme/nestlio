@@ -8,6 +8,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Literal
 
 from sqlalchemy import func, or_, select
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import InvalidInputError, NotFoundError
 from app.models.duplicate_dismissal import DuplicateDismissal
+from app.models.recurring_expense import RecurringExpense
 from app.models.transaction import Transaction
 from app.services.transaction_import_parsing import normalize_memo, similar_memo
 
@@ -29,6 +31,11 @@ MAX_PAIRS = 50
 # 카드사 매입일은 쓴 날과 하루쯤 다르고, 자동이체는 주말·연휴에 며칠 밀린다
 _IMPORT_GAP = 1
 _RECURRING_GAP = 3
+# 손으로 적은 날과 아직 기록 안 된 반복거래 기한이 이만큼 안이면 같은 회차로 본다(매주는 옆 회차와 헷갈리지 않게 좁다)
+_UPCOMING_GAP = {"weekly": 3}
+_UPCOMING_GAP_DEFAULT = 7
+# 메모가 비슷할 때 같은 돈으로 볼 금액 차이 — 금액이 매번 다른 반복거래(관리비 등)는 넓게
+_UPCOMING_TOLERANCE, _UPCOMING_VARIES_TOLERANCE = Decimal("0.1"), Decimal("0.5")
 # 같은 금액이 같은 날 두 번인 날이 이만큼이면 버릇(왕복 버스비 등)으로 보고 묻지 않는다
 _HABIT_DAYS = 3
 
@@ -187,6 +194,38 @@ def find_for(db: Session, tx_id: int, *, today: date) -> DuplicatePair | None:
     reason, a, b = min(found, key=_closeness)
     first, second = db.get(Transaction, a.id), db.get(Transaction, b.id)
     return DuplicatePair(reason, first, second) if first is not None and second is not None else None
+
+
+def find_upcoming_recurring(db: Session, tx_id: int) -> RecurringExpense | None:
+    """방금 손으로 적은 거래가 곧 자동으로 기록될 반복거래의 다음 회차와 같은 돈 같으면 그 반복거래(가장 가까운 기한 하나).
+    그대로 두면 예정일에 또 적힌다 — 화면이 이번 회차를 건너뛸지 묻는다(`recurring_service.skip_next`). 같은 카테고리에
+    금액이 같거나, 이름과 메모가 비슷하고 금액도 비슷해야 한다."""
+    tx = db.get(Transaction, tx_id)
+    if tx is None:
+        raise DuplicateTransactionNotFoundError("거래 내역을 찾을 수 없습니다.")
+    if tx.source != "manual" or tx.amount <= 0:
+        return None
+    memo = normalize_memo(tx.description)
+    matches = []
+    for recurring in db.query(RecurringExpense).filter(
+        RecurringExpense.is_active.is_(True),
+        RecurringExpense.type == tx.type,
+        RecurringExpense.next_due_date.between(
+            tx.transaction_date - timedelta(days=_UPCOMING_GAP_DEFAULT),
+            tx.transaction_date + timedelta(days=_UPCOMING_GAP_DEFAULT),
+        ),
+        or_(RecurringExpense.end_date.is_(None), RecurringExpense.next_due_date <= RecurringExpense.end_date),
+    ):
+        gap = abs((recurring.next_due_date - tx.transaction_date).days)
+        if gap > _UPCOMING_GAP.get(recurring.frequency, _UPCOMING_GAP_DEFAULT):
+            continue
+        tolerance = _UPCOMING_VARIES_TOLERANCE if recurring.amount_varies else _UPCOMING_TOLERANCE
+        same_name = similar_memo(memo, normalize_memo(recurring.name))
+        close_amount = abs(tx.amount - recurring.amount) <= recurring.amount * tolerance
+        same_amount = recurring.category_id == tx.category_id and tx.amount == recurring.amount
+        if same_amount or (same_name and close_amount):
+            matches.append((gap, not same_name, recurring.id, recurring))
+    return min(matches)[3] if matches else None
 
 
 def _key(a: int, b: int) -> tuple[int, int]:

@@ -2432,3 +2432,10 @@ export interface YearReviewOut {
   /** 지난해 같은 기간 — 그 기간 기록이 없으면 null */
   previous_year: YearReviewPreviousOut | null;
 }
+
+/** 방금 적은 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차. */
+export interface UpcomingRecurringOut {
+  recurring_id: number;
+  name: string;
+  due_date: string;
+}

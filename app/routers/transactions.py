@@ -38,6 +38,7 @@ from app.schemas.transaction import (
     TransactionOut,
     TransactionRestoreOut,
     TransactionUpdateIn,
+    UpcomingRecurringOut,
 )
 from app.services import (
     notification_inbox_service,
@@ -303,6 +304,17 @@ def restore_deleted_transaction(
 def transaction_duplicate(tx_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """이 거래와 두 번 적은 것 같은 쌍 하나(없으면 null) — 거래를 추가한 직후 화면이 묻는다."""
     return transaction_duplicate_service.find_for(db, tx_id, today=today_kst())
+
+
+@router.get("/{tx_id}/upcoming-recurring", response_model=UpcomingRecurringOut | None)
+def transaction_upcoming_recurring(
+    tx_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)
+):
+    """이 거래와 같은 돈 같은 반복거래의 다음 회차(없으면 null) — 저장 직후 화면이 그 회차를 건너뛸지 묻는다."""
+    recurring = transaction_duplicate_service.find_upcoming_recurring(db, tx_id)
+    if recurring is None:
+        return None
+    return {"recurring_id": recurring.id, "name": recurring.name, "due_date": recurring.next_due_date}
 
 
 @router.post("/{tx_id}/refund", response_model=TransactionOut, status_code=status.HTTP_201_CREATED)

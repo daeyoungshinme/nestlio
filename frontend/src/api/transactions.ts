@@ -10,6 +10,7 @@ import type {
   DuplicateDismissIn,
   DuplicateListOut,
   DuplicatePairOut,
+  UpcomingRecurringOut,
   ImportResultOut,
   MemoSuggestionOut,
   RefundCreateIn,
@@ -93,6 +94,9 @@ export const fetchTransactionDuplicates = () => apiGet<DuplicateListOut>("/trans
 
 export const fetchTransactionDuplicate = (id: number) =>
   apiGet<DuplicatePairOut | null>(`/transactions/${id}/duplicate`);
+
+export const fetchUpcomingRecurringMatch = (id: number) =>
+  apiGet<UpcomingRecurringOut | null>(`/transactions/${id}/upcoming-recurring`);
 
 export const dismissTransactionDuplicate = (payload: DuplicateDismissIn) =>
   apiPost<void>("/transactions/duplicates/dismiss", payload);
