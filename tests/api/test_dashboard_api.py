@@ -260,3 +260,24 @@ def test_upcoming_expenses(client, seeded_db, frozen_today):
     [month] = body["months"]
     assert (month["year_month"], month["items"][0]["source"], month["items"][0]["memo"]) == ("2026-09", "last_year", "추석")
     assert Decimal(body["monthly_reserve"]) == 150000
+
+
+
+def test_dashboard_last_recorded_on_counts_manual_and_import_but_not_recurring(client, seeded_db):
+    from datetime import date, datetime
+
+    from tests.factories import make_transaction
+
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    assert client.get("/api/v1/dashboard").json()["last_recorded_on"] is None
+
+    manual = make_transaction(db, user, food, "10000", date(2026, 7, 1))
+    imported = make_transaction(db, user, food, "20000", date(2026, 6, 1))
+    generated = make_transaction(db, user, food, "30000", date(2026, 7, 14))
+    manual.created_at = datetime(2026, 7, 10, 9, 0)
+    imported.created_at, imported.source = datetime(2026, 7, 12, 23, 30), "import"
+    generated.created_at, generated.source = datetime(2026, 7, 14, 6, 0), "recurring"
+    db.commit()
+
+    # 거래 날짜(6월 1일)가 아니라 기록한 날, 반복거래 자동 생성(7월 14일)은 빼고
+    assert client.get("/api/v1/dashboard").json()["last_recorded_on"] == "2026-07-12"

@@ -215,6 +215,8 @@ export interface DashboardOut {
   surplus_allocation: SurplusAllocationOut;
   /** 12~1월에 새해(12월 → 이듬해, 1월 → 올해) 연간계획이 비어 있으면 그 해 — 홈 "계획 세우기" 줄. 옛 영속 캐시엔 없다(undefined). */
   plan_year_to_start?: number | null;
+  /** 손 입력·CSV 가져오기로 거래를 마지막으로 기록한 날(반복거래 자동 생성 제외) — 홈 `EntryGapLine`. 옛 영속 캐시엔 없다. */
+  last_recorded_on?: string | null;
 }
 
 export interface SurplusAllocationOut {

@@ -39,6 +39,8 @@ class DashboardOut(BaseModel):
     surplus_allocation: SurplusAllocationOut
     # 12~1월에 새해(12월 → 이듬해, 1월 → 올해) 연간계획이 아직 비어 있으면 그 해 — 홈이 "계획 세우기" 줄을 띄운다
     plan_year_to_start: int | None = None
+    # 손 입력·CSV 가져오기로 거래를 마지막으로 기록한 날(반복거래 자동 생성 제외) — 홈 "며칠째 적은 내역이 없어요"
+    last_recorded_on: date | None = None
 
 
 class MonthPaceCategoryOut(BaseModel):

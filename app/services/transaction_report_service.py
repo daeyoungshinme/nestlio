@@ -429,3 +429,11 @@ def owner_spending_detail(
                 {"owner_user_id": owner["owner_user_id"], "display_name": owner["display_name"], **highlight}
             )
     return highlight_out
+
+
+
+def last_recorded_on(db: Session) -> date | None:
+    """누군가 손으로 적거나 CSV로 가져온 거래가 마지막으로 기록된 날(`created_at`, KST) — 홈 "며칠째 적은 내역이 없어요".
+    반복거래 자동 생성은 사람이 적은 게 아니라 빼고, 거래 날짜가 아니라 기록한 날을 본다(어제 쓴 걸 오늘 적어도 오늘 적은 것)."""
+    last = db.query(func.max(Transaction.created_at)).filter(Transaction.source.in_(("manual", "import"))).scalar()
+    return last.date() if last is not None else None
