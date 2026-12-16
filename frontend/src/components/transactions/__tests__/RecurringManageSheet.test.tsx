@@ -125,7 +125,7 @@ describe("RecurringManageSheet 건너뛴 회차", () => {
     });
     renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
 
-    expect(await screen.findByText("2026-08-05 회차를 건너뛰었어요")).toBeInTheDocument();
+    expect(await screen.findByText("2026-08-05 회차는 자동으로 적지 않아요")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "관리비 건너뛴 회차 되살리기" }));
 
     await waitFor(() =>

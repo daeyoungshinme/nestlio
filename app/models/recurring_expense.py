@@ -35,7 +35,7 @@ class RecurringExpense(Base):
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     reminder_days_before: Mapped[int] = mapped_column(Integer, default=3)
     next_due_date: Mapped[date] = mapped_column(Date)
-    # 마지막으로 건너뛴 회차 — 되살릴 수 있을 때만 있다(다음 회차가 기록되거나 일정·켜짐이 바뀌면 비운다)
+    # 마지막으로 건너뛰거나 미리 적은 회차 — 되살릴 수 있을 때만 있다(다음 회차가 기록되거나 일정·켜짐이 바뀌면 비운다)
     skipped_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)

@@ -312,3 +312,16 @@ def test_amount_varies_round_trip_and_omitted_keeps_it(client, seeded_db, frozen
     assert client.put(url, json={"amount": "210000"}).json()["amount_varies"] is True
     assert client.put(url, json={"amount_varies": False}).json()["amount_varies"] is False
     assert client.put(url, json={"amount_varies": None}).status_code == 422
+
+
+def test_record_early_api(client, seeded_db, frozen_today):
+    body = {"name": "월세", "category_id": seeded_db["rent"].id, "amount": "800000", "frequency": "monthly", "start_date": "2026-07-20"}
+    recurring_id = client.post("/api/v1/recurring", json=body).json()["id"]
+    url = f"/api/v1/recurring/{recurring_id}/record"
+    payload = {"due_date": "2026-07-20", "amount": "800000", "transaction_date": "2026-07-14"}
+
+    assert client.post(url, json={**payload, "transaction_date": "2026-07-16"}).status_code == 400  # 오늘은 7/15
+    resp = client.post(url, json=payload)
+    assert resp.status_code == 201 and resp.json()["transaction_date"] == "2026-07-14"
+    assert client.post(url, json=payload).status_code == 409
+    assert client.post("/api/v1/recurring/999/record", json=payload).status_code == 404

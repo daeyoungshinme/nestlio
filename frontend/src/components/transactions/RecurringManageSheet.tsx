@@ -125,7 +125,7 @@ function RecurringRow({
         {item.skipped_due_date && onUnskip && (
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-600 dark:text-gray-300">
-              {item.skipped_due_date} 회차를 건너뛰었어요
+              {item.skipped_due_date} 회차는 자동으로 적지 않아요
             </span>
             <Button
               size="sm"

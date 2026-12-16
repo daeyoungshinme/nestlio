@@ -5,8 +5,10 @@ import type {
   RecurringCreateIn,
   RecurringListOut,
   RecurringOut,
+  RecurringRecordIn,
   RecurringSkipIn,
   RecurringUpdateIn,
+  TransactionOut,
 } from "@/types";
 
 export const fetchRecurring = (params?: { include_inactive?: boolean }) =>
@@ -35,3 +37,7 @@ export const skipNextRecurring = (id: number, payload: RecurringSkipIn) =>
 /** 마지막으로 건너뛴 회차(`due_date`)를 되살린다 — 그 뒤 다음 회차가 기록됐거나 일정이 바뀌었으면 409. */
 export const unskipRecurring = (id: number, payload: RecurringSkipIn) =>
   apiPost<RecurringOut>(`/recurring/${id}/unskip`, payload);
+
+/** 다음 회차를 예정일 전에 낸 날짜·금액으로 적는다 — 예정일에는 또 적지 않는다. */
+export const recordRecurringEarly = (id: number, payload: RecurringRecordIn) =>
+  apiPost<TransactionOut>(`/recurring/${id}/record`, payload);
