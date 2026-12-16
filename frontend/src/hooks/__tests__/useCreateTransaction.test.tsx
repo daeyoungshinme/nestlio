@@ -2,18 +2,27 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteTransaction, fetchTransactionDuplicate } from "@/api/transactions";
+import { skipNextRecurring } from "@/api/recurring";
+import { deleteTransaction, fetchTransactionDuplicate, fetchUpcomingRecurringMatch } from "@/api/transactions";
 import { APP_EVENTS } from "@/constants/events";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { useCreateTransaction } from "../useInvalidateTransactionRelated";
 import type { ToastEvent } from "@/utils/toast";
-import type { DuplicatePairOut, TransactionCreateIn } from "@/types";
+import type { DuplicatePairOut, RecurringOut, TransactionCreateIn } from "@/types";
 
 vi.mock("@/api/transactions", () => ({
   createTransaction: vi.fn(async () => ({ id: 42 })),
   deleteTransaction: vi.fn(async () => undefined),
   fetchTransactionDuplicate: vi.fn(async () => null),
+  fetchUpcomingRecurringMatch: vi.fn(async () => null),
   restoreDeletedTransaction: vi.fn(),
+}));
+vi.mock("@/api/recurring", () => ({
+  createRecurring: vi.fn(),
+  deactivateRecurring: vi.fn(),
+  reactivateRecurring: vi.fn(),
+  skipNextRecurring: vi.fn(),
+  updateRecurring: vi.fn(),
 }));
 
 const toasts: ToastEvent[] = [];
@@ -73,6 +82,19 @@ describe("useCreateTransaction", () => {
     toasts[0].action?.onClick();
     await waitFor(() => expect(toasts[1]?.action?.label).toBe("되돌리기"));
     expect(deleteTransaction).toHaveBeenCalledWith(42);
+  });
+
+  it("곧 자동으로 적힐 반복 내역이면 이번 회차를 건너뛸 수 있다", async () => {
+    vi.mocked(fetchUpcomingRecurringMatch).mockResolvedValueOnce({ recurring_id: 7, name: "월세", due_date: "2026-08-15" });
+    vi.mocked(skipNextRecurring).mockResolvedValueOnce({ is_active: true, next_due_date: "2026-09-15" } as RecurringOut);
+
+    create();
+
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0].message).toBe('2026.08.15에 자동으로 적힐 같은 내역이 있어요: "월세"');
+    toasts[0].action?.onClick();
+    await waitFor(() => expect(toasts[1]?.message).toContain("다음 예정일은 2026.09.15"));
+    expect(skipNextRecurring).toHaveBeenCalledWith(7, { due_date: "2026-08-15" });
   });
 
   it("겹친 내역을 못 찾거나 조회에 실패하면 조용히 넘어간다", async () => {

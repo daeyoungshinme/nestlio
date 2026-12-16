@@ -647,6 +647,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/{tx_id}/upcoming-recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transaction Upcoming Recurring
+         * @description 이 거래와 같은 돈 같은 반복거래의 다음 회차(없으면 null) — 저장 직후 화면이 그 회차를 건너뛸지 묻는다.
+         */
+        get: operations["transaction_upcoming_recurring_api_v1_transactions__tx_id__upcoming_recurring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{tx_id}/refund": {
         parameters: {
             query?: never;
@@ -7387,6 +7407,21 @@ export interface components {
             /** Monthly Reserve */
             monthly_reserve: string;
         };
+        /**
+         * UpcomingRecurringOut
+         * @description 방금 적은 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차.
+         */
+        UpcomingRecurringOut: {
+            /** Recurring Id */
+            recurring_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+        };
         /** UserOut */
         UserOut: {
             /**
@@ -8829,6 +8864,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicatePairOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transaction_upcoming_recurring_api_v1_transactions__tx_id__upcoming_recurring_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingRecurringOut"] | null;
                 };
             };
             /** @description Validation Error */

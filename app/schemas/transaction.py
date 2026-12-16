@@ -242,6 +242,14 @@ class BulkEditOut(BaseModel):
     updated: int
 
 
+class UpcomingRecurringOut(BaseModel):
+    """방금 적은 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차."""
+
+    recurring_id: int
+    name: str
+    due_date: date
+
+
 class DuplicatePairOut(BaseModel):
     """두 번 적은 것 같은 거래 쌍(구분·금액이 같다). first가 날짜가 앞선 쪽."""
 
