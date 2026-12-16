@@ -27,7 +27,8 @@ class AccountOut(BaseModel):
 
 class AccountWithBalanceOut(BaseModel):
     account: AccountOut
-    balance: Decimal
+    balance: Decimal  # 미래 날짜로 미리 적은 거래까지 든 잔액
+    today_balance: Decimal  # 오늘까지의 거래만 본 잔액 — 은행 앱에 보이는 값과 견줄 때
 
 
 class AccountCreateIn(BaseModel):
@@ -41,7 +42,7 @@ class AccountCreateIn(BaseModel):
 class AccountUpdateIn(BaseModel):
     name: bounded_str(100)
     account_type: Literal["bank", "cash"]
-    # 생략·null이면 그대로 — 수정 폼을 연 사이 기록된 거래를 옛 잔액으로 지우지 않게
+    # **오늘** 잔액(미래 날짜로 적은 거래 제외). 생략·null이면 그대로 — 수정 폼을 연 사이 기록된 거래를 옛 잔액으로 지우지 않게
     current_balance: SignedKrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
     # 생략하면 기존 용도를 유지한다(라우터가 model_fields_set으로 판단) — 용도 칸이 없는 구버전 화면이 지우지 않게.

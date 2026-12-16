@@ -25,6 +25,7 @@ import {
 import { ASSET_RELATED_KEYS, QUERY_KEYS } from "@/constants/queryKeys";
 import { useAssetSection } from "@/hooks/useAssetSection";
 import { useAccounts } from "@/hooks/useReferenceData";
+import { hasScheduledEntries, todayBalance } from "@/utils/balanceCheck";
 import { formatKrw, resolveOwnerLabel } from "@/utils/format";
 import type { AccountCreateIn, AccountUpdateIn, AccountWithBalanceOut, UserOut } from "@/types";
 import { sumAmounts } from "@/utils/amount";
@@ -107,6 +108,11 @@ export default function AccountsSection({ users }: Props) {
                     initial={section.editing ? draftFromAccount(section.editing) : EMPTY_ACCOUNT_DRAFT}
                     title={section.isNew ? "계좌 추가" : "계좌 수정"}
                     amountLabel={section.isNew ? "초기 잔액" : "현재 잔액"}
+                    amountHint={
+                      section.editing && hasScheduledEntries(section.editing)
+                        ? "오늘 통장에 있는 돈이에요. 앞날짜로 미리 적은 내역은 빼고 적어 주세요."
+                        : undefined
+                    }
                     submitLabel={section.isNew ? "추가" : "저장"}
                     submitting={section.isSaving}
                     users={users}
@@ -199,7 +205,16 @@ function AccountRow({
           {account.role && ` · ${ACCOUNT_ROLE_LABELS[account.role]}`}
         </p>
       }
-      amount={<p className="mt-1 text-base font-bold text-gray-900 dark:text-gray-50">{formatKrw(balance)}</p>}
+      amount={
+        <>
+          <p className="mt-1 text-base font-bold text-gray-900 dark:text-gray-50">{formatKrw(balance)}</p>
+          {hasScheduledEntries(row) && (
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              미리 적은 내역 포함 · 오늘은 {formatKrw(todayBalance(row))}
+            </p>
+          )}
+        </>
+      }
       lastSyncedAt={account.last_synced_at}
       sync={{ onSync, pending: syncPending }}
       onEdit={onEdit}

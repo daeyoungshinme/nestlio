@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 
@@ -41,7 +42,42 @@ def test_reconcile_matches_today_and_keeps_future_transactions(living):
     rows = {r["account_id"]: r for r in account_service.list_balance_checks(db, NOW.date())}
     assert (rows[account.id]["balance"], rows[account.id]["checked_at"]) == (D("280000"), NOW)
     assert (rows[other.id]["balance"], rows[other.id]["checked_at"]) == (D("1000"), CREATED)
-    assert account_service.current_balance(db, account) == D("180000")  # 미리 적은 10만은 그 위에 그대로
+    assert account_service.balances_for(db, [account.id])[account.id] == D("180000")  # 미리 적은 10만은 그 위에 그대로
+
+
+def _growlio(value: float):
+    return patch(
+        "app.services.account_service.growlio_client.fetch_account_balances",
+        return_value=[{"id": "g-1", "name": "생활비", "asset_type": "BANK_ACCOUNT", "current_value_krw": value}],
+    )
+
+
+def _sync(db, account, value):
+    account.growlio_account_id = "g-1"
+    db.commit()
+    with _growlio(float(value)):
+        account_service.sync_account(db, account.id, "token", now=NOW)
+
+
+def _sync_all(db, account, value):
+    account.growlio_account_id = "g-1"
+    db.commit()
+    with _growlio(float(value)):
+        account_service.sync_all_accounts(db, "token", now=NOW)
+
+
+def _edit(db, account, value):
+    account_service.update_account(db, account.id, account.name, "bank", value, now=NOW)
+
+
+@pytest.mark.parametrize("apply", [_sync, _sync_all, _edit])
+def test_bank_balance_is_taken_as_today_even_with_future_transactions(living, apply):
+    db, account = living
+    apply(db, account, D("280000"))
+    [row] = account_service.list_with_balances(db, NOW.date())
+    assert (row["today_balance"], row["balance"]) == (D("280000"), D("180000"))
+    # 미리 적은 날이 지나면 그만큼 줄어든다
+    assert account_service.balances_on(db, [account], date(2026, 7, 20))[account.id] == D("180000")
 
 
 def test_reconcile_changes_nothing_when_any_account_is_missing(living):
@@ -56,7 +92,7 @@ def test_reconcile_changes_nothing_when_any_account_is_missing(living):
 
 def test_update_account_marks_check_only_when_balance_changes(living):
     db, account = living
-    account_service.update_account(db, account.id, "새 이름", "bank", D("200000"), now=NOW)
+    account_service.update_account(db, account.id, "새 이름", "bank", D("300000"), now=NOW)
     assert account.balance_checked_at == CREATED
-    account_service.update_account(db, account.id, "새 이름", "bank", D("210000"), now=NOW)
+    account_service.update_account(db, account.id, "새 이름", "bank", D("310000"), now=NOW)
     assert account.balance_checked_at == NOW

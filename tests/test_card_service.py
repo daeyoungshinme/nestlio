@@ -24,7 +24,7 @@ def test_card_transaction_takes_account_and_payment_method_from_card(seeded_db):
     tx = _expense(seeded_db, card_id=card.id, account_id=other.id, payment_method="cash")
 
     assert (tx.card_id, tx.account_id, tx.payment_method) == (card.id, bank.id, "debit_card")
-    assert account_service.current_balance(db, bank) == Decimal("90000")
+    assert account_service.balances_for(db, [bank.id])[bank.id] == Decimal("90000")
 
 
 def test_credit_card_spending_is_deducted_on_use_date(seeded_db):
@@ -35,7 +35,7 @@ def test_credit_card_spending_is_deducted_on_use_date(seeded_db):
     tx = _expense(seeded_db, card_id=card.id)
 
     assert tx.payment_method == "credit_card"
-    assert account_service.current_balance(db, bank) == Decimal("90000")
+    assert account_service.balances_for(db, [bank.id])[bank.id] == Decimal("90000")
 
 
 def test_card_without_payment_account_leaves_account_empty(seeded_db):

@@ -59,7 +59,7 @@ def test_refund_copies_original_and_reduces_every_total(seeded_db):
     db.refresh(tx)
     assert tx.refunded_amount == 10000
     assert transaction_report_service.period_totals(db, AUG1, AUG31)["expense"] == 20000
-    assert account_service.current_balance(db, account) == 80000
+    assert account_service.balances_for(db, [account.id])[account.id] == 80000
     assert allowance_service.spent_by_owner(db, AUG1, AUG31)[user.id] == 20000
     person = card_deduction_service.build(db, 2026, date(2026, 12, 3))["people"][0]
     assert person["usage"]["credit"] == 20000
@@ -186,8 +186,8 @@ def test_changing_original_card_moves_its_refunds(seeded_db):
 
     db.expire_all()
     assert (refund.card_id, refund.account_id, refund.payment_method) == (new_card.id, new_account.id, "debit_card")
-    assert account_service.current_balance(db, old_account) == 0
-    assert account_service.current_balance(db, new_account) == -20000
+    assert account_service.balances_for(db, [old_account.id])[old_account.id] == 0
+    assert account_service.balances_for(db, [new_account.id])[new_account.id] == -20000
 
 
 def test_linked_refund_cannot_move_away_from_original(seeded_db):

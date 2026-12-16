@@ -163,7 +163,7 @@ def _bucket_linked_rows(goal: FinancialGoal, year_months: list[str], rows: list)
 
     저축상품 연동 거래(savings_product_id)는 항상 type="expense"로 기록되지만 그 금액은 상품 잔액을 늘리는 입금이라
     (savings_product_service.adjust_balance(+amount)와 같은 규칙) 유형과 무관하게 +amount. 계좌 연동 거래(account_id)는
-    수입=+/지출=-(account_service.current_balance와 같은 규칙). 한 거래가 같은 목표의 계좌와 상품 양쪽에 걸리면(계좌 →
+    수입=+/지출=-(account_service.balances_for와 같은 규칙). 한 거래가 같은 목표의 계좌와 상품 양쪽에 걸리면(계좌 →
     상품 이체) -amount와 +amount가 상쇄돼 목표 내부 이동이 이중 집계되지 않는다. 대출 상환 거래는 줄어든 원금
     (`loan_principal`)만큼 +라, 목표 계좌에서 갚으면 이자만 −로 남는다. 연동이 없으면 0으로 채운 dict."""
     result = {ym: Decimal("0") for ym in year_months}

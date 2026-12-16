@@ -67,10 +67,9 @@ def create_account(
 
 
 def _rebase_initial_balance(account: Account, target_current: Decimal, current: Decimal) -> None:
-    """화면상 '현재 잔액'(= initial_balance + 거래 순증감액)이 target_current와 정확히 일치하도록
-    initial_balance를 역산해 재설정한다. current는 호출부가 이미 아는 현재 잔액
-    (current_balance() 또는 balances_for()의 값)이라 여기서 다시 조회하지 않는다 —
-    update_account/sync_account/sync_all_accounts가 공유한다."""
+    """**오늘** 잔액(= initial_balance + 오늘까지의 거래 순증감액)이 target_current와 정확히 일치하도록
+    initial_balance를 역산해 재설정한다. current는 호출부가 조회한 오늘 잔액(`balances_on`)이다 — 미래 날짜로
+    미리 적은 거래까지 든 `balances_for`를 넘기면 그 거래만큼 오늘 잔액이 부풀거나 줄어든다."""
     net_transactions = current - account.initial_balance
     account.initial_balance = target_current - net_transactions
 
@@ -86,19 +85,20 @@ def update_account(
     now: datetime | None = None,
 ) -> Account | None:
     """`role`을 생략(`...`)하면 기존 용도를 유지한다 — 그래도 바뀐 소유자와 맞는지는 다시 본다. 잔액 확인 시각은 잔액을
-    실제로 고쳤을 때만 남긴다(이름만 바꾼 저장은 확인이 아니다)."""
+    실제로 고쳤을 때만 남긴다(이름만 바꾼 저장은 확인이 아니다). `current_balance_value`는 오늘 잔액이고, None이면 잔액은
+    그대로 둔다 — 폼을 연 사이 배우자가 적은 거래를 옛 잔액으로 지우지 않게."""
     account = db.get(Account, account_id)
     if account is None:
         return None
-    if current_balance_value is None:  # 잔액은 그대로 — 폼을 연 사이 배우자가 적은 거래를 옛 잔액으로 지우지 않게
-        current_balance_value = current_balance(db, account)
     user_service.validate_owner(db, owner_user_id, current=account.owner_user_id)
     new_role = account.role if role is ... else role
     _validate_role(new_role, owner_user_id)
-    current = current_balance(db, account)
-    if current_balance_value != current:
-        _rebase_initial_balance(account, current_balance_value, current)
-        account.balance_checked_at = now or now_kst()
+    if current_balance_value is not None:
+        now = now or now_kst()
+        current = balances_on(db, [account], now.date())[account.id]
+        if current_balance_value != current:
+            _rebase_initial_balance(account, current_balance_value, current)
+            account.balance_checked_at = now
     account.name = name
     account.account_type = account_type
     account.owner_user_id = owner_user_id
@@ -175,9 +175,9 @@ def import_from_growlio(
 def sync_account(db: Session, account_id: int, bearer_token: str, *, now: datetime) -> Account | None:
     """연동된 growlio 계좌의 최신 잔액에 맞춰 initial_balance를 역산해 재조정한다.
 
-    계좌 잔액은 거래 내역으로 파생되므로(current_balance) growlio 값을 그대로 덮어쓰지 않고,
-    update_account의 "현재 잔액 직접 입력" 역산 로직과 동일하게 이미 반영된 거래 순증감액만큼
-    initial_balance를 계산해 화면상 잔액이 growlio 값과 정확히 일치하도록 만든다.
+    계좌 잔액은 거래 내역으로 파생되므로(balances_for) growlio 값을 그대로 덮어쓰지 않고,
+    update_account의 "현재 잔액 직접 입력" 역산 로직과 동일하게 오늘까지의 거래 순증감액만큼
+    initial_balance를 계산해 오늘 잔액이 growlio 값과 정확히 일치하도록 만든다.
     """
     account = db.get(Account, account_id)
     if account is None:
@@ -189,7 +189,9 @@ def sync_account(db: Session, account_id: int, bearer_token: str, *, now: dateti
     if match is None:
         raise GrowlioSyncError("growlio에서 연동된 계좌를 찾을 수 없습니다. 계좌가 삭제되었을 수 있습니다.")
     _rebase_initial_balance(
-        account, growlio_client.to_decimal_krw(match["current_value_krw"]), current_balance(db, account)
+        account,
+        growlio_client.to_decimal_krw(match["current_value_krw"]),
+        balances_on(db, [account], now.date())[account.id],
     )
     account.last_synced_at = now
     db.commit()
@@ -208,7 +210,7 @@ def sync_all_accounts(db: Session, bearer_token: str, *, now: datetime) -> tuple
     if not linked_accounts:
         return 0, []
     growlio_accounts = growlio_client.fetch_account_balances(bearer_token)
-    balances = balances_for(db, [a.id for a in linked_accounts])  # 계좌마다 current_balance()를 재조회하지 않도록 배치
+    balances = balances_on(db, linked_accounts, now.date())  # 계좌마다 다시 조회하지 않도록 배치
     synced_count, failed = growlio_client.sync_linked_rows(
         linked_accounts,
         growlio_accounts,
@@ -221,16 +223,6 @@ def sync_all_accounts(db: Session, bearer_token: str, *, now: datetime) -> tuple
     return synced_count, failed
 
 
-def current_balance(db: Session, account: Account) -> Decimal:
-    rows = (
-        db.query(Transaction.type, func.sum(Transaction.amount))
-        .filter(Transaction.account_id == account.id)
-        .group_by(Transaction.type)
-        .all()
-    )
-    return _balance(account, {tx_type: amount or Decimal("0") for tx_type, amount in rows})
-
-
 def _balance(account: Account, totals_by_type: dict[str, Decimal]) -> Decimal:
     """현재 잔액 = 초기잔액 + 입금(income) - 출금(expense)."""
     return (
@@ -241,8 +233,7 @@ def _balance(account: Account, totals_by_type: dict[str, Decimal]) -> Decimal:
 
 
 def balances_for(db: Session, account_ids: list[int]) -> dict[int, Decimal]:
-    """account_id별 현재 잔액(초기잔액 + 입금 - 출금)을 한 번의 쿼리로 계산한다 — 계좌 개수만큼
-    current_balance()를 반복 호출하는 N+1을 피하기 위한 배치 버전."""
+    """account_id별 잔액(초기잔액 + 입금 - 출금, 미래 날짜로 적은 거래 포함)을 한 번의 쿼리로 계산한다."""
     if not account_ids:
         return {}
     return _balances_of(db, db.query(Account).filter(Account.id.in_(account_ids)).all())
@@ -270,10 +261,16 @@ def _balances_of(db: Session, accounts: list[Account], until: date | None = None
     return {account.id: _balance(account, totals.get(account.id, {})) for account in accounts}
 
 
-def list_with_balances(db: Session) -> list[dict]:
+def total_balance(db: Session) -> Decimal:
+    """활성 계좌 잔액 합(순자산용)."""
+    return sum(_balances_of(db, list_accounts(db)).values(), Decimal("0"))
+
+
+def list_with_balances(db: Session, today: date) -> list[dict]:
     accounts = list_accounts(db)
     balances = _balances_of(db, accounts)
-    return [{"account": account, "balance": balances[account.id]} for account in accounts]
+    today_balances = balances_on(db, accounts, today)
+    return [{"account": a, "balance": balances[a.id], "today_balance": today_balances[a.id]} for a in accounts]
 
 
 def list_balance_checks(db: Session, today: date) -> list[dict]:

@@ -7,6 +7,7 @@ import Modal from "@/components/common/Modal";
 import OwnerSelect from "@/components/common/OwnerSelect";
 import { ACCOUNT_ROLE_LABELS, ACCOUNT_ROLES, OWNER_REQUIRED_ROLES } from "@/constants/accounts";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
+import { todayBalance } from "@/utils/balanceCheck";
 import { errorMessageTextClass } from "@/utils/colors";
 import { toAmountInputValue } from "@/utils/format";
 import type { AccountOut, AccountRole, AccountWithBalanceOut, UserOut } from "@/types";
@@ -21,7 +22,7 @@ export const ACCOUNT_TYPES: AccountOut["account_type"][] = ["bank", "cash"];
 export interface AccountDraft {
   name: string;
   account_type: AccountOut["account_type"];
-  /** 신규 등록 모드에서는 "초기 잔액", 수정 모드에서는 "현재 잔액"을 의미한다. */
+  /** 신규 등록 모드에서는 "초기 잔액", 수정 모드에서는 오늘 잔액을 의미한다. */
   amount: string;
   owner_user_id: string;
   /** "" = 미지정 */
@@ -40,7 +41,7 @@ export function draftFromAccount(row: AccountWithBalanceOut): AccountDraft {
   return {
     name: row.account.name,
     account_type: row.account.account_type,
-    amount: toAmountInputValue(row.balance),
+    amount: toAmountInputValue(todayBalance(row)),
     owner_user_id: row.account.owner_user_id ?? "",
     // 영속 캐시에 남은 용도 칸 이전 응답은 role이 없다
     role: row.account.role ?? "",
@@ -51,6 +52,7 @@ interface Props {
   initial: AccountDraft;
   title: string;
   amountLabel: string;
+  amountHint?: string;
   submitLabel: string;
   submitting: boolean;
   users: UserOut[] | undefined;
@@ -58,7 +60,7 @@ interface Props {
   onSubmit: (draft: AccountDraft) => void;
 }
 
-export default function AccountFormModal({ initial, title, amountLabel, submitLabel, submitting, users, onClose, onSubmit }: Props) {
+export default function AccountFormModal({ initial, title, amountLabel, amountHint, submitLabel, submitting, users, onClose, onSubmit }: Props) {
   const typeId = useId();
   const roleId = useId();
   const [draft, setDraft] = useState<AccountDraft>(initial);
@@ -134,6 +136,7 @@ export default function AccountFormModal({ initial, title, amountLabel, submitLa
           className="w-full"
           allowNegative
         />
+        {amountHint && <p className="text-xs text-gray-500 dark:text-gray-400">{amountHint}</p>}
         <Button type="submit" loading={submitting} disabled={ownerMissing} className="mt-2">
           {submitLabel}
         </Button>
