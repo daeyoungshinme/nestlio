@@ -21,7 +21,7 @@ paths:
 - 일정 CRUD는 `hooks/useEventActions.tsx`, 거래 CRUD(추가 "취소"·삭제 "되돌리기" 토스트 포함 — 되돌리기는 `useRestoreDeletedTransaction`, 설정 › 데이터 지키기와 공유)는 같은 모양의 `hooks/useTransactionActions.tsx`.
 - 거래 폼의 날짜 칸 아래 [오늘 | 어제 | 그제](`SegmentedControl`, 다른 날이면 아무것도 눌리지 않음) — 휴대폰 날짜 입력기를 열지 않고 하루 이틀 늦게 적는다.
 - 금액 칸 아래 계산 버튼(`AmountCalculator`, 금액을 적은 뒤에만 — 더하기·빼기·나눠 내기, 계산은 `utils/amountCalc.ts` 원 단위 반올림)은 적는 대로 금액 칸에 바로 반영한다(따로 적용 버튼 없음). 금액을 직접 고치면 접힌다.
-- 새 지출에서 카테고리를 고르면 그 달 남은 예산 한 줄(`CategoryBudgetLine` — 금액을 적으면 "적으면 N원 남아요/넘겨요", 예산 없는 카테고리·수입·저축·수정 폼에는 없음). 값은 "계획" 칩과 같은 `cashflowPlan` 캐시의 `category_budgets`라 요청이 늘지 않는다.
+- 새 지출에서 카테고리를 고르면 그 달 남은 예산 한 줄(`CategoryBudgetLine` — 금액을 적으면 "적으면 N원 남아요/넘겨요", 예산 없는 카테고리·수입·저축·수정 폼에는 없음). 값은 "계획" 칩과 같은 `cashflowPlan` 캐시의 `category_budgets`라 요청이 늘지 않는다. '누가 썼나'가 사람이고 카테고리가 변동·비정기면 그 아래에 그 사람의 남은 용돈도 한 줄(`AllowanceLeftLine`, 홈과 같은 `allowanceStatus` 캐시, 용돈을 정한 사람만). 문구는 둘 다 `utils/categoryBudget.ts`.
 - 거래 폼은 `TransactionForm`(배치) + `useTransactionForm`(상태) + `transactionPayment.ts`(결제 칸 값·선택지·카드↔계좌 규칙, 비활성 카드 판정, 저장 성공 뒤 마지막 결제 기억 — 순수 함수) + `TransactionFormFields`(선택 칸).
 - '누가 썼나'(`OwnerSegment` [나 | 배우자 | 공통])는 '상세 입력' 밖에 있고, 새 지출의 결제·계좌는 사람별로 마지막 값을 기억한다(`utils/lastPayment.ts`, localStorage — **쓴 사람**(owner, 공통이면 기록한 사람) 키로 **저장 성공 뒤에만**(`onSubmit`이 `mutateAsync` Promise를 돌려줌), 프리필이 있으면 프리필 우선, 비활성 카드·계좌는 저장 시 뺌. '누가 썼나'를 바꾸면 결제·계좌를 직접 고르지 않은 한 그 사람의 마지막 값으로 바뀐다 — `changeOwner`).
 - 가계부·계획 "가계부에 추가"의 '나'는 `/me`가 아니라 `useAuthStore`의 `userId`(서버가 깨어나는 동안 연 폼이 공통으로 저장되지 않게), 계획 항목에서 열면 그 항목의 사람(없으면 지출=나·수입=공통).

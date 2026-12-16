@@ -14,6 +14,8 @@ vi.mock("@/api/transactions", () => ({
 }));
 const { fetchCashflowPlan } = vi.hoisted(() => ({ fetchCashflowPlan: vi.fn() }));
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan }));
+const { fetchAllowanceStatus } = vi.hoisted(() => ({ fetchAllowanceStatus: vi.fn() }));
+vi.mock("@/api/dashboard", () => ({ fetchAllowanceStatus }));
 const { fetchExpenseProjects } = vi.hoisted(() => ({ fetchExpenseProjects: vi.fn() }));
 vi.mock("@/api/expenseProjects", () => ({ fetchExpenseProjects }));
 const { fetchLoans } = vi.hoisted(() => ({ fetchLoans: vi.fn() }));
@@ -74,6 +76,7 @@ beforeEach(() => {
   fetchExpenseProjects.mockResolvedValue([]);
   fetchLoans.mockResolvedValue([]);
   fetchCashflowPlan.mockResolvedValue({ items: [], category_budgets: [] });
+  fetchAllowanceStatus.mockResolvedValue([]);
 });
 
 // 신규 입력에 카테고리를 미리 골라 두면 바꾸지 않고 저장해 오분류된다 — 고르기 전엔 제출되지 않아야 한다.
@@ -522,5 +525,23 @@ describe("TransactionForm 남은 예산", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "교통" }));
     expect(screen.queryByText(/예산[이을] /)).not.toBeInTheDocument();
+  });
+});
+
+describe("TransactionForm 남은 용돈", () => {
+  it("쓴 사람의 남은 용돈을 보이고, 공통이면 보이지 않는다", async () => {
+    fetchAllowanceStatus.mockResolvedValue([
+      { user_id: "me", display_name: "대영", allowance: "300000", spent: "250000" },
+      { user_id: "spouse", display_name: "지은", allowance: "300000", spent: "100000" },
+    ]);
+    renderForm(vi.fn(), [], { users, currentUserId: "me" });
+    expect(fetchAllowanceStatus).not.toHaveBeenCalled(); // 카테고리를 고르기 전
+
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    expect(await screen.findByText(/내 용돈이 50,000원 남았어요/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "지은" }));
+    expect(screen.getByText(/지은 용돈이 200,000원 남았어요/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "공통" }));
+    expect(screen.queryByText(/용돈/)).not.toBeInTheDocument();
   });
 });
