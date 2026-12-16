@@ -12,6 +12,8 @@ import { formatYearMonth } from "@/utils/format";
 const api = vi.hoisted(() => ({
   fetchAccounts: vi.fn(),
   syncAccount: vi.fn(),
+  updateAccount: vi.fn(),
+  updateSavingsProduct: vi.fn(),
   fetchSavingsProducts: vi.fn(),
   syncSavingsProduct: vi.fn(),
   fetchSavingsProductsPlan: vi.fn(),
@@ -27,11 +29,13 @@ vi.mock("@/api/accounts", async (orig) => ({
   ...(await orig<typeof import("@/api/accounts")>()),
   fetchAccounts: () => api.fetchAccounts(),
   syncAccount: (id: number) => api.syncAccount(id),
+  updateAccount: (id: number, payload: unknown) => api.updateAccount(id, payload),
 }));
 vi.mock("@/api/savingsProducts", async (orig) => ({
   ...(await orig<typeof import("@/api/savingsProducts")>()),
   fetchSavingsProducts: () => api.fetchSavingsProducts(),
   syncSavingsProduct: (id: number) => api.syncSavingsProduct(id),
+  updateSavingsProduct: (id: number, payload: unknown) => api.updateSavingsProduct(id, payload),
   fetchSavingsProductsPlan: (ym: string) => api.fetchSavingsProductsPlan(ym),
 }));
 vi.mock("@/api/realEstate", async (orig) => ({
@@ -113,7 +117,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.fetchGoals.mockResolvedValue([]);
   api.fetchSavingsProductsPlan.mockResolvedValue({ items: [] });
-  for (const fn of [api.syncAccount, api.syncSavingsProduct, api.syncRealEstate, api.createLoan, api.updateLoan, api.deactivateLoan]) {
+  for (const fn of [api.updateAccount, api.updateSavingsProduct, api.syncAccount, api.syncSavingsProduct, api.syncRealEstate, api.createLoan, api.updateLoan, api.deactivateLoan]) {
     fn.mockResolvedValue({});
   }
 });
@@ -140,6 +144,33 @@ describe("AccountsSection", () => {
     expect(screen.getByText("아직 동기화하지 않았어요")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "growlio 동기화" })[0]);
     await waitFor(() => expect(api.syncAccount).toHaveBeenCalledWith(5));
+  });
+
+  it("잔액을 고쳤을 때만 잔액을 보낸다", async () => {
+    api.fetchAccounts.mockResolvedValue([
+      {
+        account: { id: 5, name: "급여통장", account_type: "bank", owner_user_id: null, role: null, is_active: true },
+        balance: "1200000.00",
+      } as unknown as AccountWithBalanceOut,
+    ]);
+    renderWithClient(<AccountsSection users={[]} />);
+    await screen.findByText("급여통장");
+
+    const save = async (label: RegExp, value: string, calls: number) => {
+      fireEvent.click(screen.getAllByRole("button", { name: "수정" })[0]);
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+      await waitFor(() => expect(api.updateAccount).toHaveBeenCalledTimes(calls));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    };
+
+    await save(/^이름/, "월급통장", 1);
+    expect(api.updateAccount.mock.calls[0][1]).toMatchObject({ name: "월급통장" });
+    expect(api.updateAccount.mock.calls[0][1]).not.toHaveProperty("current_balance");
+
+    await save(/^현재 잔액/, "900000", 2);
+    expect(api.updateAccount.mock.calls[1][1]).toMatchObject({ current_balance: "900000" });
   });
 });
 
@@ -183,6 +214,22 @@ describe("RealEstateSection", () => {
     expect(screen.getByText(/^마지막 동기화/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "growlio 시세/담보대출 동기화" })[0]);
     await waitFor(() => expect(api.syncRealEstate).toHaveBeenCalledWith(12));
+  });
+
+  it("이름만 고치면 시세를 보내지 않는다", async () => {
+    api.fetchSavingsProducts.mockResolvedValue([
+      product({ id: 12, name: "아파트", product_type: "real_estate", current_balance: "500000000" }),
+    ]);
+    renderWithClient(<RealEstateSection users={[]} />);
+    await screen.findByText("아파트");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "수정" })[0]);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByDisplayValue("아파트"), { target: { value: "우리집" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(api.updateSavingsProduct).toHaveBeenCalled());
+    expect(api.updateSavingsProduct.mock.calls[0][1]).toMatchObject({ name: "우리집" });
+    expect(api.updateSavingsProduct.mock.calls[0][1]).not.toHaveProperty("current_balance");
   });
 });
 

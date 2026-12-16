@@ -41,7 +41,8 @@ class AccountCreateIn(BaseModel):
 class AccountUpdateIn(BaseModel):
     name: bounded_str(100)
     account_type: Literal["bank", "cash"]
-    current_balance: SignedKrwBalance
+    # 생략·null이면 그대로 — 수정 폼을 연 사이 기록된 거래를 옛 잔액으로 지우지 않게
+    current_balance: SignedKrwBalance | None = None
     owner_user_id: uuid.UUID | None = None
     # 생략하면 기존 용도를 유지한다(라우터가 model_fields_set으로 판단) — 용도 칸이 없는 구버전 화면이 지우지 않게.
     role: AccountRole | None = None

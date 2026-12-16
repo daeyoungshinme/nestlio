@@ -80,7 +80,7 @@ def update_account(
     account_id: int,
     name: str,
     account_type: str,
-    current_balance_value: Decimal,
+    current_balance_value: Decimal | None,
     owner_user_id: uuid.UUID | None = None,
     role: str | None | EllipsisType = ...,
     now: datetime | None = None,
@@ -90,6 +90,8 @@ def update_account(
     account = db.get(Account, account_id)
     if account is None:
         return None
+    if current_balance_value is None:  # 잔액은 그대로 — 폼을 연 사이 배우자가 적은 거래를 옛 잔액으로 지우지 않게
+        current_balance_value = current_balance(db, account)
     user_service.validate_owner(db, owner_user_id, current=account.owner_user_id)
     new_role = account.role if role is ... else role
     _validate_role(new_role, owner_user_id)

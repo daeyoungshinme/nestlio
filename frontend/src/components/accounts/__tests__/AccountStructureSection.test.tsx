@@ -125,7 +125,6 @@ describe("AccountStructureSection", () => {
       expect(updateAccount).toHaveBeenCalledWith(5, {
         name: "모임통장",
         account_type: "bank",
-        current_balance: "120000",
         owner_user_id: PARTNER,
         role: "salary",
       }),

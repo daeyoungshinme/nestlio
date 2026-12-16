@@ -43,7 +43,11 @@ export default function RealEstateSection({ users }: Props) {
 
   const handleSubmit = (draft: RealEstateDraft) => {
     const payload = toRealEstatePayload(draft);
-    section.submit(payload, payload);
+    // 시세를 고치지 않았으면 보내지 않는다 — 폼을 연 사이 동기화된 시세를 옛값으로 되돌리지 않게.
+    const balanceUnchanged =
+      section.editing !== null && draft.current_balance === baseDraftFromProduct(section.editing).current_balance;
+    const { current_balance: _unchanged, ...withoutBalance } = payload;
+    section.submit(payload, balanceUnchanged ? withoutBalance : payload);
   };
 
   return (

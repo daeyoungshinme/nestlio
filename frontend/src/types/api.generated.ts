@@ -2983,7 +2983,7 @@ export interface components {
              */
             account_type: "bank" | "cash";
             /** Current Balance */
-            current_balance: number | string;
+            current_balance?: (number | string) | null;
             /** Owner User Id */
             owner_user_id?: string | null;
             /** Role */
