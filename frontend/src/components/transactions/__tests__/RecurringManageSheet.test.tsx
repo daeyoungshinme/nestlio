@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RecurringManageSheet from "@/components/transactions/RecurringManageSheet";
 import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
+import { account } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
 import type { CategoryOut, RecurringOut } from "@/types";
 
@@ -73,5 +74,44 @@ describe("RecurringManageSheet", () => {
 
     expect(await screen.findByText("관리비")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "예상 금액으로" })).not.toBeInTheDocument();
+  });
+
+  const mockWith = (item: RecurringOut) =>
+    mockApi({
+      "GET /recurring": { items: [item], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+      "GET /accounts": [{ account: account({ id: 4 }), balance: "500000" }],
+      "GET /cards": [],
+      "PUT /recurring/7": { ...item, account_id: 4 },
+    });
+
+  it("picks the account of an unassigned item in place", async () => {
+    mockWith(BILL);
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    const select = await screen.findByRole("combobox", { name: "관리비 통장" });
+    expect(screen.getByText(/정해지지 않은 반복 내역이 1건/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "정하기" })).toBeDisabled();
+    fireEvent.change(select, { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "정하기" }));
+
+    await waitFor(() =>
+      expect(apiWrites).toContainEqual({ method: "PUT", url: "/recurring/7", data: { account_id: 4 } }),
+    );
+  });
+
+  it("also drops a deactivated card, which would make the server keep the old account", async () => {
+    mockWith({ ...BILL, card_id: 9 });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    fireEvent.change(await screen.findByRole("combobox", { name: "관리비 통장" }), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "정하기" }));
+    await waitFor(() =>
+      expect(apiWrites).toContainEqual({
+        method: "PUT",
+        url: "/recurring/7",
+        data: { card_id: null, account_id: 4 },
+      }),
+    );
   });
 });

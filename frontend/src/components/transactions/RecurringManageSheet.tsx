@@ -12,11 +12,13 @@ import Modal from "@/components/common/Modal";
 import RowActionButtons from "@/components/common/RowActionButtons";
 import RecurringForm, { buildRecurringPayload } from "@/components/transactions/RecurringForm";
 import type { RecurringFormValues } from "@/components/transactions/RecurringForm";
-import { useRecurringAll } from "@/hooks/useReferenceData";
+import { INPUT_SM } from "@/constants/inputStyles";
+import { useAccounts, useRecurringAll } from "@/hooks/useReferenceData";
 import { useRecurringMutations } from "@/hooks/useRecurringMutations";
-import { transactionTypeBadgeStyle } from "@/utils/colors";
+import { useRecurringWithoutAccount } from "@/hooks/useRecurringWithoutAccount";
+import { cautionCalloutClass, cautionCalloutTextClass, transactionTypeBadgeStyle } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
-import type { CategoryOut, RecurringAmountSuggestionOut, RecurringOut } from "@/types";
+import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
@@ -38,6 +40,41 @@ interface Props {
   onClose: () => void;
 }
 
+/** 통장이 정해지지 않은 반복 내역 줄의 [통장 선택 | 정하기] — 폼을 열지 않고 그 자리에서 고른다. */
+function AccountPicker({
+  item,
+  accounts,
+  saving,
+  onSave,
+}: {
+  item: RecurringOut;
+  accounts: AccountWithBalanceOut[];
+  saving: boolean;
+  onSave: (accountId: number) => void;
+}) {
+  const [accountId, setAccountId] = useState("");
+  return (
+    <div className="mt-1.5 flex items-center gap-2">
+      <select
+        aria-label={`${item.name} 통장`}
+        className={`${INPUT_SM} min-w-0 max-w-48`}
+        value={accountId}
+        onChange={(e) => setAccountId(e.target.value)}
+      >
+        <option value="">{item.type === "income" ? "어느 통장에 들어오나요?" : "어느 통장에서 나가나요?"}</option>
+        {accounts.map(({ account }) => (
+          <option key={account.id} value={account.id}>
+            {account.name}
+          </option>
+        ))}
+      </select>
+      <Button size="sm" variant="outline" disabled={!accountId} loading={saving} onClick={() => onSave(Number(accountId))}>
+        정하기
+      </Button>
+    </div>
+  );
+}
+
 function RecurringRow({
   item,
   onEdit,
@@ -45,6 +82,7 @@ function RecurringRow({
   suggestion,
   onApplySuggestion,
   applying = false,
+  accountPicker,
 }: {
   item: RecurringOut;
   onEdit?: () => void;
@@ -52,6 +90,7 @@ function RecurringRow({
   suggestion?: RecurringAmountSuggestionOut;
   onApplySuggestion?: () => void;
   applying?: boolean;
+  accountPicker?: ReactNode;
 }) {
   return (
     <div className="py-3 flex items-center justify-between gap-3">
@@ -79,6 +118,7 @@ function RecurringRow({
             </Button>
           </div>
         )}
+        {accountPicker}
       </div>
       <RowActionButtons
         onEdit={onEdit}
@@ -95,6 +135,9 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
   const [deactivateTarget, setDeactivateTarget] = useState<RecurringOut | null>(null);
 
   const recurringQuery = useRecurringAll();
+  const { data: accounts = [] } = useAccounts();
+  const withoutAccount = useRecurringWithoutAccount();
+  const withoutAccountIds = useMemo(() => new Set(withoutAccount.map((item) => item.id)), [withoutAccount]);
   // 금액이 매번 다른 반복거래의 예상 금액이 실제와 벌어지면 계획·남은 돈·자동 기록이 계속 어긋난다.
   const suggestionsQuery = useQuery({
     queryKey: QUERY_KEYS.recurringAmountSuggestions,
@@ -179,6 +222,13 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
               {(data) => (data.items.length === 0 ? <EmptyState title="등록된 반복 내역이 없습니다" compact /> : null)}
             </QueryBoundary>
 
+            {withoutAccount.length > 0 && (
+              <p className={`rounded-lg px-3 py-2.5 text-xs ${cautionCalloutClass()} ${cautionCalloutTextClass()}`}>
+                통장이 정해지지 않은 반복 내역이 {withoutAccount.length}건 있어요. 통장을 고르면 다음에 기록될 때부터 그 통장
+                잔액에 반영되고, 잔액이 모자랄 때 미리 알려 드려요. 카드로 내는 것은 수정에서 카드를 골라 주세요.
+              </p>
+            )}
+
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {activeItems.map((item) => (
                 <RecurringRow
@@ -191,6 +241,22 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                     if (suggestion) updateMutation.mutate({ id: item.id, payload: { amount: suggestion.suggested_amount } });
                   }}
                   applying={updateMutation.isPending && updateMutation.variables?.id === item.id}
+                  accountPicker={
+                    withoutAccountIds.has(item.id) && (
+                      <AccountPicker
+                        item={item}
+                        accounts={accounts}
+                        saving={updateMutation.isPending && updateMutation.variables?.id === item.id}
+                        // 비활성이 된 카드가 남아 있으면 함께 뗀다 — 카드가 있으면 서버가 계좌를 저장된 값으로 되돌린다.
+                        onSave={(account_id) =>
+                          updateMutation.mutate({
+                            id: item.id,
+                            payload: item.card_id ? { card_id: null, account_id } : { account_id },
+                          })
+                        }
+                      />
+                    )
+                  }
                   action={{
                     label: "비활성화",
                     icon: <Power size={16} />,
