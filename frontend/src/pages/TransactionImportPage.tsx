@@ -18,6 +18,7 @@ import { ROUTES } from "@/constants/routes";
 import { errorMessageTextClass } from "@/utils/colors";
 import DuplicateReviewCard from "@/components/transactions/DuplicateReviewCard";
 import ImportResultCard from "@/components/transactions/ImportResultCard";
+import ImportUpcomingRecurring from "@/components/transactions/ImportUpcomingRecurring";
 import { ProjectItemSelect } from "@/components/transactions/TransactionFormFields";
 
 export default function TransactionImportPage() {
@@ -209,12 +210,13 @@ export default function TransactionImportPage() {
 
       {error && <p className={`text-sm ${errorMessageTextClass()}`}>{error}</p>}
       {result && <ImportResultCard result={result} projectItemChosen={resultUsedProjectItem} onUndo={() => setShowUndoConfirm(true)} />}
+      {result && <ImportUpcomingRecurring items={result.upcoming_recurring ?? []} />}
       {/* 메모가 다르면 이미 적은 지출도 새로 들어온다 — 가져온 직후가 확인하기 가장 좋은 때다. */}
       <DuplicateReviewCard />
 
       {showUndoConfirm && result && (
         <ConfirmModal
-          message={`방금 가져온 ${result.created_ids.length}건을 모두 삭제할까요? 지운 거래 목록에는 남지 않아요 — 같은 파일을 다시 가져오면 돌아와요. 그 사이 이 거래에 적은 환불도 함께 지워요(환불은 지운 거래 목록에 남아요).${result.updated > 0 ? ` 이미 있던 거래 ${result.updated}건에 채운 내용은 그대로 남아요.` : ""}`}
+          message={`방금 가져온 ${result.created_ids.length}건을 모두 삭제할까요? 지운 거래 목록에는 남지 않아요 — 같은 파일을 다시 가져오면 돌아와요. 그 사이 이 거래에 적은 환불도 함께 지워요(환불은 지운 거래 목록에 남아요).${result.updated > 0 ? ` 이미 있던 거래 ${result.updated}건에 채운 내용은 그대로 남아요.` : ""}${result.upcoming_recurring?.length ? " 건너뛴 반복 내역이 있으면 반복 내역 관리에서 되살려 주세요." : ""}`}
           confirmLabel="되돌리기"
           loading={undoMutation.isPending}
           onConfirm={() => undoMutation.mutate(result.created_ids)}

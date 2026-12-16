@@ -196,36 +196,65 @@ def find_for(db: Session, tx_id: int, *, today: date) -> DuplicatePair | None:
     return DuplicatePair(reason, first, second) if first is not None and second is not None else None
 
 
+def _upcoming_closeness(tx: Transaction, recurring: RecurringExpense) -> tuple | None:
+    """거래가 반복거래의 다음 회차와 같은 돈 같으면 가까운 정도(작을수록 가깝다), 아니면 None. 같은 카테고리에 금액이
+    같거나, 이름과 메모가 비슷하고 금액도 비슷해야 한다."""
+    if recurring.type != tx.type or tx.amount <= 0:
+        return None
+    gap = abs((recurring.next_due_date - tx.transaction_date).days)
+    if gap > _UPCOMING_GAP.get(recurring.frequency, _UPCOMING_GAP_DEFAULT):
+        return None
+    tolerance = _UPCOMING_VARIES_TOLERANCE if recurring.amount_varies else _UPCOMING_TOLERANCE
+    same_name = similar_memo(normalize_memo(tx.description), normalize_memo(recurring.name))
+    close_amount = abs(tx.amount - recurring.amount) <= recurring.amount * tolerance
+    same_amount = recurring.category_id == tx.category_id and tx.amount == recurring.amount
+    return (gap, not same_name, recurring.id) if same_amount or (same_name and close_amount) else None
+
+
+def match_upcoming(db: Session, txs: list[Transaction]) -> list[tuple[Transaction, RecurringExpense]]:
+    """곧 자동으로 기록될 반복거래의 다음 회차와 같은 돈 같은 거래들(가까운 것부터 짝짓기 — 거래도 회차도 한 번씩만).
+    그대로 두면 예정일에 또 적힌다 — 화면이 이번 회차를 건너뛸지 묻는다(`recurring_service.skip_next`)."""
+    if not txs:
+        return []
+    days = [tx.transaction_date for tx in txs]
+    upcoming = (
+        db.query(RecurringExpense)
+        .filter(
+            RecurringExpense.is_active.is_(True),
+            RecurringExpense.next_due_date.between(
+                min(days) - timedelta(days=_UPCOMING_GAP_DEFAULT), max(days) + timedelta(days=_UPCOMING_GAP_DEFAULT)
+            ),
+            or_(RecurringExpense.end_date.is_(None), RecurringExpense.next_due_date <= RecurringExpense.end_date),
+        )
+        .all()
+    )
+    found = [
+        (closeness, tx.id, tx, recurring)
+        for recurring in upcoming
+        for tx in txs
+        if (closeness := _upcoming_closeness(tx, recurring)) is not None
+    ]
+    found.sort(key=lambda m: m[:2])
+    used_txs: set[int] = set()
+    used_recurring: set[int] = set()
+    pairs = []
+    for _, tx_id, tx, recurring in found:
+        if tx_id in used_txs or recurring.id in used_recurring:
+            continue
+        used_txs.add(tx_id)
+        used_recurring.add(recurring.id)
+        pairs.append((tx, recurring))
+    return pairs
+
+
 def find_upcoming_recurring(db: Session, tx_id: int) -> RecurringExpense | None:
-    """방금 손으로 적은 거래가 곧 자동으로 기록될 반복거래의 다음 회차와 같은 돈 같으면 그 반복거래(가장 가까운 기한 하나).
-    그대로 두면 예정일에 또 적힌다 — 화면이 이번 회차를 건너뛸지 묻는다(`recurring_service.skip_next`). 같은 카테고리에
-    금액이 같거나, 이름과 메모가 비슷하고 금액도 비슷해야 한다."""
+    """방금 손으로 적은 거래와 같은 돈 같은 반복거래의 다음 회차(`match_upcoming`). 가져온 거래는 가져오기 결과가 한꺼번에
+    알려 주므로 여기서는 찾지 않는다."""
     tx = db.get(Transaction, tx_id)
     if tx is None:
         raise DuplicateTransactionNotFoundError("거래 내역을 찾을 수 없습니다.")
-    if tx.source != "manual" or tx.amount <= 0:
-        return None
-    memo = normalize_memo(tx.description)
-    matches = []
-    for recurring in db.query(RecurringExpense).filter(
-        RecurringExpense.is_active.is_(True),
-        RecurringExpense.type == tx.type,
-        RecurringExpense.next_due_date.between(
-            tx.transaction_date - timedelta(days=_UPCOMING_GAP_DEFAULT),
-            tx.transaction_date + timedelta(days=_UPCOMING_GAP_DEFAULT),
-        ),
-        or_(RecurringExpense.end_date.is_(None), RecurringExpense.next_due_date <= RecurringExpense.end_date),
-    ):
-        gap = abs((recurring.next_due_date - tx.transaction_date).days)
-        if gap > _UPCOMING_GAP.get(recurring.frequency, _UPCOMING_GAP_DEFAULT):
-            continue
-        tolerance = _UPCOMING_VARIES_TOLERANCE if recurring.amount_varies else _UPCOMING_TOLERANCE
-        same_name = similar_memo(memo, normalize_memo(recurring.name))
-        close_amount = abs(tx.amount - recurring.amount) <= recurring.amount * tolerance
-        same_amount = recurring.category_id == tx.category_id and tx.amount == recurring.amount
-        if same_amount or (same_name and close_amount):
-            matches.append((gap, not same_name, recurring.id, recurring))
-    return min(matches)[3] if matches else None
+    matches = match_upcoming(db, [tx]) if tx.source == "manual" else []
+    return matches[0][1] if matches else None
 
 
 def _key(a: int, b: int) -> tuple[int, int]:

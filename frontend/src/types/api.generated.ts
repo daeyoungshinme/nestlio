@@ -5112,6 +5112,35 @@ export interface components {
              * @default 0
              */
             confirmed: number;
+            /**
+             * Upcoming Recurring
+             * @default []
+             */
+            upcoming_recurring: components["schemas"]["ImportUpcomingRecurringOut"][];
+        };
+        /**
+         * ImportUpcomingRecurringOut
+         * @description 가져온 거래(날짜·메모·금액)와 겹치는 반복거래의 다음 회차.
+         */
+        ImportUpcomingRecurringOut: {
+            /** Recurring Id */
+            recurring_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: string;
         };
         /** InsightOut */
         InsightOut: {

@@ -171,6 +171,22 @@ class MergedRowsOut(BaseModel):
     amount: Decimal
 
 
+class UpcomingRecurringOut(BaseModel):
+    """방금 적은 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차."""
+
+    recurring_id: int
+    name: str
+    due_date: date
+
+
+class ImportUpcomingRecurringOut(UpcomingRecurringOut):
+    """가져온 거래(날짜·메모·금액)와 겹치는 반복거래의 다음 회차."""
+
+    transaction_date: date
+    description: str
+    amount: Decimal
+
+
 class ImportResultOut(BaseModel):
     created: int
     skipped: list[SkippedRowOut]
@@ -191,6 +207,8 @@ class ImportResultOut(BaseModel):
     updated: int = 0
     # 예상 금액으로 자동 기록된 반복거래(관리비 등)에 파일의 실제 금액을 적은 건수
     confirmed: int = 0
+    # 가져온 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차 — 화면이 건너뛸지 묻는다
+    upcoming_recurring: list[ImportUpcomingRecurringOut] = []
 
 
 BULK_DELETE_MAX = 500
@@ -240,14 +258,6 @@ class BulkEditIn(BaseModel):
 class BulkEditOut(BaseModel):
     # 실제로 바뀐 거래 수(이미 그 값이던 거래와 따라간 환불은 세지 않는다)
     updated: int
-
-
-class UpcomingRecurringOut(BaseModel):
-    """방금 적은 거래와 같은 돈 같은, 곧 자동으로 기록될 반복거래 회차."""
-
-    recurring_id: int
-    name: str
-    due_date: date
 
 
 class DuplicatePairOut(BaseModel):

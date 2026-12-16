@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ImportResultOut } from "@/types";
+import type { ImportResultOut, RecurringOut } from "@/types";
 
 const importTransactionsCsv = vi.fn();
 const bulkDeleteTransactions = vi.fn();
@@ -11,7 +11,18 @@ vi.mock("@/api/transactions", () => ({
   bulkDeleteTransactions: (...args: unknown[]) => bulkDeleteTransactions(...args),
   fetchTransactionsCsv: vi.fn(),
 }));
+const skipNextRecurring = vi.fn();
+vi.mock("@/api/recurring", () => ({
+  skipNextRecurring: (...args: unknown[]) => skipNextRecurring(...args),
+  unskipRecurring: vi.fn(),
+  createRecurring: vi.fn(),
+  updateRecurring: vi.fn(),
+  deactivateRecurring: vi.fn(),
+  reactivateRecurring: vi.fn(),
+}));
+let recurringItems: Partial<RecurringOut>[] = [];
 vi.mock("@/hooks/useReferenceData", () => ({
+  useRecurringAll: () => ({ data: { items: recurringItems, upcoming: [] } }),
   useCategories: () => ({ data: [{ id: 1, name: "식비", is_active: true }] }),
   useExpenseProjects: () => ({ data: [{ id: 1, name: "결혼 준비", is_active: true, items: [{ id: 10, name: "예식장" }] }] }),
 }));
@@ -65,6 +76,29 @@ describe("TransactionImportPage", () => {
     expect(await screen.findByText(/2건 생성됨/)).toBeInTheDocument();
     expect(importTransactionsCsv.mock.calls[0][0]).toBeInstanceOf(File);
     expect(importTransactionsCsv.mock.calls[0][1]).toBe(1);
+  });
+
+  it("offers to skip the recurring occurrence an imported row already covers", async () => {
+    const covered = { name: "월세", due_date: "2026-08-15", transaction_date: "2026-08-13", description: "김임대", amount: "800000.00" };
+    recurringItems = [
+      { id: 7, is_active: true, next_due_date: "2026-08-15", skipped_due_date: null },
+      { id: 8, is_active: true, next_due_date: "2026-09-15", skipped_due_date: "2026-08-15" },
+    ];
+    importTransactionsCsv.mockResolvedValue({
+      ...RESULT,
+      upcoming_recurring: [
+        { ...covered, recurring_id: 7 },
+        { ...covered, recurring_id: 8, name: "관리비" },
+      ],
+    });
+    skipNextRecurring.mockResolvedValue({ id: 7, is_active: true, next_due_date: "2026-09-15" });
+    upload(renderPage());
+
+    expect(await screen.findByText("월세 · 2026.08.15 예정")).toBeInTheDocument();
+    expect(screen.getByText("건너뛰었어요")).toBeInTheDocument(); // 관리비는 이미 넘긴 회차
+    expect(screen.queryByRole("button", { name: "관리비 이번 회차 건너뛰기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "월세 이번 회차 건너뛰기" }));
+    await waitFor(() => expect(skipNextRecurring).toHaveBeenCalledWith(7, { due_date: "2026-08-15" }));
   });
 
   it("sends the chosen project item and says where unmatched names went", async () => {

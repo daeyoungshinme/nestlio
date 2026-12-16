@@ -236,3 +236,29 @@ def test_upcoming_recurring_api_then_skip(client, seeded_db):
     assert client.post(f"/api/v1/recurring/{bill.id}/skip-next", json={"due_date": "2026-08-15"}).status_code == 200
     assert client.get(url).json() is None
     assert client.get("/api/v1/transactions/99999/upcoming-recurring").status_code == 404
+
+
+def test_import_reports_upcoming_recurring_once_each(client, seeded_db):
+    db, user, rent, food = (seeded_db[k] for k in ("db", "user", "rent", "food"))
+    bill = _recurring(db, user, rent, "월세", "800000", date(2026, 8, 15))
+    _recurring(db, user, food, "우유", "30000", date(2026, 9, 1))
+    csv_text = (
+        "날짜,구분,카테고리,금액,메모\n"
+        f"2026-08-10,지출,{rent.name},800000,이사 비용\n"
+        f"2026-08-13,지출,{rent.name},800000,김임대\n"
+        f"2026-08-13,지출,{food.name},12000,점심\n"
+    )
+
+    def upload():
+        resp = client.post("/api/v1/transactions/import", files={"file": ("a.csv", csv_text.encode(), "text/csv")})
+        assert resp.status_code == 200
+        return resp.json()["upcoming_recurring"]
+
+    # 예정일에 더 가까운 한 건만, 예정일이 먼 반복거래는 빼고
+    assert upload() == [
+        {
+            "recurring_id": bill.id, "name": "월세", "due_date": "2026-08-15",
+            "transaction_date": "2026-08-13", "description": "김임대", "amount": "800000",
+        }
+    ]
+    assert upload() == []  # 다시 올리면 새로 만든 거래가 없다
