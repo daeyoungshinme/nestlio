@@ -4,6 +4,7 @@ import AccountsSection from "@/components/accounts/AccountsSection";
 import AccountStructureSection from "@/components/accounts/AccountStructureSection";
 import CardsSection from "@/components/accounts/CardsSection";
 import AccountsSnapshotCard from "@/components/accounts/AccountsSnapshotCard";
+import RecurringWithoutAccountLine from "@/components/accounts/RecurringWithoutAccountLine";
 import GrowlioPushFailuresBanner from "@/components/accounts/GrowlioPushFailuresBanner";
 import SavingsProductsSection from "@/components/accounts/SavingsProductsSection";
 import RealEstateSection from "@/components/accounts/RealEstateSection";
@@ -75,6 +76,7 @@ export default function AccountsPage() {
           defaultOpen={openSection === "계좌"}
         >
           <div className="space-y-6">
+            <RecurringWithoutAccountLine />
             <AccountsSection users={users} />
             <CardsSection users={users} />
           </div>
