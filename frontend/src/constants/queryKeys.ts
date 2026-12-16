@@ -46,6 +46,8 @@ export const QUERY_KEYS = {
   /** Prefix for invalidating both todo status lists at once. */
   todosAll: ["todos"] as const,
   accounts: ["accounts"] as const,
+  /** "잔액 맞추기" — `accounts` 하위라 거래·자산 저장에 함께 갱신된다. */
+  balanceChecks: ["accounts", "balance-check"] as const,
   accountStructure: (yearMonth: string) => ["account-structure", yearMonth] as const,
   /** Prefix for invalidating every account-structure month variant at once. */
   accountStructureAll: ["account-structure"] as const,

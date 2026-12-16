@@ -46,3 +46,5 @@ class Account(Base):
     # 재조정하는 방식으로 지원한다 — update_account의 "현재 잔액 직접 입력" 역산 로직과 동일하다.
     growlio_account_id: Mapped[str | None] = mapped_column(String(36))
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # 사람이 실제 잔액을 적어 맞춘 마지막 시각(만들 때·계좌 폼·"잔액 맞추기"). growlio 동기화는 last_synced_at에 남는다.
+    balance_checked_at: Mapped[datetime | None] = mapped_column(DateTime)

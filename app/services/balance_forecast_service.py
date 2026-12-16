@@ -1,7 +1,7 @@
 """며칠 안에 나갈 돈 때문에 모자라게 될 통장 — 홈 "통장 잔액" 한 줄. 안내 전용, DB 쓰기 없음.
 
-앱의 계좌 잔액(`account_service.balances_for`)에는 미래 날짜로 미리 적은 거래도 들어 있다. 그래서 오늘 뒤 거래를 도로 빼 오늘
-잔액을 구한 다음, 그 거래와 아직 기록 안 된 반복거래를 날짜 순으로 다시 얹어 본다. 신용카드로 내는 것은 그날 통장에서 나가지
+앱의 계좌 잔액(`account_service.balances_for`)에는 미래 날짜로 미리 적은 거래도 들어 있다. 그래서 오늘까지의 잔액
+(`balances_on`)에서 시작해, 그 거래와 아직 기록 안 된 반복거래를 날짜 순으로 얹어 본다. 신용카드로 내는 것은 그날 통장에서 나가지
 않으므로 보지 않는다(카드 결제 예정액은 다루지 않는다).
 """
 
@@ -79,7 +79,6 @@ def build(db: Session, today: date | None = None) -> list[dict]:
             signed = recurring.amount if recurring.type == "income" else -recurring.amount
             flows[account_id].extend(Flow(max(d, today), recurring.name, signed) for d in dates)
 
-    future_net: dict[int, Decimal] = defaultdict(lambda: _ZERO)
     future = (
         db.query(
             Transaction.account_id,
@@ -90,20 +89,23 @@ def build(db: Session, today: date | None = None) -> list[dict]:
             Card.card_type,
         )
         .outerjoin(Card, Transaction.card_id == Card.id)
-        .filter(Transaction.account_id.in_(ids), Transaction.transaction_date > today)
+        .filter(
+            Transaction.account_id.in_(ids),
+            Transaction.transaction_date > today,
+            Transaction.transaction_date <= end,
+        )
     )
     for account_id, type_, amount, on, description, card_type in future:
         signed = amount if type_ == "income" else -amount
-        future_net[account_id] += signed
-        if on <= end and card_type != "credit":
+        if card_type != "credit":
             flows[account_id].append(Flow(on, description.strip() or "미리 적은 내역", signed))
 
     if not flows:
         return []
-    balances = account_service.balances_for(db, ids)
+    balances = account_service.balances_on(db, accounts, today)
     result = []
     for account in accounts:
-        shortage = compute(balances[account.id] - future_net[account.id], flows[account.id])
+        shortage = compute(balances[account.id], flows[account.id])
         if shortage is not None:
             result.append({"account_id": account.id, "account_name": account.name, **shortage})
     return sorted(result, key=lambda r: r["short_on"])

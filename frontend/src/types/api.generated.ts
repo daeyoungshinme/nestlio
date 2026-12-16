@@ -981,6 +981,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/balance-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Balance Checks
+         * @description 활성 계좌의 오늘 잔액과 마지막으로 맞춘 시각.
+         */
+        get: operations["list_balance_checks_api_v1_accounts_balance_check_get"];
+        put?: never;
+        /**
+         * Reconcile Balances
+         * @description 적은 계좌의 잔액을 오늘 실제 잔액에 맞춘다.
+         */
+        post: operations["reconcile_balances_api_v1_accounts_balance_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/growlio-import": {
         parameters: {
             query?: never;
@@ -3281,6 +3305,32 @@ export interface components {
              * @enum {string}
              */
             source: "history" | "keyword" | "fallback";
+        };
+        /** BalanceCheckIn */
+        BalanceCheckIn: {
+            /** Items */
+            items: components["schemas"]["BalanceCheckItemIn"][];
+        };
+        /** BalanceCheckItemIn */
+        BalanceCheckItemIn: {
+            /** Account Id */
+            account_id: number;
+            /** Actual Balance */
+            actual_balance: number | string;
+        };
+        /**
+         * BalanceCheckOut
+         * @description "잔액 맞추기" 한 줄.
+         */
+        BalanceCheckOut: {
+            /** Account Id */
+            account_id: number;
+            /** Account Name */
+            account_name: string;
+            /** Balance */
+            balance: string;
+            /** Checked At */
+            checked_at: string | null;
         };
         /** Body_import_csv_api_v1_transactions_import_post */
         Body_import_csv_api_v1_transactions_import_post: {
@@ -9570,6 +9620,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GrowlioAccountOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_balance_checks_api_v1_accounts_balance_check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalanceCheckOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reconcile_balances_api_v1_accounts_balance_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BalanceCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalanceCheckOut"][];
                 };
             };
             /** @description Validation Error */

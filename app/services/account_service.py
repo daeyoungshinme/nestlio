@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from types import EllipsisType
 
@@ -8,12 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.constants.account_roles import ACCOUNT_ROLE_LABELS, OWNER_REQUIRED_ROLES
 from app.constants.sort_order import DEFAULT_SORT_ORDER
-from app.errors import InvalidInputError
+from app.errors import InvalidInputError, NotFoundError
 from app.models.account import Account
 from app.models.card import Card
 from app.models.transaction import Transaction
 from app.services import growlio_client, request_cache, user_service
 from app.services.growlio_client import GrowlioSyncError
+from app.utils.dates import now_kst
 
 
 @request_cache.memoized
@@ -26,6 +27,10 @@ def list_accounts(db: Session, active_only: bool = True) -> list[Account]:
 
 class AccountRoleOwnerRequiredError(InvalidInputError):
     pass
+
+
+class AccountNotFoundError(NotFoundError):
+    """잔액을 맞추려는 계좌가 없거나 비활성이다."""
 
 
 def _validate_role(role: str | None, owner_user_id: uuid.UUID | None) -> None:
@@ -42,6 +47,7 @@ def create_account(
     initial_balance: Decimal,
     owner_user_id: uuid.UUID | None = None,
     role: str | None = None,
+    now: datetime | None = None,
 ) -> Account:
     user_service.validate_owner(db, owner_user_id)
     _validate_role(role, owner_user_id)
@@ -52,6 +58,7 @@ def create_account(
         sort_order=DEFAULT_SORT_ORDER,
         owner_user_id=owner_user_id,
         role=role,
+        balance_checked_at=now or now_kst(),
     )
     db.add(account)
     db.commit()
@@ -76,15 +83,20 @@ def update_account(
     current_balance_value: Decimal,
     owner_user_id: uuid.UUID | None = None,
     role: str | None | EllipsisType = ...,
+    now: datetime | None = None,
 ) -> Account | None:
-    """`role`을 생략(`...`)하면 기존 용도를 유지한다 — 그래도 바뀐 소유자와 맞는지는 다시 본다."""
+    """`role`을 생략(`...`)하면 기존 용도를 유지한다 — 그래도 바뀐 소유자와 맞는지는 다시 본다. 잔액 확인 시각은 잔액을
+    실제로 고쳤을 때만 남긴다(이름만 바꾼 저장은 확인이 아니다)."""
     account = db.get(Account, account_id)
     if account is None:
         return None
     user_service.validate_owner(db, owner_user_id, current=account.owner_user_id)
     new_role = account.role if role is ... else role
     _validate_role(new_role, owner_user_id)
-    _rebase_initial_balance(account, current_balance_value, current_balance(db, account))
+    current = current_balance(db, account)
+    if current_balance_value != current:
+        _rebase_initial_balance(account, current_balance_value, current)
+        account.balance_checked_at = now or now_kst()
     account.name = name
     account.account_type = account_type
     account.owner_user_id = owner_user_id
@@ -234,16 +246,21 @@ def balances_for(db: Session, account_ids: list[int]) -> dict[int, Decimal]:
     return _balances_of(db, db.query(Account).filter(Account.id.in_(account_ids)).all())
 
 
-def _balances_of(db: Session, accounts: list[Account]) -> dict[int, Decimal]:
+def balances_on(db: Session, accounts: list[Account], today: date) -> dict[int, Decimal]:
+    """오늘까지의 거래만 본 잔액 — 은행 앱에 보이는 값과 견줄 때. `balances_for`는 미래 날짜로 미리 적은 거래도 센다."""
+    return _balances_of(db, accounts, until=today)
+
+
+def _balances_of(db: Session, accounts: list[Account], until: date | None = None) -> dict[int, Decimal]:
     if not accounts:
         return {}
     account_ids = [account.id for account in accounts]
-    rows = (
-        db.query(Transaction.account_id, Transaction.type, func.sum(Transaction.amount))
-        .filter(Transaction.account_id.in_(account_ids))
-        .group_by(Transaction.account_id, Transaction.type)
-        .all()
+    query = db.query(Transaction.account_id, Transaction.type, func.sum(Transaction.amount)).filter(
+        Transaction.account_id.in_(account_ids)
     )
+    if until is not None:
+        query = query.filter(Transaction.transaction_date <= until)
+    rows = query.group_by(Transaction.account_id, Transaction.type).all()
     totals: dict[int, dict[str, Decimal]] = {}
     for account_id, tx_type, amount in rows:
         totals.setdefault(account_id, {})[tx_type] = amount or Decimal("0")
@@ -255,3 +272,31 @@ def list_with_balances(db: Session) -> list[dict]:
     accounts = list_accounts(db)
     balances = _balances_of(db, accounts)
     return [{"account": account, "balance": balances[account.id]} for account in accounts]
+
+
+def list_balance_checks(db: Session, today: date) -> list[dict]:
+    """"잔액 맞추기" 화면 — 활성 계좌의 오늘 잔액과 실제 잔액을 마지막으로 맞춘 시각(직접 적음·growlio 동기화 중 최근)."""
+    accounts = list_accounts(db)
+    balances = balances_on(db, accounts, today)
+    return [
+        {
+            "account_id": a.id,
+            "account_name": a.name,
+            "balance": balances[a.id],
+            "checked_at": max((t for t in (a.balance_checked_at, a.last_synced_at) if t is not None), default=None),
+        }
+        for a in accounts
+    ]
+
+
+def reconcile_balances(db: Session, actual_by_id: dict[int, Decimal], *, now: datetime) -> None:
+    """여러 계좌의 잔액을 **오늘** 실제 잔액에 한꺼번에 맞춘다. 미래 날짜로 적은 거래는 그 위에 그대로 더해진다(그 거래까지 든
+    화면 잔액에 맞추면 그만큼 어긋난다). 하나라도 없거나 비활성이면 아무것도 바꾸지 않는다."""
+    accounts = db.query(Account).filter(Account.id.in_(actual_by_id), Account.is_active.is_(True)).all()
+    if len(accounts) != len(actual_by_id):
+        raise AccountNotFoundError("계좌를 찾을 수 없습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.")
+    balances = balances_on(db, accounts, now.date())
+    for account in accounts:
+        _rebase_initial_balance(account, actual_by_id[account.id], balances[account.id])
+        account.balance_checked_at = now
+    db.commit()
