@@ -1,6 +1,7 @@
 import { apiGet, apiPost, apiPut } from "@/api/client";
 import type {
   RecurringAmountSuggestionOut,
+  RecurringCandidateOut,
   RecurringCreateIn,
   RecurringListOut,
   RecurringOut,
@@ -14,6 +15,9 @@ export const fetchRecurring = (params?: { include_inactive?: boolean }) =>
 /** 금액이 매번 다른 반복거래 중 최근 실제 금액 평균이 예상 금액과 다른 것. */
 export const fetchRecurringAmountSuggestions = () =>
   apiGet<RecurringAmountSuggestionOut[]>("/recurring/amount-suggestions");
+
+/** 매달 손으로 적고 있는데 반복 내역으로 등록하지 않은 것. */
+export const fetchRecurringCandidates = () => apiGet<RecurringCandidateOut[]>("/recurring/candidates");
 
 export const createRecurring = (payload: RecurringCreateIn) => apiPost<RecurringOut>("/recurring", payload);
 
