@@ -5,7 +5,7 @@ import pytest
 
 from app.errors import PartialFailureError
 from app.models.transaction import Transaction
-from app.services import recurring_service
+from app.services import recurring_service, transaction_service
 from app.utils.dates import advance_due_date, advance_recurring_date
 
 
@@ -447,7 +447,7 @@ def test_unskip_turns_the_last_occurrence_back_on(seeded_db):
     assert restored.is_active and restored.next_due_date == date(2026, 8, 25)
 
 
-@pytest.mark.parametrize("change", ["generate", "reschedule", "deactivate", "reactivate"])
+@pytest.mark.parametrize("change", ["generate", "deactivate", "reactivate"])
 def test_unskip_is_refused_once_the_schedule_moved_on(seeded_db, change):
     db = seeded_db["db"]
     recurring = _monthly(seeded_db)
@@ -455,8 +455,6 @@ def test_unskip_is_refused_once_the_schedule_moved_on(seeded_db, change):
 
     if change == "generate":
         recurring_service.generate_due_transactions(db, today=date(2026, 9, 25))
-    elif change == "reschedule":
-        recurring_service.update_recurring(db, recurring.id, today=date(2026, 8, 20), days_of_month=[5])
     else:
         recurring_service.deactivate_recurring(db, recurring.id)
         if change == "reactivate":
@@ -485,6 +483,7 @@ def test_record_early_writes_the_actual_payment_and_passes_the_occurrence(seeded
     assert recurring.next_due_date == date(2026, 9, 25)
     assert recurring_service.generate_due_transactions(db, today=date(2026, 8, 25)) == []
     # 잘못 적어 지웠으면 그 회차를 되살릴 수 있다
+    transaction_service.delete_transaction(db, tx.id)
     assert recurring_service.unskip(db, recurring.id, date(2026, 8, 25)).next_due_date == date(2026, 8, 25)
 
 
@@ -505,3 +504,62 @@ def test_record_early_last_occurrence_ends_it(seeded_db):
     recurring = _monthly(seeded_db, end_date=date(2026, 9, 10))
     _record(db, recurring, user)
     assert recurring.is_active is False
+
+
+@pytest.mark.parametrize("handled", ["generated", "skipped", "recorded"])
+def test_moving_the_day_later_does_not_repeat_this_month(seeded_db, handled):
+    """8월 회차를 이미 적었거나 넘겼는데 날짜를 25일 → 28일로 바꾸면 8/28에 한 번 더 적히던 문제."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    recurring = _monthly(seeded_db)
+    today = date(2026, 8, 22)
+    if handled == "generated":
+        today = date(2026, 8, 25)
+        recurring_service.generate_due_transactions(db, today=today)
+    elif handled == "skipped":
+        recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+    else:
+        _record(db, recurring, user)
+
+    for day in (28, 30):  # 거듭 바꿔도
+        recurring_service.update_recurring(db, recurring.id, today=today, start_date=date(2026, 8, day))
+        assert recurring.next_due_date == date(2026, 9, day)
+
+
+def test_moving_the_day_still_posts_a_month_not_handled_yet(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+    recurring_service.generate_due_transactions(db, today=date(2026, 8, 25))
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 9, 3), start_date=date(2026, 8, 28))
+    assert recurring.next_due_date == date(2026, 9, 28)  # 9월은 아직 안 적었다
+    # 여러 날 중 하루만 남기는 것은 그달의 남은 날이 맞다
+    twice = _monthly(seeded_db, start=date(2026, 8, 5), days_of_month=[5, 25])
+    recurring_service.generate_due_transactions(db, today=date(2026, 8, 5))
+    recurring_service.update_recurring(db, twice.id, today=date(2026, 8, 6), days_of_month=[25])
+    assert twice.next_due_date == date(2026, 8, 25)
+
+
+def test_unskip_is_refused_while_the_early_record_exists(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    recurring = _monthly(seeded_db)
+    tx = _record(db, recurring, user)
+    with pytest.raises(recurring_service.RecurringSkipConflictError, match="미리 적은 내역"):
+        recurring_service.unskip(db, recurring.id, date(2026, 8, 25))
+    assert recurring.next_due_date == date(2026, 9, 25)
+
+    transaction_service.delete_transaction(db, tx.id)
+    assert recurring_service.unskip(db, recurring.id, date(2026, 8, 25)).next_due_date == date(2026, 8, 25)
+
+
+def test_reschedule_keeps_the_skipped_occurrence_restorable(seeded_db):
+    db = seeded_db["db"]
+    recurring = _monthly(seeded_db)
+    recurring_service.skip_next(db, recurring.id, date(2026, 8, 25))
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 8, 20), days_of_month=[28])
+    recurring_service.unskip(db, recurring.id, date(2026, 8, 28))  # 새 날짜로 되살아난다
+    recurring_service.generate_due_transactions(db, today=date(2026, 8, 28))
+    assert recurring.next_due_date == date(2026, 9, 28)
+
+    # 시작일을 그 회차 뒤로 옮기면 되살릴 자리가 없다
+    recurring_service.skip_next(db, recurring.id, date(2026, 9, 28))
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 9, 1), start_date=date(2027, 1, 5), days_of_month=None)
+    assert recurring.skipped_due_date is None and recurring.next_due_date == date(2027, 1, 5)

@@ -35,8 +35,11 @@ class RecurringExpense(Base):
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     reminder_days_before: Mapped[int] = mapped_column(Integer, default=3)
     next_due_date: Mapped[date] = mapped_column(Date)
-    # 마지막으로 건너뛰거나 미리 적은 회차 — 되살릴 수 있을 때만 있다(다음 회차가 기록되거나 일정·켜짐이 바뀌면 비운다)
+    # 마지막으로 건너뛰거나 미리 적은 회차 — 되살릴 수 있을 때만 있다(다음 회차가 기록되거나 켜고 끄면 비운다)
     skipped_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # skipped_due_date 회차를 미리 적은 거래. 거래가 이 표를 FK로 가리켜 서로 물리지 않게 FK를 두지 않는다 —
+    # 지운 거래의 id가 남을 수 있으니 쓸 때 있는지 본다
+    recorded_transaction_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     # 저축 카테고리 반복거래가 납입할 저축·투자 상품. 자동 생성 거래에 그대로 넘겨 상품 잔액·growlio 반영이 오른다
