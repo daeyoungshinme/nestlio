@@ -790,6 +790,12 @@ export interface RecurringSkipIn {
   due_date: string;
 }
 
+/** 다음 회차 미리 적기 — 실제 낸 날짜(오늘까지)·금액 */
+export interface RecurringRecordIn extends RecurringSkipIn {
+  amount: string;
+  transaction_date: string;
+}
+
 export interface RecurringUpdateIn {
   name?: string;
   category_id?: number;

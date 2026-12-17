@@ -1,19 +1,22 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
 import {
   createRecurring,
   deactivateRecurring,
   reactivateRecurring,
+  recordRecurringEarly,
   skipNextRecurring,
   unskipRecurring,
   updateRecurring,
 } from "@/api/recurring";
-import { QUERY_KEYS } from "@/constants/queryKeys";
+import { deleteTransaction } from "@/api/transactions";
+import { QUERY_KEYS, TRANSACTION_RELATED_KEYS } from "@/constants/queryKeys";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { currentDateIso } from "@/utils/date";
-import { formatDate } from "@/utils/format";
+import { formatDate, formatKrw } from "@/utils/format";
+import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
-import type { RecurringCreateIn, RecurringOut, RecurringUpdateIn } from "@/types";
+import type { RecurringCreateIn, RecurringOut, RecurringRecordIn, RecurringUpdateIn } from "@/types";
 
 /** 반복 내역이 바뀌면 함께 낡는 캐시 — 캘린더의 recurring_due 배지(모든 월), 현금흐름계획의
  * 연결 배지(`recurring_active`)·예산(이번 달과 연간 모두 — 연동 항목 금액이 반복내역을 read-through), 이를 읽는 대시보드 코칭. 호출부마다 고르던 것을 여기로 고정한다. */
@@ -34,9 +37,10 @@ interface Options {
   onRemoveSuccess?: () => void;
   onReactivateSuccess?: (item: RecurringOut) => void;
   onSkipSuccess?: (item: RecurringOut) => void;
+  onRecordSuccess?: () => void;
 }
 
-/** 반복 내역(RecurringExpense) 생성/수정/비활성화/재활성화/회차 건너뛰기·되살리기 mutation을 캡슐화한다.
+/** 반복 내역(RecurringExpense) 생성/수정/비활성화/재활성화/회차 건너뛰기·되살리기·미리 적기 mutation을 캡슐화한다.
  * "반복 내역 관리" 시트와 현금흐름계획의 "반복내역으로 등록" 흐름이 각자 페이로드 변환과
  * invalidate/toast 로직을 따로 구현하던 것을 하나로 모았다 — 페이로드 변환 자체는
  * `RecurringForm`의 `buildRecurringPayload`를 함께 쓴다. 재활성화는 useCrudMutations의
@@ -48,6 +52,7 @@ export function useRecurringMutations({
   onRemoveSuccess,
   onReactivateSuccess,
   onSkipSuccess,
+  onRecordSuccess,
 }: Options = {}) {
   const { createMutation, updateMutation, removeMutation, invalidate } = useCrudMutations<
     RecurringCreateIn,
@@ -95,5 +100,45 @@ export function useRecurringMutations({
     },
   });
 
-  return { createMutation, updateMutation, removeMutation, reactivateMutation, skipMutation, unskipMutation };
+  const queryClient = useQueryClient();
+  const invalidateWithTransactions = () => {
+    invalidate();
+    invalidateKeys(queryClient, TRANSACTION_RELATED_KEYS);
+  };
+
+  /** 미리 적은 것 되돌리기 — 거래를 지우고 넘긴 회차를 되살린다. 거래만 지워진 채 실패해도 관리 시트에서 되살릴 수 있다. */
+  const undoRecordMutation = useMutation({
+    mutationFn: async ({ txId, id, dueDate }: { txId: number; id: number; dueDate: string }) => {
+      await deleteTransaction(txId);
+      return unskipRecurring(id, { due_date: dueDate });
+    },
+    onSuccess: (item) => toast(`되돌렸어요. ${formatDate(item.next_due_date)}에 자동으로 적혀요.`, "success"),
+    onSettled: invalidateWithTransactions,
+  });
+
+  const recordMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: RecurringRecordIn }) => recordRecurringEarly(id, payload),
+    onSuccess: (tx, { id, payload }) => {
+      invalidateWithTransactions();
+      toast(
+        `${tx.description} ${formatKrw(tx.amount)}을 적었어요. ${formatDate(payload.due_date)}에는 또 적지 않아요.`,
+        "success",
+        {
+          label: "되돌리기",
+          onClick: () => undoRecordMutation.mutate({ txId: tx.id, id, dueDate: payload.due_date }),
+        },
+      );
+      onRecordSuccess?.();
+    },
+  });
+
+  return {
+    createMutation,
+    updateMutation,
+    removeMutation,
+    reactivateMutation,
+    skipMutation,
+    unskipMutation,
+    recordMutation,
+  };
 }

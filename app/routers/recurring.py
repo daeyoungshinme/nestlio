@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
 from app.schemas.common import DbIntPath
 from app.schemas.recurring import (
@@ -11,10 +11,17 @@ from app.schemas.recurring import (
     RecurringCreateIn,
     RecurringListOut,
     RecurringOut,
+    RecurringRecordIn,
     RecurringSkipIn,
     RecurringUpdateIn,
 )
-from app.services import recurring_candidate_service, recurring_service
+from app.schemas.transaction import TransactionOut
+from app.services import (
+    notification_inbox_service,
+    notification_service,
+    recurring_candidate_service,
+    recurring_service,
+)
 from app.utils.dates import today_kst
 
 # 자동 생성은 app/scheduler/jobs.py의 daily_due_date_check가 recurring_service를 직접
@@ -130,3 +137,30 @@ def unskip(
     if recurring is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
     return recurring
+
+
+@router.post("/{recurring_id}/record", response_model=TransactionOut, status_code=status.HTTP_201_CREATED)
+def record_early(
+    recurring_id: DbIntPath,
+    payload: RecurringRecordIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    bearer_token: str = Depends(get_bearer_token),
+):
+    """다음 회차를 예정일 전에 낸 날짜·금액으로 적는다 — 예정일에는 또 적지 않는다."""
+    tx = recurring_service.record_early(
+        db,
+        recurring_id,
+        payload.due_date,
+        user_id=current_user.id,
+        amount=payload.amount,
+        transaction_date=payload.transaction_date,
+        today=today_kst(),
+        bearer_token=bearer_token,
+    )
+    if tx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="고정지출을 찾을 수 없습니다.")
+    notification_service.alert_budget_after_transaction_save(db, tx, background_tasks)
+    notification_inbox_service.log_partner_saving_best_effort(db, current_user, tx)
+    return tx

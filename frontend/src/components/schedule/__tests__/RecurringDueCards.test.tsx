@@ -1,15 +1,23 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { APP_EVENTS } from "@/constants/events";
 import type { RecurringOut } from "@/types";
+import { currentDateIso } from "@/utils/date";
+import type { ToastEvent } from "@/utils/toast";
 
 const skipNextRecurring = vi.fn();
+const recordRecurringEarly = vi.fn();
+const unskipRecurring = vi.fn();
+const deleteTransaction = vi.fn();
+vi.mock("@/api/transactions", () => ({ deleteTransaction: (id: number) => deleteTransaction(id) }));
 vi.mock("@/api/recurring", () => ({
   createRecurring: vi.fn(),
   updateRecurring: vi.fn(),
   deactivateRecurring: vi.fn(),
   reactivateRecurring: vi.fn(),
-  unskipRecurring: vi.fn(),
+  unskipRecurring: (...args: unknown[]) => unskipRecurring(...args),
+  recordRecurringEarly: (...args: unknown[]) => recordRecurringEarly(...args),
   skipNextRecurring: (id: number, payload: { due_date: string }) => skipNextRecurring(id, payload),
 }));
 
@@ -51,9 +59,36 @@ describe("RecurringDueCards", () => {
     await waitFor(() => expect(screen.queryByText(/회차를 건너뛸까요/)).not.toBeInTheDocument());
   });
 
+  it("미리 낸 회차를 실제 금액으로 적고, 되돌리면 거래를 지우고 회차를 되살린다", async () => {
+    const toasts: ToastEvent[] = [];
+    const listen = (e: Event) => toasts.push((e as CustomEvent<ToastEvent>).detail);
+    window.addEventListener(APP_EVENTS.toast, listen);
+    recordRecurringEarly.mockResolvedValue({ id: 41, description: "통신비", amount: "56000.00" });
+    deleteTransaction.mockResolvedValue(undefined);
+    unskipRecurring.mockResolvedValue(PHONE);
+    renderCards([PHONE]);
+
+    fireEvent.click(screen.getByRole("button", { name: "통신비 미리 적기" }));
+    fireEvent.change(screen.getByLabelText(/실제 금액/), { target: { value: "56000" } });
+    fireEvent.click(screen.getByRole("button", { name: "적기" }));
+
+    await waitFor(() =>
+      expect(recordRecurringEarly).toHaveBeenCalledWith(3, {
+        due_date: "2026-08-25",
+        amount: "56000",
+        transaction_date: currentDateIso(),
+      }),
+    );
+    await waitFor(() => expect(toasts[0]?.message).toBe("통신비 56,000원을 적었어요. 2026.08.25에는 또 적지 않아요."));
+    toasts[0].action?.onClick();
+    await waitFor(() => expect(unskipRecurring).toHaveBeenCalledWith(3, { due_date: "2026-08-25" }));
+    expect(deleteTransaction).toHaveBeenCalledWith(41);
+    window.removeEventListener(APP_EVENTS.toast, listen);
+  });
+
   it("다음 기한이 아닌 뒤 회차는 예정만 보이고 건너뛸 수 없다", () => {
     renderCards([PHONE], "2026-09-25");
     expect(screen.getByText("반복 내역 예정 · 2026-09-25")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /건너뛰기/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /건너뛰기|미리 적기/ })).not.toBeInTheDocument();
   });
 });

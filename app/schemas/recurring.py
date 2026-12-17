@@ -122,6 +122,13 @@ class RecurringSkipIn(BaseModel):
     due_date: date
 
 
+class RecurringRecordIn(RecurringSkipIn):
+    """다음 회차를 예정일 전에 실제 낸 날짜·금액으로 적는다."""
+
+    amount: KrwAmount
+    transaction_date: date
+
+
 class RecurringUpdateIn(BaseModel):
     name: bounded_str(150) | None = None
     category_id: DbInt | None = None

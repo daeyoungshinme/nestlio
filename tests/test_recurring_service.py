@@ -465,3 +465,43 @@ def test_unskip_is_refused_once_the_schedule_moved_on(seeded_db, change):
     with pytest.raises(recurring_service.RecurringSkipConflictError):
         recurring_service.unskip(db, recurring.id, date(2026, 8, 25))
     assert recurring_service.unskip(db, 999, date(2026, 8, 25)) is None
+
+
+def _record(db, recurring, user, due=date(2026, 8, 25), on=date(2026, 8, 22), amount="56000"):
+    return recurring_service.record_early(
+        db, recurring.id, due, user_id=user.id, amount=Decimal(amount), transaction_date=on, today=date(2026, 8, 22)
+    )
+
+
+def test_record_early_writes_the_actual_payment_and_passes_the_occurrence(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    recurring = _monthly(seeded_db, tags=["통신"], amount_varies=True)
+
+    tx = _record(db, recurring, user)
+
+    assert (tx.transaction_date, tx.amount, tx.description) == (date(2026, 8, 22), Decimal("56000"), "통신비")
+    assert tx.recurring_expense_id == recurring.id and tx.source == "recurring"
+    assert not tx.amount_estimated and [t.name for t in tx.tags] == ["통신"]
+    assert recurring.next_due_date == date(2026, 9, 25)
+    assert recurring_service.generate_due_transactions(db, today=date(2026, 8, 25)) == []
+    # 잘못 적어 지웠으면 그 회차를 되살릴 수 있다
+    assert recurring_service.unskip(db, recurring.id, date(2026, 8, 25)).next_due_date == date(2026, 8, 25)
+
+
+def test_record_early_refuses_stale_occurrence_and_future_date(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    recurring = _monthly(seeded_db)
+    with pytest.raises(recurring_service.RecurringRecordDateError):
+        _record(db, recurring, user, on=date(2026, 8, 23))
+    _record(db, recurring, user)
+    with pytest.raises(recurring_service.RecurringSkipConflictError):
+        _record(db, recurring, user)  # 두 번 눌러도 한 건만
+    assert recurring.next_due_date == date(2026, 9, 25)
+    assert db.query(Transaction).filter_by(recurring_expense_id=recurring.id).count() == 1
+
+
+def test_record_early_last_occurrence_ends_it(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    recurring = _monthly(seeded_db, end_date=date(2026, 9, 10))
+    _record(db, recurring, user)
+    assert recurring.is_active is False

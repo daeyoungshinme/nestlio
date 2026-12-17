@@ -31,6 +31,10 @@ _SUGGESTION_MIN_GAP = Decimal("1000")
 _PAYMENT_FIELDS = frozenset({"account_id", "card_id", "owner_user_id", "payment_method"})
 
 
+class RecurringRecordDateError(InvalidInputError):
+    """미리 적기의 낸 날짜가 오늘보다 뒤."""
+
+
 class RecurringSavingsProductError(InvalidInputError):
     """연결할 저축상품이 없거나 비활성 — 그대로 두면 매달 자동 생성이 실패한다."""
 
@@ -94,6 +98,28 @@ def _payment_for_generation(recurring: RecurringExpense) -> dict:
         "payment_method": recurring.payment_method,
         "owner_user_id": recurring.owner_user_id if owner_active else None,
     }
+
+
+def _post(db: Session, recurring: RecurringExpense, *, transaction_date: date, **kwargs) -> Transaction:
+    """반복거래 한 회차를 거래로 적는다(자동 생성·미리 적기 공용). create_transaction이 커밋하므로 다음 기한은 먼저 옮겨 둔다."""
+    return create_transaction(
+        db,
+        category_id=recurring.category_id,
+        type_=recurring.type,
+        transaction_date=transaction_date,
+        description=recurring.name,
+        recurring_expense_id=recurring.id,
+        source="recurring",
+        # 그 사이 상품을 비활성화했으면 상품 없이(저축 카테고리 거래로) 만든다 — 매일 실패하지 않게.
+        savings_product_id=recurring.savings_product_id
+        if recurring.savings_product is not None and recurring.savings_product.is_active
+        else None,
+        # 비활성이 됐거나 이자율을 지운 대출도 같다 — 연결 없이 만든다.
+        loan_id=recurring.loan_id if loan_repayment_service.is_linkable(recurring.loan) else None,
+        tags=[tag.name for tag in recurring.tags],
+        **_payment_for_generation(recurring),
+        **kwargs,
+    )
 
 
 def _first_due_date(start_date: date, days_of_month: list[int] | None) -> date:
@@ -369,13 +395,8 @@ def _lock(db: Session, recurring_id: int) -> RecurringExpense | None:
     return None if locked is None else db.get(RecurringExpense, recurring_id, populate_existing=True)
 
 
-def skip_next(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
-    """다음 회차(`due_date`) 하나를 거래 없이 건너뛴다 — 다음 기한만 한 회차 앞당긴다. 화면이 본 회차와 지금 다음 기한이
-    다르면 409(낡은 화면·자동 생성과 겹쳐 두 회차를 건너뛰지 않게). 앞당긴 기한이 종료일을 넘으면 마지막 회차를 건너뛴
-    것이라 끈다(generate_due_transactions와 같은 기준). 없는 반복거래면 None(404)."""
-    recurring = _lock(db, recurring_id)
-    if recurring is None:
-        return None
+def _pass_next(db: Session, recurring: RecurringExpense, due_date: date) -> None:
+    """잠근 반복거래의 다음 기한을 한 회차 넘긴다(커밋은 부른 쪽). 화면이 본 회차가 다음 기한이 아니면 409."""
     if not recurring.is_active or recurring.next_due_date != due_date:
         db.rollback()
         raise RecurringSkipConflictError("이미 지나갔거나 바뀐 회차예요. 새로고침한 뒤 다시 시도해 주세요.")
@@ -385,9 +406,44 @@ def skip_next(db: Session, recurring_id: int, due_date: date) -> RecurringExpens
     recurring.skipped_due_date = due_date
     if recurring.end_date and recurring.next_due_date > recurring.end_date:
         recurring.is_active = False
+
+
+def skip_next(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
+    """다음 회차(`due_date`) 하나를 거래 없이 건너뛴다 — 다음 기한만 한 회차 앞당긴다. 화면이 본 회차와 지금 다음 기한이
+    다르면 409(낡은 화면·자동 생성과 겹쳐 두 회차를 건너뛰지 않게). 앞당긴 기한이 종료일을 넘으면 마지막 회차를 건너뛴
+    것이라 끈다(generate_due_transactions와 같은 기준). 없는 반복거래면 None(404)."""
+    recurring = _lock(db, recurring_id)
+    if recurring is None:
+        return None
+    _pass_next(db, recurring, due_date)
     db.commit()
     db.refresh(recurring)
     return recurring
+
+
+def record_early(
+    db: Session,
+    recurring_id: int,
+    due_date: date,
+    *,
+    user_id: uuid.UUID,
+    amount: Decimal,
+    transaction_date: date,
+    today: date,
+    bearer_token: str | None = None,
+) -> Transaction | None:
+    """다음 회차(`due_date`)를 예정일 전에 실제 낸 날짜·금액으로 적고, 예정일에는 또 적지 않게 넘긴다(거래 저장과 같은
+    커밋). 넘긴 회차는 건너뛰기처럼 `skipped_due_date`에 남아 거래를 지운 뒤 `unskip`으로 되살릴 수 있다. 없는
+    반복거래면 None(404), 화면이 본 회차와 다르면 409."""
+    if transaction_date > today:
+        raise RecurringRecordDateError("낸 날짜는 오늘까지만 고를 수 있어요.")
+    recurring = _lock(db, recurring_id)
+    if recurring is None:
+        return None
+    _pass_next(db, recurring, due_date)
+    return _post(
+        db, recurring, user_id=user_id, amount=amount, transaction_date=transaction_date, bearer_token=bearer_token
+    )
 
 
 def unskip(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
@@ -461,25 +517,13 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                     due_date, recurring.frequency, recurring.day_of_month, recurring.days_of_month
                 )
                 recurring.skipped_due_date = None  # 뒤 회차가 기록됐으니 되살리면 이 회차까지 또 만들게 된다
-                tx = create_transaction(
+                tx = _post(
                     db,
+                    recurring,
                     user_id=recurring.created_by,
-                    category_id=recurring.category_id,
-                    type_=recurring.type,
                     amount=recurring.amount,
-                    amount_estimated=recurring.amount_varies,
                     transaction_date=due_date,
-                    description=recurring.name,
-                    recurring_expense_id=recurring.id,
-                    source="recurring",
-                    # 그 사이 상품을 비활성화했으면 상품 없이(저축 카테고리 거래로) 만든다 — 매일 실패하지 않게.
-                    savings_product_id=recurring.savings_product_id
-                    if recurring.savings_product is not None and recurring.savings_product.is_active
-                    else None,
-                    # 비활성이 됐거나 이자율을 지운 대출도 같다 — 연결 없이 만든다.
-                    loan_id=recurring.loan_id if loan_repayment_service.is_linkable(recurring.loan) else None,
-                    tags=[tag.name for tag in recurring.tags],
-                    **_payment_for_generation(recurring),
+                    amount_estimated=recurring.amount_varies,
                 )
                 created.append(tx)
             if recurring.end_date and recurring.next_due_date > recurring.end_date:
