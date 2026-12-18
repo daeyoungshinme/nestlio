@@ -441,6 +441,8 @@ export interface TransactionOut {
   amount_estimated?: boolean;
   /** 어디서 생겼나 — 화면 입력·CSV 가져오기·반복거래 자동 생성 */
   source: TransactionSource;
+  /** 이 거래를 적은 반복 내역(자동 기록·미리 적기). 구버전 응답에는 없다 */
+  recurring_expense_id?: number | null;
   /** 이름순. 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
   tags?: TagOut[];
   created_at: string;
