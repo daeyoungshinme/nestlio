@@ -113,6 +113,8 @@ class RecurringCreateIn(BaseModel):
     payment_method: PaymentMethod | None = None
     # 자동 생성 거래에 붙일 태그 이름 — 없는 이름은 저장할 때 만든다
     tags: list[TagName] | None = TagNames
+    # 시작일이 지났을 때 지난 회차도 적을지 — 기본은 오늘 이후 첫 회차부터(손으로 적어 둔 내역과 겹치지 않게)
+    backfill: bool = False
 
     _validate_days_of_month = field_validator("days_of_month")(_validate_days_of_month)
 

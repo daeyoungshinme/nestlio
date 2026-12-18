@@ -95,6 +95,24 @@ describe("RecurringForm 결제·쓴 사람 칸", () => {
     expect(screen.getByText("매월 5, 25일에 적혀요")).toBeInTheDocument();
   });
 
+  it("새 반복 내역의 시작일이 지났으면 지난 회차를 적을지 고르게 하고, 기본은 오늘부터", async () => {
+    const { user, onSubmit } = setup({ initial: { ...EXISTING, start_date: "2020-01-05", card_id: null } });
+
+    const box = screen.getByRole("checkbox", { name: /지난 [\d,]+회도 지금 적기/ });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/지난 회차는 적지 않고 .+부터 적혀요/)).toBeInTheDocument();
+
+    await user.click(box);
+    expect(screen.getByText(/한꺼번에 적혀요/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ backfill: true })));
+  });
+
+  it("수정 폼에는 지난 회차 선택이 없다", () => {
+    setup({ initial: { ...EXISTING, start_date: "2020-01-05" }, editing: true });
+    expect(screen.queryByRole("checkbox", { name: /지금 적기/ })).not.toBeInTheDocument();
+  });
+
   it("카드를 고르면 계좌가 그 카드의 결제계좌로 바뀌고 잠긴다", async () => {
     const { user } = setup();
     const payment = screen.getByLabelText("결제");

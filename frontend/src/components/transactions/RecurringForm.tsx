@@ -25,9 +25,11 @@ import { useAuthStore } from "@/stores/authStore";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { recurringSelectedChipClass } from "@/utils/colors";
-import { toAmountInputValue } from "@/utils/format";
+import { formatDate, toAmountInputValue } from "@/utils/format";
 import type { CategoryOut, PaymentMethod, RecurringFrequency, RecurringOut, TransactionType } from "@/types";
 import { recurringScheduleLabel } from "@/utils/recurringSchedule";
+import { pastOccurrences } from "@/utils/recurringOccurrences";
+import { currentDateIso } from "@/utils/date";
 
 const RECURRING_TYPE_OPTIONS: SegmentedOption<TransactionType>[] = [
   { value: "expense", label: "지출" },
@@ -59,6 +61,8 @@ export interface RecurringFormValues {
   /** 자동 생성 거래에 붙일 태그. `null`이면(태그가 없던 옛 캐시 응답으로 연 수정 폼) 칸을 숨기고 보내지 않는다 —
    * 서버가 기존 태그를 유지한다. */
   tags: string[] | null;
+  /** 새 반복 내역의 시작일이 지났을 때 지난 회차도 적을지 — 기본은 오늘 이후 첫 회차부터(손으로 적은 내역과 겹치지 않게) */
+  backfill: boolean;
 }
 
 function isSavingsCategory(categories: CategoryOut[], categoryId: string): boolean {
@@ -88,6 +92,8 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     account_id: values.account_id ? Number(values.account_id) : null,
     owner_user_id: values.owner_user_id || null,
     ...(values.tags !== null && { tags: values.tags }),
+    // 등록할 때만 쓰는 칸 — 수정 폼은 켜지 않는다(일정을 바꿔도 지난 회차는 적지 않는다)
+    ...(values.backfill && { backfill: true }),
   };
 }
 
@@ -141,7 +147,12 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
     payment_method: initial?.payment_method ?? "",
     owner_user_id: initial?.owner_user_id ?? "",
     tags: initial?.tags ? initial.tags.map((t) => t.name) : editing ? null : [],
+    backfill: false,
   });
+  // 새 반복 내역의 시작일이 지났으면 지난 회차를 어떻게 할지 고르게 한다
+  const past = editing
+    ? null
+    : pastOccurrences(values.frequency, values.start_date, values.days_of_month, currentDateIso());
   const [initialPayment] = useState(() => ({ card_id: values.card_id, account_id: values.account_id }));
   const { data: cardRows, isError: cardsError } = useCards();
   const cardOptions = (cardRows ?? []).map((row) => row.card);
@@ -334,6 +345,23 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
           onChange={(e) => setValues((v) => ({ ...v, end_date: e.target.value }))}
         />
       </div>
+      {past && (
+        <div className="rounded-lg bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5 space-y-1">
+          <label className="flex items-center gap-2 text-sm text-gray-900 dark:text-gray-50">
+            <input
+              type="checkbox"
+              checked={values.backfill}
+              onChange={(e) => setValues((v) => ({ ...v, backfill: e.target.checked }))}
+            />
+            지난 {past.count.toLocaleString()}회도 지금 적기
+          </label>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {values.backfill
+              ? `시작일부터 오늘 전까지의 ${past.count}회가 가계부에 한꺼번에 적혀요. 이미 손으로 적어 둔 달이 있으면 두 번 적혀요.`
+              : `지난 회차는 적지 않고 ${formatDate(past.firstFromToday)}부터 적혀요.`}
+          </p>
+        </div>
+      )}
       <FormInput
         label="리마인더 (일 전)"
         type="number"

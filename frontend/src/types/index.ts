@@ -785,6 +785,8 @@ export interface RecurringCreateIn {
   owner_user_id?: string | null;
   payment_method?: PaymentMethod | null;
   tags?: string[] | null;
+  /** 시작일이 지났을 때 지난 회차도 적을지(기본 false — 오늘 이후 첫 회차부터) */
+  backfill?: boolean;
 }
 
 /** 회차 건너뛰기·되살리기 — 화면이 본 회차(서버의 다음 기한·건너뛴 회차와 다르면 409) */
