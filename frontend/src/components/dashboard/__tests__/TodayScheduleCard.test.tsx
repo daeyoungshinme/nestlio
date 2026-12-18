@@ -39,4 +39,24 @@ describe("TodayScheduleCard 예정 고정 지출", () => {
       }),
     );
   });
+
+  it("금액이 매번 다른 내역은 예상 금액이라고 알리고, 미리 적을 때 실제 금액으로 고치라고 한다", async () => {
+    const fee = { ...RENT, id: 6, name: "관리비", amount: "230000.00", amount_varies: true } as RecurringOut;
+    mockApi({ "GET /events": { items: [], recurring_due: [RENT, fee], recurring_occurrences: [] } });
+    renderPage(<TodayScheduleCard day="2026-08-13" users={[ME]} />);
+
+    await screen.findByText("관리비");
+    expect(screen.getAllByText("예상")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "관리비 미리 적기" }));
+    expect(screen.getByText(/예상 금액이 채워져 있어요. 실제로 낸 금액으로 고쳐 주세요./)).toBeInTheDocument();
+  });
+
+  it("금액이 정해진 내역은 미리 적기 창에 고치라는 안내가 없다", async () => {
+    mockApi({ "GET /events": { items: [], recurring_due: [RENT], recurring_occurrences: [] } });
+    renderPage(<TodayScheduleCard day="2026-08-13" users={[ME]} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "월세 미리 적기" }));
+    expect(screen.queryByText(/예상 금액이 채워져 있어요/)).not.toBeInTheDocument();
+  });
 });
