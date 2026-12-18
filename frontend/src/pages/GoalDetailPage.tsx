@@ -38,7 +38,9 @@ export default function GoalDetailPage() {
             </div>
           );
         }
-        return <GoalDetail goal={goal} />;
+        // 알림함 등에서 다른 목표로 옮겨 가도 같은 경로라 화면이 남는다 — 목표마다 새로 그려 쓰던 응원 문구·시나리오 값이
+        // 다른 목표로 넘어가지 않게 한다(그대로 보내면 응원이 옮겨 간 목표로 갔다).
+        return <GoalDetail key={goal.id} goal={goal} />;
       }}
     </QueryBoundary>
   );
