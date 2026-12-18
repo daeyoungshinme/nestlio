@@ -18,6 +18,8 @@ import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { useRecurringWithoutAccount } from "@/hooks/useRecurringWithoutAccount";
 import { cautionCalloutClass, cautionCalloutTextClass, transactionTypeBadgeStyle } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
+import { recurringMonthlyTotals } from "@/utils/recurringMonthly";
+import type { RecurringMonthlyTotals } from "@/utils/recurringMonthly";
 import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringCandidateOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -33,6 +35,26 @@ function scheduleLabel(item: RecurringOut): string {
     return `매월 ${item.days_of_month.join(", ")}일`;
   }
   return FREQUENCY_LABEL[item.frequency];
+}
+
+/** 켜진 반복 내역이 한 달에 움직이는 돈 — 매주·매년이 섞여 있어도 한 달 기준으로 견줄 수 있게. */
+function MonthlyTotalsLine({ totals }: { totals: RecurringMonthlyTotals }) {
+  const parts = [
+    totals.expense > 0 && `나가는 돈 ${formatKrw(totals.expense)}`,
+    totals.savings > 0 && `저축 ${formatKrw(totals.savings)}`,
+    totals.income > 0 && `들어오는 돈 ${formatKrw(totals.income)}`,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <div className="rounded-lg bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
+      <p className="text-sm text-gray-900 dark:text-gray-50">한 달로 치면 {parts.join(" · ")}</p>
+      {totals.approximate && (
+        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+          어림값이에요 — 매주는 한 달 4.3번, 매년은 12로 나눠 셌고, 금액이 매번 다른 내역은 예상 금액으로 셌어요.
+        </p>
+      )}
+    </div>
+  );
 }
 
 interface Props {
@@ -210,6 +232,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
   const items = recurringQuery.data?.items;
   const activeItems = useMemo(() => (items ?? []).filter((item) => item.is_active), [items]);
   const inactiveItems = useMemo(() => (items ?? []).filter((item) => !item.is_active), [items]);
+  const monthly = useMemo(() => recurringMonthlyTotals(activeItems), [activeItems]);
 
   return (
     <>
@@ -291,6 +314,8 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                 잔액에 반영되고, 잔액이 모자랄 때 미리 알려 드려요. 카드로 내는 것은 수정에서 카드를 골라 주세요.
               </p>
             )}
+
+            {monthly && <MonthlyTotalsLine totals={monthly} />}
 
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {activeItems.map((item) => (
