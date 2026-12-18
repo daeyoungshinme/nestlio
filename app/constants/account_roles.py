@@ -17,3 +17,6 @@ ACCOUNT_ROLE_LABELS: dict[str, str] = {
 
 # 한 사람의 돈이 드나드는 통장이라 소유자(owner_user_id)가 있어야 하는 용도
 OWNER_REQUIRED_ROLES: frozenset[str] = frozenset({"salary", "allowance"})
+
+# 부부가 함께 쓰는 통장 용도 — 명의자 없이 두는 게 정상이라 정산의 "명의자 없는 계좌" 안내에서 뺀다
+SHARED_ACCOUNT_ROLES: frozenset[str] = frozenset({"fixed", "living"})
