@@ -47,8 +47,18 @@ function initialYear(raw: string | null): number {
 }
 
 export default function AnnualPlanPanel() {
-  const [searchParams] = useSearchParams();
-  const [year, setYear] = useState(() => initialYear(searchParams.get("year")));
+  const [searchParams, setSearchParams] = useSearchParams();
+  // 해는 주소(`?year=`)에 둔다 — 상태로만 쥐면 "이번 달" 탭에 다녀오거나 뒤로가기·새로고침할 때 처음 해로 돌아갔다.
+  const year = initialYear(searchParams.get("year"));
+  const setYear = (next: number) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set("year", String(next));
+        return params;
+      },
+      { replace: true },
+    );
   const [itemModal, setItemModal] = useState<ItemModalState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const analysisRef = useRef<HTMLElement>(null);
@@ -83,8 +93,8 @@ export default function AnnualPlanPanel() {
     <RangeStepper
       size="lg"
       label={`${year}년 연간계획`}
-      onPrev={() => setYear((y) => y - 1)}
-      onNext={() => setYear((y) => y + 1)}
+      onPrev={() => setYear(year - 1)}
+      onNext={() => setYear(year + 1)}
       prevAriaLabel="이전 해"
       nextAriaLabel="다음 해"
     />
