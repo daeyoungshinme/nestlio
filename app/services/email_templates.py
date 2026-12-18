@@ -290,6 +290,28 @@ def _month_so_far_section(lines: list[str] | None) -> str:
     return _section_title("이번 달 지금까지") + rows
 
 
+_WEEKDAYS = "월화수목금토일"
+_WEEK_RECURRING_LINES = 6
+
+
+def week_recurring_lines(occurrences: list[tuple[date, str, str, Decimal]]) -> list[str]:
+    """주간 메일 "이번 주 예정된 고정 수입·지출" — 제목 줄과 (날짜, 이름, 구분, 금액) 항목 줄. 없으면 빈 목록."""
+    if not occurrences:
+        return []
+    out = sum((amount for _, _, kind, amount in occurrences if kind == "expense"), Decimal("0"))
+    income = sum((amount for _, _, kind, amount in occurrences if kind == "income"), Decimal("0"))
+    totals = " · ".join(
+        part for part in (out and f"나갈 돈 {format_won(out)}", income and f"들어올 돈 {format_won(income)}") if part
+    )
+    lines = [f"이번 주 예정된 고정 수입·지출: {totals}"]
+    for day, name, kind, amount in occurrences[:_WEEK_RECURRING_LINES]:
+        sign = "+" if kind == "income" else "-"
+        lines.append(f"{day.month}/{day.day}({_WEEKDAYS[day.weekday()]}) {name} {sign}{format_won(amount)}")
+    if len(occurrences) > _WEEK_RECURRING_LINES:
+        lines.append(f"그 밖에 {len(occurrences) - _WEEK_RECURRING_LINES}건")
+    return lines
+
+
 def build_weekly_summary_html(
     start: date,
     end: date,
@@ -298,8 +320,13 @@ def build_weekly_summary_html(
     owner_totals: list[dict] | None = None,
     streak: int = 0,
     month_lines: list[str] | None = None,
+    week_recurring: list[str] | None = None,
 ) -> str:
-    body = _summary_body(totals, breakdown, owner_totals, streak) + _month_so_far_section(month_lines)
+    body = (
+        _summary_body(totals, breakdown, owner_totals, streak)
+        + _month_so_far_section(month_lines)
+        + _big_expense_section(week_recurring or [])
+    )
     subtitle = f"{start.isoformat()} ~ {end.isoformat()}"
     return _shell(f"이번 주 지출 {format_won(totals['expense'])}", "주간 가계부 요약", subtitle, body)
 
@@ -374,7 +401,8 @@ _BIG_EXPENSE_LINES = 5
 
 
 def big_expense_lines(month: int, items: list[UpcomingExpense]) -> list[str]:
-    """월간 메일 "N월에 나갈 큰 지출"(`upcoming_expense_service.month_items`) — 제목 줄과 항목 줄. 없으면 빈 목록."""
+    """월간 메일 "N월에 나갈 큰 지출"(`upcoming_expense_service.month_items`) — 제목 줄과 항목 줄. 없으면 빈 목록.
+    HTML은 주간 메일의 예정 고정 수입·지출과 같은 `_big_expense_section`(제목 줄 + 항목 줄)으로 그린다."""
     if not items:
         return []
     total = sum((item.amount for item in items), Decimal("0"))

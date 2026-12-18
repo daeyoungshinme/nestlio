@@ -33,6 +33,7 @@ from app.services import (
     month_pace_service,
     notification_log_service,
     notification_settings_service,
+    recurring_service,
     savings_coaching_service,
     savings_maturity_service,
     savings_product_plan_service,
@@ -170,8 +171,25 @@ def _weekly_mail(db: Session, today: date) -> tuple[str, str, str]:
     ]
     if month_lines:
         body += "\n\n이번 달 지금까지:\n  - " + "\n  - ".join(month_lines)
+    # 막 시작한 이번 주(발송일부터 이레)에 자동으로 적힐 반복 수입·지출 — 통장에 돈을 맞춰 둘 수 있게
+    week_recurring = email_templates.week_recurring_lines(
+        sorted(
+            (day, recurring.name, recurring.type, recurring.amount)
+            for recurring, days in recurring_service.pending_occurrences(db, today, today + timedelta(days=6))
+            for day in days
+        )
+    )
+    if week_recurring:
+        body += "\n\n" + "\n  - ".join(week_recurring)
     html = email_templates.build_weekly_summary_html(
-        start, end, totals, breakdown, owner_totals=owner_totals, streak=streak, month_lines=month_lines
+        start,
+        end,
+        totals,
+        breakdown,
+        owner_totals=owner_totals,
+        streak=streak,
+        month_lines=month_lines,
+        week_recurring=week_recurring,
     )
     return f"[Nestlio] 주간 요약 ({start} ~ {end})", body, html
 

@@ -17,6 +17,7 @@ from app.services import (
     notification_log_service,
     notification_service,
     notification_settings_service,
+    recurring_service,
     settlement_service,
     transaction_service,
 )
@@ -58,6 +59,32 @@ def test_weekly_summary_adds_this_month_so_far(mock_send, seeded_db, gmail_conne
     assert "지난달 10일까지보다 생활비를 80,000원 더 썼어요 (식비 +80,000원)" in body
     assert "이번 달 앞으로 쓸 수 있는 돈 2,820,000원" in body
     assert "이번 달 지금까지" in html
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_weekly_summary_lists_recurring_due_this_week(mock_send, seeded_db, gmail_connected):
+    """월요일 메일에 그 주(월~일) 자동으로 적힐 반복 수입·지출 — 이미 미리 적은 회차·다음 주 회차는 빠진다."""
+    db, user, rent, salary = seeded_db["db"], seeded_db["user"], seeded_db["rent"], seeded_db["salary"]
+
+    def recurring(name, category, amount, start, **kw):
+        return recurring_service.create_recurring(db, name, category.id, Decimal(amount), "monthly", start, user.id, **kw)
+
+    recurring("월세", rent, "800000", date(2026, 8, 12))
+    recurring("월급", salary, "3000000", date(2026, 8, 14), type_="income")
+    recurring("통신비", rent, "55000", date(2026, 8, 17))  # 다음 주 월요일
+    early = recurring("보험료", rent, "120000", date(2026, 8, 13))
+    recurring_service.record_early(
+        db, early.id, date(2026, 8, 13), user_id=user.id, amount=Decimal("120000"),
+        transaction_date=date(2026, 8, 10), today=date(2026, 8, 10),
+    )
+
+    assert notification_service.send_weekly_summary(db, today=date(2026, 8, 10)) is True
+
+    body, html = mock_send.call_args.args[1], mock_send.call_args.kwargs["html_body"]
+    assert "이번 주 예정된 고정 수입·지출: 나갈 돈 800,000원 · 들어올 돈 3,000,000원" in body
+    assert "8/12(수) 월세 -800,000원" in body and "8/14(금) 월급 +3,000,000원" in body
+    assert "통신비" not in body and "보험료" not in body
+    assert "8/12(수) 월세" in html
 
 
 @patch("app.services.notification_service.gmail_service.send_email")
