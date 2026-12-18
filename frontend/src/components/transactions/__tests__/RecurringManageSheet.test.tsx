@@ -86,6 +86,17 @@ describe("RecurringManageSheet", () => {
     expect(screen.getAllByText("매월 5일").length).toBeGreaterThan(0);
   });
 
+  it("줄마다 그 반복 내역으로 적힌 내역을 가계부 전체 기간 검색으로 연다", async () => {
+    const onClose = vi.fn();
+    mockApi({ "GET /recurring": { items: [BILL], upcoming: [] }, "GET /recurring/amount-suggestions": [] });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={onClose} />);
+
+    const link = await screen.findByRole("link", { name: "관리비 적힌 내역 보기" });
+    expect(link).toHaveAttribute("href", "/transactions?q=%EA%B4%80%EB%A6%AC%EB%B9%84");
+    fireEvent.click(link);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("shows no suggestion when there is none", async () => {
     mockApi({ "GET /recurring": { items: [BILL], upcoming: [] }, "GET /recurring/amount-suggestions": [] });
     renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);

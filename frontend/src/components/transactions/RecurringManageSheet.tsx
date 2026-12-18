@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { ChevronLeft, Plus, Power, RotateCcw } from "lucide-react";
 import { fetchRecurringAmountSuggestions, fetchRecurringCandidates } from "@/api/recurring";
@@ -23,6 +24,7 @@ import { recurringScheduleLabel } from "@/utils/recurringSchedule";
 import type { RecurringMonthlyTotals } from "@/utils/recurringMonthly";
 import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringCandidateOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
+import { ledgerSearchLink } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
 /** 켜진 반복 내역이 한 달에 움직이는 돈 — 매주·매년이 섞여 있어도 한 달 기준으로 견줄 수 있게. */
@@ -95,6 +97,7 @@ function RecurringRow({
   accountPicker,
   onUnskip,
   unskipping = false,
+  onShowHistory,
 }: {
   item: RecurringOut;
   onEdit?: () => void;
@@ -105,6 +108,8 @@ function RecurringRow({
   accountPicker?: ReactNode;
   onUnskip?: (dueDate: string) => void;
   unskipping?: boolean;
+  /** "적힌 내역 보기"를 누르면(가계부로 옮겨 가기 전에) 시트를 닫는다 */
+  onShowHistory: () => void;
 }) {
   return (
     <div className="py-3 flex items-center justify-between gap-3">
@@ -122,6 +127,16 @@ function RecurringRow({
           {item.category.name} · {formatKrw(item.amount)}
           {item.amount_varies && " (예상)"} · 다음 예정일 {item.next_due_date}
         </p>
+        {/* 자동으로 적힌 거래의 메모는 반복 내역 이름이다 — 전체 기간에서 그 이름으로 찾는다(금액이 달마다 어땠는지 보게) */}
+        <Link
+          to={ledgerSearchLink(item.name)}
+          onClick={onShowHistory}
+          aria-label={`${item.name} 적힌 내역 보기`}
+          // 조밀한 줄 안의 보조 링크 — 모바일에선 36px 높이(TOUCH_TARGET_COMPACT_MOBILE_ONLY와 같은 절충), 왼쪽 정렬
+          className="inline-flex min-h-9 items-center text-xs font-medium text-primary-600 hover:underline sm:min-h-0 dark:text-primary-400"
+        >
+          적힌 내역 보기
+        </Link>
         {suggestion && onApplySuggestion && (
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-600 dark:text-gray-300">
@@ -319,6 +334,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                   applying={updateMutation.isPending && updateMutation.variables?.id === item.id}
                   onUnskip={(dueDate) => unskipMutation.mutate({ id: item.id, dueDate })}
                   unskipping={unskipMutation.isPending && unskipMutation.variables?.id === item.id}
+                  onShowHistory={onClose}
                   accountPicker={
                     withoutAccountIds.has(item.id) && (
                       <AccountPicker
@@ -360,6 +376,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                       item={item}
                       onUnskip={(dueDate) => unskipMutation.mutate({ id: item.id, dueDate })}
                       unskipping={unskipMutation.isPending && unskipMutation.variables?.id === item.id}
+                      onShowHistory={onClose}
                       action={{
                         label: "재활성화",
                         icon: <RotateCcw size={16} />,
