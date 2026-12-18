@@ -81,6 +81,9 @@ describe("RecurringManageSheet", () => {
     // 관리비 200,000 + 자동차세 240,000 ÷ 12 — 중지한 헬스는 빼고, 매년·예상 금액이 섞여 어림값
     expect(await screen.findByText("한 달로 치면 나가는 돈 220,000원 · 들어오는 돈 3,000,000원")).toBeInTheDocument();
     expect(screen.getByText(/매년은 12로 나눠 셌고/)).toBeInTheDocument();
+    // 줄마다 며칠·몇 월에 나가는지
+    expect(screen.getByText("매년 9월 5일")).toBeInTheDocument();
+    expect(screen.getAllByText("매월 5일").length).toBeGreaterThan(0);
   });
 
   it("shows no suggestion when there is none", async () => {
