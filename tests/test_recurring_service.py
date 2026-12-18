@@ -563,3 +563,70 @@ def test_reschedule_keeps_the_skipped_occurrence_restorable(seeded_db):
     recurring_service.skip_next(db, recurring.id, date(2026, 9, 28))
     recurring_service.update_recurring(db, recurring.id, today=date(2026, 9, 1), start_date=date(2027, 1, 5), days_of_month=None)
     assert recurring.skipped_due_date is None and recurring.next_due_date == date(2027, 1, 5)
+
+
+def _every(seeded_db, frequency, start):
+    return recurring_service.create_recurring(
+        seeded_db["db"], name="용돈", category_id=seeded_db["rent"].id, amount=Decimal("50000"),
+        frequency=frequency, start_date=start, created_by=seeded_db["user"].id,
+    )
+
+
+@pytest.mark.parametrize(
+    ("frequency", "start", "today", "moved", "expected"),
+    [
+        # 이번 주 월요일분을 적은 뒤 금요일로 — 같은 주 금요일에 또 적지 않는다
+        ("weekly", date(2026, 8, 10), date(2026, 8, 11), date(2026, 8, 14), date(2026, 8, 21)),
+        # 올해 3월분을 적은 뒤 10월로 — 올해 10월에 또 적지 않는다
+        ("yearly", date(2026, 3, 10), date(2026, 8, 1), date(2026, 10, 10), date(2027, 10, 10)),
+    ],
+)
+def test_moving_the_day_does_not_repeat_this_week_or_year(seeded_db, frequency, start, today, moved, expected):
+    db = seeded_db["db"]
+    recurring = _every(seeded_db, frequency, start)
+    recurring_service.generate_due_transactions(db, today=start)
+
+    recurring_service.update_recurring(db, recurring.id, today=today, start_date=moved)
+
+    assert recurring.next_due_date == expected
+    assert recurring_service.generate_due_transactions(db, today=moved) == []
+
+
+def test_moving_the_weekday_still_posts_a_week_not_handled_yet(seeded_db):
+    db = seeded_db["db"]
+    recurring = _every(seeded_db, "weekly", date(2026, 8, 10))
+    recurring_service.generate_due_transactions(db, today=date(2026, 8, 10))
+    # 다음 주(8/17~)는 아직 안 적었다 — 그 주 수요일에 적는다
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 8, 17), start_date=date(2026, 8, 12))
+    assert recurring.next_due_date == date(2026, 8, 19)
+
+
+def test_changing_the_frequency_looks_only_from_today(seeded_db):
+    """매주 → 매달처럼 주기를 바꾸면 지난 주기와 견줄 수 없다 — 오늘 이후 첫 기한."""
+    db = seeded_db["db"]
+    recurring = _every(seeded_db, "weekly", date(2026, 8, 10))
+    recurring_service.generate_due_transactions(db, today=date(2026, 8, 10))
+    recurring_service.update_recurring(
+        db, recurring.id, today=date(2026, 8, 11), frequency="monthly", start_date=date(2026, 8, 20)
+    )
+    assert recurring.next_due_date == date(2026, 8, 20)
+
+
+def test_reschedule_keeps_a_skipped_week_restorable_on_the_new_weekday(seeded_db):
+    db = seeded_db["db"]
+    recurring = _every(seeded_db, "weekly", date(2026, 8, 10))
+    recurring_service.skip_next(db, recurring.id, date(2026, 8, 10))
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 8, 10), start_date=date(2026, 8, 14))
+    assert (recurring.skipped_due_date, recurring.next_due_date) == (date(2026, 8, 14), date(2026, 8, 21))
+
+    recurring_service.unskip(db, recurring.id, date(2026, 8, 14))  # 그 주 금요일로 되살아난다
+    assert len(recurring_service.generate_due_transactions(db, today=date(2026, 8, 14))) == 1
+    assert recurring.next_due_date == date(2026, 8, 21)
+
+
+def test_reschedule_keeps_a_skipped_year_restorable_on_the_new_date(seeded_db):
+    db = seeded_db["db"]
+    recurring = _every(seeded_db, "yearly", date(2026, 3, 10))
+    recurring_service.skip_next(db, recurring.id, date(2026, 3, 10))
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 3, 1), start_date=date(2026, 10, 31))
+    assert (recurring.skipped_due_date, recurring.next_due_date) == (date(2026, 10, 31), date(2027, 10, 31))
