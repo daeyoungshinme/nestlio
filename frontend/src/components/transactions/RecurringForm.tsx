@@ -27,6 +27,7 @@ import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { recurringSelectedChipClass } from "@/utils/colors";
 import { toAmountInputValue } from "@/utils/format";
 import type { CategoryOut, PaymentMethod, RecurringFrequency, RecurringOut, TransactionType } from "@/types";
+import { recurringScheduleLabel } from "@/utils/recurringSchedule";
 
 const RECURRING_TYPE_OPTIONS: SegmentedOption<TransactionType>[] = [
   { value: "expense", label: "지출" },
@@ -89,6 +90,8 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     ...(values.tags !== null && { tags: values.tags }),
   };
 }
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const FREQUENCY_LABEL: Record<RecurringFrequency, string> = {
   weekly: "매주",
@@ -311,6 +314,17 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
           type="date"
           value={values.start_date}
           onChange={(e) => setValues((v) => ({ ...v, start_date: e.target.value }))}
+          // 매주는 시작일의 요일, 매년은 시작일의 달·날에 적힌다 — 고른 대로 미리 보여 준다
+          hint={
+            ISO_DATE_RE.test(values.start_date)
+              ? `${recurringScheduleLabel({
+                  frequency: values.frequency,
+                  day_of_month: null,
+                  days_of_month: values.frequency === "monthly" && values.days_of_month.length > 0 ? values.days_of_month : null,
+                  next_due_date: values.start_date,
+                })}에 적혀요`
+              : undefined
+          }
           required
         />
         <FormInput
