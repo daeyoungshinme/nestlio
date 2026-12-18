@@ -3,10 +3,10 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import SavingsReviewLinkCard from "@/components/review/SavingsReviewLinkCard";
 
-function renderCard(planYearToStart?: number | null) {
+function renderCard(planYearToStart?: number | null, yearMonth?: string) {
   render(
     <MemoryRouter>
-      <SavingsReviewLinkCard planYearToStart={planYearToStart} />
+      <SavingsReviewLinkCard planYearToStart={planYearToStart} yearMonth={yearMonth} />
     </MemoryRouter>,
   );
 }
@@ -26,5 +26,19 @@ describe("SavingsReviewLinkCard", () => {
 
     expect(screen.queryByRole("link", { name: /계획 세우기/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /절감 점검/ })).toBeInTheDocument();
+  });
+
+  it("넘겨받은 달로 결산·연말정산 철을 가른다", () => {
+    renderCard(null, "2027-01");
+
+    expect(screen.getByRole("link", { name: /2026년 부부 결산/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /연말정산 미리 보기/ })).toBeInTheDocument();
+  });
+
+  it("철이 아닌 달이면 결산·연말정산 줄이 없다", () => {
+    renderCard(null, "2027-06");
+
+    expect(screen.queryByRole("link", { name: /부부 결산/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /연말정산 미리 보기/ })).not.toBeInTheDocument();
   });
 });
