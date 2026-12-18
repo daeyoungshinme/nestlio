@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import { Link } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpError, mockApi, resetApiMock } from "@/test/apiMock";
@@ -36,6 +37,24 @@ describe("AccountsPage", () => {
   it("?section=으로 들어오면 그 섹션을 펼친다", async () => {
     renderPage(<AccountsPage />, { route: "/accounts?section=저축·투자" });
     expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument(); // 섹션은 lazy 청크 — 전체 실행 부하 대비
+  });
+
+  it("이 화면에 있는 채로 ?section= 링크를 눌러도 그 섹션을 펼친다", async () => {
+    const user = userEvent.setup();
+    renderPage(
+      <>
+        <Link to="/accounts?section=저축·투자">만기 알림</Link>
+        <AccountsPage />
+      </>,
+      { route: "/accounts" },
+    );
+    await screen.findByText("생활비 통장");
+    expect(screen.queryByText("청년 적금")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "만기 알림" }));
+
+    expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("생활비 통장")).toBeInTheDocument(); // 다른 섹션은 그대로
   });
 
   it("접힌 섹션을 눌러 펼친다", async () => {
