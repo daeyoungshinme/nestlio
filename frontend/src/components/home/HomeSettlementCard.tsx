@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { NOTICE_ROW_CLASS } from "@/components/home/HomeNoticeList";
 import { Link } from "react-router-dom";
 import { fetchSettlement } from "@/api/settlement";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -33,7 +34,7 @@ export default function HomeSettlementCard({
   return (
     <Link
       to={ledgerSettlementLink(lastMonth)}
-      className="card flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-800"
+      className={NOTICE_ROW_CLASS}
     >
       <div className="min-w-0">
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">

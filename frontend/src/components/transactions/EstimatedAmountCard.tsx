@@ -10,13 +10,14 @@ import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { useInvalidateTransactionRelated } from "@/hooks/useInvalidateTransactionRelated";
 import type { TransactionOut } from "@/types";
-import { cautionCalloutClass, cautionCalloutTextClass } from "@/utils/colors";
+import { NOTICE_ROW_CLASS } from "@/components/home/HomeNoticeList";
+import { cautionCalloutClass, cautionCalloutTextClass, cautionTextClass } from "@/utils/colors";
 import { formatDate, formatKrw, toAmountInputValue } from "@/utils/format";
 import { toast } from "@/utils/toast";
 
 /** 금액이 매번 다른 반복거래(관리비·공과금)가 예상 금액으로 적어 둔 내역이 있을 때만 보이는 한 줄(홈·가계부). 누르면
- * 실제 금액을 적는다. 보조 안내라 조회에 실패하면 아무것도 그리지 않는다. */
-export default function EstimatedAmountCard() {
+ * 실제 금액을 적는다. 보조 안내라 조회에 실패하면 아무것도 그리지 않는다. `row`면 홈 "확인할 것" 목록의 한 줄로 그린다. */
+export default function EstimatedAmountCard({ row = false }: { row?: boolean }) {
   const [open, setOpen] = useState(false);
   const { data } = useQuery({
     queryKey: QUERY_KEYS.estimatedTransactions,
@@ -30,7 +31,11 @@ export default function EstimatedAmountCard() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`w-full rounded-lg px-3 py-2 text-left text-sm ${TOUCH_TARGET_MIN_HEIGHT} ${cautionCalloutClass()} ${cautionCalloutTextClass()}`}
+          className={
+            row
+              ? `${NOTICE_ROW_CLASS} text-sm font-medium ${cautionTextClass()}`
+              : `w-full rounded-lg px-3 py-2 text-left text-sm ${TOUCH_TARGET_MIN_HEIGHT} ${cautionCalloutClass()} ${cautionCalloutTextClass()}`
+          }
         >
           금액을 확인할 내역 {data.length}건 · {data[0].description || data[0].category.name}
           {data.length > 1 && " 등"}
