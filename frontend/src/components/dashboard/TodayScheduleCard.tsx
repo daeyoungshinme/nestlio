@@ -100,6 +100,10 @@ export default function TodayScheduleCard({ day, users }: Props) {
                 {r.name}
               </span>
               <span className="ml-auto shrink-0 font-medium text-gray-900 dark:text-gray-50">
+                {/* 관리비처럼 금액이 매번 다른 내역은 등록한 금액이 예상값이다 */}
+                {r.amount_varies && (
+                  <span className="mr-1 text-xs font-normal text-gray-500 dark:text-gray-400">예상</span>
+                )}
                 {r.type === "income" ? "+" : "-"}
                 {formatKrw(r.amount)}
               </span>

@@ -31,7 +31,19 @@ export default function RecordEarlyModal({ recurring, onClose }: { recurring: Re
           지금 가계부에 적고, 예정일({formatDate(recurring.next_due_date)})에는 또 적지 않아요. 다음 회차부터는 그대로
           자동으로 적혀요.
         </p>
-        <AmountInput label="실제 금액" value={amount} onChange={setAmount} required className="w-full" inputSize="md" />
+        <AmountInput
+          label="실제 금액"
+          value={amount}
+          onChange={setAmount}
+          hint={
+            recurring.amount_varies
+              ? `매번 금액이 다른 내역이라 예상 금액이 채워져 있어요. 실제로 ${recurring.type === "income" ? "받은" : "낸"} 금액으로 고쳐 주세요.`
+              : undefined
+          }
+          required
+          className="w-full"
+          inputSize="md"
+        />
         <FormInput
           label={recurring.type === "income" ? "들어온 날짜" : "낸 날짜"}
           type="date"
