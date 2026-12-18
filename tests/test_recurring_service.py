@@ -630,3 +630,73 @@ def test_reschedule_keeps_a_skipped_year_restorable_on_the_new_date(seeded_db):
     recurring_service.skip_next(db, recurring.id, date(2026, 3, 10))
     recurring_service.update_recurring(db, recurring.id, today=date(2026, 3, 1), start_date=date(2026, 10, 31))
     assert (recurring.skipped_due_date, recurring.next_due_date) == (date(2026, 10, 31), date(2027, 10, 31))
+
+
+@pytest.mark.parametrize(
+    ("frequency", "start", "days", "expected"),
+    [
+        ("monthly", date(2025, 1, 1), None, date(2026, 9, 1)),  # 8/1은 지났다
+        ("monthly", date(2025, 1, 31), None, date(2026, 8, 31)),
+        ("monthly", date(2025, 1, 5), [5, 25], date(2026, 8, 25)),
+        ("weekly", date(2020, 1, 6), None, date(2026, 8, 10)),  # 월요일 — 오늘이 그 요일이면 오늘
+        ("yearly", date(2021, 3, 10), None, date(2027, 3, 10)),
+        ("monthly", date(2026, 9, 1), None, date(2026, 9, 1)),  # 시작일이 안 지났으면 그대로
+    ],
+)
+def test_create_with_a_past_start_date_starts_from_today(seeded_db, frequency, start, days, expected):
+    """시작일이 지난 채 등록하면 지난 회차는 적지 않고 오늘 이후 첫 회차부터(`first_due_from`)."""
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    recurring = recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"), frequency=frequency, start_date=start,
+        created_by=user.id, days_of_month=days, first_due_from=date(2026, 8, 10),
+    )
+    assert recurring.next_due_date == expected
+    assert recurring_service.generate_due_transactions(db, today=date(2026, 8, 9)) == []
+
+
+def test_create_without_first_due_from_backfills_past_occurrences(seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    recurring_service.create_recurring(
+        db, name="월세", category_id=rent.id, amount=Decimal("800000"), frequency="monthly",
+        start_date=date(2026, 5, 25), created_by=user.id,
+    )
+    assert len(recurring_service.generate_due_transactions(db, today=date(2026, 8, 10))) == 3  # 5·6·7월
+
+
+def test_create_from_today_refuses_when_nothing_is_left_before_the_end_date(seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    with pytest.raises(recurring_service.RecurringNothingLeftError):
+        recurring_service.create_recurring(
+            db, name="할부", category_id=rent.id, amount=Decimal("50000"), frequency="monthly",
+            start_date=date(2026, 1, 5), end_date=date(2026, 7, 5), created_by=user.id,
+            first_due_from=date(2026, 8, 10),
+        )
+
+
+def test_old_weekly_schedule_change_and_reactivation_land_after_today(seeded_db):
+    """시작일이 4.6년보다 오래된 매주 반복도 한 번에 건너뛴다 — 앞당기는 횟수 상한에 걸려 과거에 남지 않게."""
+    db = seeded_db["db"]
+    recurring = _every(seeded_db, "weekly", date(2020, 1, 6))
+    recurring_service.update_recurring(db, recurring.id, today=date(2026, 8, 10), start_date=date(2020, 1, 8))
+    assert recurring.next_due_date == date(2026, 8, 12)
+    recurring_service.deactivate_recurring(db, recurring.id)
+    recurring_service.reactivate_recurring(db, recurring.id, today=date(2026, 8, 13))
+    assert recurring.next_due_date == date(2026, 8, 19)
+
+
+@pytest.mark.parametrize("frequency", ["weekly", "monthly", "yearly"])
+@pytest.mark.parametrize("days", [None, [5, 25], [31]])
+def test_jump_near_lands_on_an_occurrence_just_before_the_floor(frequency, days):
+    """한 번에 건너뛴 날이 한 회차씩 센 결과와 같은 일정 위에 있고, floor를 넘지 않는다."""
+    if frequency != "monthly" and days:
+        return
+    start = date(2019, 1, 31) if days == [31] or days is None else date(2019, 1, 5)
+    day_of_month = min(days) if days else start.day
+    for floor in (date(2019, 2, 1), date(2024, 2, 29), date(2026, 8, 10), date(2026, 12, 31)):
+        jumped = recurring_service._jump_near(start, floor, frequency, day_of_month, days)
+        assert jumped <= floor or jumped == start
+        walk, seen = start, {start}
+        while walk < floor:
+            walk = advance_recurring_date(walk, frequency, day_of_month, days)
+            seen.add(walk)
+        assert jumped in seen

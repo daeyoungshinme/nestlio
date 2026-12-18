@@ -6345,6 +6345,11 @@ export interface components {
             payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
             /** Tags */
             tags?: string[] | null;
+            /**
+             * Backfill
+             * @default false
+             */
+            backfill: boolean;
         };
         /** RecurringListOut */
         RecurringListOut: {

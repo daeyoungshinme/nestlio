@@ -119,6 +119,7 @@ def test_create_recurring_income_with_multiple_days_of_month(client, seeded_db):
             "frequency": "monthly",
             "start_date": "2026-07-01",
             "days_of_month": [5, 25],
+            "backfill": True,  # 시작일부터 — 오늘 날짜와 무관하게 첫 지정일을 본다
         },
     )
     assert resp.status_code == 201
@@ -325,3 +326,18 @@ def test_record_early_api(client, seeded_db, frozen_today):
     assert resp.status_code == 201 and resp.json()["transaction_date"] == "2026-07-14"
     assert client.post(url, json=payload).status_code == 409
     assert client.post("/api/v1/recurring/999/record", json=payload).status_code == 404
+
+
+def test_create_with_a_past_start_date_backfills_only_when_asked(client, seeded_db, frozen_today):
+    rent = seeded_db["rent"]
+    body = {"name": "월세", "category_id": rent.id, "amount": "800000", "frequency": "monthly", "start_date": "2026-03-25"}
+
+    resp = client.post("/api/v1/recurring", json=body)
+    assert resp.status_code == 201
+    assert resp.json()["next_due_date"] == "2026-07-25"  # 오늘(7/15) 이후 첫 회차부터
+
+    resp = client.post("/api/v1/recurring", json={**body, "backfill": True})
+    assert resp.json()["next_due_date"] == "2026-03-25"  # 지난 회차도 적는다
+
+    resp = client.post("/api/v1/recurring", json={**body, "end_date": "2026-06-30"})
+    assert resp.status_code == 400

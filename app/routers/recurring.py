@@ -80,6 +80,7 @@ def create_recurring(
         owner_user_id=payload.owner_user_id,
         payment_method=payload.payment_method,
         tags=payload.tags,
+        first_due_from=None if payload.backfill else today_kst(),
     )
 
 

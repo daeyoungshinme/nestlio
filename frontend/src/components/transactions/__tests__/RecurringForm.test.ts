@@ -26,7 +26,16 @@ const base: RecurringFormValues = {
   payment_method: "",
   owner_user_id: "",
   tags: [],
+  backfill: false,
 };
+
+// 지난 회차도 적기는 켰을 때만 보낸다 — 수정(PUT) 스키마에는 이 칸이 없다.
+describe("buildRecurringPayload backfill", () => {
+  it("sends backfill only when it is on", () => {
+    expect(buildRecurringPayload(base, categories)).not.toHaveProperty("backfill");
+    expect(buildRecurringPayload({ ...base, backfill: true }, categories).backfill).toBe(true);
+  });
+});
 
 // 저축 카테고리 반복거래만 상품을 보낸다 — 카테고리를 바꾼 뒤 남은 상품 id가 따라가면 서버가 400을 낸다.
 describe("buildRecurringPayload", () => {

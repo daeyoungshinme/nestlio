@@ -39,6 +39,10 @@ _SUGGESTION_MIN_GAP = Decimal("1000")
 _PAYMENT_FIELDS = frozenset({"account_id", "card_id", "owner_user_id", "payment_method"})
 
 
+class RecurringNothingLeftError(InvalidInputError):
+    pass
+
+
 class RecurringRecordDateError(InvalidInputError):
     """미리 적기의 낸 날짜가 오늘보다 뒤."""
 
@@ -135,6 +139,23 @@ def _first_due_date(start_date: date, days_of_month: list[int] | None) -> date:
     return first_monthly_date_on_or_after(start_date, days_of_month) if days_of_month else start_date
 
 
+def _jump_near(due: date, floor: date, frequency: str, day_of_month: int | None, days_of_month: list[int] | None) -> date:
+    """`floor` 바로 전 주기의 회차까지 한 번에 건너뛴다 — 한 회차씩 세면 오래된 시작일(매주 4.6년 넘게)은 앞당기는 횟수
+    상한에 걸려 다음 기한이 과거에 남는다(자동 기록이 지난 회차를 한꺼번에 적는다). 건너뛴 날도 일정의 회차다."""
+    if due >= floor:
+        return due
+    if frequency == "weekly":
+        return due + timedelta(weeks=(floor - due).days // 7)
+    months = (floor.year - due.year) * 12 + floor.month - due.month - 1
+    if frequency == "yearly":
+        months -= months % 12
+    if months <= 0:
+        return due
+    if frequency == "monthly" and days_of_month:
+        return first_monthly_date_on_or_after(add_months_with_day(due, months, 1), days_of_month)
+    return add_months_with_day(due, months, day_of_month or due.day)
+
+
 def _advance_until(db: Session, recurring: RecurringExpense, due: date, today: date) -> date:
     """`due`를 오늘 이후의, 아직 적거나 넘기지 않은 기한까지 앞당긴다 — 소급분을 한꺼번에 만들거나 오늘 이미 만든
     기한을 다시 만들지 않게. 건너뛰거나 미리 적은 회차(`skipped_due_date`)까지도 지난 것으로 본다."""
@@ -145,6 +166,7 @@ def _advance_until(db: Session, recurring: RecurringExpense, due: date, today: d
             Transaction.recurring_expense_id == recurring.id, Transaction.transaction_date >= today
         )
     }
+    due = _jump_near(due, today, recurring.frequency, recurring.day_of_month, recurring.days_of_month)
     guard = 0
     while (due < today or due in generated or (skipped and due <= skipped)) and guard < _ADVANCE_GUARD:
         guard += 1
@@ -334,7 +356,11 @@ def create_recurring(
     tags: list[str] | None = None,
     loan_id: int | None = None,
     amount_varies: bool = False,
+    first_due_from: date | None = None,
 ) -> RecurringExpense:
+    """`first_due_from`(보통 오늘)을 주면 그 전 회차는 적지 않고 그날 이후 첫 회차부터 적는다 — 시작일이 지난 채 등록하면
+    지난 회차가 자동 기록 때 한꺼번에 적히는데, 그동안 손으로 적은 내역과 겹치기 쉽다. 비우면 시작일부터(지난 회차도) 적는다.
+    앞당기면 종료일까지 남는 회차가 없을 때는 400."""
     # 어긋난 채 등록되면 generate_due_transactions가 예외를 삼키고 매번 거래를 만들지 못한다.
     validate_category_kind(db, category_id, type_)
     _validate_savings_product(db, category_id, type_, savings_product_id)
@@ -342,6 +368,14 @@ def create_recurring(
     account_id, payment_method = _payment_fields_for_new(db, account_id, card_id, owner_user_id, payment_method)
     day_of_month = min(days_of_month) if days_of_month else start_date.day
     next_due_date = first_monthly_date_on_or_after(start_date, days_of_month) if days_of_month else start_date
+    if first_due_from is not None:
+        next_due_date = _jump_near(next_due_date, first_due_from, frequency, day_of_month, days_of_month)
+        while next_due_date < first_due_from:
+            next_due_date = advance_recurring_date(next_due_date, frequency, day_of_month, days_of_month)
+        if end_date is not None and next_due_date > end_date:
+            raise RecurringNothingLeftError(
+                "종료일까지 앞으로 적힐 회차가 없어요. 지난 회차를 적으려면 '지난 회차도 지금 적기'를 켜 주세요."
+            )
     recurring = RecurringExpense(
         name=name,
         category_id=category_id,
@@ -552,7 +586,9 @@ def reactivate_recurring(db: Session, recurring_id: int, today: date | None = No
     recurring = db.get(RecurringExpense, recurring_id)
     if recurring is None:
         return None
-    next_due = recurring.next_due_date
+    next_due = _jump_near(
+        recurring.next_due_date, today, recurring.frequency, recurring.day_of_month, recurring.days_of_month
+    )
     guard = 0
     while next_due < today and guard < _ADVANCE_GUARD:
         guard += 1
