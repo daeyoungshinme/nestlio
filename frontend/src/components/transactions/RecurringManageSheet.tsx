@@ -19,23 +19,11 @@ import { useRecurringWithoutAccount } from "@/hooks/useRecurringWithoutAccount";
 import { cautionCalloutClass, cautionCalloutTextClass, transactionTypeBadgeStyle } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
 import { recurringMonthlyTotals } from "@/utils/recurringMonthly";
+import { recurringScheduleLabel } from "@/utils/recurringSchedule";
 import type { RecurringMonthlyTotals } from "@/utils/recurringMonthly";
 import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringCandidateOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
-
-const FREQUENCY_LABEL: Record<RecurringOut["frequency"], string> = {
-  weekly: "매주",
-  monthly: "매월",
-  yearly: "매년",
-};
-
-function scheduleLabel(item: RecurringOut): string {
-  if (item.frequency === "monthly" && item.days_of_month && item.days_of_month.length > 0) {
-    return `매월 ${item.days_of_month.join(", ")}일`;
-  }
-  return FREQUENCY_LABEL[item.frequency];
-}
 
 /** 켜진 반복 내역이 한 달에 움직이는 돈 — 매주·매년이 섞여 있어도 한 달 기준으로 견줄 수 있게. */
 function MonthlyTotalsLine({ totals }: { totals: RecurringMonthlyTotals }) {
@@ -128,7 +116,7 @@ function RecurringRow({
             {item.type === "income" ? "수입" : "지출"}
           </span>
           <span className="text-sm font-medium text-gray-900 dark:text-gray-50 truncate">{item.name}</span>
-          <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">{scheduleLabel(item)}</span>
+          <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">{recurringScheduleLabel(item)}</span>
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
           {item.category.name} · {formatKrw(item.amount)}
