@@ -71,6 +71,8 @@ class TransactionOut(BaseModel):
     amount_estimated: bool = False
     # 어디서 생겼나 — manual(화면 입력)·import(CSV)·recurring(반복거래 자동 생성). 가계부 "출처" 필터
     source: Literal[TRANSACTION_SOURCES] = "manual"
+    # 이 거래를 적은 반복거래(자동 기록·미리 적기). 그 반복거래를 지웠으면 null
+    recurring_expense_id: int | None = None
     # 이름순
     tags: list[TagOut] = []
     created_at: datetime

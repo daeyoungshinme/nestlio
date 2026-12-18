@@ -6,9 +6,11 @@ import RefundModal from "@/components/transactions/RefundModal";
 import SplitModal from "@/components/transactions/SplitModal";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import type { TransactionFormValues } from "@/components/transactions/TransactionForm";
+import { fetchRecurring } from "@/api/recurring";
 import { deleteTransaction, updateTransaction } from "@/api/transactions";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { useConfirmDelete } from "@/hooks/useConfirmDelete";
+import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import {
   useCreateTransaction,
   useInvalidateTransactionRelated,
@@ -18,6 +20,7 @@ import { diffAmounts } from "@/utils/amount";
 import { currentDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
 import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
+import { recurringAmountOffer } from "@/utils/recurringAmountOffer";
 import { repeatFormValues } from "@/utils/repeatTransaction";
 import { canSplit } from "@/utils/split";
 import { toast } from "@/utils/toast";
@@ -81,13 +84,37 @@ export function useTransactionActions({
   const queryClient = useQueryClient();
   const invalidateAll = useInvalidateTransactionRelated();
 
+  const { updateMutation: updateRecurringMutation } = useRecurringMutations({
+    messages: { update: "다음 회차부터 바꾼 금액으로 적어요." },
+  });
+  /** 반복 내역이 적은 거래의 금액을 고쳤으면 다음 회차부터도 그 금액으로 적을지 묻는다 — 안 바꾸면 다음 달에 옛 금액으로
+   * 또 적힌다. 보조 안내라 반복 내역을 못 받으면 그냥 넘어간다. */
+  const offerRecurringAmount = async (before: TransactionOut, saved: TransactionOut) => {
+    if (before.recurring_expense_id == null) return false;
+    try {
+      const { items } = await queryClient.fetchQuery({
+        queryKey: QUERY_KEYS.recurring,
+        queryFn: () => fetchRecurring({ include_inactive: true }),
+      });
+      const recurring = recurringAmountOffer(before, saved, items, currentDateIso());
+      if (!recurring) return false;
+      toast(`내역을 수정했어요. "${recurring.name}" 반복 내역은 아직 ${formatKrw(recurring.amount)}이에요.`, "info", {
+        label: `다음부터 ${formatKrw(saved.amount)}`,
+        onClick: () => updateRecurringMutation.mutate({ id: recurring.id, payload: { amount: absAmount(saved.amount) } }),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: Parameters<typeof updateTransaction>[1] }) =>
+    mutationFn: ({ id, payload }: { id: number; payload: Parameters<typeof updateTransaction>[1]; before: TransactionOut }) =>
       updateTransaction(id, payload),
-    onSuccess: () => {
+    onSuccess: async (saved, { before }) => {
       invalidateAll();
       setFormTarget(null);
-      toast("내역을 수정했습니다.", "success");
+      if (!(await offerRecurringAmount(before, saved))) toast("내역을 수정했습니다.", "success");
     },
   });
 
@@ -159,7 +186,7 @@ export function useTransactionActions({
       editingProjectItem={target === "new" ? null : target.expense_project_item}
       editingCard={target === "new" ? null : target.card}
       onSubmit={(payload) =>
-        target === "new" ? createMutation.mutateAsync(payload) : updateMutation.mutate({ id: target.id, payload })
+        target === "new" ? createMutation.mutateAsync(payload) : updateMutation.mutate({ id: target.id, payload, before: target })
       }
     />
   );

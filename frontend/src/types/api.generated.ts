@@ -7369,6 +7369,8 @@ export interface components {
              * @enum {string}
              */
             source: "manual" | "import" | "recurring";
+            /** Recurring Expense Id */
+            recurring_expense_id?: number | null;
             /**
              * Tags
              * @default []

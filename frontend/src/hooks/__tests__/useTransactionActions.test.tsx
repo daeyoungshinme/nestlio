@@ -6,13 +6,26 @@ import type { CategoryOut, TransactionOut } from "@/types";
 import { currentDateIso } from "@/utils/date";
 
 const createTransaction = vi.fn();
+const updateTransaction = vi.fn();
+const fetchRecurring = vi.fn();
+const updateRecurring = vi.fn();
+vi.mock("@/api/recurring", () => ({
+  fetchRecurring: (...args: unknown[]) => fetchRecurring(...args),
+  updateRecurring: (...args: unknown[]) => updateRecurring(...args),
+  createRecurring: vi.fn(),
+  deactivateRecurring: vi.fn(),
+  reactivateRecurring: vi.fn(),
+  skipNextRecurring: vi.fn(),
+  unskipRecurring: vi.fn(),
+  recordRecurringEarly: vi.fn(),
+}));
 const deleteTransaction = vi.fn();
 const restoreDeletedTransaction = vi.fn();
 vi.mock("@/api/transactions", () => ({
   createTransaction: (...args: unknown[]) => createTransaction(...args),
   deleteTransaction: (...args: unknown[]) => deleteTransaction(...args),
   restoreDeletedTransaction: (...args: unknown[]) => restoreDeletedTransaction(...args),
-  updateTransaction: vi.fn(),
+  updateTransaction: (...args: unknown[]) => updateTransaction(...args),
 }));
 
 const toast = vi.fn();
@@ -291,6 +304,49 @@ describe("useTransactionActions", () => {
 
     await waitFor(() => expect(restoreDeletedTransaction.mock.calls[0]?.[0]).toBe(42));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^내역을 되돌렸어요\. 계좌/), "success"));
+  });
+
+  it("반복 내역이 적은 거래의 금액을 고치면 다음 회차부터도 그 금액으로 바꿀지 묻는다", async () => {
+    const today = currentDateIso();
+    const tx = {
+      id: 7,
+      amount: "800000.00",
+      type: "expense",
+      transaction_date: today,
+      recurring_expense_id: 5,
+      refunded_amount: "0",
+      category: { id: 3, is_savings: false },
+    } as TransactionOut;
+    updateTransaction.mockResolvedValue({ ...tx, amount: "1000.00" });
+    fetchRecurring.mockResolvedValue({
+      items: [{ id: 5, name: "월세", amount: "800000.00", is_active: true, amount_varies: false, type: "expense" }],
+      upcoming: [],
+    });
+    updateRecurring.mockResolvedValue({ id: 5 });
+    function Harness() {
+      const actions = useTransactionActions(args);
+      return (
+        <>
+          <button type="button" onClick={() => actions.openEdit(tx)}>
+            열기
+          </button>
+          {actions.modals}
+        </>
+      );
+    }
+    render(<Harness />, { wrapper });
+    fireEvent.click(screen.getByRole("button", { name: "열기" }));
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        '내역을 수정했어요. "월세" 반복 내역은 아직 800,000원이에요.',
+        "info",
+        expect.objectContaining({ label: "다음부터 1,000원" }),
+      ),
+    );
+    toast.mock.calls.at(-1)![2].onClick();
+    await waitFor(() => expect(updateRecurring).toHaveBeenCalledWith(5, { amount: "1000.00" }));
   });
 
   it("수정 폼은 카드·계좌·소유자·저축상품을 채운다", () => {
