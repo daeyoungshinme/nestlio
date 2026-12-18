@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session, aliased
 
+from app.constants.account_roles import SHARED_ACCOUNT_ROLES
 from app.errors import ConflictError
 from app.models.account import Account
 from app.models.card import Card
@@ -89,6 +90,7 @@ def _rows(db: Session, year_month: str):
             Transaction.account_id,
             account_owner.owner_user_id,
             account_owner.name,
+            account_owner.role,
             Transaction.card_id,
             card_owner.owner_user_id,
             card_owner.name,
@@ -171,11 +173,12 @@ def build(db: Session, year_month: str) -> dict:
     items: list[dict] = []
     signed = Decimal("0")  # > 0: pair[1]이 pair[0]에게 보낼 돈
     unknown_count, unknown_amount = 0, Decimal("0")
-    # 명의자 없는 계좌·카드별 지출 — 공동 돈으로 보고 빼지만, 실제론 한 사람 돈인데 명의자를 안 정했을 수 있어 알린다
+    # 명의자 없는 계좌·카드별 지출 — 공동 돈으로 보고 빼지만, 실제론 한 사람 돈인데 명의자를 안 정했을 수 있어 알린다.
+    # 통장 구성에서 공동 고정비·생활비 통장으로 정한 계좌는 일부러 공동이라 알리지 않는다(매달 "명의자 없음"이 뜨던 소음).
     joint: dict[tuple[str, int], dict] = {}
     for row in _rows(db, year_month):
         (tx_id, tx_date, description, category_name, amount, owner_id,
-         account_id, account_owner_id, account_name, card_id, card_owner_id, card_name) = row
+         account_id, account_owner_id, account_name, account_role, card_id, card_owner_id, card_name) = row
         payer = _payer(account_id, account_owner_id, card_id, card_owner_id)
         if payer is _UNKNOWN:
             if owner_id is None:
@@ -183,6 +186,8 @@ def build(db: Session, year_month: str) -> dict:
                 unknown_amount += amount
             continue
         if payer is _JOINT:
+            if account_id is not None and account_role in SHARED_ACCOUNT_ROLES:
+                continue
             # 결제계좌가 있으면 그 계좌가 낸 것(카드 거래도 카드의 결제계좌가 복사돼 있다), 없으면 카드
             key = ("account", account_id) if account_id is not None else ("card", card_id)
             source = joint.setdefault(

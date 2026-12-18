@@ -235,3 +235,19 @@ def test_share_of_a_previous_spouse_is_ignored(household):
 
     result = settlement_service.build(h["db"], YM)
     assert result["share_since"] is None and _transfer(result)[2] == Decimal("5000")
+
+def test_joint_sources_skip_accounts_set_up_as_shared(household):
+    """통장 구성에서 공동 생활비·고정비 통장으로 정한 계좌는 일부러 공동이라 알리지 않는다 — 정산에서 빠지는 건 같다."""
+    h = household
+    living = account_service.create_account(h["db"], "공동 생활비", "bank", Decimal("0"), role="living")
+    fixed = account_service.create_account(h["db"], "공동 고정비", "bank", Decimal("0"), role="fixed")
+    card = card_service.create_card(h["db"], "생활비 카드", "debit", living.id)
+    _spend(h, 9000, account=living)
+    _spend(h, 4000, card=card)  # 결제계좌가 공동 생활비 통장인 카드
+    _spend(h, 50000, account=fixed)
+    _spend(h, 3000, account=h["joint"])  # 용도를 안 정한 명의자 없는 통장은 그대로 알린다
+
+    result = settlement_service.build(h["db"], YM)
+
+    assert [(s["id"], s["amount"]) for s in result["joint_sources"]] == [(h["joint"].id, Decimal("3000"))]
+    assert result["transfer"] is None
