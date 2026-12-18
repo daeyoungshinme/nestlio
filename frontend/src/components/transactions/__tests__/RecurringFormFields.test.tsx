@@ -80,6 +80,21 @@ describe("RecurringForm 결제·쓴 사람 칸", () => {
     useAuthStore.setState({ userId: ME.id });
   });
 
+  it("시작일 아래에 고른 주기로 언제 적히는지 미리 보여 준다", async () => {
+    const { user } = setup({ initial: { ...EXISTING, start_date: "2026-08-14" } });
+    expect(screen.getByText("매월 14일에 적혀요")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("주기"), "weekly");
+    expect(screen.getByText("매주 금요일에 적혀요")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("주기"), "yearly");
+    expect(screen.getByText("매년 8월 14일에 적혀요")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("주기"), "monthly");
+    await user.click(screen.getByRole("button", { name: "25" }));
+    await user.click(screen.getByRole("button", { name: "5" }));
+    expect(screen.getByText("매월 5, 25일에 적혀요")).toBeInTheDocument();
+  });
+
   it("카드를 고르면 계좌가 그 카드의 결제계좌로 바뀌고 잠긴다", async () => {
     const { user } = setup();
     const payment = screen.getByLabelText("결제");
