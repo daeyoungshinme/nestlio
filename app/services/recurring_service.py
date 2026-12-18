@@ -3,7 +3,7 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.errors import ConflictError, InvalidInputError, PartialFailureError
@@ -14,7 +14,13 @@ from app.models.transaction import Transaction
 from app.services import loan_repayment_service, tag_service
 from app.services.transaction_service import apply_card, create_transaction, validate_references
 from app.services.transaction_validation import validate_category_kind, validate_savings_link
-from app.utils.dates import advance_recurring_date, first_monthly_date_on_or_after, today_kst
+from app.utils.dates import (
+    add_months_with_day,
+    advance_recurring_date,
+    first_monthly_date_on_or_after,
+    shift_month,
+    today_kst,
+)
 from app.utils.money import whole_won
 
 logger = logging.getLogger(__name__)
@@ -128,8 +134,9 @@ def _first_due_date(start_date: date, days_of_month: list[int] | None) -> date:
 
 
 def _advance_until(db: Session, recurring: RecurringExpense, due: date, today: date) -> date:
-    """`due`를 오늘 이후의, 아직 거래가 생성되지 않은 기한까지 앞당긴다 — 소급분을 한꺼번에 만들거나 오늘 이미 만든
-    기한을 다시 만들지 않게."""
+    """`due`를 오늘 이후의, 아직 적거나 넘기지 않은 기한까지 앞당긴다 — 소급분을 한꺼번에 만들거나 오늘 이미 만든
+    기한을 다시 만들지 않게. 건너뛰거나 미리 적은 회차(`skipped_due_date`)까지도 지난 것으로 본다."""
+    skipped = recurring.skipped_due_date
     generated = {
         tx_date
         for (tx_date,) in db.query(Transaction.transaction_date).filter(
@@ -137,10 +144,29 @@ def _advance_until(db: Session, recurring: RecurringExpense, due: date, today: d
         )
     }
     guard = 0
-    while (due < today or due in generated) and guard < _ADVANCE_GUARD:
+    while (due < today or due in generated or (skipped and due <= skipped)) and guard < _ADVANCE_GUARD:
         guard += 1
         due = advance_recurring_date(due, recurring.frequency, recurring.day_of_month, recurring.days_of_month)
     return due
+
+
+def _once_a_month(recurring: RecurringExpense) -> bool:
+    return recurring.frequency == "monthly" and len(recurring.days_of_month or []) <= 1
+
+
+def _first_open_month(db: Session, recurring: RecurringExpense) -> date | None:
+    """한 달에 한 번인 반복거래에서 아직 적거나 넘기지 않은 첫 달의 1일(적은 적이 없으면 None). 일정을 바꾸기 **전에**
+    부른다 — 이번 달 10일분을 적은 뒤 20일로 바꾸면 이번 달 20일에 한 번 더 생기지 않게. 거래 날짜는 실제 빠진 날로 다음
+    달에 밀려 있을 수 있어(CSV 가져오기), 지금 다음 기한의 달보다 뒤로는 보지 않는다."""
+    if not _once_a_month(recurring):
+        return None
+    last_posted = (
+        db.query(func.max(Transaction.transaction_date)).filter(Transaction.recurring_expense_id == recurring.id).scalar()
+    )
+    handled = [d for d in (last_posted, recurring.skipped_due_date) if d is not None]
+    if not handled:
+        return None
+    return min(shift_month(max(handled).replace(day=1), 1), recurring.next_due_date.replace(day=1))
 
 
 def list_recurring(db: Session, active_only: bool = True) -> list[RecurringExpense]:
@@ -332,7 +358,8 @@ def create_recurring(
 
 
 def update_recurring(db: Session, recurring_id: int, today: date | None = None, **fields) -> RecurringExpense | None:
-    """일정(주기·시작일·지정일)을 바꾸면 다음 기한을 새 일정으로 다시 계산한다(오늘 이후, 이미 만든 기한 제외) —
+    """일정(주기·시작일·지정일)을 바꾸면 다음 기한을 새 일정으로 다시 계산한다(오늘 이후, 이미 만든 기한 제외,
+    한 달에 한 번이면 이미 적은 달도 제외) —
     그대로 두면 매달 25일 → 5일로 바꿔도 이번 달 25일에 한 번 더 생성되고, 시작일을 미래로 옮겨도 예전 기한에 생겼다."""
     today = today or today_kst()
     recurring = db.get(RecurringExpense, recurring_id)
@@ -362,15 +389,19 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
         # 지정일을 비우면 시작일 기준으로 돌아간다(예전 최소 지정일이 남으면 25일 → 5일로 바뀐다).
         fields["day_of_month"] = min(days) if days else fields.get("start_date", recurring.start_date).day
     schedule_changed = any(key in fields and fields[key] != getattr(recurring, key) for key in _SCHEDULE_FIELDS)
+    open_month = _first_open_month(db, recurring) if schedule_changed else None
     for key, value in fields.items():
         setattr(recurring, key, value)
     if tag_names is not None:
         recurring.tags = tag_service.resolve_tags(db, tag_names)
     if schedule_changed:
         recurring.next_due_date = _advance_until(
-            db, recurring, _first_due_date(recurring.start_date, recurring.days_of_month), today
+            db,
+            recurring,
+            _first_due_date(recurring.start_date, recurring.days_of_month),
+            max(today, open_month) if open_month is not None and _once_a_month(recurring) else today,
         )
-        recurring.skipped_due_date = None  # 옛 일정의 회차라 되살릴 자리가 없다
+        _move_skipped(recurring, once_a_month=open_month is not None and _once_a_month(recurring))
     db.commit()
     db.refresh(recurring)
     return recurring
@@ -382,7 +413,7 @@ def deactivate_recurring(db: Session, recurring_id: int) -> bool:
     if recurring is None:
         return False
     recurring.is_active = False
-    recurring.skipped_due_date = None
+    _forget_skipped(recurring)
     db.commit()
     return True
 
@@ -395,6 +426,23 @@ def _lock(db: Session, recurring_id: int) -> RecurringExpense | None:
     return None if locked is None else db.get(RecurringExpense, recurring_id, populate_existing=True)
 
 
+def _forget_skipped(recurring: RecurringExpense) -> None:
+    recurring.skipped_due_date = None
+    recurring.recorded_transaction_id = None
+
+
+def _move_skipped(recurring: RecurringExpense, *, once_a_month: bool) -> None:
+    """일정을 바꾼 뒤 넘긴 회차도 새 일정으로 — 전·후 모두 한 달에 한 번이면 같은 달의 새 날짜로 옮긴다(되살렸을 때 그달에
+    한 번만 적히고, 또 바꿔도 그달을 지난 것으로 안다). 새 시작 달 전이거나 다른 주기면 되살릴 자리가 없어 비운다."""
+    skipped = recurring.skipped_due_date
+    if skipped is None:
+        return
+    if not once_a_month or skipped < recurring.start_date.replace(day=1):
+        _forget_skipped(recurring)
+        return
+    recurring.skipped_due_date = add_months_with_day(skipped, 0, recurring.day_of_month or skipped.day)
+
+
 def _pass_next(db: Session, recurring: RecurringExpense, due_date: date) -> None:
     """잠근 반복거래의 다음 기한을 한 회차 넘긴다(커밋은 부른 쪽). 화면이 본 회차가 다음 기한이 아니면 409."""
     if not recurring.is_active or recurring.next_due_date != due_date:
@@ -403,6 +451,7 @@ def _pass_next(db: Session, recurring: RecurringExpense, due_date: date) -> None
     recurring.next_due_date = advance_recurring_date(
         due_date, recurring.frequency, recurring.day_of_month, recurring.days_of_month
     )
+    _forget_skipped(recurring)
     recurring.skipped_due_date = due_date
     if recurring.end_date and recurring.next_due_date > recurring.end_date:
         recurring.is_active = False
@@ -441,23 +490,29 @@ def record_early(
     if recurring is None:
         return None
     _pass_next(db, recurring, due_date)
-    return _post(
+    tx = _post(
         db, recurring, user_id=user_id, amount=amount, transaction_date=transaction_date, bearer_token=bearer_token
     )
+    recurring.recorded_transaction_id = tx.id  # 되살리기 전 확인용 — 거래 id는 저장된 뒤에야 안다
+    db.commit()
+    return tx
 
 
 def unskip(db: Session, recurring_id: int, due_date: date) -> RecurringExpense | None:
     """마지막으로 건너뛴 회차(`due_date`)를 되살린다 — 다음 기한을 그 회차로 되돌려 예정일(이미 지났으면 다음 자동 기록
-    때)에 거래가 생긴다. 마지막 회차를 건너뛰어 꺼진 것이면 다시 켠다. 그 뒤 다음 회차가 기록됐거나 일정·켜짐이 바뀌면
-    `skipped_due_date`가 비어 409. 없는 반복거래면 None(404)."""
+    때)에 거래가 생긴다. 마지막 회차를 건너뛰어 꺼진 것이면 다시 켠다. 그 뒤 다음 회차가 기록됐거나 켜고 끄면
+    `skipped_due_date`가 비어 409, 미리 적은 거래가 아직 있어도 409(두 번 적힌다). 없는 반복거래면 None(404)."""
     recurring = _lock(db, recurring_id)
     if recurring is None:
         return None
     if recurring.skipped_due_date != due_date:
         db.rollback()
         raise RecurringSkipConflictError("되살릴 수 없는 회차예요. 새로고침한 뒤 다시 확인해 주세요.")
+    if recurring.recorded_transaction_id is not None and db.get(Transaction, recurring.recorded_transaction_id):
+        db.rollback()
+        raise RecurringSkipConflictError("미리 적은 내역이 가계부에 있어요. 그 내역을 먼저 지워 주세요. 그대로 되살리면 두 번 적혀요.")
     recurring.next_due_date = due_date
-    recurring.skipped_due_date = None
+    _forget_skipped(recurring)
     recurring.is_active = True  # 직접 중지하면 skipped_due_date를 비우므로, 꺼져 있다면 마지막 회차를 건너뛴 탓이다
     db.commit()
     db.refresh(recurring)
@@ -480,7 +535,7 @@ def reactivate_recurring(db: Session, recurring_id: int, today: date | None = No
     if recurring.end_date and next_due > recurring.end_date:
         raise RecurringEndedError("종료일이 지난 고정지출이에요. 종료일을 먼저 바꾼 뒤 다시 켜 주세요.")
     recurring.next_due_date = next_due
-    recurring.skipped_due_date = None
+    _forget_skipped(recurring)
     recurring.is_active = True
     db.commit()
     db.refresh(recurring)
@@ -516,7 +571,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                 recurring.next_due_date = advance_recurring_date(
                     due_date, recurring.frequency, recurring.day_of_month, recurring.days_of_month
                 )
-                recurring.skipped_due_date = None  # 뒤 회차가 기록됐으니 되살리면 이 회차까지 또 만들게 된다
+                _forget_skipped(recurring)  # 뒤 회차가 기록됐으니 되살리면 이 회차까지 또 만들게 된다
                 tx = _post(
                     db,
                     recurring,
