@@ -26,6 +26,7 @@ paths:
 - 정산 카드 아래 `HomeLowBalanceCard`(`GET /dashboard/low-balance` — 일주일 안에 나갈 반복거래·미리 적은 거래가 앱 잔액보다 많은 통장이 있을 때만, 신용카드·현금·이미 0 이하인 통장 제외)
 - 그 아래 `HomeMaturityCard`(예적금 만기가 30일 안이거나 지났을 때만 — bootstrap의 상품 목록만 쓰고 따로 묻지 않는다, 기준 `utils/maturity.MATURITY_NOTICE_DAYS`)
 - 그 아래 `HomeCardTargetCard`(말일까지 열흘 남은 때부터, 이번 달 실적을 덜 채운 카드가 있을 때만 — 그때만 `GET /cards`를 묻는다, 기준 `utils/cardTarget`·`utils/monthEnd`)와 `HomeUpcomingExpenseCard`(같은 월말 열흘, 다음 달에 큰 비정기 지출이 있을 때만 — 이번 달 계획의 `UpcomingExpensesCard`와 같은 캐시)
+- 오늘 일정 카드(`TodayScheduleCard`)의 "7일 안에 예정된 고정 수입·지출" 줄마다 [냈어요/받았어요] — 가계부 예정 카드의 "미리 적기"와 같은 `RecordEarlyModal`
 - 배우자 응원은 `utils/cheers.ts::latestPartnerCheer`
 - bootstrap `catch_up_scheduled`(서버가 응답 뒤 밀린 반복거래 등을 기록)면 `hooks/useCatchUpRefresh`가 몇 초 뒤 `TRANSACTION_RELATED_KEYS`를 한 번 무효화한다(화면을 연 동안 한 번만)
 
