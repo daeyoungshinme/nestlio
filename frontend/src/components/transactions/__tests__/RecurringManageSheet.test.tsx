@@ -68,6 +68,21 @@ describe("RecurringManageSheet", () => {
     );
   });
 
+  it("켜진 반복 내역을 한 달 기준으로 더해 보여 준다", async () => {
+    const yearly = { ...BILL, id: 8, name: "자동차세", amount: "240000.00", amount_varies: false, frequency: "yearly" as const };
+    const salary = { ...BILL, id: 9, name: "월급", amount: "3000000.00", amount_varies: false, type: "income" as const };
+    const stopped = { ...BILL, id: 10, name: "헬스", amount: "70000.00", is_active: false };
+    mockApi({
+      "GET /recurring": { items: [BILL, yearly, salary, stopped], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+    });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    // 관리비 200,000 + 자동차세 240,000 ÷ 12 — 중지한 헬스는 빼고, 매년·예상 금액이 섞여 어림값
+    expect(await screen.findByText("한 달로 치면 나가는 돈 220,000원 · 들어오는 돈 3,000,000원")).toBeInTheDocument();
+    expect(screen.getByText(/매년은 12로 나눠 셌고/)).toBeInTheDocument();
+  });
+
   it("shows no suggestion when there is none", async () => {
     mockApi({ "GET /recurring": { items: [BILL], upcoming: [] }, "GET /recurring/amount-suggestions": [] });
     renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
