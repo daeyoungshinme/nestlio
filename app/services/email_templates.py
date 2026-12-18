@@ -294,19 +294,27 @@ _WEEKDAYS = "월화수목금토일"
 _WEEK_RECURRING_LINES = 6
 
 
-def week_recurring_lines(occurrences: list[tuple[date, str, str, Decimal]]) -> list[str]:
-    """주간 메일 "이번 주 예정된 고정 수입·지출" — 제목 줄과 (날짜, 이름, 구분, 금액) 항목 줄. 없으면 빈 목록."""
+def week_recurring_lines(occurrences: list[tuple[date, str, str, Decimal, bool]]) -> list[str]:
+    """주간 메일 "이번 주 예정된 고정 수입·지출" — 제목 줄과 (날짜, 이름, 구분, 금액, 예상 금액 여부) 항목 줄.
+    관리비처럼 금액이 매번 다른 반복 내역은 "(예상)"을 붙이고, 그런 항목이 든 합계는 "약"으로 적는다. 없으면 빈 목록."""
     if not occurrences:
         return []
-    out = sum((amount for _, _, kind, amount in occurrences if kind == "expense"), Decimal("0"))
-    income = sum((amount for _, _, kind, amount in occurrences if kind == "income"), Decimal("0"))
-    totals = " · ".join(
-        part for part in (out and f"나갈 돈 {format_won(out)}", income and f"들어올 돈 {format_won(income)}") if part
-    )
+
+    def total(label: str, kind: str) -> str:
+        items = [(amount, estimated) for _, _, k, amount, estimated in occurrences if k == kind]
+        if not items:
+            return ""
+        approx = "약 " if any(estimated for _, estimated in items) else ""
+        return f"{label} {approx}{format_won(sum((amount for amount, _ in items), Decimal('0')))}"
+
+    totals = " · ".join(part for part in (total("나갈 돈", "expense"), total("들어올 돈", "income")) if part)
     lines = [f"이번 주 예정된 고정 수입·지출: {totals}"]
-    for day, name, kind, amount in occurrences[:_WEEK_RECURRING_LINES]:
+    for day, name, kind, amount, estimated in occurrences[:_WEEK_RECURRING_LINES]:
         sign = "+" if kind == "income" else "-"
-        lines.append(f"{day.month}/{day.day}({_WEEKDAYS[day.weekday()]}) {name} {sign}{format_won(amount)}")
+        lines.append(
+            f"{day.month}/{day.day}({_WEEKDAYS[day.weekday()]}) {name} {sign}{format_won(amount)}"
+            + ("(예상)" if estimated else "")
+        )
     if len(occurrences) > _WEEK_RECURRING_LINES:
         lines.append(f"그 밖에 {len(occurrences) - _WEEK_RECURRING_LINES}건")
     return lines
