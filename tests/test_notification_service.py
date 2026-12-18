@@ -72,6 +72,7 @@ def test_weekly_summary_lists_recurring_due_this_week(mock_send, seeded_db, gmai
     recurring("월세", rent, "800000", date(2026, 8, 12))
     recurring("월급", salary, "3000000", date(2026, 8, 14), type_="income")
     recurring("통신비", rent, "55000", date(2026, 8, 17))  # 다음 주 월요일
+    recurring("관리비", rent, "230000", date(2026, 8, 15), amount_varies=True)
     early = recurring("보험료", rent, "120000", date(2026, 8, 13))
     recurring_service.record_early(
         db, early.id, date(2026, 8, 13), user_id=user.id, amount=Decimal("120000"),
@@ -81,8 +82,10 @@ def test_weekly_summary_lists_recurring_due_this_week(mock_send, seeded_db, gmai
     assert notification_service.send_weekly_summary(db, today=date(2026, 8, 10)) is True
 
     body, html = mock_send.call_args.args[1], mock_send.call_args.kwargs["html_body"]
-    assert "이번 주 예정된 고정 수입·지출: 나갈 돈 800,000원 · 들어올 돈 3,000,000원" in body
+    # 관리비는 금액이 매번 달라 예상 금액 — 그 항목과 나갈 돈 합계에 표시한다
+    assert "이번 주 예정된 고정 수입·지출: 나갈 돈 약 1,030,000원 · 들어올 돈 3,000,000원" in body
     assert "8/12(수) 월세 -800,000원" in body and "8/14(금) 월급 +3,000,000원" in body
+    assert "8/15(토) 관리비 -230,000원(예상)" in body
     assert "통신비" not in body and "보험료" not in body
     assert "8/12(수) 월세" in html
 

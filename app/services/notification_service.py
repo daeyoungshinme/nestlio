@@ -174,7 +174,7 @@ def _weekly_mail(db: Session, today: date) -> tuple[str, str, str]:
     # 막 시작한 이번 주(발송일부터 이레)에 자동으로 적힐 반복 수입·지출 — 통장에 돈을 맞춰 둘 수 있게
     week_recurring = email_templates.week_recurring_lines(
         sorted(
-            (day, recurring.name, recurring.type, recurring.amount)
+            (day, recurring.name, recurring.type, recurring.amount, recurring.amount_varies)
             for recurring, days in recurring_service.pending_occurrences(db, today, today + timedelta(days=6))
             for day in days
         )
