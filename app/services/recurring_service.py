@@ -18,8 +18,10 @@ from app.utils.dates import (
     add_months_with_day,
     advance_recurring_date,
     first_monthly_date_on_or_after,
-    shift_month,
+    month_bounds,
     today_kst,
+    week_bounds,
+    year_bounds,
 )
 from app.utils.money import whole_won
 
@@ -150,15 +152,25 @@ def _advance_until(db: Session, recurring: RecurringExpense, due: date, today: d
     return due
 
 
-def _once_a_month(recurring: RecurringExpense) -> bool:
-    return recurring.frequency == "monthly" and len(recurring.days_of_month or []) <= 1
+def _once_a_period(recurring: RecurringExpense) -> bool:
+    """주기(매주는 월~일 한 주, 매달은 한 달, 매년은 한 해)마다 한 번 적히는가 — 한 달에 여러 날이면 아니다."""
+    return recurring.frequency != "monthly" or len(recurring.days_of_month or []) <= 1
 
 
-def _first_open_month(db: Session, recurring: RecurringExpense) -> date | None:
-    """한 달에 한 번인 반복거래에서 아직 적거나 넘기지 않은 첫 달의 1일(적은 적이 없으면 None). 일정을 바꾸기 **전에**
-    부른다 — 이번 달 10일분을 적은 뒤 20일로 바꾸면 이번 달 20일에 한 번 더 생기지 않게. 거래 날짜는 실제 빠진 날로 다음
-    달에 밀려 있을 수 있어(CSV 가져오기), 지금 다음 기한의 달보다 뒤로는 보지 않는다."""
-    if not _once_a_month(recurring):
+def _period_bounds(day: date, frequency: str) -> tuple[date, date]:
+    if frequency == "weekly":
+        return week_bounds(day)
+    if frequency == "yearly":
+        return year_bounds(day.year)
+    return month_bounds(day)
+
+
+def _first_open_period(db: Session, recurring: RecurringExpense) -> date | None:
+    """주기마다 한 번인 반복거래에서 아직 적거나 넘기지 않은 첫 주기의 첫날(적은 적이 없으면 None). 일정을 바꾸기 **전에**
+    부른다 — 이번 달 10일분을 적은 뒤 20일로, 이번 주 월요일분을 적은 뒤 금요일로 바꾸면 같은 달·주에 한 번 더 생기지
+    않게. 거래 날짜는 실제 빠진 날로 다음 주기에 밀려 있을 수 있어(CSV 가져오기), 지금 다음 기한의 주기보다 뒤로는 보지
+    않는다."""
+    if not _once_a_period(recurring):
         return None
     last_posted = (
         db.query(func.max(Transaction.transaction_date)).filter(Transaction.recurring_expense_id == recurring.id).scalar()
@@ -166,7 +178,9 @@ def _first_open_month(db: Session, recurring: RecurringExpense) -> date | None:
     handled = [d for d in (last_posted, recurring.skipped_due_date) if d is not None]
     if not handled:
         return None
-    return min(shift_month(max(handled).replace(day=1), 1), recurring.next_due_date.replace(day=1))
+    frequency = recurring.frequency
+    after_handled = _period_bounds(max(handled), frequency)[1] + timedelta(days=1)
+    return min(after_handled, _period_bounds(recurring.next_due_date, frequency)[0])
 
 
 def list_recurring(db: Session, active_only: bool = True) -> list[RecurringExpense]:
@@ -359,7 +373,7 @@ def create_recurring(
 
 def update_recurring(db: Session, recurring_id: int, today: date | None = None, **fields) -> RecurringExpense | None:
     """일정(주기·시작일·지정일)을 바꾸면 다음 기한을 새 일정으로 다시 계산한다(오늘 이후, 이미 만든 기한 제외,
-    한 달에 한 번이면 이미 적은 달도 제외) —
+    주기는 그대로이고 주기마다 한 번이면 이미 적은 주·달·해도 제외) —
     그대로 두면 매달 25일 → 5일로 바꿔도 이번 달 25일에 한 번 더 생성되고, 시작일을 미래로 옮겨도 예전 기한에 생겼다."""
     today = today or today_kst()
     recurring = db.get(RecurringExpense, recurring_id)
@@ -389,19 +403,22 @@ def update_recurring(db: Session, recurring_id: int, today: date | None = None, 
         # 지정일을 비우면 시작일 기준으로 돌아간다(예전 최소 지정일이 남으면 25일 → 5일로 바뀐다).
         fields["day_of_month"] = min(days) if days else fields.get("start_date", recurring.start_date).day
     schedule_changed = any(key in fields and fields[key] != getattr(recurring, key) for key in _SCHEDULE_FIELDS)
-    open_month = _first_open_month(db, recurring) if schedule_changed else None
+    open_from = _first_open_period(db, recurring) if schedule_changed else None
+    old_frequency = recurring.frequency
     for key, value in fields.items():
         setattr(recurring, key, value)
     if tag_names is not None:
         recurring.tags = tag_service.resolve_tags(db, tag_names)
     if schedule_changed:
+        # 주기 자체를 바꾸면(매주 → 매달) 지난 주기를 견줄 수 없어 오늘 이후로만 본다
+        same_period = open_from is not None and recurring.frequency == old_frequency and _once_a_period(recurring)
         recurring.next_due_date = _advance_until(
             db,
             recurring,
             _first_due_date(recurring.start_date, recurring.days_of_month),
-            max(today, open_month) if open_month is not None and _once_a_month(recurring) else today,
+            max(today, open_from) if same_period else today,
         )
-        _move_skipped(recurring, once_a_month=open_month is not None and _once_a_month(recurring))
+        _move_skipped(recurring, same_period=same_period)
     db.commit()
     db.refresh(recurring)
     return recurring
@@ -431,16 +448,24 @@ def _forget_skipped(recurring: RecurringExpense) -> None:
     recurring.recorded_transaction_id = None
 
 
-def _move_skipped(recurring: RecurringExpense, *, once_a_month: bool) -> None:
-    """일정을 바꾼 뒤 넘긴 회차도 새 일정으로 — 전·후 모두 한 달에 한 번이면 같은 달의 새 날짜로 옮긴다(되살렸을 때 그달에
-    한 번만 적히고, 또 바꿔도 그달을 지난 것으로 안다). 새 시작 달 전이거나 다른 주기면 되살릴 자리가 없어 비운다."""
+def _move_skipped(recurring: RecurringExpense, *, same_period: bool) -> None:
+    """일정을 바꾼 뒤 넘긴 회차도 새 일정으로 — 전·후 모두 같은 주기에 한 번이면 같은 주·달·해의 새 날짜로 옮긴다(되살렸을
+    때 그 주기에 한 번만 적히고, 또 바꿔도 그 주기를 지난 것으로 안다). 새 시작 주기 전이거나 주기가 바뀌면 되살릴 자리가
+    없어 비운다."""
     skipped = recurring.skipped_due_date
     if skipped is None:
         return
-    if not once_a_month or skipped < recurring.start_date.replace(day=1):
+    frequency, start = recurring.frequency, recurring.start_date
+    if not same_period or skipped < _period_bounds(start, frequency)[0]:
         _forget_skipped(recurring)
         return
-    recurring.skipped_due_date = add_months_with_day(skipped, 0, recurring.day_of_month or skipped.day)
+    period_start = _period_bounds(skipped, frequency)[0]
+    if frequency == "weekly":
+        recurring.skipped_due_date = period_start + timedelta(days=start.weekday())
+    elif frequency == "yearly":
+        recurring.skipped_due_date = add_months_with_day(period_start, start.month - 1, recurring.day_of_month or start.day)
+    else:
+        recurring.skipped_due_date = add_months_with_day(skipped, 0, recurring.day_of_month or skipped.day)
 
 
 def _pass_next(db: Session, recurring: RecurringExpense, due_date: date) -> None:
