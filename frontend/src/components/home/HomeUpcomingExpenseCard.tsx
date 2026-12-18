@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { NOTICE_ROW_CLASS } from "@/components/home/HomeNoticeList";
 import { planViewLink } from "@/constants/routes";
 import { useUpcomingExpenses } from "@/hooks/useUpcomingExpenses";
 import { shiftYearMonth } from "@/utils/date";
@@ -16,7 +17,7 @@ export default function HomeUpcomingExpenseCard({ today }: { today: string }) {
   return (
     <Link
       to={planViewLink("이번 달")}
-      className="card flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-800"
+      className={NOTICE_ROW_CLASS}
     >
       <div className="min-w-0">
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">다음 달 큰 지출 · {formatKrw(next.total)}</p>

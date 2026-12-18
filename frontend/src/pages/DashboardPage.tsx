@@ -9,6 +9,7 @@ import AllowanceCard from "@/components/home/AllowanceCard";
 import HomeCardTargetCard from "@/components/home/HomeCardTargetCard";
 import HomeLowBalanceCard from "@/components/home/HomeLowBalanceCard";
 import HomeMaturityCard from "@/components/home/HomeMaturityCard";
+import HomeNoticeList from "@/components/home/HomeNoticeList";
 import HomeUpcomingExpenseCard from "@/components/home/HomeUpcomingExpenseCard";
 import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
 import HomeSettlementCard from "@/components/home/HomeSettlementCard";
@@ -162,12 +163,14 @@ export default function DashboardPage() {
       {bootstrap.data?.jobs_stale && <JobsStaleBanner />}
       {!bootstrap.data?.jobs_stale && bootstrap.data?.failing_jobs && <JobsFailingBanner jobs={bootstrap.data.failing_jobs} />}
       {showRetrospective && <MonthlyRetrospectiveCard yearMonth={yearMonth} />}
-      <EstimatedAmountCard />
-      <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
-      <HomeLowBalanceCard today={today} />
-      <HomeMaturityCard products={savingsProducts} today={today} />
-      <HomeCardTargetCard today={today} />
-      <HomeUpcomingExpenseCard today={today} />
+      <HomeNoticeList>
+        <EstimatedAmountCard row />
+        <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
+        <HomeLowBalanceCard today={today} />
+        <HomeMaturityCard products={savingsProducts} today={today} />
+        <HomeCardTargetCard today={today} />
+        <HomeUpcomingExpenseCard today={today} />
+      </HomeNoticeList>
 
       <HomeGoalHero
         goal={topGoal}

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { NOTICE_ROW_CLASS } from "@/components/home/HomeNoticeList";
 import { accountsSectionLink } from "@/constants/routes";
 import { daysUntil, isMaturityNear, maturityLabel } from "@/utils/maturity";
 import type { SavingsProductOut } from "@/types";
@@ -15,7 +16,7 @@ export default function HomeMaturityCard({ products, today }: { products?: reado
   return (
     <Link
       to={accountsSectionLink("저축·투자")}
-      className="card flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-800"
+      className={NOTICE_ROW_CLASS}
     >
       <div className="min-w-0">
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">예적금 만기</p>
