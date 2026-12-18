@@ -1,4 +1,6 @@
+import { useState } from "react";
 import CompleteCheckbox from "@/components/common/CompleteCheckbox";
+import RecordEarlyModal from "@/components/schedule/RecordEarlyModal";
 import { Link } from "react-router-dom";
 import { CalendarDays, Plus } from "lucide-react";
 import Button from "@/components/common/Button";
@@ -13,7 +15,7 @@ import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { assigneeBadgeClass } from "@/utils/colors";
 import { occurrenceDate, shiftDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
-import type { UserOut } from "@/types";
+import type { RecurringOut, UserOut } from "@/types";
 
 interface Props {
   day: string;
@@ -30,6 +32,8 @@ const TODAY_EVENTS_LIMIT = 3;
  * occurrence 날짜로 거르고, 반복 거래 예정은 같은 응답의 recurring_due를 쓴다(별도 요청 없음). */
 export default function TodayScheduleCard({ day, users }: Props) {
   const rangeEnd = shiftDateIso(day, UPCOMING_DAYS - 1);
+  // 이미 낸(들어온) 예정 내역을 홈에서 바로 적는다 — 예정일에는 또 적지 않는다
+  const [recordTarget, setRecordTarget] = useState<RecurringOut | null>(null);
   const eventsQuery = useEvents(day, rangeEnd);
   const data = eventsQuery.data;
 
@@ -95,10 +99,13 @@ export default function TodayScheduleCard({ day, users }: Props) {
                 <span className="text-xs text-gray-500 dark:text-gray-400 mr-1.5">{formatDate(r.next_due_date)}</span>
                 {r.name}
               </span>
-              <span className="shrink-0 font-medium text-gray-900 dark:text-gray-50">
+              <span className="ml-auto shrink-0 font-medium text-gray-900 dark:text-gray-50">
                 {r.type === "income" ? "+" : "-"}
                 {formatKrw(r.amount)}
               </span>
+              <Button size="sm" variant="ghost" aria-label={`${r.name} 미리 적기`} onClick={() => setRecordTarget(r)}>
+                {r.type === "income" ? "받았어요" : "냈어요"}
+              </Button>
             </div>
           ))}
         </div>
@@ -113,6 +120,7 @@ export default function TodayScheduleCard({ day, users }: Props) {
       </Link>
 
       {modals}
+      {recordTarget && <RecordEarlyModal recurring={recordTarget} onClose={() => setRecordTarget(null)} />}
     </div>
   );
 }
