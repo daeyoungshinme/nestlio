@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { currentYearMonth, shiftYearMonth } from "@/utils/date";
+import { formatYearMonth } from "@/utils/format";
 import GoalListCard from "@/components/financialPlan/GoalListCard";
 import type { FinancialGoalOut } from "@/types";
 
@@ -51,6 +53,21 @@ describe("GoalListCard", () => {
     renderCard(goal({}));
     expect(screen.getByRole("button", { name: "수정" })).toBeInTheDocument();
     expect(screen.getAllByText(/저축액 기록|2026-09|9월/).length).toBeGreaterThan(0);
+  });
+
+  it("지난달이 아직 남은 자동계산 목표는 그 달을 '이번 달'이 아니라 연월로 밝힌다", () => {
+    const lastMonth = shiftYearMonth(currentYearMonth(), -1);
+    renderCard(
+      goal({
+        monthly_targets: [
+          { year_month: lastMonth, target_amount: "100000", achieved_amount: "40000", is_achieved: false, is_auto_computed: true },
+        ],
+      } as Partial<FinancialGoalOut>),
+    );
+    const label = formatYearMonth(lastMonth);
+    expect(screen.getByText(`${label} 자동계산`)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^${label} 자동계산: `))).toBeInTheDocument();
+    expect(screen.queryByText(/이번 달 자동계산/)).toBeNull();
   });
 
   it("보관한 목표는 수정·빠른 입력을 숨긴다(백엔드가 409로 막는다)", () => {
