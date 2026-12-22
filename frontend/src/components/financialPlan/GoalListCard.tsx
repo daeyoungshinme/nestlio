@@ -89,6 +89,12 @@ export default function GoalListCard({
   // 자체가 없어(toPayload에서 항상 monthly_targets: null로 저장) 이 블록이 자연히 no-op된다.
   const activeMonth = goal.monthly_targets.find((mt) => !mt.is_achieved) ?? null;
   const isAutoComputed = activeMonth?.is_auto_computed ?? false;
+  // activeMonth는 "아직 달성 못한 가장 이른 달"이라 지난달일 수 있다 — 배지·자동계산 줄·입력칸이 같은 이름으로 밝힌다.
+  const activeMonthLabel = activeMonth
+    ? activeMonth.year_month === currentYearMonth()
+      ? "이번 달"
+      : formatYearMonth(activeMonth.year_month)
+    : "";
   // 보관한 목표는 고칠 수 없다(백엔드 409 — 얼린 진행금액을 덮지 않게). 수정·빠른 입력을 모두 숨긴다.
   const isArchived = goal.archived_at !== null;
   const monthlyEntryMonth = !isArchived && activeMonth && !isAutoComputed ? activeMonth.year_month : null;
@@ -124,10 +130,7 @@ export default function GoalListCard({
     badges.push({ label: "통합 목표", toneClassName: progressStatusBadgeClass("neutral") });
   }
   if (isAutoComputed && activeMonth) {
-    // activeMonth는 "아직 달성 못한 가장 이른 달"이라 지난달일 수 있다 — 그 달을 그대로 밝힌다.
-    const label =
-      activeMonth.year_month === currentYearMonth() ? "이번 달" : formatYearMonth(activeMonth.year_month);
-    badges.push({ label: `${label} 자동계산`, toneClassName: progressStatusBadgeClass("neutral") });
+    badges.push({ label: `${activeMonthLabel} 자동계산`, toneClassName: progressStatusBadgeClass("neutral") });
   }
 
   const extraDetails: GoalProgressCardExtraDetail[] = [];
@@ -168,13 +171,13 @@ export default function GoalListCard({
       </div>
     ) : activeMonth && isAutoComputed ? (
       <p className="text-xs text-gray-500 dark:text-gray-400 pt-1">
-        {activeMonth.year_month} 이번 달 자동계산: {formatKrw(activeMonth.achieved_amount)} /{" "}
+        {activeMonthLabel} 자동계산: {formatKrw(activeMonth.achieved_amount)} /{" "}
         {formatKrw(activeMonth.target_amount)}
       </p>
     ) : activeMonth && monthlyEntryMonth !== null ? (
       <div className="flex items-start flex-wrap gap-2 pt-1">
         <AmountInput
-          label={`${activeMonth.year_month} 저축액 입력`}
+          label={`${activeMonthLabel} 저축액 입력`}
           value={monthlyDraftValue}
           onChange={(value) => setMonthlyTargetDraft((d) => ({ ...d, [monthlyEntryMonth]: value }))}
           className="w-full sm:w-40"
@@ -249,7 +252,7 @@ export default function GoalListCard({
         (showProgressUpdateWidget || monthlyEntryMonth !== null) && !entryOpen ? (
           <>
             <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setEntryOpen(true)} className="sm:hidden">
-              {showProgressUpdateWidget ? "진행 금액 기록" : `${activeMonth!.year_month} 저축액 기록`}
+              {showProgressUpdateWidget ? "진행 금액 기록" : `${activeMonthLabel} 저축액 기록`}
             </Button>
             <div className="hidden sm:block">{renderEntry()}</div>
           </>
