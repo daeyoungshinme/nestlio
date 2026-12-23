@@ -97,3 +97,23 @@ def test_accept_invite_with_non_uuid_sub_returns_401(client, gmail_disconnected)
 
     resp = client.post(f"/api/v1/invites/token/{token}/accept", json={"display_name": "배우자"})
     assert resp.status_code == 401
+
+
+def test_invite_email_is_normalized_and_checked(client, gmail_disconnected):
+    """대소문자·앞뒤 공백을 다듬어 저장해 같은 사람에게 대기 중인 초대가 둘 생기지 않고, 형식이 틀린 주소는 422."""
+    first = client.post("/api/v1/invites", json={"email": "  Spouse2@Example.COM "})
+    assert first.status_code == 201
+    assert first.json()["email"] == "spouse2@example.com"
+    again = client.post("/api/v1/invites", json={"email": "spouse2@example.com"})
+    assert again.json()["id"] == first.json()["id"]
+    assert len(client.get("/api/v1/invites").json()) == 1
+
+    for bad in ("abc", "a@b", "a b@c.com", "@example.com"):
+        assert client.post("/api/v1/invites", json={"email": bad}).status_code == 422, bad
+
+
+def test_inviting_a_current_member_is_409(client, gmail_disconnected):
+    resp = client.post("/api/v1/invites", json={"email": "SPOUSE1@example.com"})
+    assert resp.status_code == 409
+    assert "이미 가구에 있는 사람" in resp.json()["detail"]
+    assert client.get("/api/v1/invites").json() == []

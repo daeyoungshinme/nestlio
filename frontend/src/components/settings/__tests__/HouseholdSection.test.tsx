@@ -29,19 +29,19 @@ describe("HouseholdSection", () => {
   it("does not show the invite form while users are loading", () => {
     useUsers.mockReturnValue({ ...base, data: undefined, isLoading: true });
     renderSection();
-    expect(screen.queryByLabelText("배우자 이메일")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^배우자 이메일/)).not.toBeInTheDocument();
   });
 
   it("shows an error instead of the invite form when users fail to load", () => {
     useUsers.mockReturnValue({ ...base, data: undefined, isError: true, error: new Error("") });
     renderSection();
     expect(screen.getByText("가구 구성원을 불러오지 못했습니다.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("배우자 이메일")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^배우자 이메일/)).not.toBeInTheDocument();
   });
 
   it("shows the invite form only when the household has a free seat", () => {
     useUsers.mockReturnValue({ ...base, data: [{ id: "me" }] });
     renderSection();
-    expect(screen.getByLabelText("배우자 이메일")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^배우자 이메일/)).toBeInTheDocument();
   });
 });
