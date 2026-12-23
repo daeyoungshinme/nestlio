@@ -2460,7 +2460,10 @@ export interface YearReviewOut {
 export interface UpcomingRecurringOut {
   recurring_id: number;
   name: string;
+  /** 건너뛸 때 보내는 회차(일정상의 날짜) */
   due_date: string;
+  /** 그 회차가 실제로 적힐 날 — 주말·공휴일이면 옮긴 날. 구버전 응답에는 없을 수 있다 */
+  post_date?: string;
 }
 
 /** 가져온 거래(날짜·메모·금액)와 겹치는 반복거래의 다음 회차. */

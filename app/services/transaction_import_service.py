@@ -600,6 +600,7 @@ def import_rows(
             "recurring_id": recurring.id,
             "name": recurring.name,
             "due_date": recurring.next_due_date,
+            "post_date": recurring.next_post_date,
             "transaction_date": tx.transaction_date,
             "description": tx.description or tx.category.name,
             "amount": tx.amount,

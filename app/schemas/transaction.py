@@ -178,7 +178,8 @@ class UpcomingRecurringOut(BaseModel):
 
     recurring_id: int
     name: str
-    due_date: date
+    due_date: date  # 건너뛸 때 보내는 회차(일정상의 날짜)
+    post_date: date  # 그 회차가 실제로 적힐 날 — 주말·공휴일이면 옮긴 날
 
 
 class ImportUpcomingRecurringOut(UpcomingRecurringOut):

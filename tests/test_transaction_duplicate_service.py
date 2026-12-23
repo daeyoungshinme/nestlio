@@ -226,13 +226,28 @@ def test_upcoming_recurring_weekly_window_is_narrow_and_ignores_stopped(seeded_d
         transaction_duplicate_service.find_upcoming_recurring(db, 99999)
 
 
+def test_upcoming_recurring_tells_shifted_post_date_and_matches_by_it(client, seeded_db):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    # 8-15(토) 광복절 → 8-18(화)에 적힌다. 8-21에 낸 돈은 예정일(8-15)과 6일이지만 적힐 날과 사흘이라 같은 돈으로 본다
+    bill = _recurring(db, user, rent, "카드값", "300000", date(2026, 8, 15), holiday_rule="next")
+    tx = make_transaction(db, user, rent, "300000", date(2026, 8, 21))
+
+    body = client.get(f"/api/v1/transactions/{tx.id}/upcoming-recurring").json()
+
+    assert body == {"recurring_id": bill.id, "name": "카드값", "due_date": "2026-08-15", "post_date": "2026-08-18"}
+    late = make_transaction(db, user, rent, "300000", date(2026, 8, 25))  # 적힐 날과 7일, 예정일과는 10일
+    assert _upcoming(db, late) == "카드값"
+
+
 def test_upcoming_recurring_api_then_skip(client, seeded_db):
     db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
     bill = _recurring(db, user, rent, "월세", "800000", date(2026, 8, 15))
     tx = make_transaction(db, user, rent, "800000", date(2026, 8, 13))
     url = f"/api/v1/transactions/{tx.id}/upcoming-recurring"
 
-    assert client.get(url).json() == {"recurring_id": bill.id, "name": "월세", "due_date": "2026-08-15"}
+    assert client.get(url).json() == {
+        "recurring_id": bill.id, "name": "월세", "due_date": "2026-08-15", "post_date": "2026-08-15",
+    }  # fmt: skip
     assert client.post(f"/api/v1/recurring/{bill.id}/skip-next", json={"due_date": "2026-08-15"}).status_code == 200
     assert client.get(url).json() is None
     assert client.get("/api/v1/transactions/99999/upcoming-recurring").status_code == 404
@@ -257,7 +272,7 @@ def test_import_reports_upcoming_recurring_once_each(client, seeded_db):
     # 예정일에 더 가까운 한 건만, 예정일이 먼 반복거래는 빼고
     assert upload() == [
         {
-            "recurring_id": bill.id, "name": "월세", "due_date": "2026-08-15",
+            "recurring_id": bill.id, "name": "월세", "due_date": "2026-08-15", "post_date": "2026-08-15",
             "transaction_date": "2026-08-13", "description": "김임대", "amount": "800000",
         }
     ]

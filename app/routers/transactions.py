@@ -314,7 +314,12 @@ def transaction_upcoming_recurring(
     recurring = transaction_duplicate_service.find_upcoming_recurring(db, tx_id)
     if recurring is None:
         return None
-    return {"recurring_id": recurring.id, "name": recurring.name, "due_date": recurring.next_due_date}
+    return {
+        "recurring_id": recurring.id,
+        "name": recurring.name,
+        "due_date": recurring.next_due_date,
+        "post_date": recurring.next_post_date,
+    }
 
 
 @router.post("/{tx_id}/refund", response_model=TransactionOut, status_code=status.HTTP_201_CREATED)
