@@ -196,6 +196,7 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
             type="number"
             inputMode="numeric"
             min={0}
+            max={LOAN_TERM_MAX_MONTHS}
             error={termErrors.grace}
             value={draft.grace_months}
             onChange={(e) => setDraft((d) => ({ ...d, grace_months: e.target.value }))}

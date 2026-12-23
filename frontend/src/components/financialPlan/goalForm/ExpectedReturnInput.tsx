@@ -19,6 +19,8 @@ export default function ExpectedReturnInput({
       type="number"
       inputMode="decimal"
       step="0.1"
+      min={-50}
+      max={100}
       value={value}
       onChange={(e) => setDraft((d) => ({ ...d, expected_annual_return_pct: e.target.value }))}
       className="w-full"

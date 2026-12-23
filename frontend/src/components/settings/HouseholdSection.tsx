@@ -118,6 +118,7 @@ export default function HouseholdSection() {
                       label="배우자 이메일"
                       type="email"
                       required
+                      maxLength={255}
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                       placeholder="spouse@example.com"
