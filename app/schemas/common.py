@@ -66,13 +66,14 @@ def monthly_targets_list(item_type: Any, max_length: int) -> Any:
     return Annotated[list[item_type], Field(max_length=max_length), AfterValidator(_unique_year_months)]
 
 
-def reject_explicit_nulls(data: Any, fields: tuple[str, ...]) -> Any:
+def reject_explicit_nulls(data: Any, fields: dict[str, str]) -> Any:
     """수정(`*UpdateIn`) 스키마의 `mode="before"` 검사: 칸을 **생략**하면 "그대로"지만 `null`을 보내면 NOT NULL 컬럼에
-    None이 들어가 500(IntegrityError·AttributeError)이 난다 — 비울 수 없는 칸의 명시적 null을 422로 막는다."""
+    None이 들어가 500(IntegrityError·AttributeError)이 난다 — 비울 수 없는 칸의 명시적 null을 422로 막는다.
+    `fields`는 칸 이름 → 화면 이름(문구가 그대로 토스트에 뜨므로 영어 칸 이름을 보이지 않는다)."""
     if isinstance(data, dict):
-        nulls = [field for field in fields if field in data and data[field] is None]
+        nulls = [label for field, label in fields.items() if field in data and data[field] is None]
         if nulls:
-            raise ValueError(f"{', '.join(nulls)}은(는) 비울 수 없습니다.")
+            raise ValueError(f"{', '.join(nulls)}은(는) 비워 둘 수 없어요.")
     return data
 
 

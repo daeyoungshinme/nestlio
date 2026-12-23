@@ -48,3 +48,33 @@ def test_query_param_422_is_korean_too(client):
     resp = client.get("/api/v1/transactions/99999999999/duplicate")
     assert resp.status_code == 422
     assert "Input should" not in resp.text
+
+
+def _recurring(client, seeded_db) -> dict:
+    return client.post(
+        "/api/v1/recurring",
+        json={"name": "넷플릭스", "category_id": seeded_db["food"].id, "amount": "17000",
+              "frequency": "monthly", "start_date": "2026-07-01"},
+    ).json()
+
+
+def test_explicit_null_message_names_fields_in_korean(client, seeded_db):
+    created = _recurring(client, seeded_db)
+    resp = client.put(f"/api/v1/recurring/{created['id']}", json={"name": None, "category_id": None})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["msg"] == "이름, 카테고리은(는) 비워 둘 수 없어요."
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"),
+    [
+        ([], "매달 적을 날짜를 하나 이상 골라 주세요."),
+        ([0], "매달 적을 날짜는 1~31일 중에서 골라 주세요."),
+        ([5, 5], "매달 적을 날짜가 두 번 들어 있어요."),
+    ],
+)
+def test_days_of_month_messages_have_no_field_name(client, seeded_db, days, expected):
+    created = _recurring(client, seeded_db)
+    resp = client.put(f"/api/v1/recurring/{created['id']}", json={"days_of_month": days})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["msg"] == expected
