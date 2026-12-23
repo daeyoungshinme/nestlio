@@ -6350,6 +6350,12 @@ export interface components {
              * @default false
              */
             backfill: boolean;
+            /**
+             * Holiday Rule
+             * @default none
+             * @enum {string}
+             */
+            holiday_rule: "none" | "next" | "prev";
         };
         /** RecurringListOut */
         RecurringListOut: {
@@ -6412,6 +6418,17 @@ export interface components {
              * Format: date
              */
             next_due_date: string;
+            /**
+             * Holiday Rule
+             * @default none
+             * @enum {string}
+             */
+            holiday_rule: "none" | "next" | "prev";
+            /**
+             * Next Post Date
+             * Format: date
+             */
+            next_post_date: string;
             /** Skipped Due Date */
             skipped_due_date?: string | null;
             /** Is Active */
@@ -6497,6 +6514,8 @@ export interface components {
             payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
             /** Tags */
             tags?: string[] | null;
+            /** Holiday Rule */
+            holiday_rule?: ("none" | "next" | "prev") | null;
         };
         /** RefundCreateIn */
         RefundCreateIn: {

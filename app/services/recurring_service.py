@@ -23,6 +23,7 @@ from app.utils.dates import (
     week_bounds,
     year_bounds,
 )
+from app.utils.kr_holidays import MAX_SHIFT_DAYS, shift_to_business_day
 from app.utils.money import whole_won
 
 logger = logging.getLogger(__name__)
@@ -113,7 +114,8 @@ def _payment_for_generation(recurring: RecurringExpense) -> dict:
 
 
 def _post(db: Session, recurring: RecurringExpense, *, transaction_date: date, **kwargs) -> Transaction:
-    """반복거래 한 회차를 거래로 적는다(자동 생성·미리 적기 공용). create_transaction이 커밋하므로 다음 기한은 먼저 옮겨 둔다."""
+    """반복거래 한 회차를 거래로 적는다(자동 생성·미리 적기 공용). create_transaction이 커밋하므로 다음 기한은 먼저 옮겨 둔다.
+    자동 생성은 `transaction_date`에 옮겨 적는 날(`post_date`)을 넘긴다."""
     return create_transaction(
         db,
         category_id=recurring.category_id,
@@ -158,17 +160,24 @@ def _jump_near(due: date, floor: date, frequency: str, day_of_month: int | None,
 
 def _advance_until(db: Session, recurring: RecurringExpense, due: date, today: date) -> date:
     """`due`를 오늘 이후의, 아직 적거나 넘기지 않은 기한까지 앞당긴다 — 소급분을 한꺼번에 만들거나 오늘 이미 만든
-    기한을 다시 만들지 않게. 건너뛰거나 미리 적은 회차(`skipped_due_date`)까지도 지난 것으로 본다."""
+    기한을 다시 만들지 않게. 건너뛰거나 미리 적은 회차(`skipped_due_date`)까지도 지난 것으로 본다. 주말·공휴일이라
+    옮겨 적는 회차는 옮긴 날로 지났는지·적혔는지 본다."""
     skipped = recurring.skipped_due_date
     generated = {
         tx_date
         for (tx_date,) in db.query(Transaction.transaction_date).filter(
-            Transaction.recurring_expense_id == recurring.id, Transaction.transaction_date >= today
+            Transaction.recurring_expense_id == recurring.id,
+            Transaction.transaction_date >= today - timedelta(days=MAX_SHIFT_DAYS),
         )
     }
     due = _jump_near(due, today, recurring.frequency, recurring.day_of_month, recurring.days_of_month)
     guard = 0
-    while (due < today or due in generated or (skipped and due <= skipped)) and guard < _ADVANCE_GUARD:
+    while (
+        recurring.post_date(due) < today
+        or due in generated
+        or recurring.post_date(due) in generated
+        or (skipped and due <= skipped)
+    ) and guard < _ADVANCE_GUARD:
         guard += 1
         due = advance_recurring_date(due, recurring.frequency, recurring.day_of_month, recurring.days_of_month)
     return due
@@ -190,13 +199,16 @@ def _period_bounds(day: date, frequency: str) -> tuple[date, date]:
 def _first_open_period(db: Session, recurring: RecurringExpense) -> date | None:
     """주기마다 한 번인 반복거래에서 아직 적거나 넘기지 않은 첫 주기의 첫날(적은 적이 없으면 None). 일정을 바꾸기 **전에**
     부른다 — 이번 달 10일분을 적은 뒤 20일로, 이번 주 월요일분을 적은 뒤 금요일로 바꾸면 같은 달·주에 한 번 더 생기지
-    않게. 거래 날짜는 실제 빠진 날로 다음 주기에 밀려 있을 수 있어(CSV 가져오기), 지금 다음 기한의 주기보다 뒤로는 보지
-    않는다."""
+    않게. 거래 날짜는 실제 빠진 날로 다음 주기에 밀려 있을 수 있어(CSV 가져오기, 다음 평일로 옮겨 적기), 지금 다음 기한의
+    주기보다 뒤로는 보지 않는다. 전 평일로 옮겨 적으면 거래가 앞 주기에 있을 수 있어(1일분을 지난달 말에) 옮기는 거리만큼
+    뒤의 회차까지 적은 것으로 본다."""
     if not _once_a_period(recurring):
         return None
     last_posted = (
         db.query(func.max(Transaction.transaction_date)).filter(Transaction.recurring_expense_id == recurring.id).scalar()
     )
+    if last_posted is not None and recurring.holiday_rule == "prev":
+        last_posted += timedelta(days=MAX_SHIFT_DAYS)
     handled = [d for d in (last_posted, recurring.skipped_due_date) if d is not None]
     if not handled:
         return None
@@ -267,29 +279,31 @@ def _not_past_end():
 
 
 def upcoming(db: Session, within_days: int = 14, today: date | None = None) -> list[RecurringExpense]:
+    """`within_days` 안에 다음 회차가 적힐(옮겨 적는 날 기준) 켜진 반복거래, 적히는 날 순."""
     today = today or today_kst()
     horizon = today + timedelta(days=within_days)
-    return (
+    candidates = (
         db.query(RecurringExpense)
         .filter(
             RecurringExpense.is_active.is_(True),
-            RecurringExpense.next_due_date <= horizon,
+            RecurringExpense.next_due_date <= horizon + timedelta(days=MAX_SHIFT_DAYS),
             _not_past_end(),
         )
-        .order_by(RecurringExpense.next_due_date)
+        .order_by(RecurringExpense.next_due_date, RecurringExpense.id)
         .all()
     )
+    return sorted((r for r in candidates if r.next_post_date <= horizon), key=lambda r: (r.next_post_date, r.id))
 
 
 def occurrences_in_range(db: Session, range_start: date, range_end: date) -> list[tuple[RecurringExpense, list[date]]]:
     """기간 안에 회차가 있는 활성 반복거래와 그 회차들(다음 기한부터, 종료일까지) — 캘린더가 다음 달 이후의 회차와
     한 달에 여러 번 나가는 회차도 보이게. 다음 기한 전 회차는 이미 거래로
-    만들어졌거나 건너뛴 것이라 넣지 않는다."""
+    만들어졌거나 건너뛴 것이라 넣지 않는다. 날짜는 실제로 적히는 날(주말·공휴일이면 옮긴 날)이다."""
     candidates = (
         db.query(RecurringExpense)
         .filter(
             RecurringExpense.is_active.is_(True),
-            RecurringExpense.next_due_date <= range_end,
+            RecurringExpense.next_due_date <= range_end + timedelta(days=MAX_SHIFT_DAYS),
             _not_past_end(),
         )
         .order_by(RecurringExpense.next_due_date, RecurringExpense.id)
@@ -297,7 +311,7 @@ def occurrences_in_range(db: Session, range_start: date, range_end: date) -> lis
     )
     out = []
     for recurring in candidates:
-        dates = [d for d in occurrences_until(recurring, range_end) if d >= range_start]
+        dates = [d for d in post_dates_until(recurring, range_end) if d >= range_start]
         if dates:
             out.append((recurring, dates))
     return out
@@ -315,9 +329,15 @@ def occurrences_until(recurring: RecurringExpense, end: date) -> list[date]:
     return dates
 
 
+def post_dates_until(recurring: RecurringExpense, end: date) -> list[date]:
+    """다음 기한부터 실제로 적히는 날이 `end`까지인 회차들의 적히는 날 — 전 평일로 옮기면 `end` 조금 뒤의 회차도 든다."""
+    dates = occurrences_until(recurring, end + timedelta(days=MAX_SHIFT_DAYS))
+    return [day for day in (recurring.post_date(d) for d in dates) if day <= end]
+
+
 def pending_occurrences(db: Session, start: date, end: date) -> list[tuple[RecurringExpense, list[date]]]:
     """켜진 반복거래마다 [start, end]에서 아직 거래가 만들어지지 않은 회차. 기한이 지났는데 자동 기록이 밀린 회차도
-    곧 기록될 돈이라 포함한다."""
+    곧 기록될 돈이라 포함한다. 날짜는 실제로 적히는 날(주말·공휴일이면 옮긴 날)이다."""
     generated = {
         (recurring_id, tx_date)
         for recurring_id, tx_date in db.query(Transaction.recurring_expense_id, Transaction.transaction_date).filter(
@@ -328,9 +348,9 @@ def pending_occurrences(db: Session, start: date, end: date) -> list[tuple[Recur
     }
     result = []
     for recurring in db.query(RecurringExpense).filter(
-        RecurringExpense.is_active.is_(True), RecurringExpense.next_due_date <= end
+        RecurringExpense.is_active.is_(True), RecurringExpense.next_due_date <= end + timedelta(days=MAX_SHIFT_DAYS)
     ):
-        dates = [d for d in occurrences_until(recurring, end) if d >= start and (recurring.id, d) not in generated]
+        dates = [d for d in post_dates_until(recurring, end) if d >= start and (recurring.id, d) not in generated]
         if dates:
             result.append((recurring, dates))
     return result
@@ -356,6 +376,7 @@ def create_recurring(
     tags: list[str] | None = None,
     loan_id: int | None = None,
     amount_varies: bool = False,
+    holiday_rule: str = "none",
     first_due_from: date | None = None,
 ) -> RecurringExpense:
     """`first_due_from`(보통 오늘)을 주면 그 전 회차는 적지 않고 그날 이후 첫 회차부터 적는다 — 시작일이 지난 채 등록하면
@@ -370,7 +391,7 @@ def create_recurring(
     next_due_date = first_monthly_date_on_or_after(start_date, days_of_month) if days_of_month else start_date
     if first_due_from is not None:
         next_due_date = _jump_near(next_due_date, first_due_from, frequency, day_of_month, days_of_month)
-        while next_due_date < first_due_from:
+        while shift_to_business_day(next_due_date, holiday_rule) < first_due_from:
             next_due_date = advance_recurring_date(next_due_date, frequency, day_of_month, days_of_month)
         if end_date is not None and next_due_date > end_date:
             raise RecurringNothingLeftError(
@@ -389,6 +410,7 @@ def create_recurring(
         end_date=end_date,
         reminder_days_before=reminder_days_before,
         next_due_date=next_due_date,
+        holiday_rule=holiday_rule,
         created_by=created_by,
         is_active=True,
         savings_product_id=savings_product_id,
@@ -590,7 +612,7 @@ def reactivate_recurring(db: Session, recurring_id: int, today: date | None = No
         recurring.next_due_date, today, recurring.frequency, recurring.day_of_month, recurring.days_of_month
     )
     guard = 0
-    while next_due < today and guard < _ADVANCE_GUARD:
+    while recurring.post_date(next_due) < today and guard < _ADVANCE_GUARD:
         guard += 1
         next_due = advance_recurring_date(next_due, recurring.frequency, recurring.day_of_month, recurring.days_of_month)
     if recurring.end_date and next_due > recurring.end_date:
@@ -606,13 +628,17 @@ def reactivate_recurring(db: Session, recurring_id: int, today: date | None = No
 def generate_due_transactions(db: Session, today: date | None = None) -> list[Transaction]:
     """Post a transaction for every active recurring expense whose next_due_date has arrived,
     then roll next_due_date forward. Safe to call repeatedly (idempotent per due date).
+    주말·공휴일이라 옮겨 적는 반복거래는 옮긴 날(`post_date`)이 오면 그 날짜로 적는다 — 전 평일이면 기한보다 먼저.
     항목 하나가 실패해도 나머지는 만들고, 끝에 PartialFailureError로 알린다(잡이 실패로 보이게)."""
     today = today or today_kst()
-    due_items = (
-        db.query(RecurringExpense)
-        .filter(RecurringExpense.is_active.is_(True), RecurringExpense.next_due_date <= today)
-        .all()
-    )
+    due_items = [
+        recurring
+        for recurring in db.query(RecurringExpense).filter(
+            RecurringExpense.is_active.is_(True),
+            RecurringExpense.next_due_date <= today + timedelta(days=MAX_SHIFT_DAYS),
+        )
+        if recurring.next_post_date <= today
+    ]
     created: list[Transaction] = []
     failed = 0
     for recurring in due_items:
@@ -620,7 +646,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
             # a recurring expense can be overdue by more than one period (e.g. app was off) -
             # post one transaction per elapsed period rather than skipping ahead silently.
             guard = 0
-            while recurring.next_due_date <= today and guard < 24:
+            while recurring.next_post_date <= today and guard < 24:
                 guard += 1
                 if recurring.end_date and recurring.next_due_date > recurring.end_date:
                     recurring.is_active = False
@@ -638,7 +664,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> list[Tr
                     recurring,
                     user_id=recurring.created_by,
                     amount=recurring.amount,
-                    transaction_date=due_date,
+                    transaction_date=recurring.post_date(due_date),
                     amount_estimated=recurring.amount_varies,
                 )
                 created.append(tx)

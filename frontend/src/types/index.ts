@@ -712,6 +712,10 @@ export interface RecurringOut {
   end_date: string | null;
   reminder_days_before: number;
   next_due_date: string;
+  /** 회차가 주말·공휴일일 때 옮겨 적는 규칙. 구버전 응답에는 없을 수 있다 */
+  holiday_rule?: HolidayRule;
+  /** 다음 회차가 실제로 적히는 날(옮기지 않으면 next_due_date). 구버전 응답에는 없을 수 있다 */
+  next_post_date?: string;
   /** 되살릴 수 있는 건너뛴 회차. 구버전 응답에는 없을 수 있다 */
   skipped_due_date?: string | null;
   is_active: boolean;
@@ -727,6 +731,9 @@ export interface RecurringOut {
   tags: TagOut[];
   category: CategoryOut;
 }
+
+/** 회차가 주말·공휴일이면 — 그대로 / 다음 평일(자동이체) / 전 평일(월급) */
+export type HolidayRule = "none" | "next" | "prev";
 
 export interface RecurringListOut {
   items: RecurringOut[];
@@ -787,6 +794,7 @@ export interface RecurringCreateIn {
   tags?: string[] | null;
   /** 시작일이 지났을 때 지난 회차도 적을지(기본 false — 오늘 이후 첫 회차부터) */
   backfill?: boolean;
+  holiday_rule?: HolidayRule;
 }
 
 /** 회차 건너뛰기·되살리기 — 화면이 본 회차(서버의 다음 기한·건너뛴 회차와 다르면 409) */
@@ -819,6 +827,7 @@ export interface RecurringUpdateIn {
   payment_method?: PaymentMethod | null;
   /** 생략하거나 null이면 기존 태그 유지, []이면 모두 뗀다 */
   tags?: string[] | null;
+  holiday_rule?: HolidayRule;
 }
 
 export interface YearlyMonthRowOut {
