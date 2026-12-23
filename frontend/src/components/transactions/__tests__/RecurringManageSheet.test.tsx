@@ -154,6 +154,50 @@ describe("RecurringManageSheet", () => {
   });
 });
 
+describe("RecurringManageSheet 주말·공휴일 옮겨 적기 권유", () => {
+  afterEach(() => window.localStorage.clear());
+  const plain = { ...BILL, amount_varies: false, holiday_rule: "none" as const, account_id: 11 };
+  const rent = { ...plain, id: 21, name: "월세", amount: "800000.00", payment_method: "transfer" as const };
+  const salary = { ...plain, id: 22, name: "월급", amount: "3000000.00", type: "income" as const };
+  const phone = { ...plain, id: 23, name: "통신비", amount: "55000.00", card_id: 5 };
+  const mock = () =>
+    mockApi({
+      "GET /recurring": { items: [rent, salary, phone], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+      "PUT /recurring/21": { ...rent, holiday_rule: "next" },
+    });
+
+  it("통장으로 오가는 것만 골라 권하고, 고른 것만 바꾼다", async () => {
+    mock();
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    expect(await screen.findByText(/통장으로 오가는 반복 내역 2건이/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "골라서 맞추기" }));
+    expect(screen.getByRole("checkbox", { name: /월세/ })).toBeChecked(); // 권한 것은 미리 골라 둔다
+    expect(screen.queryByRole("checkbox", { name: /통신비/ })).not.toBeInTheDocument(); // 카드는 주말에도 그날
+    fireEvent.click(screen.getByRole("checkbox", { name: /월급/ }));
+    fireEvent.click(screen.getByRole("button", { name: "1건 옮겨 적기" }));
+
+    await waitFor(() =>
+      expect(apiWrites).toEqual([{ method: "PUT", url: "/recurring/21", data: { holiday_rule: "next" } }]),
+    );
+    // 고르지 않은 월급은 다시 권하지 않는다
+    expect(window.localStorage.getItem("nestlio:holidayRuleNudgeDismissed")).toBe("[22]");
+  });
+
+  it("괜찮아요를 누르면 숨기고 다시 열어도 권하지 않는다", async () => {
+    mock();
+    const { unmount } = renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "괜찮아요" }));
+    expect(screen.queryByText(/통장으로 오가는 반복 내역/)).not.toBeInTheDocument();
+    unmount();
+
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+    await screen.findByText("월세");
+    expect(screen.queryByText(/통장으로 오가는 반복 내역/)).not.toBeInTheDocument();
+  });
+});
+
 describe("RecurringManageSheet 건너뛴 회차", () => {
   it("건너뛴 회차를 되살린다", async () => {
     mockApi({

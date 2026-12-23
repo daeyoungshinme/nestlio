@@ -11,6 +11,7 @@ import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import Modal from "@/components/common/Modal";
 import RowActionButtons from "@/components/common/RowActionButtons";
+import HolidayRuleNudge from "@/components/transactions/HolidayRuleNudge";
 import RecurringForm, { buildRecurringPayload } from "@/components/transactions/RecurringForm";
 import type { RecurringFormValues } from "@/components/transactions/RecurringForm";
 import { INPUT_SM } from "@/constants/inputStyles";
@@ -321,6 +322,8 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                 잔액에 반영되고, 잔액이 모자랄 때 미리 알려 드려요. 카드로 내는 것은 수정에서 카드를 골라 주세요.
               </p>
             )}
+
+            <HolidayRuleNudge items={activeItems} />
 
             {monthly && <MonthlyTotalsLine totals={monthly} />}
 
