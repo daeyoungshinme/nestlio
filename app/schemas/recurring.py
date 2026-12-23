@@ -20,11 +20,11 @@ def _validate_days_of_month(days: list[int] | None) -> list[int] | None:
     if days is None:
         return None
     if not days:
-        raise ValueError("days_of_month은 비어 있을 수 없습니다.")
+        raise ValueError("매달 적을 날짜를 하나 이상 골라 주세요.")
     if any(d < 1 or d > 31 for d in days):
-        raise ValueError("days_of_month은 1~31 사이여야 합니다.")
+        raise ValueError("매달 적을 날짜는 1~31일 중에서 골라 주세요.")
     if len(set(days)) != len(days):
-        raise ValueError("days_of_month에 중복된 날짜가 있습니다.")
+        raise ValueError("매달 적을 날짜가 두 번 들어 있어요.")
     return days
 
 
@@ -170,15 +170,15 @@ class RecurringUpdateIn(BaseModel):
         # null로 비울 수 있는 건 종료일·지정일(→ 시작일 기준)·저축상품·대출·결제 칸(계좌·카드·쓴 사람·결제수단)뿐
         return reject_explicit_nulls(
             data,
-            (
-                "name",
-                "category_id",
-                "amount",
-                "amount_varies",
-                "type",
-                "frequency",
-                "start_date",
-                "reminder_days_before",
-                "holiday_rule",
-            ),
+            {
+                "name": "이름",
+                "category_id": "카테고리",
+                "amount": "금액",
+                "amount_varies": "금액이 매번 다른지",
+                "type": "수입·지출",
+                "frequency": "반복 주기",
+                "start_date": "시작일",
+                "reminder_days_before": "미리 알림",
+                "holiday_rule": "주말·공휴일 처리",
+            },
         )
