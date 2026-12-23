@@ -36,7 +36,11 @@ export function useTodoActions({ users }: { users: UserOut[] | undefined }): {
 
   const { openDelete, modal: deleteModal } = useConfirmDelete<TodoOut>({
     remove: deleteTodo,
-    message: (todo) => `"${todo.title}" 할일을 삭제할까요?`,
+    // 반복 할일은 회차마다 한 행이고 다음 회차는 지금 회차를 끝낼 때 생긴다 — 진행 중인 회차를 지우면 반복도 끝난다.
+    message: (todo) =>
+      todo.frequency !== "once" && todo.completed_at == null
+        ? `"${todo.title}" 할일을 삭제할까요? 반복 할일이라 다음 회차도 더 생기지 않아요.`
+        : `"${todo.title}" 할일을 삭제할까요?`,
     onDeleted: () => {
       invalidateTodos();
       toast("할일을 삭제했습니다.", "success");

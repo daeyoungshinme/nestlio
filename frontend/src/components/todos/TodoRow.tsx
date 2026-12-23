@@ -75,6 +75,11 @@ export default function TodoRow({ todo, today, myId, users, onEdit, onDelete, on
               .filter(Boolean)
               .join(" · ")}
           </span>
+          {todo.memo && (
+            <span className="mt-0.5 block whitespace-pre-line break-keep text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+              {todo.memo}
+            </span>
+          )}
         </button>
       </div>
       <RowActionButtons onDelete={() => onDelete(todo)} />

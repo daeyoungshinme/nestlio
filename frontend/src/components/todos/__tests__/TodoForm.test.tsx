@@ -91,4 +91,29 @@ describe("TodoForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ priority: "urgent" }));
   });
+
+  it("가구에서 나간 배우자가 담당이면 그 사람으로 보이고 그대로 저장된다", () => {
+    const removed = { id: "gone", display_name: "지영" } as UserOut;
+    const onSubmit = renderForm({
+      id: 1,
+      title: "보험 서류",
+      memo: null,
+      due_date: null,
+      frequency: "once",
+      creator: removed,
+      assignee: removed,
+      each_completes: false,
+      completions: [],
+      priority: "normal",
+      completed_at: null,
+      completer: null,
+      created_at: "2026-07-01T09:00:00",
+    });
+    const select = screen.getByLabelText("담당자") as HTMLSelectElement;
+    expect(select.value).toBe("gone");
+    expect(select.selectedOptions[0].textContent).toBe("지영 (가구에서 나감)");
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ assignee_id: "gone" }));
+  });
 });

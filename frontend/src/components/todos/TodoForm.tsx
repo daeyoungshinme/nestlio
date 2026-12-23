@@ -76,7 +76,13 @@ export default function TodoForm({ todo, submitLabel, submitting, users, onSubmi
         </select>
       </div>
       <div className="space-y-1">
-        <OwnerSelect label="담당자" value={assigneeId} onChange={changeAssignee} users={users} />
+        <OwnerSelect
+          label="담당자"
+          value={assigneeId}
+          onChange={changeAssignee}
+          users={users}
+          missingName={todo?.assignee?.display_name}
+        />
         <label className={`${TOUCH_TARGET_MIN_HEIGHT} flex items-center gap-2 ${LABEL_SM} ${assigneeId ? "opacity-50" : "cursor-pointer"}`}>
           <input
             type="checkbox"
