@@ -5,6 +5,7 @@ import FormInput from "@/components/common/FormInput";
 import OwnerSelect from "@/components/common/OwnerSelect";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import type { EventCreateIn, EventFrequency, EventOut, UserOut } from "@/types";
+import { parseDateIso, shiftDateIso } from "@/utils/date";
 
 const REMINDER_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "없음" },
@@ -79,32 +80,55 @@ interface Props {
   onSubmit: (payload: EventCreateIn) => void;
 }
 
+/** 폼 값 → 저장 요청. 화면이 미리 "끝이 시작보다 앞서요"를 판정할 때도 같은 값을 본다(서버가 같은 조건으로 422). */
+function toPayload(form: EventFormValues): EventCreateIn {
+  const time = form.all_day ? "00:00" : form.start_time || "00:00";
+  return {
+    title: form.title,
+    description: form.description || null,
+    location: form.location || null,
+    all_day: form.all_day,
+    start_at: `${form.start_date}T${time}:00`,
+    // 종료 시각을 비우면 시작 시각으로 — "00:00"이면 같은 날 오후 일정의 종료가 시작보다 앞서 저장이 거부된다.
+    // 종료 시간만 적고 종료일을 비우면 시작일의 그 시각 — 조용히 버리면 입력한 종료 시간이 사라진다.
+    end_at: form.end_date
+      ? `${form.end_date}T${form.all_day ? "00:00" : form.end_time || time}:00`
+      : !form.all_day && form.end_time
+        ? `${form.start_date}T${form.end_time}:00`
+        : null,
+    frequency: form.frequency,
+    recurrence_end_date: form.frequency !== "once" && form.recurrence_end_date ? form.recurrence_end_date : null,
+    reminder_minutes_before: form.reminder_minutes_before ? Number(form.reminder_minutes_before) : null,
+    assignee_id: form.assignee_id || null,
+  };
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((parseDateIso(to).getTime() - parseDateIso(from).getTime()) / 86_400_000);
+}
+
 export default function EventForm({ initialValues, submitLabel, submitting, users, onSubmit }: Props) {
   const fieldId = useId();
   const [form, setForm] = useState<EventFormValues>(initialValues);
+  const payload = toPayload(form);
+  // 시작을 끝 뒤로 옮기면 저장할 때 서버가 거절한다 — 적는 동안 알리고 저장을 막는다
+  const endBeforeStart = payload.end_at != null && payload.end_at < payload.start_at;
+  const repeatEndsBeforeStart = payload.recurrence_end_date != null && payload.recurrence_end_date < form.start_date;
+  const invalid = endBeforeStart || repeatEndsBeforeStart;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const time = form.all_day ? "00:00" : form.start_time || "00:00";
-    onSubmit({
-      title: form.title,
-      description: form.description || null,
-      location: form.location || null,
-      all_day: form.all_day,
-      start_at: `${form.start_date}T${time}:00`,
-      // 종료 시각을 비우면 시작 시각으로 — "00:00"이면 같은 날 오후 일정의 종료가 시작보다 앞서 저장이 거부된다.
-      // 종료 시간만 적고 종료일을 비우면 시작일의 그 시각 — 조용히 버리면 입력한 종료 시간이 사라진다.
-      end_at: form.end_date
-        ? `${form.end_date}T${form.all_day ? "00:00" : form.end_time || time}:00`
-        : !form.all_day && form.end_time
-          ? `${form.start_date}T${form.end_time}:00`
-          : null,
-      frequency: form.frequency,
-      recurrence_end_date: form.frequency !== "once" && form.recurrence_end_date ? form.recurrence_end_date : null,
-      reminder_minutes_before: form.reminder_minutes_before ? Number(form.reminder_minutes_before) : null,
-      assignee_id: form.assignee_id || null,
-    });
+    if (invalid) return;
+    onSubmit(payload);
   };
+
+  /** 시작일을 옮기면 끝나는 날도 같은 만큼 옮긴다 — 2박 3일 여행의 날짜만 바꿀 때 끝을 따로 고치지 않게. */
+  const changeStartDate = (startDate: string) =>
+    setForm((f) => {
+      const movable = f.end_date && f.start_date && startDate && f.end_date >= f.start_date;
+      const endDate = movable ? shiftDateIso(f.end_date, daysBetween(f.start_date, startDate)) : f.end_date;
+      return { ...f, start_date: startDate, end_date: endDate };
+    });
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -132,7 +156,7 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
           label="시작일"
           type="date"
           value={form.start_date}
-          onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))}
+          onChange={(e) => changeStartDate(e.target.value)}
           required
           className="w-40"
         />
@@ -152,6 +176,7 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
           type="date"
           value={form.end_date}
           onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))}
+          error={endBeforeStart ? "끝나는 때가 시작보다 앞서요." : undefined}
           className="w-40"
         />
         {!form.all_day && (
@@ -207,6 +232,7 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
             type="date"
             value={form.recurrence_end_date}
             onChange={(e) => setForm((f) => ({ ...f, recurrence_end_date: e.target.value }))}
+            error={repeatEndsBeforeStart ? "시작일보다 앞서요." : undefined}
             className="w-40"
           />
         )}
@@ -227,7 +253,7 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
         </div>
       </div>
       <div className="flex justify-end gap-2 pt-2">
-        <Button type="submit" loading={submitting}>
+        <Button type="submit" loading={submitting} disabled={invalid}>
           {submitLabel}
         </Button>
       </div>

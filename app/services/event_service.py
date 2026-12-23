@@ -11,6 +11,9 @@ from app.services import recurring_service, user_service
 from app.utils.dates import advance_due_date, month_bounds, now_kst
 
 _MAX_OCCURRENCE_STEPS = 2000
+# 반복 종료일이 조회 기간 앞이어도 마지막 회차가 기간 안으로 걸칠 수 있다 — 후보를 이만큼 넓혀 고르고 회차로 다시 거른다
+# (화면 utils/eventSpan.ts의 MAX_SPAN_DAYS와 같다).
+_SPAN_MARGIN_DAYS = 62
 
 
 class EventOccurrenceNotFoundError(InvalidInputError):
@@ -96,7 +99,7 @@ def list_events(db: Session, range_start: date, range_end: date) -> list[dict]:
             # 단건은 시작일로만 펼친다(occurrences_in_range) — 지난 단건 일정을 전부 읽어 파이썬에서 버리지 않게.
             ((Event.frequency == "once") & ((Event.start_at >= range_start_at) | (Event.end_at >= range_start_at)))
             | ((Event.frequency != "once") & Event.recurrence_end_date.is_(None))
-            | ((Event.frequency != "once") & (Event.recurrence_end_date >= range_start))
+            | ((Event.frequency != "once") & (Event.recurrence_end_date >= range_start - timedelta(days=_SPAN_MARGIN_DAYS)))
         )
         .all()
     )
