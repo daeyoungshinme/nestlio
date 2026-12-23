@@ -65,6 +65,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // lazy 청크를 기다리는 테스트(src/test/timeouts.ts LAZY_CHUNK_WAIT 10초)가 기본 5초에 먼저 잘리지 않게
+    testTimeout: 20_000,
     env: {
       VITE_SUPABASE_URL: "https://placeholder.supabase.co",
       VITE_SUPABASE_ANON_KEY: "placeholder-anon-key-for-tests",
