@@ -13,6 +13,7 @@ const allOff: NotificationPrefsOut = {
   savings_pace_reminder: false,
   settlement_reminder: false,
   insurance_renewal: false,
+  recurring_reminder: false,
   savings_maturity: false,
   loan_maturity: false,
   low_balance: false,

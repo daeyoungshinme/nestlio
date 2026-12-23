@@ -634,6 +634,31 @@ def insurance_renewal_message(name: str, renewal_date: date, days_left: int, is_
     return f"[가계부] {name} 갱신이 {when}", f"{detail}\n\n보험 점검 보기: {link}", detail
 
 
+def recurring_reminder_message(
+    name: str,
+    type_: str,
+    amount: Decimal,
+    amount_varies: bool,
+    post_date: date,
+    days_left: int,
+    account_name: str | None,
+    paid_by_card: bool = False,
+) -> tuple[str, str, str]:
+    """반복 내역 미리 알림의 (제목, 메일 본문, 알림함 문구) — 메일은 보내지 않지만 다른 알림과 모양을 맞춘다."""
+    money = f"약 {format_won(amount)}" if amount_varies else format_won(amount)
+    when = f"{days_left}일 뒤({post_date.month}월 {post_date.day}일)"
+    if type_ == "income":
+        where = f"{account_name}에 들어와요" if account_name else "들어올 예정이에요"
+        tail = ""
+    elif paid_by_card:
+        where, tail = "카드로 나가요", ""
+    else:
+        where = f"{account_name}에서 나가요" if account_name else "나갈 예정이에요"
+        tail = " 통장 잔액을 확인해 두세요." if account_name else ""
+    detail = f"{name} {money}이 {when} {where}.{tail}"
+    return f"[가계부] {name} {when}", detail, detail
+
+
 def savings_section_link(base_url: str) -> str:
     """자산 › 저축·투자 — 프론트 `accountsSectionLink("저축·투자")`."""
     return f"{base_url.rstrip('/')}/accounts?section={quote('저축·투자')}"

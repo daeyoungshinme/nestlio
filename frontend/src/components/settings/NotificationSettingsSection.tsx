@@ -32,6 +32,11 @@ const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string; hint:
     hint: "매달 3일까지 지난달 부부 정산이 남아 있으면 누가 얼마를 보내면 되는지 알려줘요",
   },
   {
+    key: "recurring_reminder",
+    label: "반복 내역 미리 알림",
+    hint: "반복 내역이 적히기 며칠 전(반복 내역마다 정한 날, 0이면 끔)에 알림함으로 알려줘요 — 주말·공휴일이면 옮긴 날 기준",
+  },
+  {
     key: "insurance_renewal",
     label: "보험 갱신 알림",
     hint: "갱신형·자동차보험 갱신일 30일 전에 알림함과 이메일로 알려줘요(절감 점검 › 보험에 갱신일을 넣은 계약만)",

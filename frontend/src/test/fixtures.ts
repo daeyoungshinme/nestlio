@@ -52,6 +52,7 @@ export const SETTINGS: SettingsOut = {
     savings_pace_reminder: true,
     settlement_reminder: true,
     insurance_renewal: true,
+    recurring_reminder: true,
     savings_maturity: true,
     loan_maturity: true,
     low_balance: true,

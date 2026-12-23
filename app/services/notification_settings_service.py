@@ -32,6 +32,7 @@ NOTIF_TYPES = (
     "savings_pace_reminder",
     "settlement_reminder",
     "insurance_renewal",
+    "recurring_reminder",
     "savings_maturity",
     "loan_maturity",
     "low_balance",

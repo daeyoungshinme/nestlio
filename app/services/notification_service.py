@@ -474,15 +474,18 @@ def _notify_each_once(
     related_type: str,
     items: list[tuple[int, str, tuple[str, str, str]]],
     today: date,
+    email: bool = True,
 ) -> int:
-    """(대상 id, 기간 키, (제목, 메일 본문, 알림함 문구))마다 한 번 알린다 — 메일은 Google 연결 시에만, 인앱 알림은 항상.
+    """(대상 id, 기간 키, (제목, 메일 본문, 알림함 문구))마다 한 번 알린다 — 메일은 Google 연결 시에만(`email=False`면
+    보내지 않는다), 인앱 알림은 항상.
     하나가 실패해도 나머지를 보내고 끝에 PartialFailureError. 중간에 롤백하면 ORM 행이 만료되므로 값만 받는다."""
     sent = failed = 0
     for related_id, period_key, (subject, body, detail) in items:
         try:
             if notification_log_service.already_sent(db, notif_type, period_key, related_id):
                 continue
-            send_email_best_effort(db, subject, body, today=today)
+            if email:
+                send_email_best_effort(db, subject, body, today=today)
             notification_log_service.log_sent(db, notif_type, period_key, related_id, related_type, detail)
             sent += 1
         except Exception:
@@ -512,6 +515,39 @@ def check_insurance_renewals(db: Session, today: date | None = None) -> int:
             )
             items.append((policy.id, policy.next_renewal_date.isoformat(), message))
     return _notify_each_once(db, "insurance_renewal", "보험 갱신 알림", "insurance_policy", items, today)
+
+
+# 반복 내역의 "며칠 전에 알릴까"(reminder_days_before)는 이만큼까지만 본다 — 입력 칸에 상한이 없어 큰 값이면 몇 달 전에
+# 알리게 된다.
+RECURRING_REMINDER_MAX_DAYS = 31
+
+
+def check_recurring_reminders(db: Session, today: date | None = None) -> int:
+    """반복 내역이 실제로 적힐 날(주말·공휴일이면 옮긴 날)의 `reminder_days_before`일 전부터 회차마다 한 번 알림함에
+    알린다(0이면 안 알림). 메일은 보내지 않는다 — 주간 요약 메일이 이번 주 예정 반복 내역을 이미 싣는다. 미리 적거나
+    건너뛴 회차는 빠진다(`pending_occurrences`). 키가 적힐 날이라 알림함이 그날 가계부로 잇는다."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, "recurring_reminder"):
+        return 0
+    items = []
+    start, end = today + timedelta(days=1), today + timedelta(days=RECURRING_REMINDER_MAX_DAYS)
+    for recurring, days in recurring_service.pending_occurrences(db, start, end):
+        lead = min(recurring.reminder_days_before or 0, RECURRING_REMINDER_MAX_DAYS)
+        for day in days:
+            days_left = (day - today).days
+            if 1 <= days_left <= lead:
+                message = email_templates.recurring_reminder_message(
+                    recurring.name,
+                    recurring.type,
+                    recurring.amount,
+                    recurring.amount_varies,
+                    day,
+                    days_left,
+                    recurring.account.name if recurring.account is not None and recurring.card_id is None else None,
+                    paid_by_card=recurring.card_id is not None,
+                )
+                items.append((recurring.id, day.isoformat(), message))
+    return _notify_each_once(db, "recurring_reminder", "반복 내역 미리 알림", "recurring_expense", items, today, email=False)
 
 
 # 잡이 며칠 밀려도 만기 당일 알림은 이 기간까지 보낸다. 더 오래된 만기(처음부터 지난 날짜로 넣은 것)는 화면 안내로 충분하다.

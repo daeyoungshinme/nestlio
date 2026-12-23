@@ -87,6 +87,7 @@ class NotificationPrefsOut(BaseModel):
     savings_pace_reminder: bool = True
     settlement_reminder: bool = True
     insurance_renewal: bool = True
+    recurring_reminder: bool = True
     savings_maturity: bool = True
     loan_maturity: bool = True
     low_balance: bool = True

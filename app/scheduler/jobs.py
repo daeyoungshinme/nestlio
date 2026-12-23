@@ -97,6 +97,7 @@ def daily_threshold_safety_net() -> None:
             ("목표 달성 체크", lambda: notification_service.check_all_goal_milestones(db, today=today)),
             ("월말 저축 리마인더", lambda: notification_service.check_savings_pace_reminder(db, today=today)),
             ("지난달 정산 알림", lambda: notification_service.check_settlement_reminder(db, today=today)),
+            ("반복 내역 미리 알림", lambda: notification_service.check_recurring_reminders(db, today=today)),
             ("보험 갱신 알림", lambda: notification_service.check_insurance_renewals(db, today=today)),
             ("예적금 만기 알림", lambda: notification_service.check_savings_maturity(db, today=today)),
             ("대출 만기 알림", lambda: notification_service.check_loan_maturity(db, today=today)),
