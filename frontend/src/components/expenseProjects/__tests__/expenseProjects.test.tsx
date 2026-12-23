@@ -147,7 +147,8 @@ describe("ExpenseProjectDetailPage", () => {
     expect(screen.queryByText("거래1")).not.toBeInTheDocument();
     fireEvent.click(within(hall).getByRole("button", { name: /예식장/ }));
     expect(within(hall).getByText("거래1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "묶음 삭제" })).toBeDisabled();
+    // 거래가 있어도 누를 수 있다 — 누르면 막힌 이유를 알린다(ExpenseProjectDetailPage.test).
+    expect(screen.getByRole("button", { name: "묶음 삭제" })).toBeEnabled();
   });
 });
 

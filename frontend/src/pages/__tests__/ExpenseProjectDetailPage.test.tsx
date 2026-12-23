@@ -8,6 +8,8 @@ import { useAuthStore } from "@/stores/authStore";
 import type { ExpenseProjectDetailOut } from "@/types";
 
 vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
+const toast = vi.fn();
+vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) }));
 
 const { default: ExpenseProjectDetailPage } = await import("@/pages/ExpenseProjectDetailPage");
 
@@ -48,6 +50,7 @@ function render(detail: ExpenseProjectDetailOut | Error, route = "/expense-proje
 describe("ExpenseProjectDetailPage", () => {
   beforeEach(() => {
     resetApiMock();
+    toast.mockReset();
     useAuthStore.setState({ userId: ME.id });
   });
 
@@ -58,7 +61,25 @@ describe("ExpenseProjectDetailPage", () => {
     expect(screen.getByRole("region", { name: "누가 냈는지" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "스드메" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "예식장" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "묶음 삭제" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "묶음 삭제" }));
+    // 눌러도 막힌 이유를 알린다 — 확인 창은 열지 않는다(서버가 409로 거절).
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining("거래가 묶여 있어 삭제할 수 없어요"), "info");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("예산을 정하지 않은 항목의 지출이 총예산 막대에 섞이면 밝힌다", async () => {
+    render(
+      project({
+        total_budget: "3000000",
+        total_spent: "3500000",
+        items: [
+          { id: 31, name: "스드메", budget_amount: "3000000", spent: "2000000", transaction_count: 1, has_transactions: true },
+          { id: 32, name: "기타", budget_amount: "0", spent: "1500000", transaction_count: 1, has_transactions: true },
+        ],
+      }),
+    );
+
+    expect(await screen.findByText("예산을 정하지 않은 항목에서 쓴 1,500,000원도 들어 있어요.")).toBeInTheDocument();
   });
 
   it("보관하면 서버에 보관을 요청한다", async () => {
