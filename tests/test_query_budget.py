@@ -17,6 +17,8 @@ from tests.factories import make_transaction, make_user
 BUDGETS = {
     "/api/v1/dashboard": 22,
     "/api/v1/dashboard/bootstrap": 13,
+    # 2026-12-23 석 달 치를 한 번에 읽게 고쳐 17 → 9(달마다 반복거래 회차·작년 지출·보험을 다시 읽었다). 홈 월말 카드·계획 화면
+    "/api/v1/dashboard/upcoming-expenses": 9,
 }
 
 

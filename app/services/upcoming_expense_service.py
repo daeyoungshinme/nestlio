@@ -17,7 +17,7 @@ from app.models.category import Category
 from app.models.insurance_policy import InsurancePolicy
 from app.models.recurring_expense import RecurringExpense
 from app.services import annual_plan_service, insurance_service, irregular_spending_service, recurring_service
-from app.services.irregular_spending_service import ONE_OFF_MAX_MONTHS
+from app.services.irregular_spending_service import ONE_OFF_MAX_MONTHS, IrregularSpending
 from app.services.spending_review_service import is_insurance_category
 from app.utils.dates import month_bounds, shift_month, year_month_str
 from app.utils.money import whole_won
@@ -90,10 +90,36 @@ def _insurance_category_id(db: Session) -> int | None:
     return next((c.id for c in categories if is_insurance_category(c.name, c.benchmark_group)), None)
 
 
-def _insurance(db: Session, start: date) -> list[UpcomingExpense]:
+@dataclass(frozen=True)
+class _Sources:
+    """여러 달을 볼 때 한 번만 읽는 것들 — 달마다 다시 읽으면 석 달 치에 같은 쿼리가 세 번씩 나간다."""
+
+    recurring: list[UpcomingExpense]  # 매년 반복거래 회차(due_date)
+    spending: list[IrregularSpending]  # 작년 그 달들(명절 여유 포함)의 비정기 지출
+    policies: list[InsurancePolicy]
+    insurance_category_id: int | None
+
+
+def _load_sources(db: Session, first: date, last: date) -> _Sources:
+    """[`first`달, `last`달]을 볼 때 쓸 것을 한 번에 읽는다."""
+    start, end = first, month_bounds(last)[1]
+    last_year_start, last_year_end = shift_month(start, -12), month_bounds(shift_month(last, -12))[1]
+    policies = insurance_service.list_policies(db)
+    return _Sources(
+        recurring=_recurring(db, start, end),
+        spending=irregular_spending_service.list_spending(
+            db, last_year_start - _HOLIDAY_MARGIN, last_year_end + _HOLIDAY_MARGIN, include_recurring=False
+        ),
+        policies=policies,
+        # 연납 보험이 없으면 카테고리를 찾을 일이 없다
+        insurance_category_id=_insurance_category_id(db) if any(p.payment_frequency == "yearly" for p in policies) else None,
+    )
+
+
+def _insurance(db: Session, start: date, sources: _Sources) -> list[UpcomingExpense]:
     """그 달이 갱신 달인 연납 보험료를 하나로 모은 것. 활성 반복거래에 연결한 계약은 반복거래가 맡는다."""
     due: list[tuple[date, InsurancePolicy]] = []
-    for policy in insurance_service.list_policies(db):
+    for policy in sources.policies:
         renewal = policy.next_renewal_date
         if policy.payment_frequency != "yearly" or renewal is None or renewal.month != start.month:
             continue
@@ -110,19 +136,15 @@ def _insurance(db: Session, start: date) -> list[UpcomingExpense]:
     due.sort(key=lambda d: (-d[1].premium_amount, d[1].id))
     name = due[0][1].name + (f" 외 {len(due) - 1}건" if len(due) > 1 else "")
     total = sum((policy.premium_amount for _, policy in due), Decimal("0"))
-    return [UpcomingExpense("insurance", name, total, _insurance_category_id(db), due_date=min(day for day, _ in due))]
+    return [UpcomingExpense("insurance", name, total, sources.insurance_category_id, due_date=min(day for day, _ in due))]
 
 
-def _last_year(db: Session, month: date) -> list[UpcomingExpense]:
+def _last_year(month: date, sources: _Sources) -> list[UpcomingExpense]:
     """작년 그 달의 비정기 카테고리 지출(카테고리별, 환불 차감). 설·추석 지출은 올해 그 명절이 있는 달로 옮긴다. 반복거래로
-    적힌 것은 지금 살아 있으면 반복거래로 잡히므로 뺀다."""
-    start, end = month_bounds(shift_month(month, -12))
+    적힌 것은 지금 살아 있으면 반복거래로 잡히므로 뺀다. 행은 금액 큰 순이다(`list_spending`)."""
     totals: dict[tuple[int, str], Decimal] = defaultdict(lambda: Decimal("0"))
     memos: dict[int, str | None] = {}
-    rows = irregular_spending_service.list_spending(
-        db, start - _HOLIDAY_MARGIN, end + _HOLIDAY_MARGIN, include_recurring=False
-    )
-    for row in rows:
+    for row in sources.spending:
         if row.next_year_month != year_month_str(month):
             continue
         totals[(row.category_id, row.category_name)] += row.amount
@@ -163,11 +185,14 @@ def _plan_action(plan: list[AnnualPlanItem], year_month: str, expense: UpcomingE
     return None if annual_plan_service.irregular_items_in_month(plan, year_month, expense.category_id) else "add"
 
 
-def month_items(db: Session, month: date) -> list[UpcomingExpense]:
-    """그 달(1일)에 나갈 큰 지출(`upcoming_expense_min_amount` 이상, 큰 순) — 겹치는 것은 한 번만."""
+def month_items(db: Session, month: date, sources: _Sources | None = None) -> list[UpcomingExpense]:
+    """그 달(1일)에 나갈 큰 지출(`upcoming_expense_min_amount` 이상, 큰 순) — 겹치는 것은 한 번만. 여러 달을 보면
+    `sources`(`_load_sources`)를 함께 넘긴다."""
     start, end = month_bounds(month)
+    sources = sources or _load_sources(db, start, start)
+    recurring = [e for e in sources.recurring if e.due_date is not None and start <= e.due_date <= end]
     found = combine(
-        planned_lump_sums(db, year_month_str(start)), _recurring(db, start, end), _insurance(db, start), _last_year(db, start)
+        planned_lump_sums(db, year_month_str(start)), recurring, _insurance(db, start, sources), _last_year(start, sources)
     )
     return [e for e in found if e.amount >= Decimal(settings.upcoming_expense_min_amount)]
 
@@ -176,6 +201,7 @@ def build(db: Session, today: date) -> dict:
     """다음 달부터 `MONTHS_AHEAD`개월. 큰 지출(`upcoming_expense_min_amount` 이상)이 없는 달은 뺀다."""
     this_month = month_bounds(today)[0]
     plans: dict[int, list[AnnualPlanItem]] = {}
+    sources = _load_sources(db, shift_month(this_month, 1), shift_month(this_month, MONTHS_AHEAD))
     months = []
     for ahead in range(1, MONTHS_AHEAD + 1):
         start = shift_month(this_month, ahead)
@@ -184,7 +210,7 @@ def build(db: Session, today: date) -> dict:
             plans[start.year] = annual_plan_service.list_items(db, start.year)
         items = [
             replace(e, plan_action=_plan_action(plans[start.year], year_month, e)) if e.category_id and e.source in _PLANNABLE else e
-            for e in month_items(db, start)
+            for e in month_items(db, start, sources)
         ]
         months.append(
             {
