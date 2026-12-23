@@ -28,7 +28,7 @@ import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAuthStore } from "@/stores/authStore";
 import { currentDateIso } from "@/utils/date";
 import { getHttpStatus } from "@/utils/error";
-import { itemCountLabel, projectOwnerRows } from "@/utils/expenseProjects";
+import { itemCountLabel, projectOwnerRows, unbudgetedSpent } from "@/utils/expenseProjects";
 import { invalidateKeys } from "@/utils/queryClient";
 import { netExpenseLabel } from "@/utils/refund";
 import { toast } from "@/utils/toast";
@@ -132,14 +132,24 @@ export default function ExpenseProjectDetailPage() {
                   </div>
                   <RowActionButtons
                     onEdit={() => setModal("edit")}
-                    onDelete={() => openDelete(project)}
+                    // 거래가 있으면 서버가 거절한다(409) — 눌러도 막힌 이유를 모르게 두지 않고 보관을 권한다.
+                    onDelete={() =>
+                      project.has_transactions
+                        ? toast(
+                            "거래가 묶여 있어 삭제할 수 없어요. 다 쓴 묶음은 보관해 두거나, 거래를 먼저 풀어 주세요.",
+                            "info",
+                          )
+                        : openDelete(project)
+                    }
                     editLabel="묶음 수정"
                     deleteLabel="묶음 삭제"
-                    // 거래가 있으면 서버가 거절한다 — 남기고 싶은 묶음은 보관한다.
-                    deleteDisabled={project.has_transactions}
                   />
                 </div>
-                <ProjectBudgetBar spent={project.total_spent} budget={project.total_budget} />
+                <ProjectBudgetBar
+                  spent={project.total_spent}
+                  budget={project.total_budget}
+                  unbudgeted={unbudgetedSpent(project.items)}
+                />
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" icon={<ListPlus size={14} />} onClick={() => setModal("assign")}>
                     거래 묶기

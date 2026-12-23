@@ -1,4 +1,4 @@
-import { diffAmounts } from "@/utils/amount";
+import { diffAmounts, sumAmounts } from "@/utils/amount";
 import type { PlanStatus } from "@/utils/colors";
 import type { ExpenseProjectItemOut, ExpenseProjectOwnerOut } from "@/types";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
@@ -13,6 +13,19 @@ export function projectBudgetView(
   const remaining = diffAmounts(budget, spent);
   const over = remaining < 0;
   return { pct: Math.max((Number(spent) / budgetAmount) * 100, 0), remaining, over, status: over ? "critical" : "ok" };
+}
+
+/** 총예산 막대에 섞인, 예산을 정하지 않은 항목의 사용액 — 총사용액은 모든 항목의 합인데 총예산은 예산을 정한 항목의
+ * 합이라, 예산 없는 항목에서 쓴 돈이 "초과"로 보인다. 예산을 정한 항목이 하나도 없으면(막대가 없음) 0. */
+export function unbudgetedSpent(items: readonly Pick<ExpenseProjectItemOut, "budget_amount" | "spent">[]): number {
+  if (!items.some((item) => Number(item.budget_amount) > 0)) return 0;
+  return Math.max(
+    sumAmounts(
+      items.filter((item) => !(Number(item.budget_amount) > 0)),
+      (item) => item.spent,
+    ),
+    0,
+  );
 }
 
 /** 사람별 합계 — 나 → 배우자 → 공통 순(서버가 공통을 맨 뒤로 준다). */

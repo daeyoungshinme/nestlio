@@ -8,6 +8,7 @@ import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import ProjectBudgetBar from "@/components/expenseProjects/ProjectBudgetBar";
 import ProjectFormModal from "@/components/expenseProjects/ProjectFormModal";
+import { unbudgetedSpent } from "@/utils/expenseProjects";
 import { EXPENSE_PROJECT_RELATED_KEYS } from "@/constants/queryKeys";
 import { expenseProjectLink, ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -28,7 +29,7 @@ function ProjectCard({ project }: { project: ExpenseProjectOut }) {
           {netExpenseLabel(project.total_spent)}
         </span>
       </div>
-      <ProjectBudgetBar spent={project.total_spent} budget={project.total_budget} />
+      <ProjectBudgetBar spent={project.total_spent} budget={project.total_budget} unbudgeted={unbudgetedSpent(project.items)} />
       <p className="text-xs text-gray-500 dark:text-gray-400">
         항목 {project.items.length}개 · 거래 {project.transaction_count}건
       </p>
