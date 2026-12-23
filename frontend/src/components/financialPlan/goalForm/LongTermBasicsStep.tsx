@@ -66,6 +66,8 @@ export default function LongTermBasicsStep({ draft, setDraft, existingGoal, avai
           hint="목표일 대신 나이로 정할 때"
           type="number"
           inputMode="numeric"
+          min={1}
+          max={120}
           value={draft.target_age}
           onChange={(e) => setDraft((d) => ({ ...d, target_age: e.target.value }))}
           className="w-full"

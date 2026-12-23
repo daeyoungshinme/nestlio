@@ -1,9 +1,9 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.constants.payment_methods import PaymentMethod
 from app.schemas.category import CategoryOut
@@ -13,6 +13,7 @@ from app.schemas.transaction import PaymentMethodOut
 
 # 회차가 주말·공휴일일 때 — 그대로 / 다음 평일(자동이체) / 전 평일(월급)
 HolidayRule = Literal["none", "next", "prev"]
+ReminderDays = Annotated[int, Field(ge=0, le=365)]
 
 
 def _validate_days_of_month(days: list[int] | None) -> list[int] | None:
@@ -109,7 +110,8 @@ class RecurringCreateIn(BaseModel):
     days_of_month: list[DbInt] | None = None
     start_date: date
     end_date: date | None = None
-    reminder_days_before: DbInt = 3
+    # 0이면 끔. 알림은 31일 전까지만 보지만(RECURRING_REMINDER_MAX_DAYS) 그보다 크게 저장된 옛 값도 고칠 수 있게 넉넉히 받는다.
+    reminder_days_before: ReminderDays = 3
     savings_product_id: DbInt | None = None
     loan_id: DbInt | None = None
     # 자동 생성 거래에 넘긴다. 카드를 고르면 계좌·결제수단은 카드의 결제계좌·종류로 저장한다(거래 입력과 같음).
@@ -149,7 +151,7 @@ class RecurringUpdateIn(BaseModel):
     days_of_month: list[DbInt] | None = None
     start_date: date | None = None
     end_date: date | None = None
-    reminder_days_before: DbInt | None = None
+    reminder_days_before: ReminderDays | None = None
     savings_product_id: DbInt | None = None
     loan_id: DbInt | None = None
     account_id: DbInt | None = None

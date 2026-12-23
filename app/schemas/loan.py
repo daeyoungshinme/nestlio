@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.common import DbInt, KrwAmount, KrwBalance, Pct, YearMonth, bounded_str
+from app.schemas.common import DbInt, KrwAmount, KrwBalance, YearMonth, bounded_str
 from app.schemas.transaction import BULK_DELETE_MAX
 
 RepaymentMethod = Literal["equal_payment", "equal_principal", "bullet", "grace_period", "other"]
@@ -15,6 +15,8 @@ RepaymentMethod = Literal["equal_payment", "equal_principal", "bullet", "grace_p
 LOAN_TERM_MAX_MONTHS = 600
 TermMonths = Annotated[int, Field(ge=1, le=LOAN_TERM_MAX_MONTHS)]
 GraceMonths = Annotated[int, Field(ge=0, le=LOAN_TERM_MAX_MONTHS)]
+# 연이율(%) — 예적금 이율(savings_product)과 같은 범위. 음수면 상환 전망이 "이자율을 넣어 주세요"로 보인다.
+LoanRate = Annotated[Decimal, Field(ge=0, lt=100, decimal_places=2)]
 
 
 class _LoanTermsIn(BaseModel):
@@ -58,7 +60,7 @@ class LoanCreateIn(_LoanTermsIn):
     origination_year_month: YearMonth | None = None
     term_months: TermMonths | None = None
     grace_months: GraceMonths | None = None  # 거치식만 — 이자만 내는 개월 수(대출기간에 포함)
-    interest_rate: Pct | None = None
+    interest_rate: LoanRate | None = None
     repayment_method: RepaymentMethod | None = None
     owner_user_id: uuid.UUID | None = None
     is_jeonse: bool = False
@@ -72,7 +74,7 @@ class LoanUpdateIn(_LoanTermsIn):
     origination_year_month: YearMonth | None
     term_months: TermMonths | None
     grace_months: GraceMonths | None = None
-    interest_rate: Pct | None
+    interest_rate: LoanRate | None
     repayment_method: RepaymentMethod | None
     owner_user_id: uuid.UUID | None = None
     is_jeonse: bool = False

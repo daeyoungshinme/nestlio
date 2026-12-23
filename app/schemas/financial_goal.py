@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -139,12 +139,16 @@ class FinancialGoalOut(BaseModel):
     exclude_real_estate: bool = False
 
 
+# 목표 나이(세) — 0·음수·수백 살은 목표 카드에 "-3세까지"처럼 그대로 보인다.
+TargetAge = Annotated[int, Field(ge=1, le=120)]
+
+
 class FinancialGoalCreateIn(BaseModel):
     kind: GoalKind = "goal"
     priority: DbInt = 1
     name: bounded_str(100)
     description: bounded_str(500) | None = None
-    target_age: DbInt | None = None
+    target_age: TargetAge | None = None
     target_date: date | None = None
     required_amount: KrwBalance = Decimal("0")
     monthly_saving_amount: KrwAmount = Decimal("0")
@@ -164,7 +168,7 @@ class FinancialGoalUpdateIn(BaseModel):
     priority: DbInt
     name: bounded_str(100)
     description: bounded_str(500) | None = None
-    target_age: DbInt | None
+    target_age: TargetAge | None
     target_date: date | None = None
     required_amount: KrwBalance
     monthly_saving_amount: KrwAmount

@@ -164,6 +164,9 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
             label="이자율(%)"
             type="number"
             inputMode="decimal"
+            min={0}
+            max={99.99}
+            step={0.01}
             value={draft.interest_rate}
             onChange={(e) => setDraft((d) => ({ ...d, interest_rate: e.target.value }))}
             className="w-full"
