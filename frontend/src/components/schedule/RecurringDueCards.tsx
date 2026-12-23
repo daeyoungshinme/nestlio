@@ -6,6 +6,7 @@ import RecordEarlyModal from "@/components/schedule/RecordEarlyModal";
 import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { recurringAccentIconClass, transactionAmountTextColor } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
+import { nextPostDate } from "@/utils/recurringSchedule";
 import type { RecurringOut } from "@/types";
 
 /** `date`에 예정된 반복 거래 카드 목록 — 일정 목록(`ScheduleEventList`)과 가계부 날짜 상세(`LedgerDayDetail`)가 공유한다.
@@ -38,7 +39,7 @@ export default function RecurringDueCards({ recurringDue, date }: { recurringDue
               {formatKrw(recurring.amount)}
             </span>
           </div>
-          {recurring.next_due_date === date && (
+          {nextPostDate(recurring) === date && (
             <div className="flex justify-end gap-2">
               <Button
                 size="sm"
@@ -63,7 +64,7 @@ export default function RecurringDueCards({ recurringDue, date }: { recurringDue
       {recordTarget && <RecordEarlyModal recurring={recordTarget} onClose={() => setRecordTarget(null)} />}
       {skipTarget && (
         <ConfirmModal
-          message={`"${skipTarget.name}" ${skipTarget.next_due_date} 회차를 건너뛸까요? 이번 회차는 가계부에 기록되지 않고 다음 회차부터 다시 자동으로 기록돼요.`}
+          message={`"${skipTarget.name}" ${nextPostDate(skipTarget)} 회차를 건너뛸까요? 이번 회차는 가계부에 기록되지 않고 다음 회차부터 다시 자동으로 기록돼요.`}
           confirmLabel="건너뛰기"
           danger={false}
           loading={skipMutation.isPending}

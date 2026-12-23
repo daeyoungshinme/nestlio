@@ -27,7 +27,16 @@ const base: RecurringFormValues = {
   owner_user_id: "",
   tags: [],
   backfill: false,
+  holiday_rule: "none",
 };
+
+// 주말·공휴일 규칙 — 칸이 없던 옛 응답으로 연 수정 폼(null)은 보내지 않아 서버가 그대로 둔다.
+describe("buildRecurringPayload holiday_rule", () => {
+  it("sends the chosen rule and omits it when unknown", () => {
+    expect(buildRecurringPayload({ ...base, holiday_rule: "next" }, categories).holiday_rule).toBe("next");
+    expect(buildRecurringPayload({ ...base, holiday_rule: null }, categories)).not.toHaveProperty("holiday_rule");
+  });
+});
 
 // 지난 회차도 적기는 켰을 때만 보낸다 — 수정(PUT) 스키마에는 이 칸이 없다.
 describe("buildRecurringPayload backfill", () => {

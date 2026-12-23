@@ -52,6 +52,19 @@ describe("TodayScheduleCard 예정 고정 지출", () => {
     expect(screen.getByText(/예상 금액이 채워져 있어요. 실제로 낸 금액으로 고쳐 주세요./)).toBeInTheDocument();
   });
 
+  it("주말·공휴일로 옮겨 적는 내역은 옮긴 날로 보이고 그 순서로 놓인다", async () => {
+    const card = { ...RENT, id: 7, name: "카드값", next_due_date: "2026-08-15", next_post_date: "2026-08-18" } as RecurringOut;
+    const phone = { ...RENT, id: 8, name: "통신비", next_due_date: "2026-08-17" } as RecurringOut;
+    // 8-21이 예정일이지만 전 평일로 옮겨 7일 안(8-19)에 든다
+    const salary = { ...RENT, id: 9, name: "월급", next_due_date: "2026-08-22", next_post_date: "2026-08-19" } as RecurringOut;
+    mockApi({ "GET /events": { items: [], recurring_due: [card, phone, salary], recurring_occurrences: [] } });
+    renderPage(<TodayScheduleCard day="2026-08-13" users={[ME]} />);
+
+    await screen.findByText("통신비");
+    const names = screen.getAllByText(/^(카드값|통신비|월급)$/).map((el) => el.textContent);
+    expect(names).toEqual(["2026.08.17통신비", "2026.08.18카드값", "2026.08.19월급"]);
+  });
+
   it("금액이 정해진 내역은 미리 적기 창에 고치라는 안내가 없다", async () => {
     mockApi({ "GET /events": { items: [], recurring_due: [RENT], recurring_occurrences: [] } });
     renderPage(<TodayScheduleCard day="2026-08-13" users={[ME]} />);

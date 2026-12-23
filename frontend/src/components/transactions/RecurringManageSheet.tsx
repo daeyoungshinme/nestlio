@@ -18,9 +18,9 @@ import { useAccounts, useRecurringAll } from "@/hooks/useReferenceData";
 import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { useRecurringWithoutAccount } from "@/hooks/useRecurringWithoutAccount";
 import { cautionCalloutClass, cautionCalloutTextClass, transactionTypeBadgeStyle } from "@/utils/colors";
-import { formatKrw } from "@/utils/format";
+import { formatDate, formatKrw } from "@/utils/format";
 import { recurringMonthlyTotals } from "@/utils/recurringMonthly";
-import { recurringScheduleLabel } from "@/utils/recurringSchedule";
+import { HOLIDAY_RULE_LABEL, nextPostDate, recurringScheduleLabel } from "@/utils/recurringSchedule";
 import type { RecurringMonthlyTotals } from "@/utils/recurringMonthly";
 import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringCandidateOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -121,11 +121,15 @@ function RecurringRow({
             {item.type === "income" ? "수입" : "지출"}
           </span>
           <span className="text-sm font-medium text-gray-900 dark:text-gray-50 truncate">{item.name}</span>
-          <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">{recurringScheduleLabel(item)}</span>
+          <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">
+            {recurringScheduleLabel(item)}
+            {item.holiday_rule && item.holiday_rule !== "none" && ` · 휴일이면 ${HOLIDAY_RULE_LABEL[item.holiday_rule]}`}
+          </span>
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
           {item.category.name} · {formatKrw(item.amount)}
-          {item.amount_varies && " (예상)"} · 다음 예정일 {item.next_due_date}
+          {item.amount_varies && " (예상)"} · 다음 예정일 {nextPostDate(item)}
+          {nextPostDate(item) !== item.next_due_date && ` (${formatDate(item.next_due_date)}이 휴일이라 옮김)`}
         </p>
         {/* 자동으로 적힌 거래의 메모는 반복 내역 이름이다 — 전체 기간에서 그 이름으로 찾는다(금액이 달마다 어땠는지 보게) */}
         <Link

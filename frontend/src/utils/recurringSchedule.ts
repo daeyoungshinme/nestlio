@@ -1,4 +1,4 @@
-import type { RecurringOut } from "@/types";
+import type { HolidayRule, RecurringOut } from "@/types";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -15,4 +15,17 @@ export function recurringScheduleLabel(
   if (item.frequency === "yearly") return `매년 ${month}월 ${anchorDay}일`;
   if (item.days_of_month && item.days_of_month.length > 0) return `매월 ${item.days_of_month.join(", ")}일`;
   return `매월 ${anchorDay}일`;
+}
+
+/** 회차가 주말·공휴일일 때 — 폼 선택지와 관리 시트 표기 */
+export const HOLIDAY_RULE_LABEL: Record<HolidayRule, string> = {
+  none: "그 날 그대로",
+  next: "다음 평일에",
+  prev: "전 평일에",
+};
+
+/** 다음 회차가 실제로 적히는 날 — 주말·공휴일이면 옮긴 날(서버 `next_post_date`, 옛 응답이면 예정일). 건너뛰기·미리 적기에
+ * 보내는 회차는 여전히 `next_due_date`다. */
+export function nextPostDate(item: Pick<RecurringOut, "next_due_date" | "next_post_date">): string {
+  return item.next_post_date ?? item.next_due_date;
 }

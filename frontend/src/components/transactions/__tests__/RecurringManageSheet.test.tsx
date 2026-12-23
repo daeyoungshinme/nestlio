@@ -86,6 +86,15 @@ describe("RecurringManageSheet", () => {
     expect(screen.getAllByText("매월 5일").length).toBeGreaterThan(0);
   });
 
+  it("주말·공휴일로 옮겨 적는 날과 규칙을 보여 준다", async () => {
+    const shifted = { ...BILL, next_due_date: "2026-08-15", next_post_date: "2026-08-18", holiday_rule: "next" as const };
+    mockApi({ "GET /recurring": { items: [shifted], upcoming: [] }, "GET /recurring/amount-suggestions": [] });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    expect(await screen.findByText(/다음 예정일 2026-08-18/)).toHaveTextContent("휴일이라 옮김");
+    expect(screen.getByText("매월 5일 · 휴일이면 다음 평일에")).toBeInTheDocument();
+  });
+
   it("줄마다 그 반복 내역으로 적힌 내역을 가계부 전체 기간 검색으로 연다", async () => {
     const onClose = vi.fn();
     mockApi({ "GET /recurring": { items: [BILL], upcoming: [] }, "GET /recurring/amount-suggestions": [] });

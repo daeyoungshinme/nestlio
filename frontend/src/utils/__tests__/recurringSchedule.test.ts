@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { recurringScheduleLabel } from "@/utils/recurringSchedule";
+import { nextPostDate, recurringScheduleLabel } from "@/utils/recurringSchedule";
+
+describe("nextPostDate", () => {
+  it("주말·공휴일로 옮긴 날을 쓰고, 옛 응답이면 예정일", () => {
+    expect(nextPostDate({ next_due_date: "2026-08-15", next_post_date: "2026-08-18" })).toBe("2026-08-18");
+    expect(nextPostDate({ next_due_date: "2026-08-15" })).toBe("2026-08-15");
+  });
+});
 
 const base = { day_of_month: null, days_of_month: null, next_due_date: "2026-08-14" };
 

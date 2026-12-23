@@ -86,6 +86,18 @@ describe("RecurringDueCards", () => {
     window.removeEventListener(APP_EVENTS.toast, listen);
   });
 
+  it("주말·공휴일로 옮겨 적는 회차는 옮긴 날에 보이고, 건너뛸 때는 원래 회차를 보낸다", async () => {
+    const shifted = { ...PHONE, next_due_date: "2026-08-15", next_post_date: "2026-08-18" } as RecurringOut;
+    skipNextRecurring.mockResolvedValue({ ...shifted, next_due_date: "2026-09-15", next_post_date: "2026-09-15" });
+    renderCards([shifted], "2026-08-18");
+
+    fireEvent.click(screen.getByRole("button", { name: "통신비 이번 회차 건너뛰기" }));
+    expect(screen.getByText(/2026-08-18 회차를 건너뛸까요/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
+
+    await waitFor(() => expect(skipNextRecurring).toHaveBeenCalledWith(3, { due_date: "2026-08-15" }));
+  });
+
   it("다음 기한이 아닌 뒤 회차는 예정만 보이고 건너뛸 수 없다", () => {
     renderCards([PHONE], "2026-09-25");
     expect(screen.getByText("반복 내역 예정 · 2026-09-25")).toBeInTheDocument();

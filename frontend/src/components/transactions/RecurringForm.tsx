@@ -26,8 +26,15 @@ import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { recurringSelectedChipClass } from "@/utils/colors";
 import { formatDate, toAmountInputValue } from "@/utils/format";
-import type { CategoryOut, PaymentMethod, RecurringFrequency, RecurringOut, TransactionType } from "@/types";
-import { recurringScheduleLabel } from "@/utils/recurringSchedule";
+import type {
+  CategoryOut,
+  HolidayRule,
+  PaymentMethod,
+  RecurringFrequency,
+  RecurringOut,
+  TransactionType,
+} from "@/types";
+import { HOLIDAY_RULE_LABEL, recurringScheduleLabel } from "@/utils/recurringSchedule";
 import { pastOccurrences } from "@/utils/recurringOccurrences";
 import { currentDateIso } from "@/utils/date";
 
@@ -63,6 +70,8 @@ export interface RecurringFormValues {
   tags: string[] | null;
   /** 새 반복 내역의 시작일이 지났을 때 지난 회차도 적을지 — 기본은 오늘 이후 첫 회차부터(손으로 적은 내역과 겹치지 않게) */
   backfill: boolean;
+  /** 회차가 주말·공휴일이면 — `null`이면(이 칸이 없던 옛 캐시 응답으로 연 수정 폼) 칸을 숨기고 보내지 않는다(서버가 유지). */
+  holiday_rule: HolidayRule | null;
 }
 
 function isSavingsCategory(categories: CategoryOut[], categoryId: string): boolean {
@@ -92,6 +101,7 @@ export function buildRecurringPayload(values: RecurringFormValues, categories: C
     account_id: values.account_id ? Number(values.account_id) : null,
     owner_user_id: values.owner_user_id || null,
     ...(values.tags !== null && { tags: values.tags }),
+    ...(values.holiday_rule !== null && { holiday_rule: values.holiday_rule }),
     // 등록할 때만 쓰는 칸 — 수정 폼은 켜지 않는다(일정을 바꿔도 지난 회차는 적지 않는다)
     ...(values.backfill && { backfill: true }),
   };
@@ -113,7 +123,7 @@ type RecurringPrefill = Partial<
   Pick<
     RecurringOut,
     "name" | "category_id" | "amount" | "amount_varies" | "type" | "frequency" | "days_of_month" | "start_date" | "end_date" | "reminder_days_before" | "savings_product_id" | "loan_id"
-    | "card_id" | "account_id" | "payment_method" | "owner_user_id" | "tags"
+    | "card_id" | "account_id" | "payment_method" | "owner_user_id" | "tags" | "holiday_rule"
   >
 >;
 
@@ -148,6 +158,7 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
     owner_user_id: initial?.owner_user_id ?? "",
     tags: initial?.tags ? initial.tags.map((t) => t.name) : editing ? null : [],
     backfill: false,
+    holiday_rule: initial?.holiday_rule ?? (editing ? null : "none"),
   });
   // 새 반복 내역의 시작일이 지났으면 지난 회차를 어떻게 할지 고르게 한다
   const past = editing
@@ -345,6 +356,28 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
           onChange={(e) => setValues((v) => ({ ...v, end_date: e.target.value }))}
         />
       </div>
+      {values.holiday_rule !== null && (
+        <div>
+          <label htmlFor={`${fieldId}-holiday`} className={`block mb-1 font-medium ${LABEL_SM}`}>
+            그 날이 주말·공휴일이면
+          </label>
+          <select
+            id={`${fieldId}-holiday`}
+            className={`${INPUT_SM} w-full`}
+            value={values.holiday_rule}
+            onChange={(e) => setValues((v) => ({ ...v, holiday_rule: e.target.value as HolidayRule }))}
+          >
+            {(Object.keys(HOLIDAY_RULE_LABEL) as HolidayRule[]).map((rule) => (
+              <option key={rule} value={rule}>
+                {HOLIDAY_RULE_LABEL[rule]} 적기
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            자동이체·카드값은 보통 다음 평일, 월급은 전 평일에 오가요. 통장 잔액 예고도 옮긴 날로 계산해요.
+          </p>
+        </div>
+      )}
       {past && (
         <div className="rounded-lg bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5 space-y-1">
           <label className="flex items-center gap-2 text-sm text-gray-900 dark:text-gray-50">
