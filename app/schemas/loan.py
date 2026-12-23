@@ -1,14 +1,34 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import DbInt, KrwAmount, KrwBalance, Pct, YearMonth, bounded_str
 from app.schemas.transaction import BULK_DELETE_MAX
 
 RepaymentMethod = Literal["equal_payment", "equal_principal", "bullet", "grace_period", "other"]
+
+# 상환 전망이 보는 가장 긴 기간(loan_projection_service.MAX_MONTHS, 50년)과 같다. 0·음수 기간은 전망이
+# "대출기간을 넣어 주세요"로 보여 입력한 사람을 헷갈리게 하므로 저장 때 막는다.
+LOAN_TERM_MAX_MONTHS = 600
+TermMonths = Annotated[int, Field(ge=1, le=LOAN_TERM_MAX_MONTHS)]
+GraceMonths = Annotated[int, Field(ge=0, le=LOAN_TERM_MAX_MONTHS)]
+
+
+class _LoanTermsIn(BaseModel):
+    @model_validator(mode="after")
+    def _grace_within_term(self):
+        # 거치 기간은 대출기간에 포함된다 — 같거나 길면 원금을 갚을 회차가 없다(전망은 거치 기간을 모른다고 본다).
+        if (
+            self.repayment_method == "grace_period"
+            and self.grace_months is not None
+            and self.term_months is not None
+            and self.grace_months >= self.term_months
+        ):
+            raise ValueError("거치 기간은 대출기간보다 짧아야 합니다.")
+        return self
 
 class LoanOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -31,27 +51,27 @@ class LoanOut(BaseModel):
     owner_user_id: uuid.UUID | None = None
 
 
-class LoanCreateIn(BaseModel):
+class LoanCreateIn(_LoanTermsIn):
     name: bounded_str(100)
     balance: KrwBalance = Decimal("0")
     monthly_payment: KrwAmount = Decimal("0")
     origination_year_month: YearMonth | None = None
-    term_months: DbInt | None = None
-    grace_months: DbInt | None = None  # 거치식만 — 이자만 내는 개월 수(대출기간에 포함)
+    term_months: TermMonths | None = None
+    grace_months: GraceMonths | None = None  # 거치식만 — 이자만 내는 개월 수(대출기간에 포함)
     interest_rate: Pct | None = None
     repayment_method: RepaymentMethod | None = None
     owner_user_id: uuid.UUID | None = None
     is_jeonse: bool = False
 
 
-class LoanUpdateIn(BaseModel):
+class LoanUpdateIn(_LoanTermsIn):
     name: bounded_str(100)
     # 생략·null이면 그대로 — 수정 폼을 연 사이 상환 거래가 줄인 잔액을 되돌리지 않게
     balance: KrwBalance | None = None
     monthly_payment: KrwAmount
     origination_year_month: YearMonth | None
-    term_months: DbInt | None
-    grace_months: DbInt | None = None
+    term_months: TermMonths | None
+    grace_months: GraceMonths | None = None
     interest_rate: Pct | None
     repayment_method: RepaymentMethod | None
     owner_user_id: uuid.UUID | None = None

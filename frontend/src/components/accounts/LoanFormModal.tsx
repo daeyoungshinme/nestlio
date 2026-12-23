@@ -74,6 +74,24 @@ export function toLoanPayload(draft: LoanDraft): LoanCreateIn {
   };
 }
 
+/** 서버 `LOAN_TERM_MAX_MONTHS`와 같다(상환 전망이 보는 가장 긴 기간, 50년). */
+export const LOAN_TERM_MAX_MONTHS = 600;
+
+/** 서버(LoanCreateIn)와 같은 기간 검사 — 칸 아래에 알리고 저장을 막는다. 빈 칸은 괜찮다. */
+export function loanTermErrors(draft: LoanDraft): { term?: string; grace?: string } {
+  const errors: { term?: string; grace?: string } = {};
+  const term = draft.term_months === "" ? null : Number(draft.term_months);
+  if (term !== null && (!Number.isInteger(term) || term < 1 || term > LOAN_TERM_MAX_MONTHS)) {
+    errors.term = `1~${LOAN_TERM_MAX_MONTHS}개월로 적어 주세요.`;
+  }
+  if (draft.repayment_method === "grace_period" && draft.grace_months !== "") {
+    const grace = Number(draft.grace_months);
+    if (!Number.isInteger(grace) || grace < 0) errors.grace = "0개월 이상으로 적어 주세요.";
+    else if (term !== null && !errors.term && grace >= term) errors.grace = "대출기간보다 짧아야 해요.";
+  }
+  return errors;
+}
+
 interface Props {
   initial: LoanDraft;
   title: string;
@@ -87,10 +105,12 @@ interface Props {
 export default function LoanFormModal({ initial, title, submitLabel, submitting, users, onClose, onSubmit }: Props) {
   const repaymentId = useId();
   const [draft, setDraft] = useState<LoanDraft>(initial);
+  const termErrors = loanTermErrors(draft);
+  const invalid = termErrors.term !== undefined || termErrors.grace !== undefined;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!draft.name.trim()) return;
+    if (!draft.name.trim() || invalid) return;
     onSubmit(draft);
   };
 
@@ -131,6 +151,9 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
             label="대출기간(개월)"
             type="number"
             inputMode="numeric"
+            min={1}
+            max={LOAN_TERM_MAX_MONTHS}
+            error={termErrors.term}
             value={draft.term_months}
             onChange={(e) => setDraft((d) => ({ ...d, term_months: e.target.value }))}
             className="w-full"
@@ -170,6 +193,7 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
             type="number"
             inputMode="numeric"
             min={0}
+            error={termErrors.grace}
             value={draft.grace_months}
             onChange={(e) => setDraft((d) => ({ ...d, grace_months: e.target.value }))}
             className="w-full"
@@ -195,7 +219,7 @@ export default function LoanFormModal({ initial, title, submitLabel, submitting,
           onChange={(owner_user_id) => setDraft((d) => ({ ...d, owner_user_id }))}
           users={users}
         />
-        <Button type="submit" loading={submitting} className="mt-2">
+        <Button type="submit" loading={submitting} disabled={invalid} className="mt-2">
           {submitLabel}
         </Button>
       </form>

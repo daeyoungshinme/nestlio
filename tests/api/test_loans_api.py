@@ -105,3 +105,28 @@ def test_link_past_repayments_count_toward_housing_deduction(client, seeded_db):
     assert float(body["people"][0]["jeonse_repaid"]) == 300000
     assert client.post(url, json={"transaction_ids": []}).status_code == 422
     assert client.post("/api/v1/loans/99999/link-past", json={"transaction_ids": [tx["id"]]}).status_code == 404
+
+
+def test_loan_term_and_grace_must_make_sense(client):
+    """0·음수 기간, 대출기간 이상인 거치 기간은 저장하지 않는다 — 상환 전망이 "대출기간을 넣어 주세요"로 헷갈리게 보인다."""
+    base = {"name": "주택담보대출", "balance": "100000000", "monthly_payment": "0", "repayment_method": "grace_period"}
+    for bad in ({"term_months": 0}, {"term_months": -12}, {"term_months": 601}, {"grace_months": -1}):
+        assert client.post("/api/v1/loans", json={**base, **bad}).status_code == 422, bad
+    resp = client.post("/api/v1/loans", json={**base, "term_months": 360, "grace_months": 360})
+    assert resp.status_code == 422
+    assert "거치 기간은 대출기간보다 짧아야" in resp.text
+
+    created = client.post("/api/v1/loans", json={**base, "term_months": 360, "grace_months": 12})
+    assert created.status_code == 201
+    update = {**base, "origination_year_month": None, "interest_rate": None, "term_months": 12, "grace_months": 12}
+    assert client.put(f"/api/v1/loans/{created.json()['id']}", json=update).status_code == 422
+    # 거치식이 아니면 거치 기간은 쓰지 않으므로 대출기간과 견주지 않는다(옛 화면이 남긴 값).
+    other = {**update, "repayment_method": "equal_payment"}
+    assert client.put(f"/api/v1/loans/{created.json()['id']}", json=other).status_code == 200
+
+
+def test_loan_term_max_matches_projection_limit():
+    from app.schemas.loan import LOAN_TERM_MAX_MONTHS
+    from app.services.loan_projection_service import MAX_MONTHS
+
+    assert LOAN_TERM_MAX_MONTHS == MAX_MONTHS
