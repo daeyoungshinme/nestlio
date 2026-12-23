@@ -282,6 +282,7 @@ export default function TransactionsPage() {
             {(events) => (
               <LedgerScheduleList
                 events={events.items}
+                monthStart={month.dateFrom}
                 users={users}
                 onEdit={eventActions.openEdit}
                 onDelete={eventActions.openDelete}

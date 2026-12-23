@@ -65,6 +65,25 @@ describe("TodayScheduleCard 예정 고정 지출", () => {
     expect(names).toEqual(["2026.08.17통신비", "2026.08.18카드값", "2026.08.19월급"]);
   });
 
+  it("어제 시작한 여러 날 일정도 끝나는 날까지 오늘 일정에 남는다", async () => {
+    const trip = {
+      id: 3,
+      title: "제주 여행",
+      all_day: true,
+      creator: ME,
+      assignee: null,
+      completed_at: null,
+      occurrence_start: "2026-08-12T00:00:00",
+      occurrence_end: "2026-08-14T00:00:00",
+    };
+    const past = { ...trip, id: 4, title: "지난 회의", occurrence_start: "2026-08-12T10:00:00", occurrence_end: null };
+    mockApi({ "GET /events": { items: [trip, past], recurring_due: [], recurring_occurrences: [] } });
+    renderPage(<TodayScheduleCard day="2026-08-13" users={[ME]} />);
+
+    expect(await screen.findByText("제주 여행")).toBeInTheDocument();
+    expect(screen.queryByText("지난 회의")).not.toBeInTheDocument();
+  });
+
   it("금액이 정해진 내역은 미리 적기 창에 고치라는 안내가 없다", async () => {
     mockApi({ "GET /events": { items: [], recurring_due: [RENT], recurring_occurrences: [] } });
     renderPage(<TodayScheduleCard day="2026-08-13" users={[ME]} />);

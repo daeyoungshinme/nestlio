@@ -4377,6 +4377,8 @@ export interface components {
              * Format: date-time
              */
             occurrence_start: string;
+            /** Occurrence End */
+            occurrence_end?: string | null;
         };
         /** EventUpdateIn */
         EventUpdateIn: {

@@ -13,7 +13,8 @@ import { useEventActions } from "@/hooks/useEventActions";
 import { ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { assigneeBadgeClass } from "@/utils/colors";
-import { occurrenceDate, shiftDateIso } from "@/utils/date";
+import { shiftDateIso } from "@/utils/date";
+import { eventCoversDay } from "@/utils/eventSpan";
 import { formatDate, formatKrw } from "@/utils/format";
 import { nextPostDate } from "@/utils/recurringSchedule";
 import type { RecurringOut, UserOut } from "@/types";
@@ -41,7 +42,8 @@ export default function TodayScheduleCard({ day, users }: Props) {
   // 추가 폼·완료 토글은 가계부의 일정 보기와 같은 훅을 쓴다(토스트·무효화 규칙 공유).
   const { openCreate, toggleComplete, modals } = useEventActions({ users });
 
-  const todayEvents = (data?.items ?? []).filter((event) => occurrenceDate(event.occurrence_start) === day);
+  // 여러 날 일정(여행 등)은 끝나는 날까지 오늘 일정에 남는다
+  const todayEvents = (data?.items ?? []).filter((event) => eventCoversDay(event, day));
   const events = todayEvents.slice(0, TODAY_EVENTS_LIMIT);
   const hiddenEventCount = todayEvents.length - events.length;
   const upcomingRecurring = (data?.recurring_due ?? [])

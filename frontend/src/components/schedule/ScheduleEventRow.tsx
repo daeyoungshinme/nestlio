@@ -3,13 +3,9 @@ import RowActionButtons from "@/components/common/RowActionButtons";
 import StatusBadge from "@/components/common/StatusBadge";
 import type { EventFrequency, EventOut } from "@/types";
 import { neutralBadgeClass } from "@/utils/colors";
+import { eventTimeLabel } from "@/utils/eventSpan";
 
 const FREQUENCY_LABEL: Record<EventFrequency, string> = { once: "한 번", weekly: "매주", monthly: "매월" };
-
-function occurrenceTime(iso: string): string {
-  const timePart = iso.split("T")[1];
-  return timePart ? timePart.slice(0, 5) : "";
-}
 
 interface Props {
   event: EventOut;
@@ -18,12 +14,13 @@ interface Props {
   onToggleComplete: (event: EventOut) => void;
   /** true면 수정/삭제 버튼을 숨기고 완료 체크만 남긴다 (가계부 일별 모달의 읽기 전용 미리보기용). */
   readOnly?: boolean;
+  /** 이 줄이 놓인 날 — 여러 날 일정의 둘째 날부터 "N일째"를 붙인다 */
+  day?: string;
 }
 
 /** 일정 카드 한 줄(완료 체크박스 + 제목 + 반복 배지 + 시간·장소·담당 + 수정삭제 버튼).
  * ScheduleEventList(날짜 모달)와 ScheduleMonthList(캘린더 아래 월간 목록)가 공유한다. */
-export default function ScheduleEventRow({ event, onEdit, onDelete, onToggleComplete, readOnly = false }: Props) {
-  const time = occurrenceTime(event.occurrence_start);
+export default function ScheduleEventRow({ event, onEdit, onDelete, onToggleComplete, readOnly = false, day }: Props) {
   const completed = event.completed_at != null;
 
   return (
@@ -47,7 +44,7 @@ export default function ScheduleEventRow({ event, onEdit, onDelete, onToggleComp
           {/* 작성자·담당 배지 2개가 제목 줄을 감싸던 것을 보조 줄 글자로 — 작성자는 담당과 다를 때만. */}
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
             {[
-              event.all_day ? "종일" : time,
+              eventTimeLabel(event, day),
               event.location,
               `담당 ${event.assignee?.display_name ?? "공동"}`,
               event.assignee && event.assignee.id === event.creator.id ? null : `작성 ${event.creator.display_name}`,
@@ -55,6 +52,11 @@ export default function ScheduleEventRow({ event, onEdit, onDelete, onToggleComp
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {event.description && (
+            <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-xs text-gray-500 dark:text-gray-400">
+              {event.description}
+            </p>
+          )}
         </div>
       </div>
       {!readOnly && (

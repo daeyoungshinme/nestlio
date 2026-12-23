@@ -16,6 +16,7 @@ paths:
 
 - `[내역 | 일정]` 세그먼트(`?view=`, 달력 위) + 월간 캘린더.
 - 캘린더 칸(`LedgerDayCell`)도 탭을 따라 sm 이상에서 그날 거래 이름 또는 일정 제목을 2줄 + `+N`으로 미리 보여준다(문구 조립은 `ledgerCellPreview.ts`, 모바일은 내역=순액·일정=첫 제목 한 줄; 칸·상세 순액은 `utils/dayCashflow.ts` 한 기준 — 저축 제외).
+- 일정의 끝(`occurrence_end` — 서버가 회차마다 처음 일정과 같은 길이로 준다, 종일은 끝나는 날 00:00)은 `utils/eventSpan.ts`가 읽는다: 줄의 때(`eventTimeLabel` — "14:00~16:00"·"종일 · 8월 2일까지", 둘째 날부터 "N일째"), 걸친 날(`eventDays` — 시각 일정이 자정에 끝나면 그 전날까지). 여러 날 일정은 달력 칸·날짜 상세·홈 오늘 일정에 걸친 날마다 보이고(서버 `list_events`가 기간 전에 시작해 기간 안에 끝나는 회차도 준다), 월간 일정 목록은 시작한 날(지난달이면 이 달 첫날) 한 곳에만 둔다. 일정 메모(`description`)는 줄 아래 두 줄까지.
 - 날짜 클릭 → 아래 목록이 그날 이력 `LedgerDayDetail`(현재 탭 기준)로 바뀌고, 같은 날짜 재클릭·"한 달 전체"·달 이동으로 해제.
 - 추가·수정은 아래 훅들의 독립 폼 모달.
 - 일정 CRUD는 `hooks/useEventActions.tsx`, 거래 CRUD(추가 "취소"·삭제 "되돌리기" 토스트 포함 — 되돌리기는 `useRestoreDeletedTransaction`, 설정 › 데이터 지키기와 공유)는 같은 모양의 `hooks/useTransactionActions.tsx`.

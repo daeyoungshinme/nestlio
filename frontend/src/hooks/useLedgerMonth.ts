@@ -3,7 +3,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchTransactions } from "@/api/transactions";
 import { useEvents } from "@/hooks/useScheduleQueries";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import { monthBounds, occurrenceDate } from "@/utils/date";
+import { monthBounds } from "@/utils/date";
+import { eventDays } from "@/utils/eventSpan";
 import { nextPostDate } from "@/utils/recurringSchedule";
 import type { EventOut, RecurringOut, TransactionFilters, TransactionOut } from "@/types";
 import { sumAmounts } from "@/utils/amount";
@@ -40,16 +41,18 @@ export function useLedgerMonth(yearMonth: string, debouncedQuery: string) {
     [items],
   );
 
+  // 여러 날 일정(여행 등)은 걸친 날마다 — 지난달에 시작한 것도 이 달 칸에 이어서 보인다.
   const eventsByDate = useMemo(() => {
     const map = new Map<string, EventOut[]>();
     for (const item of eventData?.items ?? []) {
-      const date = occurrenceDate(item.occurrence_start);
-      const list = map.get(date) ?? [];
-      list.push(item);
-      map.set(date, list);
+      for (const date of eventDays(item, date_from, date_to)) {
+        const list = map.get(date) ?? [];
+        list.push(item);
+        map.set(date, list);
+      }
     }
     return map;
-  }, [eventData]);
+  }, [eventData, date_from, date_to]);
 
   // 반복 거래는 회차 날짜로 — 다음 달 이후의 회차, 한 달에 여러 번 나가는 회차도 그 날에 보인다. 회차 목록이 없는
   // 응답(배포 직후 옛 서버·영속 캐시)이면 다음 회차가 적힐 날 하나로 표시한다.

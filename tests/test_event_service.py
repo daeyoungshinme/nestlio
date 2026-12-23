@@ -83,6 +83,53 @@ def test_list_events_includes_recurring_occurrences_in_range(seeded_db):
     assert results[0]["occurrence_start"] <= results[-1]["occurrence_start"]
 
 
+def test_list_events_includes_multi_day_event_started_before_range(seeded_db):
+    """7월 30일~8월 2일 여행은 8월 조회에도 담기고, 회차가 끝나는 시각을 함께 준다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    event_service.create_event(
+        db,
+        created_by=user.id,
+        title="제주 여행",
+        all_day=True,
+        start_at=datetime(2026, 7, 30, 0, 0),
+        end_at=datetime(2026, 8, 2, 0, 0),
+    )
+    event_service.create_event(
+        db, created_by=user.id, title="지난 병원", start_at=datetime(2026, 7, 29, 10, 0), end_at=datetime(2026, 7, 29, 11, 0)
+    )
+
+    [trip] = event_service.list_events(db, date(2026, 8, 1), date(2026, 8, 31))
+    assert trip["title"] == "제주 여행"
+    assert (trip["occurrence_start"], trip["occurrence_end"]) == (datetime(2026, 7, 30), datetime(2026, 8, 2))
+    assert event_service.list_events(db, date(2026, 8, 3), date(2026, 8, 31)) == []
+
+
+def test_recurring_multi_day_occurrence_keeps_its_length(seeded_db):
+    """매주 금 18시~일 12시 — 월요일부터 조회해도 직전 주말에 걸친 회차가 담기고, 회차마다 같은 길이로 끝난다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    event_service.create_event(
+        db,
+        created_by=user.id,
+        title="본가",
+        start_at=datetime(2026, 7, 3, 18, 0),
+        end_at=datetime(2026, 7, 5, 12, 0),
+        frequency="weekly",
+    )
+
+    results = event_service.list_events(db, date(2026, 7, 12), date(2026, 7, 18))
+    assert [(r["occurrence_start"], r["occurrence_end"]) for r in results] == [
+        (datetime(2026, 7, 10, 18, 0), datetime(2026, 7, 12, 12, 0)),
+        (datetime(2026, 7, 17, 18, 0), datetime(2026, 7, 19, 12, 0)),
+    ]
+
+
+def test_event_without_end_has_no_occurrence_end(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    event_service.create_event(db, created_by=user.id, title="병원", start_at=datetime(2026, 7, 15, 10, 0))
+    [row] = event_service.list_events(db, date(2026, 7, 1), date(2026, 7, 31))
+    assert row["occurrence_end"] is None
+
+
 def test_create_update_delete_event(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     event = event_service.create_event(db, created_by=user.id, title="병원", start_at=datetime(2026, 7, 15, 10, 0))
