@@ -17,7 +17,7 @@ import { formatDate, formatKrw } from "@/utils/format";
 import { nextPostDate } from "@/utils/recurringSchedule";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
-import type { RecurringCreateIn, RecurringOut, RecurringRecordIn, RecurringUpdateIn } from "@/types";
+import type { HolidayRule, RecurringCreateIn, RecurringOut, RecurringRecordIn, RecurringUpdateIn } from "@/types";
 
 /** 반복 내역이 바뀌면 함께 낡는 캐시 — 캘린더의 recurring_due 배지(모든 월), 현금흐름계획의
  * 연결 배지(`recurring_active`)·예산(이번 달과 연간 모두 — 연동 항목 금액이 반복내역을 read-through), 이를 읽는 대시보드 코칭. 호출부마다 고르던 것을 여기로 고정한다. */
@@ -135,6 +135,15 @@ export function useRecurringMutations({
     },
   });
 
+  /** 여러 반복 내역의 주말·공휴일 규칙을 한꺼번에 — 일부가 실패해도 성공한 것은 남으니 어느 쪽이든 다시 받는다 */
+  const holidayRuleMutation = useMutation({
+    mutationFn: (changes: { id: number; rule: HolidayRule }[]) =>
+      Promise.all(changes.map(({ id, rule }) => updateRecurring(id, { holiday_rule: rule }))),
+    onSuccess: (updated) =>
+      toast(`${updated.length}건이 주말·공휴일이면 평일로 옮겨 적혀요. 다음 회차부터예요.`, "success"),
+    onSettled: () => invalidate(),
+  });
+
   return {
     createMutation,
     updateMutation,
@@ -143,5 +152,6 @@ export function useRecurringMutations({
     skipMutation,
     unskipMutation,
     recordMutation,
+    holidayRuleMutation,
   };
 }
