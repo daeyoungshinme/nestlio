@@ -169,4 +169,28 @@ describe("TodosPage", () => {
 
     await waitFor(() => expect(completeTodo).toHaveBeenCalledWith(7, true));
   });
+
+  it("메모가 있으면 줄 아래에 보인다", async () => {
+    fetchTodos.mockResolvedValue([todo({ id: 8, title: "택배 반품", memo: "편의점 접수, 영수증 챙기기" })]);
+    renderPage();
+    expect(await screen.findByText("편의점 접수, 영수증 챙기기")).toBeInTheDocument();
+  });
+
+  it("진행 중인 반복 할일을 지우면 다음 회차도 생기지 않는다고 알린다", async () => {
+    fetchTodos.mockResolvedValue([
+      todo({ id: 9, title: "분리수거", due_date: "2026-07-10", frequency: "weekly" }),
+      todo({ id: 10, title: "세금 신고" }),
+    ]);
+    renderPage();
+    await screen.findByText("분리수거");
+    const deleteButtons = screen.getAllByRole("button", { name: "삭제" });
+
+    fireEvent.click(deleteButtons[0]);
+    expect(await screen.findByText(/반복 할일이라 다음 회차도 더 생기지 않아요/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+
+    fireEvent.click(deleteButtons[1]);
+    expect(await screen.findByText(/"세금 신고" 할일을 삭제할까요\?/)).toBeInTheDocument();
+    expect(screen.queryByText(/다음 회차도/)).not.toBeInTheDocument();
+  });
 });
