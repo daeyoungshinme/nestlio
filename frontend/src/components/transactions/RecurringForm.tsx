@@ -396,10 +396,12 @@ export default function RecurringForm({ categories, initial, submitLabel, submit
         </div>
       )}
       <FormInput
-        label="리마인더 (일 전)"
+        label="며칠 전에 알릴까요"
         type="number"
         inputMode="numeric"
         min={0}
+        max={31}
+        hint="적히기 전에 알림함으로 알려요. 0이면 알리지 않아요(31일까지)."
         value={values.reminder_days_before}
         onChange={(e) => setValues((v) => ({ ...v, reminder_days_before: e.target.value }))}
       />

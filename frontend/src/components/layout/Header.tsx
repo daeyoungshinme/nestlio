@@ -36,6 +36,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   allowance_alert: "용돈 사용",
   settlement_reminder: "부부 정산",
   insurance_renewal: "보험 갱신",
+  recurring_reminder: "반복 내역 미리 알림",
   savings_maturity: "예적금 만기",
   loan_maturity: "대출 만기",
   low_balance: "통장 잔액 부족",
@@ -66,6 +67,10 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   // 지난달 정산 알림 — 키가 그 달(YYYY-MM), 가계부가 그 달로 가서 정산 창을 연다(useLedgerDeepLinks).
   if (n.notif_type === "settlement_reminder" && n.year_month && YEAR_MONTH.test(n.year_month)) {
     return { to: `${ROUTES.transactions}?settlement=${n.year_month}`, label: "정산하기" };
+  }
+  // 반복 내역 미리 알림 — 키가 적힐 날(YYYY-MM-DD), 그날 가계부의 예정 카드에서 미리 적거나 건너뛴다.
+  if (n.notif_type === "recurring_reminder" && n.year_month && ISO_DATE_PREFIX.test(n.year_month)) {
+    return { to: `${ROUTES.transactions}?date=${n.year_month.slice(0, 10)}`, label: "그날 가계부 보기" };
   }
   if (n.notif_type === "insurance_renewal") {
     return { to: savingsReviewLink("보험"), label: "보험 점검 보기" };

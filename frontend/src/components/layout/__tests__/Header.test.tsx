@@ -99,6 +99,21 @@ describe("Header 알림함", () => {
     expect(screen.getByRole("link", { name: "보험 점검 보기" })).toHaveAttribute("href", "/review?tab=보험");
   });
 
+  it("반복 내역 미리 알림은 적힐 날의 가계부로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "recurring_reminder", year_month: "2026-07-20", detail: "월세 500,000원이 3일 뒤" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByText("반복 내역 미리 알림")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "그날 가계부 보기" })).toHaveAttribute("href", "/transactions?date=2026-07-20");
+  });
+
   it("대출 만기 알림은 자산의 대출로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({

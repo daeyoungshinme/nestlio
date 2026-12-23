@@ -22,6 +22,7 @@ NotifType = Literal[
     "allowance_alert",
     "settlement_reminder",
     "insurance_renewal",
+    "recurring_reminder",
     "savings_maturity",
     "loan_maturity",
     "low_balance",

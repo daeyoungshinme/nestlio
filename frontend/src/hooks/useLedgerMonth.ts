@@ -4,6 +4,7 @@ import { fetchTransactions } from "@/api/transactions";
 import { useEvents } from "@/hooks/useScheduleQueries";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { monthBounds, occurrenceDate } from "@/utils/date";
+import { nextPostDate } from "@/utils/recurringSchedule";
 import type { EventOut, RecurringOut, TransactionFilters, TransactionOut } from "@/types";
 import { sumAmounts } from "@/utils/amount";
 
@@ -51,7 +52,7 @@ export function useLedgerMonth(yearMonth: string, debouncedQuery: string) {
   }, [eventData]);
 
   // 반복 거래는 회차 날짜로 — 다음 달 이후의 회차, 한 달에 여러 번 나가는 회차도 그 날에 보인다. 회차 목록이 없는
-  // 응답(배포 직후 옛 서버·영속 캐시)이면 다음 기한 하나로 표시한다.
+  // 응답(배포 직후 옛 서버·영속 캐시)이면 다음 회차가 적힐 날 하나로 표시한다.
   const recurringDueByDate = useMemo(() => {
     const map = new Map<string, RecurringOut[]>();
     const add = (date: string, item: RecurringOut) => map.set(date, [...(map.get(date) ?? []), item]);
@@ -64,7 +65,7 @@ export function useLedgerMonth(yearMonth: string, debouncedQuery: string) {
         if (item) add(date, item);
       }
     } else {
-      for (const item of due) add(item.next_due_date, item);
+      for (const item of due) add(nextPostDate(item), item);
     }
     return map;
   }, [eventData]);
