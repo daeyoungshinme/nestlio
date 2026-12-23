@@ -889,6 +889,8 @@ export interface EventOut {
   assignee: UserOut | null;
   completed_at: string | null;
   occurrence_start: string;
+  /** 그 회차가 끝나는 시각(끝을 안 정했으면 null, 옛 응답이면 없음). 종일 일정은 끝나는 날 00:00 */
+  occurrence_end?: string | null;
 }
 
 export interface RecurringOccurrenceOut {

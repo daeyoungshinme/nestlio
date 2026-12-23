@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -57,8 +57,15 @@ def occurrence_completed_at(event: Event, occurrence_start: datetime) -> datetim
     return None
 
 
+def _span_days(event: Event) -> int:
+    """끝나는 날이 시작일보다 며칠 뒤인지(끝이 없거나 같은 날이면 0) — 여러 날 일정은 회차마다 같은 길이로 걸친다."""
+    return max((event.end_at.date() - event.start_at.date()).days, 0) if event.end_at is not None else 0
+
+
 def to_out_dict(event: Event, occurrence_start: datetime | None = None) -> dict:
     occurrence_start = occurrence_start if occurrence_start is not None else event.start_at
+    # 반복 일정의 회차도 처음 일정과 같은 길이로 끝난다
+    occurrence_end = occurrence_start + (event.end_at - event.start_at) if event.end_at is not None else None
     return {
         "id": event.id,
         "title": event.title,
@@ -74,17 +81,20 @@ def to_out_dict(event: Event, occurrence_start: datetime | None = None) -> dict:
         "assignee": event.assignee,
         "completed_at": occurrence_completed_at(event, occurrence_start),
         "occurrence_start": occurrence_start,
+        "occurrence_end": occurrence_end,
     }
 
 
 def list_events(db: Session, range_start: date, range_end: date) -> list[dict]:
+    """기간에 걸친 일정 회차 — 기간 전에 시작했어도 기간 안에 끝나는 여러 날 일정(여행 등)은 담는다(화면이 걸친 날마다 그린다)."""
+    range_start_at = datetime.combine(range_start, datetime.min.time())
     candidates = (
         db.query(Event)
         .options(selectinload(Event.occurrence_completions))
         .filter(Event.start_at <= datetime.combine(range_end, datetime.max.time()))
         .filter(
             # 단건은 시작일로만 펼친다(occurrences_in_range) — 지난 단건 일정을 전부 읽어 파이썬에서 버리지 않게.
-            ((Event.frequency == "once") & (Event.start_at >= datetime.combine(range_start, datetime.min.time())))
+            ((Event.frequency == "once") & ((Event.start_at >= range_start_at) | (Event.end_at >= range_start_at)))
             | ((Event.frequency != "once") & Event.recurrence_end_date.is_(None))
             | ((Event.frequency != "once") & (Event.recurrence_end_date >= range_start))
         )
@@ -92,8 +102,10 @@ def list_events(db: Session, range_start: date, range_end: date) -> list[dict]:
     )
     results: list[dict] = []
     for event in candidates:
-        for occurrence_start in occurrences_in_range(event, range_start, range_end):
-            results.append(to_out_dict(event, occurrence_start))
+        span = _span_days(event)
+        for occurrence_start in occurrences_in_range(event, range_start - timedelta(days=span), range_end):
+            if (occurrence_start.date() + timedelta(days=span)) >= range_start:
+                results.append(to_out_dict(event, occurrence_start))
     results.sort(key=lambda r: r["occurrence_start"])
     return results
 

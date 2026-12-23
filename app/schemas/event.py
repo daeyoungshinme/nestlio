@@ -31,6 +31,8 @@ class EventOut(BaseModel):
     completed_at: datetime | None = None
     # 반복 일정에서 이번 조회 범위에 해당하는 실제 발생 시각(단일 일정은 start_at과 동일)
     occurrence_start: datetime
+    # 그 회차가 끝나는 시각(끝을 안 정했으면 None) — 반복 일정도 처음 일정과 같은 길이. 종일 일정은 끝나는 날 00:00
+    occurrence_end: datetime | None = None
 
 
 class RecurringOccurrenceOut(BaseModel):

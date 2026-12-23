@@ -33,8 +33,9 @@ export default function ScheduleEventList({
         <div className="space-y-2">
           {events.map((event) => (
             <ScheduleEventRow
-              key={event.id}
+              key={`${event.id}-${event.occurrence_start}`}
               event={event}
+              day={date}
               onEdit={onEdit}
               onDelete={onDelete}
               onToggleComplete={onToggleComplete}
