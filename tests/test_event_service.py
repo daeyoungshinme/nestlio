@@ -123,6 +123,22 @@ def test_recurring_multi_day_occurrence_keeps_its_length(seeded_db):
     ]
 
 
+def test_last_recurring_occurrence_spanning_into_range_is_listed(seeded_db):
+    """반복 종료일(7-31)이 8월 앞이어도 7-31 출발 1박 회차는 8월 1일에 걸친다."""
+    db, user = seeded_db["db"], seeded_db["user"]
+    event_service.create_event(
+        db,
+        created_by=user.id,
+        title="출장",
+        start_at=datetime(2026, 7, 3, 9, 0),
+        end_at=datetime(2026, 7, 4, 18, 0),
+        frequency="weekly",
+        recurrence_end_date=date(2026, 7, 31),
+    )
+    [row] = event_service.list_events(db, date(2026, 8, 1), date(2026, 8, 31))
+    assert (row["occurrence_start"], row["occurrence_end"]) == (datetime(2026, 7, 31, 9, 0), datetime(2026, 8, 1, 18, 0))
+
+
 def test_event_without_end_has_no_occurrence_end(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     event_service.create_event(db, created_by=user.id, title="병원", start_at=datetime(2026, 7, 15, 10, 0))
