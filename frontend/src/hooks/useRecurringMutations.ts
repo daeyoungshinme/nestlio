@@ -14,6 +14,7 @@ import { QUERY_KEYS, TRANSACTION_RELATED_KEYS } from "@/constants/queryKeys";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { currentDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
+import { nextPostDate } from "@/utils/recurringSchedule";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { RecurringCreateIn, RecurringOut, RecurringRecordIn, RecurringUpdateIn } from "@/types";
@@ -80,8 +81,8 @@ export function useRecurringMutations({
     mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) => unskipRecurring(id, { due_date: dueDate }),
     onSuccess: (item) => {
       invalidate();
-      const when = item.next_due_date > currentDateIso() ? "그날" : "다음 자동 기록 때";
-      toast(`${formatDate(item.next_due_date)} 회차를 되살렸어요. ${when} 가계부에 적혀요.`, "success");
+      const when = nextPostDate(item) > currentDateIso() ? "그날" : "다음 자동 기록 때";
+      toast(`${formatDate(nextPostDate(item))} 회차를 되살렸어요. ${when} 가계부에 적혀요.`, "success");
     },
   });
 
@@ -91,7 +92,7 @@ export function useRecurringMutations({
       invalidate();
       toast(
         item.is_active
-          ? `이번 회차를 건너뛰었어요. 다음 예정일은 ${formatDate(item.next_due_date)}이에요.`
+          ? `이번 회차를 건너뛰었어요. 다음 예정일은 ${formatDate(nextPostDate(item))}이에요.`
           : "마지막 회차를 건너뛰어 반복 내역이 끝났어요.",
         "success",
         { label: "되돌리기", onClick: () => unskipMutation.mutate(variables) },
@@ -112,16 +113,18 @@ export function useRecurringMutations({
       await deleteTransaction(txId);
       return unskipRecurring(id, { due_date: dueDate });
     },
-    onSuccess: (item) => toast(`되돌렸어요. ${formatDate(item.next_due_date)}에 자동으로 적혀요.`, "success"),
+    onSuccess: (item) => toast(`되돌렸어요. ${formatDate(nextPostDate(item))}에 자동으로 적혀요.`, "success"),
     onSettled: invalidateWithTransactions,
   });
 
   const recordMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: RecurringRecordIn }) => recordRecurringEarly(id, payload),
-    onSuccess: (tx, { id, payload }) => {
+    /** `postDate`는 그 회차가 적혔을 날(주말·공휴일이면 옮긴 날) — 안내 문구에만 쓴다 */
+    mutationFn: ({ id, payload }: { id: number; payload: RecurringRecordIn; postDate?: string }) =>
+      recordRecurringEarly(id, payload),
+    onSuccess: (tx, { id, payload, postDate }) => {
       invalidateWithTransactions();
       toast(
-        `${tx.description} ${formatKrw(tx.amount)}을 적었어요. ${formatDate(payload.due_date)}에는 또 적지 않아요.`,
+        `${tx.description} ${formatKrw(tx.amount)}을 적었어요. ${formatDate(postDate ?? payload.due_date)}에는 또 적지 않아요.`,
         "success",
         {
           label: "되돌리기",

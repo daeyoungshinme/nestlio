@@ -7,6 +7,7 @@ import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import type { RecurringOut } from "@/types";
 import { currentDateIso } from "@/utils/date";
 import { formatDate, toAmountInputValue } from "@/utils/format";
+import { nextPostDate } from "@/utils/recurringSchedule";
 
 /** 예정일 전에 이미 낸(들어온) 반복 내역을 실제 날짜·금액으로 적는다. 카테고리·통장·카드 등은 반복 내역 그대로다. */
 export default function RecordEarlyModal({ recurring, onClose }: { recurring: RecurringOut; onClose: () => void }) {
@@ -24,11 +25,12 @@ export default function RecordEarlyModal({ recurring, onClose }: { recurring: Re
           recordMutation.mutate({
             id: recurring.id,
             payload: { due_date: recurring.next_due_date, amount, transaction_date: date },
+            postDate: nextPostDate(recurring),
           });
         }}
       >
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          지금 가계부에 적고, 예정일({formatDate(recurring.next_due_date)})에는 또 적지 않아요. 다음 회차부터는 그대로
+          지금 가계부에 적고, 예정일({formatDate(nextPostDate(recurring))})에는 또 적지 않아요. 다음 회차부터는 그대로
           자동으로 적혀요.
         </p>
         <AmountInput

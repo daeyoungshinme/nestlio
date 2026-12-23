@@ -15,6 +15,7 @@ import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { assigneeBadgeClass } from "@/utils/colors";
 import { occurrenceDate, shiftDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
+import { nextPostDate } from "@/utils/recurringSchedule";
 import type { RecurringOut, UserOut } from "@/types";
 
 interface Props {
@@ -44,8 +45,8 @@ export default function TodayScheduleCard({ day, users }: Props) {
   const events = todayEvents.slice(0, TODAY_EVENTS_LIMIT);
   const hiddenEventCount = todayEvents.length - events.length;
   const upcomingRecurring = (data?.recurring_due ?? [])
-    .filter((r) => r.next_due_date >= day && r.next_due_date <= rangeEnd)
-    .sort((a, b) => a.next_due_date.localeCompare(b.next_due_date))
+    .filter((r) => nextPostDate(r) >= day && nextPostDate(r) <= rangeEnd)
+    .sort((a, b) => nextPostDate(a).localeCompare(nextPostDate(b)))
     .slice(0, UPCOMING_RECURRING_LIMIT);
 
   return (
@@ -96,7 +97,7 @@ export default function TodayScheduleCard({ day, users }: Props) {
           {upcomingRecurring.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 text-sm">
               <span className="min-w-0 truncate text-gray-700 dark:text-gray-300">
-                <span className="text-xs text-gray-500 dark:text-gray-400 mr-1.5">{formatDate(r.next_due_date)}</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 mr-1.5">{formatDate(nextPostDate(r))}</span>
                 {r.name}
               </span>
               <span className="ml-auto shrink-0 font-medium text-gray-900 dark:text-gray-50">

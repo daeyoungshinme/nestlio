@@ -95,6 +95,21 @@ describe("RecurringForm 결제·쓴 사람 칸", () => {
     expect(screen.getByText("매월 5, 25일에 적혀요")).toBeInTheDocument();
   });
 
+  it("주말·공휴일이면 언제 적을지 골라 저장한다", async () => {
+    const { user, onSubmit } = setup({ initial: { ...EXISTING, card_id: null } });
+    expect(screen.getByLabelText("그 날이 주말·공휴일이면")).toHaveValue("none");
+
+    await user.selectOptions(screen.getByLabelText("그 날이 주말·공휴일이면"), "next");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ holiday_rule: "next" }));
+  });
+
+  it("이 칸이 없던 옛 응답으로 연 수정 폼은 주말·공휴일 칸을 숨긴다", () => {
+    setup({ initial: EXISTING, editing: true });
+    expect(screen.queryByLabelText("그 날이 주말·공휴일이면")).not.toBeInTheDocument();
+  });
+
   it("새 반복 내역의 시작일이 지났으면 지난 회차를 적을지 고르게 하고, 기본은 오늘부터", async () => {
     const { user, onSubmit } = setup({ initial: { ...EXISTING, start_date: "2020-01-05", card_id: null } });
 
