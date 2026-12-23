@@ -39,12 +39,24 @@ describe("HouseholdSection 흐름", () => {
 
     const send = await screen.findByRole("button", { name: "초대" });
     expect(send).toBeDisabled();
-    await user.type(screen.getByLabelText("배우자 이메일"), "partner@example.com");
+    await user.type(screen.getByLabelText(/^배우자 이메일/), "partner@example.com");
     await user.click(send);
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("링크를 복사해"), "info"));
     expect(apiWrites).toEqual([{ method: "POST", url: "/invites", data: { email: "partner@example.com" } }]);
-    expect(screen.getByLabelText("배우자 이메일")).toHaveValue("");
+    expect(screen.getByLabelText(/^배우자 이메일/)).toHaveValue("");
+  });
+
+  it("이메일을 적고 Enter를 누르면 앞뒤 공백을 다듬어 초대를 보낸다", async () => {
+    mockApi({ "GET /users": [ME], "GET /users/me": ME, "GET /invites": [], "POST /invites": invite() });
+    renderPage(<HouseholdSection />);
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText(/^배우자 이메일/), "  partner@example.com {Enter}");
+
+    await waitFor(() =>
+      expect(apiWrites).toEqual([{ method: "POST", url: "/invites", data: { email: "partner@example.com" } }]),
+    );
   });
 
   it("대기 중인 초대만 링크 복사·취소를 보이고, 수락·만료된 초대는 상태만 보인다", async () => {
@@ -75,7 +87,7 @@ describe("HouseholdSection 흐름", () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "배우자 제거" }));
-    expect(screen.queryByLabelText("배우자 이메일")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^배우자 이메일/)).not.toBeInTheDocument();
 
     const confirmInput = screen.getByLabelText(`확인을 위해 배우자 이름(${PARTNER.display_name})을 입력하세요`);
     const remove = screen.getByRole("button", { name: "제거" });

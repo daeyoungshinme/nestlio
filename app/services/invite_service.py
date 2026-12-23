@@ -3,6 +3,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -42,6 +43,10 @@ class InviteEmailMismatchError(InviteError, ForbiddenError):
     pass
 
 
+class AlreadyMemberError(InviteError, ConflictError):
+    pass
+
+
 def _accept_url(token: str) -> str:
     return f"{settings.app_base_url}/invite/accept?token={token}"
 
@@ -75,8 +80,15 @@ def create_invite(db: Session, invited_by_id: uuid.UUID, email: str, now: dateti
     now = now or now_kst()
     if not user_service.household_has_capacity(db):
         raise HouseholdFullError("이미 두 명의 사용자가 등록되어 있습니다.")
+    # 지금 가구에 있는 사람(대개 초대하는 본인)의 주소로 초대하면 아무도 들어오지 못하는 초대만 남는다. 가구에서 나간
+    # 배우자는 다시 초대해 복구할 수 있어야 하므로 활성 사용자만 본다.
+    if any(user.email.strip().lower() == email for user in user_service.list_users(db)):
+        raise AlreadyMemberError("이미 가구에 있는 사람의 이메일이에요. 배우자의 이메일을 적어 주세요.")
 
-    existing = db.query(Invite).filter(Invite.email == email, Invite.accepted_at.is_(None)).first()
+    # 대소문자를 다듬기 전에 만든 초대도 같은 사람으로 본다.
+    existing = (
+        db.query(Invite).filter(func.lower(Invite.email) == email, Invite.accepted_at.is_(None)).first()
+    )
     if existing is not None:
         existing.token = secrets.token_urlsafe(32)
         existing.expires_at = now + timedelta(days=INVITE_EXPIRY_DAYS)

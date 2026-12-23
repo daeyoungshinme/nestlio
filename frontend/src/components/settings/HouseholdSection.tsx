@@ -105,26 +105,34 @@ export default function HouseholdSection() {
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   이메일로 초대를 보내면, 배우자가 링크를 눌러 직접 계정을 만들 수 있어요.
                 </p>
-                <div className="flex gap-2 items-end">
+                {/* form이라야 Enter로 보내고, 브라우저가 이메일 형식을 먼저 확인한다(서버도 422로 막는다). */}
+                <form
+                  className="flex gap-2 items-end"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (inviteEmail.trim()) createInviteMutation.mutate(inviteEmail.trim());
+                  }}
+                >
                   <div className="flex-1">
                     <FormInput
                       label="배우자 이메일"
                       type="email"
+                      required
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                       placeholder="spouse@example.com"
                     />
                   </div>
                   <Button
+                    type="submit"
                     size="sm"
                     icon={<UserPlus size={14} />}
-                    disabled={!inviteEmail}
+                    disabled={!inviteEmail.trim()}
                     loading={createInviteMutation.isPending}
-                    onClick={() => createInviteMutation.mutate(inviteEmail)}
                   >
                     초대
                   </Button>
-                </div>
+                </form>
               </>
             )
           }

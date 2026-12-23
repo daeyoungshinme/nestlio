@@ -148,3 +148,30 @@ def test_cancel_accepted_invite_raises(seeded_db, gmail_disconnected):
 
     with pytest.raises(InviteAlreadyAcceptedError):
         invite_service.cancel_invite(db, invite.id)
+
+
+def test_create_invite_reuses_pending_invite_saved_with_other_case(seeded_db, gmail_disconnected):
+    """정규화 전에 대문자로 저장된 대기 초대도 같은 사람으로 보고 다시 쓴다."""
+    from app.models.invite import Invite
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    old = Invite(email="Spouse2@Example.com", token="old", invited_by_id=user.id, expires_at=NOW)
+    db.add(old)
+    db.commit()
+
+    invite = invite_service.create_invite(db, user.id, "spouse2@example.com", now=NOW)
+
+    assert invite.id == old.id
+    assert db.query(Invite).count() == 1
+
+
+def test_removed_spouse_can_be_invited_again(seeded_db, gmail_disconnected):
+    """가구에서 나간 배우자는 '이미 가구에 있는 사람'이 아니다 — 다시 초대해 복구한다."""
+    from tests.factories import make_user
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    spouse = make_user(db, email="spouse2@example.com", display_name="배우자")
+    spouse.removed_at = NOW
+    db.commit()
+
+    assert invite_service.create_invite(db, user.id, "spouse2@example.com", now=NOW).email == "spouse2@example.com"
