@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpError, mockApi, resetApiMock } from "@/test/apiMock";
 import { account, NET_WORTH, REFERENCE_ROUTES, savingsProduct } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
+import { LAZY_CHUNK_WAIT } from "@/test/timeouts";
 
 vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
 
@@ -36,7 +37,7 @@ describe("AccountsPage", () => {
 
   it("?section=으로 들어오면 그 섹션을 펼친다", async () => {
     renderPage(<AccountsPage />, { route: "/accounts?section=저축·투자" });
-    expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument(); // 섹션은 lazy 청크 — 전체 실행 부하 대비
+    expect(await screen.findByText("청년 적금", {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
   });
 
   it("이 화면에 있는 채로 ?section= 링크를 눌러도 그 섹션을 펼친다", async () => {
@@ -53,7 +54,7 @@ describe("AccountsPage", () => {
 
     await user.click(screen.getByRole("link", { name: "만기 알림" }));
 
-    expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("청년 적금", {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
     expect(screen.getByText("생활비 통장")).toBeInTheDocument(); // 다른 섹션은 그대로
   });
 
@@ -64,7 +65,7 @@ describe("AccountsPage", () => {
 
     await user.click(screen.getByRole("button", { name: /저축·투자/ }));
 
-    expect(await screen.findByText("청년 적금", {}, { timeout: 3000 })).toBeInTheDocument(); // 섹션은 lazy 청크 — 전체 실행 부하 대비
+    expect(await screen.findByText("청년 적금", {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
   });
 
   it("계좌 목록을 못 불러와도 화면의 나머지는 남는다", async () => {

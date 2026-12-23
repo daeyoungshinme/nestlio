@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpError, mockApi, resetApiMock } from "@/test/apiMock";
 import { REFERENCE_ROUTES } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
+import { LAZY_CHUNK_WAIT } from "@/test/timeouts";
 import type { AnnualPlanListOut, CashflowPlanListOut, SavingsProductAnnualPlanListOut } from "@/types";
 
 vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
@@ -116,21 +117,20 @@ describe("PlanPage", () => {
     await user.click(screen.getByRole("tab", { name: "연간" }));
 
     expect(screen.getByRole("tab", { name: "연간" })).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByText(/년 계획을 시작해요/)).toBeInTheDocument();
+    expect(await screen.findByText(/년 계획을 시작해요/, {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
     expect(screen.getByText(/실적 분석/)).toBeInTheDocument();
   });
 
   it("연말 결산의 새해 계획 링크(?year=)로 들어오면 그해를 연다", async () => {
     renderPage(<PlanPage />, { route: "/plan?view=연간&year=2030" });
 
-    // 연간 패널은 lazy 청크라 전체 실행 부하에선 기본 1초를 넘길 때가 있다
-    expect(await screen.findByText("2030년 계획을 시작해요", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("2030년 계획을 시작해요", {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
   });
 
   it("넘긴 해는 이번 달 탭에 다녀와도 그대로다", async () => {
     const user = userEvent.setup();
     renderPage(<PlanPage />, { route: "/plan?view=연간&year=2030" });
-    await screen.findByText("2030년 계획을 시작해요", {}, { timeout: 3000 });
+    await screen.findByText("2030년 계획을 시작해요", {}, LAZY_CHUNK_WAIT);
 
     await user.click(screen.getByRole("button", { name: "다음 해" }));
     expect(await screen.findByText("2031년 계획을 시작해요")).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe("PlanPage", () => {
     await user.click(screen.getByRole("tab", { name: "이번 달" }));
     await screen.findByRole("button", { name: /고정지출/ });
     await user.click(screen.getByRole("tab", { name: "연간" }));
-    expect(await screen.findByText("2031년 계획을 시작해요", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("2031년 계획을 시작해요", {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
   });
 
   it("연간 계획을 못 불러오면 다시 시도할 수 있는 에러 상태를 보인다", async () => {
