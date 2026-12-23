@@ -341,3 +341,26 @@ def test_create_with_a_past_start_date_backfills_only_when_asked(client, seeded_
 
     resp = client.post("/api/v1/recurring", json={**body, "end_date": "2026-06-30"})
     assert resp.status_code == 400
+
+
+def test_api_create_and_update_holiday_rule(client, seeded_db, frozen_today):
+    resp = client.post(
+        "/api/v1/recurring",
+        json={
+            "name": "관리비",
+            "category_id": seeded_db["rent"].id,
+            "amount": "200000",
+            "frequency": "monthly",
+            "start_date": "2026-08-15",
+            "holiday_rule": "next",
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert (body["holiday_rule"], body["next_due_date"], body["next_post_date"]) == ("next", "2026-08-15", "2026-08-18")
+
+    updated = client.put(f"/api/v1/recurring/{body['id']}", json={"holiday_rule": "prev"})
+    assert (updated.json()["holiday_rule"], updated.json()["next_post_date"]) == ("prev", "2026-08-14")
+
+    assert client.put(f"/api/v1/recurring/{body['id']}", json={"holiday_rule": None}).status_code == 422
+    assert client.put(f"/api/v1/recurring/{body['id']}", json={"holiday_rule": "later"}).status_code == 422

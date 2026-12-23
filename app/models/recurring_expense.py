@@ -14,6 +14,7 @@ from app.models.loan import Loan
 from app.models.savings_product import SavingsProduct
 from app.models.tag import Tag, recurring_expense_tags
 from app.models.user import User
+from app.utils.kr_holidays import shift_to_business_day
 
 
 class RecurringExpense(Base):
@@ -34,7 +35,11 @@ class RecurringExpense(Base):
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     reminder_days_before: Mapped[int] = mapped_column(Integer, default=3)
+    # 일정상의 다음 회차. 주말·공휴일이면 옮겨 적는 반복거래(holiday_rule)도 이 값은 옮기기 전 날짜다 — 건너뛰기·미리 적기·
+    # 주기 판정이 일정 기준으로 돌게. 실제로 적히는 날은 next_post_date.
     next_due_date: Mapped[date] = mapped_column(Date)
+    # 회차가 주말·공휴일이면: "none" 그대로 / "next" 다음 평일(자동이체) / "prev" 전 평일(월급)
+    holiday_rule: Mapped[str] = mapped_column(String(4), default="none", server_default="none")
     # 마지막으로 건너뛰거나 미리 적은 회차 — 되살릴 수 있을 때만 있다(다음 회차가 기록되거나 켜고 끄면 비운다)
     skipped_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # skipped_due_date 회차를 미리 적은 거래. 거래가 이 표를 FK로 가리켜 서로 물리지 않게 FK를 두지 않는다 —
@@ -74,3 +79,11 @@ class RecurringExpense(Base):
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_user_id], lazy="joined")
     # 자동 생성 거래에 붙일 태그. 거래와 같이 selectin(joined면 행이 곱해진다)
     tags: Mapped[list["Tag"]] = relationship(secondary=recurring_expense_tags, lazy="selectin", order_by=Tag.name)
+
+    def post_date(self, due: date) -> date:
+        """일정상의 회차 `due`가 실제로 적히는 날(주말·공휴일이면 holiday_rule대로 옮긴 날)."""
+        return shift_to_business_day(due, self.holiday_rule)
+
+    @property
+    def next_post_date(self) -> date:
+        return self.post_date(self.next_due_date)

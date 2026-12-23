@@ -20,6 +20,7 @@ from app.models.duplicate_dismissal import DuplicateDismissal
 from app.models.recurring_expense import RecurringExpense
 from app.models.transaction import Transaction
 from app.services.transaction_import_parsing import normalize_memo, similar_memo
+from app.utils.kr_holidays import MAX_SHIFT_DAYS
 
 # 왜 후보인지 — 가져온 내역과 겹침 / 반복거래 자동 기록과 겹침 / 두 사람이 각자 적음 / 한 사람이 비슷한 메모로 두 번 적음
 DuplicateReason = Literal["imported", "recurring", "both_recorded", "similar_memo"]
@@ -201,7 +202,7 @@ def _upcoming_closeness(tx: Transaction, recurring: RecurringExpense) -> tuple |
     같거나, 이름과 메모가 비슷하고 금액도 비슷해야 한다."""
     if recurring.type != tx.type or tx.amount <= 0:
         return None
-    gap = abs((recurring.next_due_date - tx.transaction_date).days)
+    gap = abs((recurring.next_post_date - tx.transaction_date).days)  # 주말·공휴일이면 옮겨 적는 날
     if gap > _UPCOMING_GAP.get(recurring.frequency, _UPCOMING_GAP_DEFAULT):
         return None
     tolerance = _UPCOMING_VARIES_TOLERANCE if recurring.amount_varies else _UPCOMING_TOLERANCE
@@ -222,7 +223,8 @@ def match_upcoming(db: Session, txs: list[Transaction]) -> list[tuple[Transactio
         .filter(
             RecurringExpense.is_active.is_(True),
             RecurringExpense.next_due_date.between(
-                min(days) - timedelta(days=_UPCOMING_GAP_DEFAULT), max(days) + timedelta(days=_UPCOMING_GAP_DEFAULT)
+                min(days) - timedelta(days=_UPCOMING_GAP_DEFAULT + MAX_SHIFT_DAYS),
+                max(days) + timedelta(days=_UPCOMING_GAP_DEFAULT + MAX_SHIFT_DAYS),
             ),
             or_(RecurringExpense.end_date.is_(None), RecurringExpense.next_due_date <= RecurringExpense.end_date),
         )

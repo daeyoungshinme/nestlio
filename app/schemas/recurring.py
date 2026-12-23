@@ -11,6 +11,9 @@ from app.schemas.common import DbInt, KrwAmount, bounded_str, reject_explicit_nu
 from app.schemas.tag import TagName, TagNames, TagOut
 from app.schemas.transaction import PaymentMethodOut
 
+# 회차가 주말·공휴일일 때 — 그대로 / 다음 평일(자동이체) / 전 평일(월급)
+HolidayRule = Literal["none", "next", "prev"]
+
 
 def _validate_days_of_month(days: list[int] | None) -> list[int] | None:
     if days is None:
@@ -41,6 +44,9 @@ class RecurringOut(BaseModel):
     end_date: date | None = None
     reminder_days_before: int
     next_due_date: date
+    # 회차가 주말·공휴일이면 옮겨 적는 규칙과, 그래서 다음 회차가 실제로 적히는 날(옮기지 않으면 next_due_date와 같다)
+    holiday_rule: HolidayRule = "none"
+    next_post_date: date
     # 되살릴 수 있는 건너뛴 회차(없으면 null)
     skipped_due_date: date | None = None
     is_active: bool
@@ -116,6 +122,8 @@ class RecurringCreateIn(BaseModel):
     # 시작일이 지났을 때 지난 회차도 적을지 — 기본은 오늘 이후 첫 회차부터(손으로 적어 둔 내역과 겹치지 않게)
     backfill: bool = False
 
+    holiday_rule: HolidayRule = "none"
+
     _validate_days_of_month = field_validator("days_of_month")(_validate_days_of_month)
 
 
@@ -150,6 +158,7 @@ class RecurringUpdateIn(BaseModel):
     payment_method: PaymentMethod | None = None
     # 생략하거나 null이면 기존 태그 유지, []이면 모두 뗀다(칸을 모르는 옛 화면의 저장이 태그를 지우지 않게)
     tags: list[TagName] | None = TagNames
+    holiday_rule: HolidayRule | None = None
 
     _validate_days_of_month = field_validator("days_of_month")(_validate_days_of_month)
 
@@ -158,5 +167,16 @@ class RecurringUpdateIn(BaseModel):
     def _reject_nulls(cls, data):
         # null로 비울 수 있는 건 종료일·지정일(→ 시작일 기준)·저축상품·대출·결제 칸(계좌·카드·쓴 사람·결제수단)뿐
         return reject_explicit_nulls(
-            data, ("name", "category_id", "amount", "amount_varies", "type", "frequency", "start_date", "reminder_days_before")
+            data,
+            (
+                "name",
+                "category_id",
+                "amount",
+                "amount_varies",
+                "type",
+                "frequency",
+                "start_date",
+                "reminder_days_before",
+                "holiday_rule",
+            ),
         )
