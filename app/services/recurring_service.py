@@ -23,7 +23,7 @@ from app.utils.dates import (
     week_bounds,
     year_bounds,
 )
-from app.utils.kr_holidays import MAX_SHIFT_DAYS, shift_to_business_day
+from app.utils.kr_holidays import MAX_SHIFT_DAYS
 from app.utils.money import whole_won
 
 logger = logging.getLogger(__name__)
@@ -391,7 +391,8 @@ def create_recurring(
     next_due_date = first_monthly_date_on_or_after(start_date, days_of_month) if days_of_month else start_date
     if first_due_from is not None:
         next_due_date = _jump_near(next_due_date, first_due_from, frequency, day_of_month, days_of_month)
-        while shift_to_business_day(next_due_date, holiday_rule) < first_due_from:
+        # 지난 회차는 일정상의 날짜로 센다 — 등록 폼이 미리 보여 주는 "지난 N회"·"○일부터"(공휴일 표를 모른다)와 같게
+        while next_due_date < first_due_from:
             next_due_date = advance_recurring_date(next_due_date, frequency, day_of_month, days_of_month)
         if end_date is not None and next_due_date > end_date:
             raise RecurringNothingLeftError(

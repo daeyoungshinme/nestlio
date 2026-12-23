@@ -53,7 +53,7 @@ export function useCreateTransaction(onCreated: (created: TransactionOut) => voi
         const upcoming = await fetchUpcomingRecurringMatch(createdId);
         if (!upcoming) return;
         toast(
-          `${formatDate(upcoming.due_date)}에 자동으로 적힐 같은 내역이 있어요: "${upcoming.name}"`,
+          `${formatDate(upcoming.post_date ?? upcoming.due_date)}에 자동으로 적힐 같은 내역이 있어요: "${upcoming.name}"`,
           "info",
           {
             label: "이번 회차 건너뛰기",

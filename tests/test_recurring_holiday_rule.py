@@ -116,14 +116,14 @@ def test_upcoming_sorts_by_post_date(seeded_db):
     assert [r.id for r in upcoming] == [sooner.id, later.id]
 
 
-def test_create_counts_due_by_post_date_when_skipping_past(seeded_db):
+def test_create_counts_past_occurrences_by_schedule_date(seeded_db):
     db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
-    # 오늘(8-17) 등록 — 8-15 회차는 8-18에 적히므로 아직 지나지 않았다
+    # 오늘(8-17) 등록 — 8-15 회차는 옮기면 8-18이지만, 등록 폼이 "지난 1회"로 세는 것과 같게 일정 날짜로 지났다고 본다
     shifted = _make(db, user, rent, date(2026, 8, 15), "next", first_due_from=date(2026, 8, 17))
-    plain = _make(db, user, rent, date(2026, 8, 15), "none", first_due_from=date(2026, 8, 17))
 
-    assert shifted.next_due_date == date(2026, 8, 15)
-    assert plain.next_due_date == date(2026, 9, 15)
+    assert shifted.next_due_date == date(2026, 9, 15)
+    recurring_service.generate_due_transactions(db, today=date(2026, 8, 18))
+    assert _posted(db, shifted) == []
 
 
 def test_schedule_change_after_posting_early_into_previous_month(seeded_db):

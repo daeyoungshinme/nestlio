@@ -104,6 +104,23 @@ describe("useCreateTransaction", () => {
     expect(unskipRecurring).toHaveBeenCalledWith(7, { due_date: "2026-08-15" });
   });
 
+  it("주말·공휴일로 옮겨 적힐 회차는 옮긴 날로 알리고, 건너뛸 때는 원래 회차를 보낸다", async () => {
+    vi.mocked(fetchUpcomingRecurringMatch).mockResolvedValueOnce({
+      recurring_id: 7,
+      name: "카드값",
+      due_date: "2026-08-15",
+      post_date: "2026-08-18",
+    });
+    vi.mocked(skipNextRecurring).mockResolvedValueOnce({ is_active: true, next_due_date: "2026-09-15" } as RecurringOut);
+
+    create();
+
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0].message).toBe('2026.08.18에 자동으로 적힐 같은 내역이 있어요: "카드값"');
+    toasts[0].action?.onClick();
+    await waitFor(() => expect(skipNextRecurring).toHaveBeenCalledWith(7, { due_date: "2026-08-15" }));
+  });
+
   it("겹친 내역을 못 찾거나 조회에 실패하면 조용히 넘어간다", async () => {
     vi.mocked(fetchTransactionDuplicate).mockClear();
     create();

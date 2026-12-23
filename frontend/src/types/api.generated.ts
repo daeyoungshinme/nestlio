@@ -5153,6 +5153,11 @@ export interface components {
              */
             due_date: string;
             /**
+             * Post Date
+             * Format: date
+             */
+            post_date: string;
+            /**
              * Transaction Date
              * Format: date
              */
@@ -7536,6 +7541,11 @@ export interface components {
              * Format: date
              */
             due_date: string;
+            /**
+             * Post Date
+             * Format: date
+             */
+            post_date: string;
         };
         /** UserOut */
         UserOut: {

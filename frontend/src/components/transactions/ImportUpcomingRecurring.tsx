@@ -25,7 +25,7 @@ export default function ImportUpcomingRecurring({ items }: { items: ImportUpcomi
             <li key={item.recurring_id} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm text-gray-900 dark:text-gray-50">
-                  {item.name} · {formatDate(item.due_date)} 예정
+                  {item.name} · {formatDate(item.post_date ?? item.due_date)} 예정
                 </p>
                 <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                   가져온 내역: {formatDate(item.transaction_date)} {item.description} {formatKrw(item.amount)}

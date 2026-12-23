@@ -88,13 +88,15 @@ describe("TransactionImportPage", () => {
       ...RESULT,
       upcoming_recurring: [
         { ...covered, recurring_id: 7 },
-        { ...covered, recurring_id: 8, name: "관리비" },
+        // 주말·공휴일로 옮겨 적히는 회차는 옮긴 날로 보인다
+        { ...covered, recurring_id: 8, name: "관리비", post_date: "2026-08-18" },
       ],
     });
     skipNextRecurring.mockResolvedValue({ id: 7, is_active: true, next_due_date: "2026-09-15" });
     upload(renderPage());
 
     expect(await screen.findByText("월세 · 2026.08.15 예정")).toBeInTheDocument();
+    expect(screen.getByText("관리비 · 2026.08.18 예정")).toBeInTheDocument();
     expect(screen.getByText("건너뛰었어요")).toBeInTheDocument(); // 관리비는 이미 넘긴 회차
     expect(screen.queryByRole("button", { name: "관리비 이번 회차 건너뛰기" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "월세 이번 회차 건너뛰기" }));
