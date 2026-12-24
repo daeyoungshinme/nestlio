@@ -48,6 +48,8 @@ export interface CategoryOut {
   is_savings: boolean;
   sort_order: number;
   benchmark_group: BenchmarkGroup | null;
+  /** 지난달 남은 예산(넘쳤으면 모자란 만큼)을 이번 달 상한에 더한다 — 지출 카테고리만. */
+  budget_rollover: boolean;
 }
 
 export interface CategoryCreateIn {
@@ -56,6 +58,8 @@ export interface CategoryCreateIn {
   type: CategoryType;
   color: string;
   benchmark_group?: BenchmarkGroup | null;
+  /** 생략하면 서버가 지금 값을 유지한다. */
+  budget_rollover?: boolean | null;
 }
 
 export type CategoryUpdateIn = CategoryCreateIn;
@@ -1423,6 +1427,10 @@ export interface BudgetRowOut {
   pct: number;
   status: "ok" | "warn" | "critical";
   suggested_amount: string | null;
+  /** 계획에 적은 금액 — `budget`은 여기에 지난달 이월(`carried`)을 더한 이번 달 상한이다. */
+  planned_budget: string;
+  /** 지난달에서 넘어온 금액(남으면 +, 넘쳤으면 −). 이월을 켜지 않았거나 두 달 중 예산이 없으면 null. */
+  carried: string | null;
 }
 
 export interface CashflowPlanListOut {

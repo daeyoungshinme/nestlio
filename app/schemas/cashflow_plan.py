@@ -88,6 +88,10 @@ class CategoryBudgetRowOut(BaseModel):
     pct: float
     status: PlanStatus
     suggested_amount: Decimal | None = None
+    # budget은 이월을 더한 이번 달 상한. planned_budget은 계획에 적은 금액, carried는 지난달에서 넘어온 금액(남으면 +,
+    # 넘쳤으면 −, 이월을 켜지 않았거나 이번 달·지난달 예산이 없으면 null).
+    planned_budget: Decimal
+    carried: Decimal | None = None
 
 
 class CashflowPlanListOut(BaseModel):

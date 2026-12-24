@@ -29,7 +29,7 @@ def create_category(
     _: User = Depends(get_current_user),
 ):
     return category_service.create_category(
-        db, payload.name, payload.type, payload.color, payload.kind, payload.benchmark_group
+        db, payload.name, payload.type, payload.color, payload.kind, payload.benchmark_group, payload.budget_rollover
     )
 
 
@@ -41,7 +41,14 @@ def update_category(
     _: User = Depends(get_current_user),
 ):
     category = category_service.update_category(
-        db, category_id, payload.name, payload.type, payload.color, payload.kind, payload.benchmark_group
+        db,
+        category_id,
+        payload.name,
+        payload.type,
+        payload.color,
+        payload.kind,
+        payload.benchmark_group,
+        payload.budget_rollover,
     )
     if category is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="카테고리를 찾을 수 없습니다.")

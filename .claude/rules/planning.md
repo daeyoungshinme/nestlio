@@ -33,6 +33,12 @@ paths:
 - `elapsed_months(year, today)`: 그 해 몇 월까지 실적을 집계할 수 있는지.
 - `budget_status(section, pct)`(income일 때만 invert) / `savings_status(pct)`(항상 invert): `utils/plan_status.status_from_pct` 래퍼.
 
+## 예산 이월 (budget_service)
+
+- 카테고리의 `budget_rollover`(카테고리 폼 "남은 예산을 다음 달로 넘기기", 지출·비저축만 — 켜 달라는 수입 카테고리는 400, 생략한 채 수입으로 바꾸면 조용히 끔)를 켜면 이번 달 상한 = 이번 달 계획 + (지난달 계획 − 지난달 실적). 남으면 늘고 넘치면 줄며 0원 아래로는 내려가지 않는다(상한이 0원이면 조금만 써도 `critical`). **이번 달·지난달 둘 다 예산이 있을 때만**, 한 달 치만(지난달에 넘어온 몫은 다시 넘기지 않는다), 12월 → 1월도 이어진다.
+- 적용은 `budget_vs_actual`(→ `build_category_rows(rollover_month=)`) 한 곳 — 이번 달 계획 화면·거래 폼 남은 예산(`CategoryBudgetLine`, 같은 응답)·예산 경고 알림·코칭 `budget_overrun`·회고의 넘친 카테고리가 같은 상한을 본다. 행의 `budget`이 상한, `planned_budget`이 계획 원본, `carried`가 넘어온 금액. **계획 금액이 필요한 곳은 `planned_budget`** 을 쓴다(항목 폼의 "이미 계획된 금액", 3개월 평균 제안 비교). 연간 화면·연간 예산·남은 돈(`month_outlook_service`)·연말 결산은 계획 원본 그대로다.
+- 켠 카테고리가 없으면 쿼리가 늘지 않는다(카테고리 행을 읽은 뒤 켠 곳이 있을 때만 지난달 예산·실적을 읽는다 — 둘 다 요청 캐시).
+
 ## 다가오는 큰 지출 (upcoming_expense_service)
 
 - 다음 달부터 석 달, 한 번에 `upcoming_expense_min_amount` 이상 나갈 비정기 지출. 연간계획 비정기 항목(금액 있는 달이 4개 이하 — 매달 나눠 잡은 예산·할부·반복거래 연동은 제외) + 매년 반복거래 + 연납 보험의 갱신(갱신일의 달마다, 활성 반복거래에 연결한 계약 제외. 그 달 계획·반복거래에 이름이 보험인 것이 있으면 뺀다) + 작년 같은 달의 비정기 카테고리 지출(계획·반복거래·보험이 그 달 그 카테고리를 다루지 않을 때만, 반복거래로 적힌 것과 지출 묶음 제외). 같은 돈 판정은 `combine` 한 곳. 여러 달을 보는 `build`는 반복거래 회차·작년 비정기 지출·보험 계약을 `_load_sources`로 한 번에 읽어 `month_items(sources=)`에 넘긴다(달마다 다시 읽지 않게 — 쿼리 상한 `tests/test_query_budget.py`). 새 출처도 여기서 읽는다. 메모나 카테고리 이름이 설·추석·명절이면 작년 달이 아니라 올해 그 명절이 있는 달로 옮긴다(`utils/lunar_holidays.py`, 2040년까지의 날짜 표).

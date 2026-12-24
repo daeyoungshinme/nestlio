@@ -1,7 +1,7 @@
 import ProgressBar from "@/components/common/ProgressBar";
 import SuggestionHint from "@/components/financialPlan/SuggestionHint";
 import { formatKrw, formatPercent } from "@/utils/format";
-import { planStatusBarClass, planStatusTextClass } from "@/utils/colors";
+import { amountToneClass, planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import { netExpenseLabel, netExpensePct } from "@/utils/refund";
 import type { BudgetRowOut } from "@/types";
 
@@ -13,8 +13,9 @@ interface Props {
 }
 
 export default function CategoryBudgetProgress({ row, nextYearMonthLabel, onApplySuggestion, applyingCategoryId }: Props) {
+  // 제안은 계획에 적을 금액과 견준다 — 상한(`budget`)에는 지난달 이월이 섞여 있다.
   const showSuggestion =
-    row.status !== "ok" && row.suggested_amount !== null && Number(row.suggested_amount) !== Number(row.budget);
+    row.status !== "ok" && row.suggested_amount !== null && Number(row.suggested_amount) !== Number(row.planned_budget);
 
   return (
     <div className="py-2">
@@ -33,6 +34,15 @@ export default function CategoryBudgetProgress({ row, nextYearMonthLabel, onAppl
       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
         실제 {netExpenseLabel(row.actual)} / 예산 {formatKrw(row.budget)}
       </p>
+      {row.carried !== null && Number(row.carried) !== 0 && (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          계획 {formatKrw(row.planned_budget)} · 지난달 이월{" "}
+          <span className={amountToneClass(Number(row.carried) > 0 ? "positive" : "negative")}>
+            {Number(row.carried) > 0 ? "+" : ""}
+            {formatKrw(row.carried)}
+          </span>
+        </p>
+      )}
       <div className="mt-1">
         <ProgressBar pct={netExpensePct(row.pct)} barClassName={planStatusBarClass(row.status)} />
       </div>

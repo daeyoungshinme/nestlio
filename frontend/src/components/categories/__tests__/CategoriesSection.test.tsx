@@ -20,6 +20,7 @@ const FOOD: CategoryOut = {
   benchmark_group: "food",
   is_active: true,
   is_savings: false,
+  budget_rollover: false,
 } as CategoryOut;
 
 let categoriesResult: Record<string, unknown> = { data: [FOOD], isLoading: false };
@@ -58,6 +59,7 @@ describe("CategoriesSection", () => {
       type: "variable",
       color: expect.any(String),
       benchmark_group: null,
+      budget_rollover: false,
     });
   });
 
@@ -73,8 +75,32 @@ describe("CategoriesSection", () => {
     await waitFor(() => expect(updateCategory).toHaveBeenCalled());
     expect(updateCategory.mock.calls[0]).toEqual([
       3,
-      { name: "외식", kind: "expense", type: "variable", color: "#ff0000", benchmark_group: "food" },
+      { name: "외식", kind: "expense", type: "variable", color: "#ff0000", benchmark_group: "food", budget_rollover: false },
     ]);
+  });
+
+  it("예산 이월은 지출일 때만 보이고, 수입으로 바꾸면 꺼서 보낸다", async () => {
+    renderSection();
+    fireEvent.click(screen.getByRole("button", { name: /수정/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByLabelText(/남은 예산을 다음 달로 넘기기/));
+    fireEvent.change(within(dialog).getByLabelText("종류"), { target: { value: "income" } });
+    expect(within(dialog).queryByLabelText(/남은 예산을 다음 달로 넘기기/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+
+    await waitFor(() => expect(updateCategory).toHaveBeenCalled());
+    expect(updateCategory.mock.calls[0][1]).toMatchObject({ kind: "income", budget_rollover: false });
+  });
+
+  it("예산 이월을 켜서 저장한다", async () => {
+    renderSection();
+    fireEvent.click(screen.getByRole("button", { name: /수정/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByLabelText(/남은 예산을 다음 달로 넘기기/));
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+
+    await waitFor(() => expect(updateCategory).toHaveBeenCalled());
+    expect(updateCategory.mock.calls[0][1]).toMatchObject({ budget_rollover: true });
   });
 
   it("목록 조회가 실패하면 스켈레톤에 머물지 않고 다시 시도를 보여주며, 추가 버튼은 남는다", () => {
