@@ -16,6 +16,7 @@ from app.services import (
     irregular_spending_service,
     plan_targets,
     recurring_service,
+    request_cache,
     transaction_report_service,
     transaction_trend_service,
     user_service,
@@ -43,6 +44,7 @@ def list_items(db: Session, year: int, section: str | None = None) -> list[Annua
     return query.order_by(AnnualPlanItem.section, AnnualPlanItem.sort_order).all()
 
 
+@request_cache.memoized
 def monthly_targets_for_month(db: Session, year_month: str) -> list[tuple[AnnualPlanItem, Decimal]]:
     """그 달에 값이 설정된 모든 AnnualPlanItem과 해당 월의 **실제 계획 금액**(반복거래 연동 시 그 금액)
     쌍을 (section, sort_order) 순으로 반환한다 — 이번 달 계획 화면(cashflow_plan_service.list_items)의 소스."""

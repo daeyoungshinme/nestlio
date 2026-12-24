@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.category import Category
 from app.models.tag import Tag, transaction_tags
 from app.models.transaction import Transaction
-from app.services import user_service
+from app.services import request_cache, user_service
 from app.utils.dates import recent_month_starts, span_bounds
 from app.utils.money import parse_won, whole_won
 
@@ -133,6 +133,7 @@ def list_filter_conditions(
     return conditions
 
 
+@request_cache.memoized
 def period_totals(db: Session, date_from: date, date_to: date, **filters) -> dict:
     """Income / expense / fixed / variable / irregular totals for a date range.
 
@@ -288,6 +289,7 @@ def _rows_to_category_amounts(rows) -> list[dict]:
     return [category_row(*r) for r in rows]
 
 
+@request_cache.memoized
 def category_breakdown(
     db: Session, date_from: date, date_to: date, type_: str = "expense", user_id: uuid.UUID | None = None
 ) -> list[dict]:

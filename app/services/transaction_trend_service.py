@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.constants.sections import SECTIONS
 from app.models.category import Category
 from app.models.transaction import Transaction
-from app.services import transaction_report_service
+from app.services import request_cache, transaction_report_service
 from app.utils.dates import recent_month_starts, span_bounds, today_kst, year_bounds, year_month_str
 from app.utils.money import whole_won
 
@@ -86,6 +86,7 @@ def _monthly_rows(db: Session, month_starts: list[date], until: date | None = No
     return [{"year_month": ym, **totals_by_month[ym]} for ym in (year_month_str(m) for m in month_starts)]
 
 
+@request_cache.memoized
 def trailing_average_by_category(
     db: Session, anchor: date, months: int = 3, type_: str = "expense", *, active_months_only: bool = False
 ) -> dict[int, Decimal]:

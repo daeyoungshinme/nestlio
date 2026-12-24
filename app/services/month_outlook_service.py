@@ -17,6 +17,7 @@ from app.models.transaction import Transaction
 from app.services import (
     cashflow_plan_service,
     recurring_service,
+    request_cache,
     savings_product_plan_service,
     transaction_report_service,
     upcoming_expense_service,
@@ -188,6 +189,7 @@ def _irregular_paid(db: Session, start: date, end: date, irregular_ids: set[int]
     return dict(rows)
 
 
+@request_cache.scoped
 def build(db: Session, today: date) -> dict:
     """이번 달 전망. 수입 계획도 기록도 없으면 expected_income이 0이라 화면이 숨긴다."""
     start, end = month_bounds(today)

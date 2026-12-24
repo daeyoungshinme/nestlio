@@ -24,6 +24,7 @@ from app.services import (
     allowance_service,
     cashflow_plan_service,
     coaching_settings_service,
+    request_cache,
     savings_coaching_service,
     savings_product_plan_service,
     transaction_report_service,
@@ -234,6 +235,7 @@ def _emergency_fund(
     }
 
 
+@request_cache.scoped
 def build(
     db: Session, year_month: str, *, fund_context: tuple[Decimal | None, Decimal | None] | None = None
 ) -> dict:
