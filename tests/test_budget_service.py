@@ -190,3 +190,66 @@ def test_build_category_rows_refund_only_month_is_not_negative_or_warning(seeded
     by_id = {row["category_id"]: row for row in rows}
     assert (by_id[food.id]["pct"], by_id[food.id]["status"]) == (0.0, "ok")
     assert (by_id[rent.id]["pct"], by_id[rent.id]["status"]) == (0.0, "ok")  # 예산 없음 + 환불만
+
+
+def _rollover(db, category, on=True):
+    category.budget_rollover = on
+    db.commit()
+
+
+def _food_row(db, food, ym):
+    return next(r for r in budget_service.budget_vs_actual(db, ym) if r["category_id"] == food.id)
+
+
+def test_rollover_adds_what_was_left_last_month(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    _rollover(db, food)
+    _set_budget(db, food, "2026-06", "100000", user.id)
+    _set_budget(db, food, "2026-07", "100000", user.id)
+    make_transaction(db, user, food, "70000", date(2026, 6, 10))
+    make_transaction(db, user, food, "110000", date(2026, 7, 5))
+
+    row = _food_row(db, food, "2026-07")
+    assert (row["planned_budget"], row["carried"], row["budget"]) == (Decimal("100000"), Decimal("30000"), Decimal("130000"))
+    assert abs(row["pct"] - 110000 / 130000 * 100) < 0.01
+    assert row["status"] == "ok"  # 이월이 없으면 110% critical
+
+
+def test_rollover_subtracts_last_months_overspend_and_floors_at_zero(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    _rollover(db, food)
+    _set_budget(db, food, "2026-06", "100000", user.id)
+    _set_budget(db, food, "2026-07", "100000", user.id)
+    make_transaction(db, user, food, "130000", date(2026, 6, 10))
+    assert _food_row(db, food, "2026-07")["budget"] == Decimal("70000")
+
+    make_transaction(db, user, food, "100000", date(2026, 6, 20))  # 6월 230,000 — 130,000 넘침
+    row = _food_row(db, food, "2026-07")
+    assert (row["carried"], row["budget"], row["status"]) == (Decimal("-130000"), Decimal("0"), "ok")
+    make_transaction(db, user, food, "1000", date(2026, 7, 1))
+    assert _food_row(db, food, "2026-07")["status"] == "critical"  # 상한 0원에서 조금이라도 쓰면 넘친 것
+
+
+def test_rollover_needs_a_budget_in_both_months_and_only_one_month(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    _rollover(db, food)
+    _set_budget(db, food, "2026-07", "100000", user.id)
+    row = _food_row(db, food, "2026-07")  # 6월 예산 없음 → 넘길 것 없음
+    assert (row["carried"], row["budget"]) == (None, Decimal("100000"))
+    assert _food_row(db, food, "2026-08")["carried"] is None  # 8월 예산 없음 → 그 달은 보지 않는다
+
+    _set_budget(db, food, "2026-08", "100000", user.id)
+    # 7월에 아무것도 안 썼으니 8월은 +100,000 — 6월→7월 몫(없음)을 다시 얹지 않는다(한 달만)
+    assert _food_row(db, food, "2026-08")["budget"] == Decimal("200000")
+
+
+def test_rollover_crosses_the_year_and_is_off_by_default(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    _set_budget(db, food, "2026-12", "100000", user.id)
+    _set_budget(db, food, "2027-01", "100000", user.id)
+    make_transaction(db, user, food, "40000", date(2026, 12, 10))
+    row = _food_row(db, food, "2027-01")
+    assert (row["carried"], row["budget"], row["planned_budget"]) == (None, Decimal("100000"), Decimal("100000"))
+
+    _rollover(db, food)
+    assert _food_row(db, food, "2027-01")["budget"] == Decimal("160000")

@@ -23,10 +23,13 @@ interface Props {
 export default function CashflowPlanMonthOverlays({ actions, yearMonth, budgetRows, users, expenseCategories, allCategories }: Props) {
   const editingItem = actions.itemModal?.item ?? null;
   // 카테고리별 "이미 계획된 금액" — 같은 카테고리 항목을 수정 중이면 그 항목 몫은 빼고 보여준다(폼이 새 금액을 더해 비교).
+  // 지난달 이월이 섞인 상한(`budget`)이 아니라 계획에 적은 금액이다.
   const categoryPlannedTotals: Record<number, string> = Object.fromEntries(
     budgetRows.map((row) => [
       row.category_id,
-      editingItem?.category_id === row.category_id ? String(Number(row.budget) - Number(editingItem.amount)) : row.budget,
+      editingItem?.category_id === row.category_id
+        ? String(Number(row.planned_budget) - Number(editingItem.amount))
+        : row.planned_budget,
     ]),
   );
 

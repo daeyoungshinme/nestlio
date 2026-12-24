@@ -43,6 +43,8 @@ const base: MonthlyRetrospectiveOut = {
       pct: 140,
       status: "critical",
       suggested_amount: null,
+      planned_budget: "300000",
+      carried: null,
     },
   ],
 } as MonthlyRetrospectiveOut;

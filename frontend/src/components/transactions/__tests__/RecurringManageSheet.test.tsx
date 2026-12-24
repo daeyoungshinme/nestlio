@@ -20,6 +20,7 @@ const HOUSING: CategoryOut = {
   is_savings: false,
   sort_order: 0,
   benchmark_group: null,
+  budget_rollover: false,
 };
 
 const BILL: RecurringOut = {

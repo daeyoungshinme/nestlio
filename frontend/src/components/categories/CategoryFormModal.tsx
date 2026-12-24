@@ -15,6 +15,7 @@ interface FormState {
   type: CategoryType;
   color: string;
   benchmark_group: BenchmarkGroup | "";
+  budget_rollover: boolean;
 }
 
 const EMPTY_FORM: FormState = {
@@ -23,6 +24,7 @@ const EMPTY_FORM: FormState = {
   type: "variable",
   color: DEFAULT_CATEGORY_COLOR,
   benchmark_group: "",
+  budget_rollover: false,
 };
 
 function formFromCategory(category: CategoryOut): FormState {
@@ -32,6 +34,7 @@ function formFromCategory(category: CategoryOut): FormState {
     type: category.type,
     color: category.color,
     benchmark_group: category.benchmark_group ?? "",
+    budget_rollover: category.budget_rollover,
   };
 }
 
@@ -52,7 +55,8 @@ export default function CategoryFormModal({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onSubmit({ ...form, benchmark_group: form.benchmark_group || null });
+    // 이월은 지출 카테고리만 — 수입으로 바꾸면 끈다(서버도 400으로 막는다).
+    onSubmit({ ...form, benchmark_group: form.benchmark_group || null, budget_rollover: form.kind === "expense" && form.budget_rollover });
   };
 
   return (
@@ -95,6 +99,21 @@ export default function CategoryFormModal({
                 ))}
               </select>
             </div>
+          )}
+          {form.kind === "expense" && (
+            <label className={`flex min-h-11 items-center gap-2 ${LABEL_SM}`}>
+              <input
+                type="checkbox"
+                checked={form.budget_rollover}
+                onChange={(e) => setForm((f) => ({ ...f, budget_rollover: e.target.checked }))}
+              />
+              <span>
+                남은 예산을 다음 달로 넘기기
+                <span className="block text-xs text-gray-500 dark:text-gray-400">
+                  지난달에 남긴 만큼 이번 달 예산이 늘고, 넘친 만큼 줄어요. 한 달 치만 넘어가요.
+                </span>
+              </span>
+            </label>
           )}
           <div>
             <label htmlFor={`${fieldId}-benchmark`} className={`block mb-1 font-medium ${LABEL_SM}`}>

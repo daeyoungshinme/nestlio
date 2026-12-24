@@ -3864,6 +3864,10 @@ export interface components {
             status: "ok" | "warn" | "critical";
             /** Suggested Amount */
             suggested_amount?: string | null;
+            /** Planned Budget */
+            planned_budget: string;
+            /** Carried */
+            carried?: string | null;
         };
         /** CategoryCreateIn */
         CategoryCreateIn: {
@@ -3884,6 +3888,8 @@ export interface components {
             color: string;
             /** Benchmark Group */
             benchmark_group?: ("food" | "housing" | "communication" | "transport" | "leisure" | "healthcare" | "education" | "insurance" | "other") | null;
+            /** Budget Rollover */
+            budget_rollover?: boolean | null;
         };
         /** CategoryOut */
         CategoryOut: {
@@ -3924,6 +3930,11 @@ export interface components {
             sort_order: number;
             /** Benchmark Group */
             benchmark_group?: ("food" | "housing" | "communication" | "transport" | "leisure" | "healthcare" | "education" | "insurance" | "other") | null;
+            /**
+             * Budget Rollover
+             * @default false
+             */
+            budget_rollover: boolean;
         };
         /**
          * CategorySuggestionOut
@@ -3976,6 +3987,8 @@ export interface components {
             color: string;
             /** Benchmark Group */
             benchmark_group?: ("food" | "housing" | "communication" | "transport" | "leisure" | "healthcare" | "education" | "insurance" | "other") | null;
+            /** Budget Rollover */
+            budget_rollover?: boolean | null;
         };
         /** CoachingThresholdsIn */
         CoachingThresholdsIn: {
