@@ -63,6 +63,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // 파일마다 워커를 띄우고 jsdom을 새로 만들면 실행 시간의 60%가 환경 생성이었다(33초). vmThreads는 워커를 재사용하고
+    // 파일마다 VM 컨텍스트로 격리한다(7초, 2026-12-24). `isolate: false`는 vi.mock이 파일 사이로 새므로 쓰지 않는다.
+    pool: "vmThreads",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     // lazy 청크를 기다리는 테스트(src/test/timeouts.ts LAZY_CHUNK_WAIT 10초)가 기본 5초에 먼저 잘리지 않게
