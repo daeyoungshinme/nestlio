@@ -8,12 +8,13 @@ import AccountFormModal, {
   type AccountDraft,
 } from "@/components/accounts/AccountFormModal";
 import { growlioIdSet } from "@/components/accounts/productRowParts";
+import CappedList from "@/components/common/CappedList";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import GrowlioImportModal from "@/components/common/GrowlioImportModal";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
 import { growlioAssetTypeLabel } from "@/constants/growlio";
-import { ACCOUNT_ROLE_LABELS, GROUP_THRESHOLD } from "@/constants/accounts";
+import { ACCOUNT_ROLE_LABELS, GROUP_THRESHOLD, ROWS_VISIBLE } from "@/constants/accounts";
 import {
   createAccount,
   deactivateAccount,
@@ -163,12 +164,20 @@ export default function AccountsSection({ users }: Props) {
                     amount={formatKrw(total)}
                     defaultOpen
                   >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{rows.map(renderRow)}</div>
+                    <CappedList items={rows} limit={ROWS_VISIBLE} unit="개">
+                      {(visible) => (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{visible.map(renderRow)}</div>
+                      )}
+                    </CappedList>
                   </CollapsibleGroup>
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{data.map(renderRow)}</div>
+              <CappedList items={data} limit={ROWS_VISIBLE} unit="개">
+                {(visible) => (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{visible.map(renderRow)}</div>
+                )}
+              </CappedList>
             )}
           </AssetSectionShell>
         );

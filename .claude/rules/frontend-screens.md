@@ -37,7 +37,8 @@ paths:
 - 통장 구성(`AccountStructureSection`, `GET /account-structure`): 추천 구성 칸(각자 월급·용돈, 공동 고정비·생활비) 상태와 그 달 사람별 배분표. 빈 칸의 "통장 지정하기"(`AssignSlotModal`)는 기존 계좌의 용도를 바꾸거나(월급·용돈 칸이면 소유자도 그 사람으로) 새 계좌를 만든다. 쿼리 키 `accountStructureAll`은 자산·계획·거래·이름 묶음과 용돈 저장이 무효화한다. 계좌 폼의 "용도"는 월급·용돈이면 소유자 없이 저장 못 한다.
 - 예적금 만기: 상품 폼의 "만기" 칸은 유형이 저축일 때만. 행의 남은 날·예상 수령액은 `GET /savings-products/maturity`(만기일을 넣은 상품이 있을 때만 요청, 단리·일반과세 추정 — `savings_maturity_service`).
 - `?section=`(그 섹션만 펼치고 스크롤). 이미 자산 화면에 있을 때 누른 `?section=` 링크(알림함·통장 구성 "상품 보기"·대출 "부동산에서 동기화")는 화면이 다시 마운트되지 않으므로 `location.key`를 그 섹션의 `key`에 넣어 새로 펼친다.
-- 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기).
+- 맨 위 `GrowlioPushFailuresBanner`(growlio 반영을 포기한 저축·투자 입출금이 있을 때만, 다시 보내기 — 3건까지만 보이고 나머지는 "N건 더 보기").
+- 계좌·저축·투자 목록은 묶음마다 `ROWS_VISIBLE`(5)개까지만 보이고 나머지는 "N개 더 보기"(`common/CappedList`). 저축·투자 행의 "월별 계획 보기"는 모든 행이 같은 곳이라 섹션 위에 하나만 둔다.
 - 계좌 섹션 위 "잔액 맞추기"(`BalanceCheckBar` → `BalanceCheckModal`, `GET`·`POST /accounts/balance-check`): 여러 통장의 실제 잔액을 한 번에 적는다(빈 칸은 그대로). 견주는 값은 **오늘까지의** 잔액(`account_service.balances_on` — 미래 날짜로 적은 거래 제외)이라 목록의 큰 잔액과 다를 수 있다 — 다르면 행이 "오늘은 N원"(`today_balance`)을 함께 보이고, 수정 폼의 "현재 잔액"과 growlio 동기화도 오늘 기준이다. 마지막으로 맞춘 시각(`accounts.balance_checked_at`·growlio 동기화 중 최근)이 30일을 넘으면 알린다.
 - 상단 `AccountsSnapshotCard`의 "전체 동기화"가 **growlio 잔액 동기화의 유일한 수동 진입점**.
 - 네 섹션은 같은 골격 — 상태·뮤테이션 `hooks/useAssetSection`(대출은 가져오기·행 동기화 없음) + `AssetSectionShell`, 행 `AssetRow`(growlio 배지·행 동기화 버튼·마지막 동기화 시각), 저축·부동산 행 조각 `productRowParts`(유형·목표 배지, 원금/매입가 줄), 폼은 섹션마다 `*FormModal.tsx`.

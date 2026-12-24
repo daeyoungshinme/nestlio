@@ -31,6 +31,17 @@ const FAILED: GrowlioPushFailedOut = {
 };
 
 describe("GrowlioPushFailuresBanner", () => {
+  it("쌓인 건이 많으면 세 건만 보이고 나머지는 펼친다", async () => {
+    fetchFailedGrowlioPushes.mockResolvedValue(
+      Array.from({ length: 5 }, (_, i) => ({ ...FAILED, id: i + 1, product_name: `상품${i + 1}` })),
+    );
+    renderBanner();
+    expect(await screen.findByText(/상품3 ·/)).toBeInTheDocument();
+    expect(screen.queryByText(/상품4 ·/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2건 더 보기" }));
+    expect(screen.getByText(/상품5 ·/)).toBeInTheDocument();
+  });
+
   it("포기한 건이 없으면 아무것도 그리지 않는다", async () => {
     fetchFailedGrowlioPushes.mockResolvedValue([]);
     const { container } = renderBanner();
