@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import DbInt, KrwAmount, KrwBalance, Pct, YearMonth, bounded_str, monthly_targets_list
 
@@ -143,7 +143,18 @@ class FinancialGoalOut(BaseModel):
 TargetAge = Annotated[int, Field(ge=1, le=120)]
 
 
-class FinancialGoalCreateIn(BaseModel):
+class _GoalPeriodIn(BaseModel):
+    """챌린지의 기간(시작일 ~ 목표일)이 뒤집히면 카드에 "7.10 ~ 7.1"처럼 그대로 보인다 — 둘 다 있을 때만 본다."""
+
+    @model_validator(mode="after")
+    def _check_period(self):
+        start, end = getattr(self, "start_date", None), getattr(self, "target_date", None)
+        if start is not None and end is not None and end < start:
+            raise ValueError("종료일은 시작일보다 앞설 수 없어요.")
+        return self
+
+
+class FinancialGoalCreateIn(_GoalPeriodIn):
     kind: GoalKind = "goal"
     priority: DbInt = 1
     name: bounded_str(100)
@@ -164,7 +175,7 @@ class FinancialGoalCreateIn(BaseModel):
     exclude_real_estate: bool = False
 
 
-class FinancialGoalUpdateIn(BaseModel):
+class FinancialGoalUpdateIn(_GoalPeriodIn):
     priority: DbInt
     name: bounded_str(100)
     description: bounded_str(500) | None = None

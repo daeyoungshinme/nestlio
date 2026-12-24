@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpError, mockApi, resetApiMock } from "@/test/apiMock";
 import { REFERENCE_ROUTES } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
+import { currentYearMonth } from "@/utils/date";
+import { formatYearMonth } from "@/utils/format";
 import { LAZY_CHUNK_WAIT } from "@/test/timeouts";
 import type { AnnualPlanListOut, CashflowPlanListOut, SavingsProductAnnualPlanListOut } from "@/types";
 
@@ -139,6 +141,20 @@ describe("PlanPage", () => {
     await screen.findByRole("button", { name: /고정지출/ });
     await user.click(screen.getByRole("tab", { name: "연간" }));
     expect(await screen.findByText("2031년 계획을 시작해요", {}, LAZY_CHUNK_WAIT)).toBeInTheDocument();
+  });
+
+  it("주소의 ?month=로 들어오면 그 달 계획을 연다 — 가계부에 다녀오거나 새로고침해도 고른 달이 남는다", async () => {
+    renderPage(<PlanPage />, { route: "/plan?view=이번 달&month=2025-03" });
+
+    expect((await screen.findAllByText("2025년 3월")).length).toBeGreaterThan(0);
+  });
+
+  it("?month=가 달 형식이 아니면 이번 달을 연다", async () => {
+    renderPage(<PlanPage />, { route: "/plan?view=이번 달&month=2025-13" });
+
+    await screen.findByRole("button", { name: /고정지출/ });
+    expect(screen.queryByText("2025년 13월")).not.toBeInTheDocument();
+    expect(screen.getAllByText(formatYearMonth(currentYearMonth())).length).toBeGreaterThan(0);
   });
 
   it("연간 계획을 못 불러오면 다시 시도할 수 있는 에러 상태를 보인다", async () => {

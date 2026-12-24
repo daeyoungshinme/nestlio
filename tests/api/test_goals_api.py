@@ -71,6 +71,20 @@ def test_create_and_list_challenge(client, seeded_db, frozen_today):
     assert len(list_resp.json()) == 1
 
 
+def test_challenge_period_cannot_end_before_start(client, seeded_db):
+    payload = {"kind": "challenge", "name": "외식비 줄이기", "required_amount": "300000",
+               "start_date": "2026-08-10", "target_date": "2026-08-01"}
+    resp = client.post("/api/v1/financial-goals", json=payload)
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["msg"] == "종료일은 시작일보다 앞설 수 없어요."
+
+    created = client.post("/api/v1/financial-goals", json={**payload, "target_date": "2026-08-10"})
+    assert created.status_code == 201  # 하루짜리 챌린지는 된다
+    update = {"priority": 1, "name": "외식비 줄이기", "target_age": None, "required_amount": "300000",
+              "monthly_saving_amount": "0", "start_date": "2026-08-10", "target_date": "2026-08-09"}
+    assert client.put(f"/api/v1/financial-goals/{created.json()['id']}", json=update).status_code == 422
+
+
 def test_update_challenge_progress_reaching_target_succeeds(client, seeded_db):
     created = client.post(
         "/api/v1/financial-goals",

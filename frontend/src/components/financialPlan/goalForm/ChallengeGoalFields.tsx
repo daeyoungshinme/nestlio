@@ -48,6 +48,7 @@ export default function ChallengeGoalFields({
           value={draft.start_date}
           onChange={(e) => setDraft((d) => ({ ...d, start_date: e.target.value }))}
           className="w-full"
+          max={draft.target_date || undefined}
         />
         <FormInput
           label="종료일"
