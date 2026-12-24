@@ -1,6 +1,6 @@
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
-/** 목표 상세의 응원·월별 기록 목록을 접었을 때 보이는 수. */
+/** 목표 상세의 응원·월별 기록·연동된 자금원 목록을 접었을 때 보이는 수. */
 export const DETAIL_LIST_LIMIT = 6;
 
 export default function ShowAllToggle({ expanded, total, onToggle }: { expanded: boolean; total: number; onToggle: () => void }) {

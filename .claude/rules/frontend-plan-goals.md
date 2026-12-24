@@ -15,7 +15,7 @@ paths:
 ## 목표 목록·상세 (`/goals`, `/goals/:id`)
 
 - 재무목표·챌린지·순자산 목표·통합 목표.
-- 상세 맨 위 `GoalAchievedBanner`(달성 시 축하 + 보관(연결이 있으면 확인 모달에서 연결 풀기 여부 선택 — 해제해도 안 되살아남)·다음 목표 만들기(`/goals?new=goal` — `GoalsTab`이 소비해 새 목표 폼), 순자산·통합은 금액 올리기 안내, 보관한 목표면 해제), 응원·시나리오·growlio 인사이트.
+- 상세 맨 위 `GoalAchievedBanner`(달성 시 축하 + 보관(연결이 있으면 확인 모달에서 연결 풀기 여부 선택 — 해제해도 안 되살아남)·다음 목표 만들기(`/goals?new=goal` — `GoalsTab`이 소비해 새 목표 폼), 순자산·통합은 금액 올리기 안내, 보관한 목표면 해제), 응원·시나리오·growlio 인사이트. 응원·월별 기록·연동된 자금원 목록은 `goalDetail/ShowAllToggle`의 `DETAIL_LIST_LIMIT`(6)개만 보이고 "전체 보기".
 - 목록은 진행 중 → 달성한 목표(`utils/goalStatus.ts::isGoalDone` — 배너와 같은 기준) → 보관함(`archived_at`) 접이식.
 - 보관 목표는 홈 bootstrap에 아예 안 온다.
 - 순자산·통합 목표는 가구당 하나, 목록·홈 Hero에서 항상 맨 앞(`pinHouseholdGoalsFirst` — 통합 > 순자산).
