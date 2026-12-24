@@ -77,3 +77,38 @@ def test_emergency_fund_balance_sums_active_emergency_products_or_none(seeded_db
     savings_product_service.create_product(db, "적금", Decimal("999"), Decimal("0"))
 
     assert savings_product_service.get_emergency_fund_balance(db) == Decimal("150")
+
+
+def test_same_call_written_differently_shares_one_key():
+    """코칭은 평균을 기본값을 생략해, 예산은 `type_="expense"`를 적어 불렀다 — 키가 갈려 같은 달을 두 번 읽었다."""
+    calls = []
+
+    @request_cache.memoized
+    def average(db, anchor, months=3, type_="expense", *, active_months_only=False):
+        calls.append(1)
+        return {anchor: months}
+
+    db = object()
+    with request_cache.scope():
+        average(db, "2026-07", months=3, active_months_only=True)
+        average(db, "2026-07", 3, type_="expense", active_months_only=True)
+        average(db, anchor="2026-07", active_months_only=True)
+        average(db, "2026-07", months=6, active_months_only=True)
+    assert len(calls) == 2
+
+
+def test_dict_and_list_arguments_key_by_content_and_unhashable_ones_are_not_cached():
+    calls = []
+
+    @request_cache.memoized
+    def totals(db, ids, **filters):
+        calls.append(1)
+        return len(calls)
+
+    db = object()
+    with request_cache.scope():
+        assert totals(db, [1, 2], tag_id=3) == totals(db, [1, 2], tag_id=3) == 1
+        assert totals(db, [1, 2], tag_id=4) == 2
+        # 내용으로도 키를 못 만드는 인자는 기억하지 않고 그냥 부른다(TypeError로 화면이 죽지 않게).
+        assert totals(db, [1], owner={1, 2}) == 3
+        assert totals(db, [1], owner={1, 2}) == 4

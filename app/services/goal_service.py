@@ -3,11 +3,12 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, lazyload, selectinload
 
 from app.constants.sort_order import DEFAULT_SORT_ORDER
 from app.errors import ConflictError, InvalidInputError, NotFoundError
 from app.models.account import Account
+from app.models.combined_goal_member import CombinedGoalMember
 from app.models.financial_goal import FinancialGoal
 from app.models.goal_funding_source import GoalFundingSource
 from app.models.goal_monthly_target import GoalMonthlyTarget
@@ -120,10 +121,26 @@ def fetch_growlio_goal_settings(bearer_token: str) -> dict:
     return _shape_or_502(_goal_settings_shape, growlio_client.fetch_investment_goal(bearer_token))
 
 
+# 목표 → 자금원 → 상품 → (상품의) 자금원 → 목표, 목표 → 통합 구성 → 구성 목표로 관계가 되돌아와 같은 목표의 컬렉션(자금원·
+# 월별 목표·통합 구성)을 경로마다 다시 읽었다(목표 목록 하나에 IN 쿼리 4개 더). 되돌아오는 쪽은 미리 읽지 않는다 — 구성 목표는
+# 보통 같은 목록에 이미 읽혀 있어 그 컬렉션을 건드려도 쿼리가 없고, 상품의 연결 목표는 상품 목록 화면만 쓴다.
+_GOAL_COLLECTIONS = (FinancialGoal.funding_sources, FinancialGoal.monthly_targets, FinancialGoal.combined_members)
+LIST_GOAL_OPTIONS = (
+    selectinload(FinancialGoal.funding_sources).options(
+        # 자금원의 목표는 곧 이 목표 — 다대일이라 읽힌 목표를 쿼리 없이 찾는다.
+        lazyload(GoalFundingSource.goal),
+        joinedload(GoalFundingSource.savings_product).lazyload(SavingsProduct.goal_funding_source),
+    ),
+    selectinload(FinancialGoal.combined_members)
+    .joinedload(CombinedGoalMember.member_goal)
+    .options(*(lazyload(collection) for collection in _GOAL_COLLECTIONS)),
+)
+
+
 def list_goals(db: Session, *, include_archived: bool = False) -> list[FinancialGoal]:
     """목표 목록(우선순위순). 보관한 목표는 기본으로 뺀다 — 홈·코칭·저축 페이스·마일스톤 알림이 보관 목표를 다시
     집어 오지 않게. 목표 화면 목록(보관함 포함)만 `include_archived=True`."""
-    query = db.query(FinancialGoal)
+    query = db.query(FinancialGoal).options(*LIST_GOAL_OPTIONS)
     if not include_archived:
         query = query.filter(FinancialGoal.archived_at.is_(None))
     return query.order_by(FinancialGoal.priority, FinancialGoal.sort_order).all()

@@ -2,9 +2,10 @@ import uuid
 from decimal import Decimal
 
 from sqlalchemy import update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, lazyload
 
 from app.constants.sort_order import DEFAULT_SORT_ORDER
+from app.models.financial_goal import FinancialGoal
 from app.models.goal_funding_source import GoalFundingSource
 from app.models.loan import Loan
 from app.models.savings_product import SavingsProduct
@@ -16,7 +17,16 @@ GrowlioAccountAlreadyLinkedError = growlio_client.GrowlioAccountAlreadyLinkedErr
 
 @request_cache.memoized
 def list_products(db: Session, active_only: bool = True) -> list[SavingsProduct]:
-    query = db.query(SavingsProduct)
+    # 연결 목표는 이름만 쓴다(linked_goal_name) — 목표의 컬렉션까지 읽으면 상품 목록마다 IN 쿼리가 셋 더 돈다.
+    query = db.query(SavingsProduct).options(
+        joinedload(SavingsProduct.goal_funding_source)
+        .joinedload(GoalFundingSource.goal)
+        .options(
+            lazyload(FinancialGoal.funding_sources),
+            lazyload(FinancialGoal.monthly_targets),
+            lazyload(FinancialGoal.combined_members),
+        )
+    )
     if active_only:
         query = query.filter(SavingsProduct.is_active.is_(True))
     return query.order_by(SavingsProduct.sort_order, SavingsProduct.name).all()

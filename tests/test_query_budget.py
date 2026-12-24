@@ -1,4 +1,4 @@
-"""홈 화면 요청의 DB 쿼리 수 상한 — 응답 헤더 `Server-Timing`(app/utils/query_stats.py)으로 센다.
+"""홈·자주 여는 화면 요청의 DB 쿼리 수 상한 — 응답 헤더 `Server-Timing`(app/utils/query_stats.py)으로 센다.
 
 홈은 한 요청에 여러 서비스가 같은 달·같은 거래를 다시 읽기 쉬워 회귀가 눈에 안 띈다. 상한은 지금 값으로 고정하고,
 쿼리를 줄이면 낮춘다(늘리는 PR은 이유를 적고 올린다). SQLite 기준이라 운영 Postgres와 수가 조금 다를 수 있다 —
@@ -10,15 +10,31 @@ from decimal import Decimal
 
 import pytest
 
-from app.services import account_service, cashflow_plan_service, recurring_service, savings_product_service
+from app.services import (
+    account_service,
+    cashflow_plan_service,
+    goal_service,
+    recurring_service,
+    savings_product_service,
+)
 from tests.factories import make_transaction, make_user
 
 # 2026-12-07 측정값. PR H 30·20 → 요청 단위 캐시(`request_cache`)로 21·13. 2026-12-15 홈 마지막 기록일 +1 → 22.
+# 2026-12-24 가구에 목표를 넣어 다시 잼(29·20) → 목표 관계가 되돌아오며 컬렉션을 다시 읽던 것(`goal_service.LIST_GOAL_OPTIONS`)과
+# 코칭·계획 요약이 같은 달 합계·예산·평균을 두 번 읽던 것을 요청 캐시로 줄여 25·16.
 BUDGETS = {
-    "/api/v1/dashboard": 22,
-    "/api/v1/dashboard/bootstrap": 13,
+    "/api/v1/dashboard": 25,
+    "/api/v1/dashboard/bootstrap": 16,
     # 2026-12-23 석 달 치를 한 번에 읽게 고쳐 17 → 9(달마다 반복거래 회차·작년 지출·보험을 다시 읽었다). 홈 월말 카드·계획 화면
     "/api/v1/dashboard/upcoming-expenses": 9,
+    # 2026-12-24 아래는 같은 날 처음 넣은 상한(괄호는 고치기 전). 월초 회고 카드·월간 메일 30 → 21
+    "/api/v1/dashboard/monthly-retrospective": 21,
+    # 목표 화면 10 → 6
+    "/api/v1/financial-goals": 6,
+    # 홈 이번 달 흐름 17 → 13
+    "/api/v1/dashboard/month-outlook": 13,
+    # 자산 › 통장 구성 14 → 9
+    "/api/v1/account-structure": 9,
 }
 
 
@@ -33,9 +49,20 @@ def household(seeded_db, frozen_today):
     """홈이 그리는 거의 모든 카드에 데이터가 있는 가구 — 빈 가구는 조기 반환이 많아 쿼리가 적게 잡힌다."""
     db, me, food, rent, salary = (seeded_db[k] for k in ("db", "user", "food", "rent", "salary"))
     spouse = make_user(db)
-    account = account_service.create_account(db, name="생활비", account_type="checking", initial_balance=Decimal("0"))
-    savings_product_service.create_product(
+    account = account_service.create_account(db, name="생활비", account_type="bank", initial_balance=Decimal("0"))
+    product = savings_product_service.create_product(
         db, name="적금", current_balance=Decimal("1000000"), monthly_saving_amount=Decimal("300000"), owner_user_id=me.id
+    )
+    # 목표 → 자금원 → 상품 → 목표로 관계가 되돌아오는 경로가 쿼리를 늘리지 않는지 보려면 상품을 자금원으로 쓰는 목표가 있어야 한다.
+    goal_service.create_goal(
+        db,
+        priority=1,
+        name="내 집 마련",
+        target_age=None,
+        required_amount=Decimal("50000000"),
+        monthly_saving_amount=Decimal("0"),
+        target_date=date(2030, 1, 1),
+        funding_sources=[{"type": "savings_product", "id": product.id}],
     )
     today = frozen_today
     for months_back in range(6):

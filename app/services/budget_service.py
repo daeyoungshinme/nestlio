@@ -6,13 +6,14 @@ from sqlalchemy.orm import Session
 from app.models.annual_plan_item import AnnualPlanItem
 from app.models.annual_plan_item_monthly_target import AnnualPlanItemMonthlyTarget
 from app.models.category import Category
-from app.services import plan_targets
+from app.services import plan_targets, request_cache
 from app.services.transaction_report_service import category_breakdown
 from app.services.transaction_trend_service import trailing_average_by_category
 from app.utils.dates import month_bounds, parse_year_month
 from app.utils.plan_status import pct_of
 
 
+@request_cache.memoized
 def get_budgets_for_month(db: Session, year_month: str) -> dict[int, Decimal]:
     """카테고리를 태깅한 계획 항목의 그 달 금액을 카테고리별로 합산한다(계획 원본은 AnnualPlanItem의
     월별 target 하나뿐 — 이번 달 계획 화면·예산 경고·코칭이 모두 같은 값을 본다). 한 카테고리에 여러 항목이

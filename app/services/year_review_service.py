@@ -15,6 +15,7 @@ from app.models.financial_goal import FinancialGoal
 from app.models.net_worth_snapshot import NetWorthSnapshot
 from app.services import (
     annual_plan_service,
+    request_cache,
     settlement_service,
     tag_service,
     transaction_report_service,
@@ -141,6 +142,7 @@ def _previous_year(db: Session, year: int, end: date) -> dict | None:
     }
 
 
+@request_cache.scoped
 def build(db: Session, year: int, *, today: date) -> dict:
     """`year`의 결산. 올해면 1월 1일 ~ 오늘(`in_progress`, `end`) — 미래 날짜로 미리 적은 거래는 합계·달·태그·지난해 비교에서
     뺀다(지난해 쪽은 1년 전 오늘까지라 같은 기간끼리). 계획 대비(`plan`)만은 계획 › 연간과 숫자가 같도록 그 화면 기준 그대로다."""
