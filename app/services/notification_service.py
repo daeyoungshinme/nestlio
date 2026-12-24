@@ -15,6 +15,7 @@ from app.services import (
     budget_service,
     coaching_settings_service,
     dashboard_service,
+    email_messages,
     email_templates,
     gmail_service,
     goal_progress_service,
@@ -204,7 +205,7 @@ def _monthly_mail(db: Session, today: date) -> tuple[str, str, str]:
     settlement = settlement_service.pending_message(db, period_key)
     if settlement:
         body += f"\n\n부부 정산: {settlement}"
-        links.append(("정산하기", email_templates.settlement_ledger_link(settings.app_base_url, period_key)))
+        links.append(("정산하기", email_messages.settlement_ledger_link(settings.app_base_url, period_key)))
     html = email_templates.build_monthly_summary_html(
         start,
         end,
@@ -247,10 +248,10 @@ def send_year_review(db: Session, today: date | None = None) -> bool:
     review = year_review_service.build(db, year, today=today)
     if review["months_with_records"] == 0:
         return False
-    link = email_templates.year_review_link(settings.app_base_url, year)
+    link = email_messages.year_review_link(settings.app_base_url, year)
     # 1월인데 올해 연간계획이 비어 있으면 결산에서 새해 계획으로 이어 준다
     plan_link = (
-        email_templates.annual_plan_link(settings.app_base_url, today.year)
+        email_messages.annual_plan_link(settings.app_base_url, today.year)
         if annual_plan_service.plan_year_to_start(db, today) == today.year
         else None
     )
@@ -288,7 +289,7 @@ def _send_threshold_alert(
     period_key = f"{year_month}:{row['status']}"
     if notification_log_service.already_sent(db, "threshold_alert", period_key, related_id=category_id):
         return False
-    subject, body = email_templates.threshold_alert_message(row)
+    subject, body = email_messages.threshold_alert_message(row)
     queue_email_best_effort(db, subject, body, background_tasks=background_tasks)
     notification_log_service.log_sent(db, "threshold_alert", period_key, related_id=category_id, detail=body[:200])
     return True
@@ -350,7 +351,7 @@ def _celebrate_goal_milestone(
         return False
     if notification_log_service.milestone_already_logged(db, notif_type, goal.id, milestone):
         return False
-    subject, body = email_templates.goal_milestone_message(goal, milestone, current_amount, today)
+    subject, body = email_messages.goal_milestone_message(goal, milestone, current_amount, today)
     send_email_best_effort(db, subject, body, today=today)
     notification_log_service.log_milestone(db, notif_type, related_type, goal.id, milestone, body)
     return True

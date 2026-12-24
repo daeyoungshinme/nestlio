@@ -97,9 +97,9 @@ def _record(db: Session, source: str, error: BaseException, *, now: datetime, re
     period_key = now.date().isoformat()
     if notification_log_service.already_sent(db, NOTIF_TYPE, period_key, row.id):
         return None
-    from app.services import email_templates
+    from app.services import email_messages
 
-    subject, body = email_templates.app_error_message(row.source, row.error_type, row.last_message, row.count, now)
+    subject, body = email_messages.app_error_message(row.source, row.error_type, row.last_message, row.count, now)
     notification_log_service.log_sent(
         db, NOTIF_TYPE, period_key, related_id=row.id, related_type=RELATED_TYPE, detail=body
     )

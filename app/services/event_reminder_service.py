@@ -11,7 +11,7 @@ from app.models.event import Event
 from app.models.notification_log import NotificationLog
 from app.models.user import User
 from app.services import (
-    email_templates,
+    email_messages,
     event_service,
     notification_log_service,
     notification_service,
@@ -88,7 +88,7 @@ def _candidate_events(db: Session, now: datetime, window_minutes: int) -> list[E
 
 
 def _remind(db: Session, event: Event, occurrence: datetime) -> bool:
-    body = email_templates.event_summary_text(event, occurrence)
+    body = email_messages.event_summary_text(event, occurrence)
     result = notification_service.send_email_best_effort(db, f"[Nestlio] 일정 리마인더: {event.title}", body)
     # Gmail 일시 오류("failed")면 기록하지 않는다 — "보냄"으로 남기면 장애 한 번에 리마인더가 영구
     # 유실된다. 기록이 없으면 다음 틱(일정 시작 전까지)에 다시 시도한다. 미연결·토큰 만료("skipped")는
@@ -176,7 +176,7 @@ def notify_other_spouse_best_effort(
         logger.exception("일정 인앱 알림 기록 실패 (일정은 정상 저장됨): %s", event.title)
     try:
         recipients = notification_settings_service.recipients_excluding(db, actor_id)
-        body = email_templates.event_summary_text(event, event.start_at, header=action_label)
+        body = email_messages.event_summary_text(event, event.start_at, header=action_label)
         notification_service.queue_email_best_effort(
             db,
             f"[Nestlio] {action_label}: {event.title}",

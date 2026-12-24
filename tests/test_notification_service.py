@@ -658,7 +658,7 @@ def test_budget_alert_with_background_tasks_defers_mail(mock_send, seeded_db, gm
     row = {"category_id": food.id, "status": "critical", "budget": Decimal("100000"), "actual": Decimal("120000"),
            "category_name": "식비", "pct": 120.0}
     tasks = BackgroundTasks()
-    with patch.object(notification_service.email_templates, "threshold_alert_message", return_value=("제목", "본문")):
+    with patch.object(notification_service.email_messages, "threshold_alert_message", return_value=("제목", "본문")):
         assert notification_service._send_threshold_alert(db, row, "2026-07", tasks) is True
 
     mock_send.assert_not_called()

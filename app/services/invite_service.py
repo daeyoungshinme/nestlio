@@ -10,7 +10,7 @@ from app.config import settings
 from app.errors import ConflictError, DomainError, ForbiddenError, NotFoundError
 from app.models.invite import Invite
 from app.models.user import User
-from app.services import email_templates, gmail_service, user_service
+from app.services import email_messages, gmail_service, user_service
 from app.services.google_auth import is_connected
 from app.utils.dates import now_kst
 
@@ -67,7 +67,7 @@ def to_out(invite: Invite) -> dict:
 def _send_invite_email(invite: Invite) -> bool:
     if not is_connected():
         return False
-    subject, body = email_templates.invite_message(_accept_url(invite.token), INVITE_EXPIRY_DAYS)
+    subject, body = email_messages.invite_message(_accept_url(invite.token), INVITE_EXPIRY_DAYS)
     try:
         gmail_service.send_email(subject, body, to=invite.email)
         return True
