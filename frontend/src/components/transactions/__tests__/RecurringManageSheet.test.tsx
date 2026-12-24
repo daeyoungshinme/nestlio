@@ -250,4 +250,26 @@ describe("RecurringManageSheet 등록 후보", () => {
       },
     });
   });
+
+  it("후보가 많으면 세 건만 보이고 나머지는 펼친다", async () => {
+    const candidate = (name: string) => ({
+      name, type: "expense", category_id: 3, category_name: "주거", amount: "10000.00", amount_varies: false,
+      day_of_month: 5, month_count: 3, start_date: "2027-01-05", card_id: null, account_id: null, payment_method: "transfer",
+      owner_user_id: null, savings_product_id: null, loan_id: null, tags: [],
+    });
+    mockApi({
+      "GET /recurring": { items: [], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+      "GET /recurring/candidates": ["가", "나", "다", "라", "마"].map(candidate),
+      "GET /accounts": [],
+      "GET /cards": [],
+    });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    expect(await screen.findByRole("button", { name: "다 등록" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "라 등록" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2건 더 보기" }));
+    expect(screen.getByRole("button", { name: "마 등록" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "접기" })).toHaveAttribute("aria-expanded", "true");
+  });
 });

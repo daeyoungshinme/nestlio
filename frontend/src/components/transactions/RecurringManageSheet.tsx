@@ -11,6 +11,7 @@ import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import Modal from "@/components/common/Modal";
 import RowActionButtons from "@/components/common/RowActionButtons";
+import ShowMoreToggle from "@/components/common/ShowMoreToggle";
 import HolidayRuleNudge from "@/components/transactions/HolidayRuleNudge";
 import RecurringForm, { buildRecurringPayload } from "@/components/transactions/RecurringForm";
 import type { RecurringFormValues } from "@/components/transactions/RecurringForm";
@@ -27,6 +28,9 @@ import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, 
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ledgerSearchLink } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
+
+/** "매달 적고 있는 내역" 후보는 서버가 다 주는데 실제 반복 내역 목록보다 위에 있어, 앞 몇 건만 보이고 나머지는 펼친다. */
+const CANDIDATES_VISIBLE = 3;
 
 /** 켜진 반복 내역이 한 달에 움직이는 돈 — 매주·매년이 섞여 있어도 한 달 기준으로 견줄 수 있게. */
 function MonthlyTotalsLine({ totals }: { totals: RecurringMonthlyTotals }) {
@@ -208,6 +212,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
     queryKey: QUERY_KEYS.recurringCandidates,
     queryFn: fetchRecurringCandidates,
   });
+  const [candidatesExpanded, setCandidatesExpanded] = useState(false);
 
   const {
     createMutation,
@@ -298,7 +303,7 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                   반복 내역으로 등록하면 다음부터 자동으로 적혀요. 이미 적은 내역은 그대로예요.
                 </p>
                 <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
-                  {candidates.map((c) => (
+                  {(candidatesExpanded ? candidates : candidates.slice(0, CANDIDATES_VISIBLE)).map((c) => (
                     <li key={`${c.type}:${c.name}`} className="flex items-center justify-between gap-3 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm text-gray-900 dark:text-gray-50">{c.name}</p>
@@ -313,6 +318,13 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
                     </li>
                   ))}
                 </ul>
+                {candidates.length > CANDIDATES_VISIBLE && (
+                  <ShowMoreToggle
+                    expanded={candidatesExpanded}
+                    hiddenCount={candidates.length - CANDIDATES_VISIBLE}
+                    onToggle={() => setCandidatesExpanded((v) => !v)}
+                  />
+                )}
               </section>
             )}
 

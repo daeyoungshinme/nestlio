@@ -47,6 +47,17 @@ describe("RecurringDueCards", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("예정이 많은 날은 세 건만 보이고 나머지는 펼친다", () => {
+    const names = ["월세", "통신비", "보험", "관리비", "적금"];
+    renderCards(names.map((name, i) => ({ ...PHONE, id: i + 1, name })));
+    expect(screen.getByText("보험")).toBeInTheDocument();
+    expect(screen.queryByText("관리비")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "예정 2건 더 보기" }));
+    expect(screen.getByText("적금")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "접기" }));
+    expect(screen.queryByText("적금")).toBeNull();
+  });
+
   it("확인을 거쳐 화면에 보인 회차를 건너뛴다", async () => {
     skipNextRecurring.mockResolvedValue({ ...PHONE, next_due_date: "2026-09-25" });
     renderCards([PHONE]);
