@@ -56,10 +56,26 @@ jobs:
             exit 1
           fi
 
+      # Render 앞단(Cloudflare)이 GitHub 러너 IP에 봇 챌린지를 걸면 429 + HTML이 온다(2026-12-23 — 재시도 3번 모두).
+      # 앱 문제가 아니고 이 워크플로는 예비 트리거라 경고만 남기고 성공으로 끝낸다 — 주 트리거는 pg_cron이고, 트리거가
+      # 정말 멈추면 홈 "자동 작업이 멈췄어요" 배너(jobs_stale, 24시간)가 알린다. 그 밖의 실패(500 등)는 그대로 실패.
       - name: call internal job
         run: |
-          curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 -X POST "$APP_URL/internal/jobs/$JOB" \
-            -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET"
+          set +e
+          code=$(curl -sS --fail-with-body --retry 2 --retry-delay 15 --retry-all-errors --max-time 170 \
+            -o response.txt -w '%{http_code}' -X POST "$APP_URL/internal/jobs/$JOB" \
+            -H "X-Internal-Job-Secret: $INTERNAL_JOB_SECRET")
+          status=$?
+          set -e
+          if [ "$code" = "429" ]; then
+            echo "::warning::HTTP 429 (Cloudflare challenge in front of Render) — backup trigger skipped; pg_cron is the primary trigger"
+            exit 0
+          fi
+          cat response.txt 2>/dev/null; echo
+          if [ "$status" -ne 0 ]; then
+            echo "::error::job '$JOB' call failed (curl exit $status, HTTP $code)"
+            exit "$status"
+          fi
 
       # growlio(자산관리 앱)는 Render 무료 티어라 15분 미사용 시 슬립하는데 nestlio처럼
       # self-ping하는 워크플로가 없어, nestlio -> growlio 호출(계좌/부동산 동기화 등)이
