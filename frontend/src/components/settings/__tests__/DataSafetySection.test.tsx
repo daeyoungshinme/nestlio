@@ -57,6 +57,17 @@ describe("DataSafetySection", () => {
     fetchErrorEvents.mockResolvedValue([]);
   });
 
+  it("지운 거래가 많으면 다섯 건만 보이고 나머지는 펼친다", async () => {
+    fetchDeletedTransactions.mockResolvedValue(
+      Array.from({ length: 8 }, (_, i) => ({ ...row, id: i + 1, description: `지출${i + 1}` })),
+    );
+    renderSection();
+    expect(await screen.findByRole("button", { name: "지출5 되돌리기" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "지출6 되돌리기" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "3건 더 보기" }));
+    expect(screen.getByRole("button", { name: "지출8 되돌리기" })).toBeInTheDocument();
+  });
+
   it("최근 삭제한 거래를 보여 주고 되돌리기를 누르면 그 거래를 되살린다", async () => {
     fetchDeletedTransactions.mockResolvedValue([row]);
     restoreDeletedTransaction.mockResolvedValue({ transaction: { id: 7 }, warnings: [] });

@@ -14,7 +14,31 @@ import { cautionTextClass, connectionStatusBadgeClass, connectionStatusLabel, da
 import { toast } from "@/utils/toast";
 import type { NotificationPrefsOut, SettingsOut } from "@/types";
 
-const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string; hint: string }[] = [
+/** 알림 토글 묶음 — 모든 NOTIF_PREF_FIELDS 키가 정확히 한 묶음에 있어야 한다(테스트가 가드 — 빠지면 그 토글이 화면에서 사라진다). */
+export const NOTIF_PREF_GROUPS: { label: string; keys: (keyof NotificationPrefsOut)[] }[] = [
+  { label: "요약 메일", keys: ["email_weekly", "email_monthly"] },
+  {
+    label: "돈·일정 알림",
+    keys: [
+      "threshold_alert",
+      "savings_pace_reminder",
+      "settlement_reminder",
+      "recurring_reminder",
+      "low_balance",
+      "insurance_renewal",
+      "savings_maturity",
+      "loan_maturity",
+      "deduction_deadline",
+      "event_reminder",
+    ],
+  },
+  {
+    label: "부부 소식",
+    keys: ["goal_milestone", "challenge_success", "partner_saving", "partner_daily_spending", "todo"],
+  },
+];
+
+export const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string; hint: string }[] = [
   { key: "email_weekly", label: "주간 요약", hint: "매주 가계부 요약 이메일" },
   { key: "email_monthly", label: "월간 요약", hint: "매달 가계부 요약 + 코칭 인사이트 이메일" },
   { key: "threshold_alert", label: "예산 초과 경고", hint: "카테고리 예산이 주의/위험 기준을 넘으면 알림" },
@@ -156,19 +180,33 @@ export default function NotificationSettingsSection({ prefs, notifyEmails, gmail
         <p className="text-xs text-gray-500 dark:text-gray-400">
           켜 둔 알림은 이메일과 앱 알림함으로 와요(배우자 저축 소식은 알림함만).
         </p>
-        <ul className="space-y-1">
-          {NOTIF_PREF_FIELDS.map(({ key, label, hint }) => (
-            <li key={key}>
-              <ToggleRow
-                label={label}
-                hint={hint}
-                checked={shownPrefs[key]}
-                disabled={savingPrefs !== undefined}
-                onChange={(next) => notificationPrefsMutation.mutate({ ...prefs, [key]: next })}
-              />
-            </li>
-          ))}
-        </ul>
+        {/* 토글 17개를 늘 펼쳐 두면 설정에서 가장 큰 덩어리라, 묶음으로 접고 제목 줄에 켜진 수를 보인다. */}
+        {NOTIF_PREF_GROUPS.map(({ label: groupLabel, keys }) => (
+          <CollapsibleGroup
+            key={groupLabel}
+            header={<span className="text-sm font-medium text-gray-700 dark:text-gray-300">{groupLabel}</span>}
+            amount={
+              <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
+                {keys.filter((key) => shownPrefs[key]).length}/{keys.length}개 켜짐
+              </span>
+            }
+            defaultOpen={false}
+          >
+            <ul className="space-y-1">
+              {NOTIF_PREF_FIELDS.filter((field) => keys.includes(field.key)).map(({ key, label, hint }) => (
+                <li key={key}>
+                  <ToggleRow
+                    label={label}
+                    hint={hint}
+                    checked={shownPrefs[key]}
+                    disabled={savingPrefs !== undefined}
+                    onChange={(next) => notificationPrefsMutation.mutate({ ...prefs, [key]: next })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </CollapsibleGroup>
+        ))}
       </div>
 
       <div className="border-t border-gray-100 dark:border-gray-800 pt-3 space-y-2">
