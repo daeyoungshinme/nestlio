@@ -1,8 +1,12 @@
 import { PiggyBank } from "lucide-react";
+import CappedList from "@/components/common/CappedList";
 import EmptyState from "@/components/common/EmptyState";
 import ReviewFindingCard from "@/components/review/ReviewFindingCard";
 import { ledgerCategoryLink, planViewLink, recurringManageLink } from "@/constants/routes";
 import type { SavingOpportunityOut, SavingOpportunityRule, SpendingReviewOut } from "@/types";
+
+/** 정기결제·금액 인상 후보는 결제마다 한 장이라 구독이 많으면 열 장을 넘는다 — 서버가 절감액 큰 순으로 주므로 앞 몇 장만 보인다. */
+const FINDINGS_VISIBLE = 5;
 
 const RULE_LINKS: Record<SavingOpportunityRule, { to: string; label: string }> = {
   trend_up: { to: planViewLink("이번 달"), label: "이번 달 예산 보기" },
@@ -46,17 +50,21 @@ export default function SpendingReviewSection({ data }: { data: SpendingReviewOu
       <p className="text-xs text-gray-500 dark:text-gray-400">
         최근 {data.months_analyzed}개월 평균과 비교했어요. 금액은 줄일 수 있는 최대치가 아니라 보수적인 추정이에요.
       </p>
-      {data.items.map((item) => (
-        <ReviewFindingCard
-          key={`${item.rule_code}-${item.title}`}
-          severity={item.severity}
-          title={item.title}
-          detail={item.detail}
-          saving={item.estimated_monthly_saving}
-          related={item.related}
-          link={findingLink(item, data.year_month)}
-        />
-      ))}
+      <CappedList items={data.items} limit={FINDINGS_VISIBLE} unit="개">
+        {(visible) =>
+          visible.map((item) => (
+            <ReviewFindingCard
+              key={`${item.rule_code}-${item.title}`}
+              severity={item.severity}
+              title={item.title}
+              detail={item.detail}
+              saving={item.estimated_monthly_saving}
+              related={item.related}
+              link={findingLink(item, data.year_month)}
+            />
+          ))
+        }
+      </CappedList>
     </div>
   );
 }

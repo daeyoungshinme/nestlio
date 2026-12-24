@@ -79,6 +79,58 @@ describe("SavingsReviewPage", () => {
     expect(screen.queryByText("식비가 평소보다 늘었어요")).not.toBeInTheDocument();
   });
 
+  it("보험 탭은 점검 결과와 가입한 보험을 다섯 개씩만 보이고 나머지는 펼친다", async () => {
+    const finding = (i: number) => ({
+      rule_code: "renewal",
+      severity: "info",
+      title: `점검${i}`,
+      detail: "",
+      estimated_monthly_saving: "0",
+    });
+    const policy = (i: number) => ({
+      id: i,
+      name: `보험${i}`,
+      insurer: null,
+      policy_type: "health",
+      insured_user_id: null,
+      insured_name: null,
+      premium_amount: "30000",
+      payment_frequency: "monthly",
+      monthly_premium: "30000",
+      is_renewable: false,
+      next_renewal_date: null,
+      payment_end_date: null,
+      coverage_end_date: null,
+      coverages: [],
+      riders: [],
+      riders_monthly_premium: "0",
+      main_monthly_premium: "30000",
+      recurring_expense_id: null,
+      memo: null,
+      is_active: true,
+      sort_order: i,
+    });
+    mockApi({
+      "GET /reports/savings-review": {
+        ...REVIEW,
+        insurance: { ...REVIEW.insurance, findings: [1, 2, 3, 4, 5, 6, 7].map(finding) },
+      },
+      "GET /insurance-policies": [1, 2, 3, 4, 5, 6].map(policy),
+    });
+    const user = userEvent.setup();
+    renderPage(<SavingsReviewPage />, { route: "/review?tab=보험" });
+
+    expect(await screen.findByText("점검5")).toBeInTheDocument();
+    expect(screen.queryByText("점검6")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "2개 더 보기" }));
+    expect(screen.getByText("점검7")).toBeInTheDocument();
+
+    expect(await screen.findByText("보험5")).toBeInTheDocument();
+    expect(screen.queryByText("보험6")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "1개 더 보기" }));
+    expect(screen.getByText("보험6")).toBeInTheDocument();
+  });
+
   it("연말정산 탭은 절감 점검을 부르지 않는다", async () => {
     mockApi({ "GET /dashboard/card-deduction": httpError(500, "카드 공제 오류") });
     renderPage(<SavingsReviewPage />, { route: "/review?tab=연말정산" });

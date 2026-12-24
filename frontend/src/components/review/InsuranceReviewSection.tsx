@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, ShieldCheck } from "lucide-react";
 import Button from "@/components/common/Button";
+import CappedList from "@/components/common/CappedList";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import EmptyState from "@/components/common/EmptyState";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
@@ -23,6 +24,9 @@ import { useUsers } from "@/hooks/useReferenceData";
 import { cautionCalloutClass, cautionCalloutTextClass } from "@/utils/colors";
 import { formatKrw, formatPercent } from "@/utils/format";
 import type { InsurancePolicyIn, InsurancePolicyOut, InsuranceReviewOut, UserOut } from "@/types";
+
+/** 점검 결과 카드·가입한 보험 카드를 접었을 때 보이는 수 — 보험이 많으면 둘 다 열 장 가까이 돼 아래 보장 현황·목록이 밀린다. */
+const INSURANCE_LIST_VISIBLE = 5;
 
 // dashboardAll — 다가오는 큰 지출이 연납 보험의 갱신일을 읽는다
 const INVALIDATE_KEYS = [QUERY_KEYS.insurancePolicies, QUERY_KEYS.savingsReviewAll, QUERY_KEYS.dashboardAll];
@@ -78,15 +82,20 @@ export default function InsuranceReviewSection({ data }: { data: InsuranceReview
 
       {data.findings.length > 0 && (
         <div className="space-y-2">
-          {data.findings.map((f) => (
-            <ReviewFindingCard
-              key={`${f.rule_code}-${f.title}`}
-              severity={f.severity}
-              title={f.title}
-              detail={f.detail}
-              saving={f.estimated_monthly_saving}
-            />
-          ))}
+          {/* 서버가 심각도 → 절감액 순으로 준다 — 앞 몇 장만 보이고 나머지는 펼친다. */}
+          <CappedList items={data.findings} limit={INSURANCE_LIST_VISIBLE} unit="개">
+            {(visible) =>
+              visible.map((f) => (
+                <ReviewFindingCard
+                  key={`${f.rule_code}-${f.title}`}
+                  severity={f.severity}
+                  title={f.title}
+                  detail={f.detail}
+                  saving={f.estimated_monthly_saving}
+                />
+              ))
+            }
+          </CappedList>
         </div>
       )}
 
@@ -139,15 +148,19 @@ export default function InsuranceReviewSection({ data }: { data: InsuranceReview
             />
           ) : (
             <div className="space-y-2">
-              {policies.map((policy) => (
-                <PolicyRow
-                  key={policy.id}
-                  policy={policy}
-                  users={users}
-                  onEdit={() => setFormTarget(policy)}
-                  onDelete={() => setDeactivateTarget(policy.id)}
-                />
-              ))}
+              <CappedList items={policies} limit={INSURANCE_LIST_VISIBLE} unit="개">
+                {(visible) =>
+                  visible.map((policy) => (
+                    <PolicyRow
+                      key={policy.id}
+                      policy={policy}
+                      users={users}
+                      onEdit={() => setFormTarget(policy)}
+                      onDelete={() => setDeactivateTarget(policy.id)}
+                    />
+                  ))
+                }
+              </CappedList>
             </div>
           )
         }
