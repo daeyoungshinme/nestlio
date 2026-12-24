@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Plus } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmModal from "@/components/common/ConfirmModal";
@@ -19,6 +19,7 @@ export default function CategoriesSection() {
   const [deactivateTarget, setDeactivateTarget] = useState<CategoryOut | null>(null);
 
   const categoriesQuery = useCategories();
+  const groupIdPrefix = useId();
 
   const { createMutation, updateMutation, removeMutation: deactivateMutation } = useCrudMutations({
     // 카테고리 이름/색/활성 여부가 박힌 응답 전부(목록은 CATEGORY_RELATED_KEYS 주석 참고).
@@ -53,8 +54,13 @@ export default function CategoriesSection() {
               {groupCategories(data).map(({ key, label, items }) =>
                 items.length === 0 ? null : (
                   <div key={key} className="space-y-2">
-                    <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400">{label}</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <h4 id={`${groupIdPrefix}-${key}`} className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                      {label}
+                    </h4>
+                    <ul
+                      aria-labelledby={`${groupIdPrefix}-${key}`}
+                      className="max-sm:card-overflow sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-3"
+                    >
                       {items.map((category) => (
                         <CategoryCard
                           key={category.id}
@@ -63,7 +69,7 @@ export default function CategoriesSection() {
                           onDeactivate={() => setDeactivateTarget(category)}
                         />
                       ))}
-                    </div>
+                    </ul>
                   </div>
                 ),
               )}

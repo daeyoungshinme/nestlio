@@ -45,6 +45,22 @@ describe("CategoriesSection", () => {
     updateCategory.mockReset().mockResolvedValue(FOOD);
   });
 
+  // 카테고리마다 카드였을 때 모바일에서 기본 15개가 한 화면 반을 넘었다 — 묶음마다 목록 하나, 카테고리는 그 안의 줄.
+  it("묶음마다 목록 하나에 카테고리를 줄로 담는다", () => {
+    const TRANSIT = { ...FOOD, id: 4, name: "교통", benchmark_group: null } as CategoryOut;
+    const RENT = { ...FOOD, id: 5, name: "주거비", type: "fixed", benchmark_group: null } as CategoryOut;
+    categoriesResult = { data: [FOOD, TRANSIT, RENT], isLoading: false };
+    renderSection();
+    const lists = screen.getAllByRole("list");
+    expect(lists).toHaveLength(2);
+    const variable = screen.getByRole("list", { name: "변동지출" });
+    expect(within(variable).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("식비"),
+      expect.stringContaining("교통"),
+    ]);
+    expect(within(screen.getByRole("list", { name: "고정지출" })).getByText("주거비")).toBeInTheDocument();
+  });
+
   it("추가 폼은 비어서 열리고, 표준 카테고리를 안 고르면 null로 보낸다", async () => {
     renderSection();
     fireEvent.click(screen.getByRole("button", { name: /카테고리 추가/ }));

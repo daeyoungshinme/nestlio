@@ -78,7 +78,7 @@ npm run generate:icons      # public/favicon.svg → PNG/ICO
 | `/` | `DashboardPage` | 항상 이번 달 기준 카드 묶음. 상세 `frontend-screens.md` |
 | `/transactions` | 가계부 | `[내역 \| 일정]`(`?view=`) + 월간 캘린더, `?date=`·`?category=&month=`·`?recurring=manage`. 상세 `frontend-ledger.md` |
 | `/transactions/import` | 거래 데이터 | CSV 내보내기·가져오기(업로드 때 지출 묶음 항목을 골라 파일의 지출을 한 번에 묶을 수 있음 — 진행 중 묶음이 있을 때만 보임, 가져온 내역이 곧 자동으로 적힐 반복 내역과 같아 보이면 결과 아래 `ImportUpcomingRecurring`에서 이번 회차 건너뛰기). 결과 카드의 자동 분류·합친 묶음·건너뛴 행 목록은 5줄만 보이고 "N건 더 보기"로 전부 펼친다. 진입은 설정 › 고급뿐 |
-| `/categories` | 카테고리 관리 | 메뉴에 없음 — 설정 › 고급·계획 섹션의 "카테고리" 버튼에서만 진입 |
+| `/categories` | 카테고리 관리 | 메뉴에 없음 — 설정 › 고급·계획 섹션의 "카테고리" 버튼에서만 진입. 고정·변동·비정기·수입 묶음마다 목록 하나 — 모바일은 카드 한 장 안의 촘촘한 줄, sm 이상은 칸마다 카드 |
 | `/accounts` | 자산 | 계좌/저축·투자/부동산/대출(`?section=`). growlio 잔액 동기화의 유일한 수동 진입점. 상세 `frontend-screens.md` |
 | `/plan` | `PlanPage` | `[이번 달 \| 연간]`(`?view=`). 상세 `frontend-plan-goals.md` |
 | `/goals`, `/goals/:id` | `GoalsPage`(→ `financialPlan/GoalsTab`, 카드 `GoalListCard`), `GoalDetailPage`(카드는 `financialPlan/goalDetail/`) | 재무목표·챌린지·순자산·통합 목표. 상세 `frontend-plan-goals.md` |
