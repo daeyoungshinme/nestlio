@@ -17,6 +17,10 @@ interface Props<T extends CategorizedItem & { id: number }> {
   renderItem: (item: T, showCategory: boolean) => ReactNode;
 }
 
+/** 항목이 이 이하면 카테고리 묶음을 전부 펼친다 — 그보다 많으면 접어서 시작한다(묶음 제목 줄에 합계가 보이고, 그 아래
+ * "카테고리별 예산 사용"이 항목 줄에 밀려 한참 아래로 내려가지 않게). 가계부 한 달 목록과 같은 기준. */
+const EXPAND_ALL_MAX_ITEMS = 20;
+
 /** 계획 섹션 패널(연간·이번 달)의 항목 목록 — 카테고리가 둘 이상이면 카테고리별 접이식 그룹(합계 포함), 하나뿐이면
  * 그냥 목록, 없으면 빈 상태. */
 export default function PlanItemGroups<T extends CategorizedItem & { id: number }>({
@@ -26,6 +30,7 @@ export default function PlanItemGroups<T extends CategorizedItem & { id: number 
   renderItem,
 }: Props<T>) {
   const categoryGroups = groupItemsByCategory(items, categories);
+  const expandAll = items.length <= EXPAND_ALL_MAX_ITEMS;
   return (
     <div>
       {categoryGroups.length > 1
@@ -44,7 +49,7 @@ export default function PlanItemGroups<T extends CategorizedItem & { id: number 
                 </>
               }
               amount={formatKrw(sumAmounts(group.items, amountOf))}
-              defaultOpen
+              defaultOpen={expandAll}
             >
               {group.items.map((item) => renderItem(item, false))}
             </CollapsibleGroup>

@@ -17,6 +17,8 @@ export interface NormalizedItem {
   /** "이번 달" 뷰에서만 존재 — 제안값(최근 3개월 평균)이 이미 계획액과 같은지 비교하는 데 쓰인다. */
   planned: string | null;
   suggestedMonthlySavingAmount: string | null;
+  /** 계획도 납입도 없는 상품 — 묶음 아래 "계획·납입 없는 상품"으로 접는다(growlio 계좌를 다 가져오면 대부분이 이렇다). */
+  idle: boolean;
 }
 
 export function normalizeMonthItem(item: SavingsProductPlanItemOut): NormalizedItem {
@@ -29,6 +31,7 @@ export function normalizeMonthItem(item: SavingsProductPlanItemOut): NormalizedI
     status: item.status,
     planned: item.planned,
     suggestedMonthlySavingAmount: item.suggested_monthly_saving_amount,
+    idle: Number(item.planned) === 0 && Number(item.actual) === 0,
   };
 }
 
@@ -42,6 +45,7 @@ export function normalizeAnnualItem(item: SavingsProductAnnualPlanItemOut): Norm
     status: item.status,
     planned: null,
     suggestedMonthlySavingAmount: null,
+    idle: Number(item.annual_target) === 0 && Number(item.actual) === 0,
   };
 }
 
