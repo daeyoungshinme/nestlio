@@ -8,7 +8,7 @@ import pytest
 
 from app.models.notification_log import NotificationLog
 from app.services import (
-    notification_service,
+    notification_reminder_service,
     notification_settings_service,
     savings_maturity_service,
     savings_product_plan_service,
@@ -109,7 +109,7 @@ def test_monthly_plan_stops_at_maturity_month_but_explicit_targets_stay(seeded_d
 def test_maturity_alerts_twice_then_again_for_new_maturity(mock_send, seeded_db, gmail_connected):
     db = seeded_db["db"]
     product = _product(db, "예금", "10000000", deposit_kind="lump")
-    check = notification_service.check_savings_maturity
+    check = notification_reminder_service.check_savings_maturity
 
     assert check(db, today=date(2027, 2, 12)) == 0  # 31일 전
     assert check(db, today=date(2027, 2, 13)) == 1  # 30일 전
@@ -134,6 +134,6 @@ def test_maturity_alerts_twice_then_again_for_new_maturity(mock_send, seeded_db,
 def test_maturity_alert_skips_long_past_dates_and_respects_toggle(seeded_db, gmail_disconnected):
     db, me = seeded_db["db"], seeded_db["user"]
     _product(db)
-    assert notification_service.check_savings_maturity(db, today=date(2027, 3, 23)) == 0
+    assert notification_reminder_service.check_savings_maturity(db, today=date(2027, 3, 23)) == 0
     notification_settings_service.set_prefs(db, {"savings_maturity": False}, me.id)
-    assert notification_service.check_savings_maturity(db, today=date(2027, 3, 15)) == 0
+    assert notification_reminder_service.check_savings_maturity(db, today=date(2027, 3, 15)) == 0

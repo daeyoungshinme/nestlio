@@ -6,10 +6,14 @@ from decimal import Decimal
 import pytest
 
 from app.models.notification_log import NotificationLog
-from app.services import loan_service, notification_service, notification_settings_service
+from app.services import (
+    loan_service,
+    notification_reminder_service,
+    notification_settings_service,
+)
 
 D = Decimal
-check = notification_service.check_loan_maturity
+check = notification_reminder_service.check_loan_maturity
 
 
 def _loan(db, method="bullet", balance="200000000", start="2025-03", term=24):
