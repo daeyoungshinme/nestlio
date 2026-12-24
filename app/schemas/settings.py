@@ -121,6 +121,22 @@ class InsuranceTargetsIn(BaseModel):
     disability: KrwBalance
 
 
+# 홈에서 숨길 수 있는 카드 — home_layout_service.HOME_CARD_IDS와 같은 값(tests/test_home_layout_service.py가 대조).
+HomeCardId = Literal[
+    "retrospective",
+    "settlement",
+    "low_balance",
+    "maturity",
+    "card_target",
+    "upcoming_expense",
+    "today_schedule",
+    "todos",
+    "allowance",
+    "coaching",
+    "review_links",
+]
+
+
 class SettingsOut(BaseModel):
     google_connected: bool
     notify_emails: list[str]
@@ -130,6 +146,12 @@ class SettingsOut(BaseModel):
     # 보장 합계가 적정 기준보다 이 %를 넘게 많으면 감액 후보(설정 화면 안내 문구용, env 설정값).
     insurance_over_coverage_tolerance_pct: float
     couple_photo_url: str | None = None
+    # 요청한 사람이 홈에서 숨긴 카드(home_layout_service — 사람마다 다르다).
+    home_hidden_cards: list[HomeCardId] = []
+
+
+class HomeCardsIn(BaseModel):
+    hidden: list[HomeCardId] = Field(max_length=20)
 
 
 class NotifyEmailsIn(BaseModel):

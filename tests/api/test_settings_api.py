@@ -420,3 +420,18 @@ def test_list_recent_errors(client):
     assert row["source"] == "job:weekly-backup"
     assert row["error_type"] == "RuntimeError" and row["last_message"] == "bucket" and row["count"] == 1
     assert row["last_seen_at"] == "2026-08-10T03:00:00"
+
+
+def test_home_cards_are_saved_for_the_caller_and_returned_with_settings(client, gmail_disconnected):
+    resp = client.put("/api/v1/settings/home-cards", json={"hidden": ["coaching", "retrospective"]})
+    assert resp.status_code == 200
+    assert resp.json()["home_hidden_cards"] == ["retrospective", "coaching"]
+    assert client.get("/api/v1/settings").json()["home_hidden_cards"] == ["retrospective", "coaching"]
+
+    bootstrap = client.get("/api/v1/dashboard/bootstrap").json()
+    assert bootstrap["settings"]["home_hidden_cards"] == ["retrospective", "coaching"]
+
+
+def test_home_cards_reject_unknown_card(client, gmail_disconnected):
+    resp = client.put("/api/v1/settings/home-cards", json={"hidden": ["goal_hero"]})
+    assert resp.status_code == 422  # 대표 목표·이번 달 흐름은 숨길 수 없다

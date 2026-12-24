@@ -40,7 +40,7 @@ import { estimateGoalAcceleration } from "@/utils/goalAcceleration";
 import { extractErrorMessage } from "@/utils/error";
 import { toast } from "@/utils/toast";
 import { findGrowlioInvestmentLink } from "@/constants/growlio";
-import type { SavingsProductOut } from "@/types";
+import type { HomeCardId, SavingsProductOut } from "@/types";
 import { latestPartnerCheer } from "@/utils/cheers";
 import { pinHouseholdGoalsFirst } from "@/utils/goalSort";
 import { coupleContribution } from "@/utils/contribution";
@@ -156,7 +156,10 @@ export default function DashboardPage() {
       )
     : null;
   const paceMessage = data.insights.find((i) => i.rule_code === "goal_pace")?.message ?? null;
-  const showRetrospective = mountedAt.getDate() <= RETROSPECTIVE_DAYS;
+  // 설정 › 내 홈 화면에서 끈 카드는 그리지 않는다(쿼리도 안 함). 구 캐시엔 칸이 없을 수 있다.
+  const hidden = new Set(bootstrap.data?.settings.home_hidden_cards ?? []);
+  const shows = (card: HomeCardId) => !hidden.has(card);
+  const showRetrospective = mountedAt.getDate() <= RETROSPECTIVE_DAYS && shows("retrospective");
 
   return (
     <div className="space-y-4">
@@ -165,11 +168,11 @@ export default function DashboardPage() {
       {showRetrospective && <MonthlyRetrospectiveCard yearMonth={yearMonth} />}
       <HomeNoticeList>
         <EstimatedAmountCard row />
-        <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />
-        <HomeLowBalanceCard today={today} />
-        <HomeMaturityCard products={savingsProducts} today={today} />
-        <HomeCardTargetCard today={today} />
-        <HomeUpcomingExpenseCard today={today} />
+        {shows("settlement") && <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />}
+        {shows("low_balance") && <HomeLowBalanceCard today={today} />}
+        {shows("maturity") && <HomeMaturityCard products={savingsProducts} today={today} />}
+        {shows("card_target") && <HomeCardTargetCard today={today} />}
+        {shows("upcoming_expense") && <HomeUpcomingExpenseCard today={today} />}
       </HomeNoticeList>
 
       <HomeGoalHero
@@ -216,15 +219,17 @@ export default function DashboardPage() {
       />
 
       {/* 그날 할 일은 돈 요약 바로 다음 — 코칭·바로가기(12월엔 네 줄) 아래로 밀리면 스크롤 끝에서야 보인다 */}
-      <TodayScheduleCard day={today} users={users} />
+      {shows("today_schedule") && <TodayScheduleCard day={today} users={users} />}
 
-      <TodoCard day={today} users={users} />
+      {shows("todos") && <TodoCard day={today} users={users} />}
 
-      <AllowanceCard meId={me?.id} yearMonth={yearMonth} />
+      {shows("allowance") && <AllowanceCard meId={me?.id} yearMonth={yearMonth} />}
 
-      <CoachingInsights insights={data.insights} ownerOverspend={data.owner_overspend_highlights} />
+      {shows("coaching") && <CoachingInsights insights={data.insights} ownerOverspend={data.owner_overspend_highlights} />}
 
-      <SavingsReviewLinkCard planYearToStart={data.plan_year_to_start ?? null} yearMonth={yearMonth} />
+      {shows("review_links") && (
+        <SavingsReviewLinkCard planYearToStart={data.plan_year_to_start ?? null} yearMonth={yearMonth} />
+      )}
 
       <QuickAddFab onClick={() => setShowQuickAdd(true)} />
 

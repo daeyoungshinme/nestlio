@@ -10,6 +10,7 @@ from app.config import settings
 from app.services import (
     coaching_settings_service,
     couple_photo_service,
+    home_layout_service,
     insurance_target_service,
     notification_settings_service,
 )
@@ -26,4 +27,5 @@ def build_settings_out(db: Session, user_id: uuid.UUID) -> dict:
         "insurance_targets": insurance_target_service.get_targets(db),
         "insurance_over_coverage_tolerance_pct": settings.insurance_over_coverage_tolerance_pct,
         "couple_photo_url": couple_photo_service.photo_url_for_display(db, user_id),
+        "home_hidden_cards": home_layout_service.get_hidden(db, user_id),
     }

@@ -64,6 +64,7 @@ export const SETTINGS: SettingsOut = {
   couple_photo_url: null,
   insurance_targets: { cancer: "0", stroke: "0", heart: "0", hospitalization: "0", death: "0", disability: "0" },
   insurance_over_coverage_tolerance_pct: 50,
+  home_hidden_cards: [],
 };
 
 /** 대부분의 화면이 읽는 참조 데이터(사용자) — `mockApi({ ...REFERENCE_ROUTES, ... })`. */
