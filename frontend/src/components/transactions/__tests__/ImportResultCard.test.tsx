@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ImportResultCard from "@/components/transactions/ImportResultCard";
 import type { ImportResultOut } from "@/types";
 
 describe("ImportResultCard", () => {
-  // 형식이 틀린 CSV면 건너뛴 행이 수백 줄이라 20줄 + "외 N건"으로 줄인다.
-  it("caps the skipped-row list", () => {
+  // 형식이 틀린 CSV면 건너뛴 행이 수백 줄이라 5줄만 보이고, 펼치면 전부 보인다.
+  it("caps the skipped-row list and expands to every row", () => {
     const result = {
       created: 0,
       created_ids: [],
@@ -19,8 +19,35 @@ describe("ImportResultCard", () => {
       skipped: Array.from({ length: 25 }, (_, i) => ({ line: i + 2, reason: "날짜 형식 오류" })),
     } as unknown as ImportResultOut;
     render(<ImportResultCard result={result} />);
-    expect(screen.getAllByText(/행: 날짜 형식 오류/)).toHaveLength(20);
-    expect(screen.getByText("외 5건")).toBeInTheDocument();
+    expect(screen.getAllByText(/행: 날짜 형식 오류/)).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "20건 더 보기" }));
+    expect(screen.getAllByText(/행: 날짜 형식 오류/)).toHaveLength(25);
+  });
+
+  it("caps auto-categorized rows and merged groups the same way", () => {
+    const result = {
+      created: 30,
+      created_ids: [],
+      skipped: [],
+      auto_categorized: Array.from({ length: 8 }, (_, i) => ({
+        line: i + 2,
+        description: `가게${i}`,
+        category_name: "식비",
+        source: "keyword",
+      })),
+      merged: Array.from({ length: 7 }, (_, i) => ({ lines: [i * 2 + 2, i * 2 + 3], description: `점심${i}`, amount: "1000" })),
+      unmatched_accounts: [],
+      unmatched_owners: [],
+      unmatched_cards: [],
+      unmatched_project_items: [],
+      updated: 0,
+    } as unknown as ImportResultOut;
+    render(<ImportResultCard result={result} />);
+    expect(screen.getAllByText(/→ 식비/)).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "3건 더 보기" })).toBeInTheDocument();
+    expect(screen.getAllByText(/행 점심/)).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "2묶음 더 보기" }));
+    expect(screen.getAllByText(/행 점심/)).toHaveLength(7);
   });
 
   it("lists rows whose category was inferred from the memo", () => {
