@@ -26,11 +26,12 @@ paths:
 - 두 뷰 모두 `PlanBalanceSummary` → `PlanSectionAccordion`(수입/고정/변동/비정기/저축·투자 섹션, 펼치면 편집 패널) 골격. `CashflowPlanTab`이 `view: "monthly" | "annual"`로 그리고(이번 달은 고른 달을 주소 `?month=`에 둔다 — 가계부에 다녀오거나 새로고침해도 남게, 형식이 틀리면 이번 달. 본문은 `CashflowPlanMonthView` — 상태·뮤테이션 `useCashflowMonthActions`, 모달 `CashflowPlanMonthOverlays`), 연간은 `AnnualPlanPanel`(해는 주소 `?year=`가 원본 — `annualPlanLink`로 들어오고 이전·다음 해도 주소를 바꿔 탭 전환·뒤로가기·새로고침에도 남는다, 없으면 올해; 항목이 없으면 `PlanYearStartWizard` — 방법을 고르면 미리보기 체크리스트(섹션별, 기본 전부 선택, 고른 항목 한 달 평균 수입·지출)에서 고른 항목만 넣는다, 맨 아래 `YearlyReportSection` "실적 분석").
 - **이번 달 뷰는 연간계획의 한 달 단면이다** — `CashflowPlanItemOut.id`가 연간 항목 id이고, 금액 수정은 연간계획의 그 달 값을, 삭제는 그 달 금액만 바꾼다(`deleteCashflowPlanItem({id, yearMonth})`).
   - 저장 후 `PLAN_RELATED_KEYS`(`cashflowPlanAll`·`annualPlanAll`·`dashboardAll`)를 **함께** 무효화한다.
+  - 섹션 안 항목은 카테고리별 접이식 묶음(`PlanItemGroups` — 항목이 20개 넘으면 접힌 채 시작해 그 아래 "카테고리별 예산 사용"이 밀리지 않게).
   - 항목 행(`CashflowPlanItemRow`/`AnnualPlanItemRow`)은 이름 영역을 누르면 바로 수정 폼, 연간 월별 입력(`AnnualPlanMonthlyGrid`)은 2열(sm 3열) 격자 + "매달 같은 금액"/"총액 균등분배" 프리셋.
   - 백엔드 모델은 [planning.md](planning.md).
 - 이번 달 뷰 아래 `UpcomingExpensesCard`(지금 달을 볼 때만, `GET /dashboard/upcoming-expenses`) — 다음 달부터 석 달 안의 큰 비정기 지출과 매달 떼어 둘 금액. 규칙은 [planning.md](planning.md).
 - 카테고리별 예산은 이번 달 뷰의 고정/변동/비정기 패널 안에 있고, 예산 대비 실적은 `GET /cashflow-plan`·`GET /annual-plan` 응답의 `category_budgets`로 온다(`/budgets` 라우터는 없다).
-- 저축·투자 섹션은 `SavingsInvestmentPlanPanel`(상품별 월 계획 대비 실적, 행 `SavingsPlanProductRow`).
+- 저축·투자 섹션은 `SavingsInvestmentPlanPanel`(상품별 월 계획 대비 실적, 행 `SavingsPlanProductRow`). 계획도 납입도 없는 상품(`NormalizedItem.idle` — 이번 달은 계획·실제, 연간은 연간목표·누적이 모두 0)은 묶음(`SavingsPlanTypeGroup`) 맨 아래 "계획·납입 없는 상품 N개"로 접는다.
   - 상품 계획액은 백엔드가 계산한다 — 그 해 `SavingsProductAnnualPlan`이 있으면 기간 밖 달 0·기간 안은 그리드 값, 없으면 `monthly_saving_amount`.
   - 목표에 연동된 상품의 계획도 여기서 편집한다 — 연동 목표의 월 저축액은 상품 계획 합이라 목표 폼은 읽기 전용으로 보여준다.
   - 상품 추가·수정 폼은 자산 탭과 공유하는 `accounts/SavingsProductFormModal.tsx`(`monthly_saving_amount`는 신규 등록에만).
