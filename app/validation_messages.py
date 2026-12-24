@@ -3,6 +3,9 @@
 pydantic 기본 문구는 영어("Input should be less than 10000000000")이고, 스키마에서 직접 던진 `ValueError`도
 "Value error, " 접두어가 붙는다. 화면(`frontend/src/utils/error.ts`)은 `detail[].msg`를 그대로 토스트에 띄우므로
 응답을 만들 때 msg만 바꾸고 `type`·`loc`은 그대로 둔다(테스트·화면이 type으로 판단하는 곳이 있어도 깨지지 않게).
+
+범위·형식 같은 기본 문구는 어느 칸 이야기인지 없으므로 `FIELD_LABELS`에 있는 칸이면 "이자율: " 같은 화면 이름을 앞에 붙인다.
+표에 없는 칸(id 등)은 영어 이름을 보이지 않도록 붙이지 않고, 스키마가 직접 쓴 문구(`value_error`)는 이미 칸을 말하므로 그대로 둔다.
 """
 
 from decimal import Decimal
@@ -36,6 +39,121 @@ _FORMAT_TYPES = {
     "json_invalid",
     "time_parsing",
 }
+
+
+# 입력 칸 이름 → 화면 이름. loc의 마지막 문자열(목록 안 칸이면 그 칸)로 찾는다 — 같은 이름은 화면에서도 같은 뜻으로 쓴다.
+FIELD_LABELS: dict[str, str] = {
+    # 공통
+    "name": "이름",
+    "display_name": "표시 이름",
+    "title": "제목",
+    "description": "설명",
+    "memo": "메모",
+    "message": "메시지",
+    "location": "장소",
+    "color": "색",
+    "emoji": "이모지",
+    "email": "이메일",
+    "emails": "받는 사람 이메일",
+    "priority": "우선순위",
+    "sort_order": "순서",
+    "type": "구분",
+    "kind": "종류",
+    "role": "용도",
+    "tags": "태그",
+    "q": "검색어",
+    # 금액·잔액
+    "amount": "금액",
+    "total_amount": "총액",
+    "original_amount": "원래 금액",
+    "budget_amount": "예산",
+    "balance": "잔액",
+    "current_balance": "현재 잔액",
+    "initial_balance": "시작 잔액",
+    "actual_balance": "실제 잔액",
+    "target_amount": "월 금액",
+    "achieved_amount": "달성액",
+    "required_amount": "목표 금액",
+    "current_amount": "진행 금액",
+    "monthly_saving_amount": "월 저축액",
+    "monthly_target": "월 실적 목표",
+    "monthly_payment": "월 납입액",
+    "principal_amount": "대출 원금",
+    "premium": "보험료",
+    "premium_amount": "보험료",
+    "coverage_amount": "보장 금액",
+    "salary": "총급여",
+    "min_amount": "최소 금액",
+    "max_amount": "최대 금액",
+    "extra_monthly": "매달 더 갚을 금액",
+    # 비율·숫자
+    "pct": "비율",
+    "interest_rate": "이자율",
+    "expected_annual_return_pct": "기대 수익률",
+    "term_months": "대출기간",
+    "grace_months": "거치 기간",
+    "target_age": "목표 나이",
+    "children": "자녀 수",
+    "months": "개월 수",
+    "limit": "개수",
+    "reminder_days_before": "미리 알림",
+    "reminder_minutes_before": "미리 알림",
+    "days_of_month": "매달 적을 날짜",
+    "emergency_fund_min_months": "비상금 최소 개월",
+    "emergency_fund_target_months": "비상금 목표 개월",
+    # 날짜·기간
+    "transaction_date": "날짜",
+    "occurrence_date": "날짜",
+    "due_date": "기한",
+    "start_date": "시작일",
+    "end_date": "종료일",
+    "target_date": "목표일",
+    "start_at": "시작 시각",
+    "end_at": "종료 시각",
+    "recurrence_end_date": "반복 종료일",
+    "opened_on": "가입일",
+    "maturity_date": "만기일",
+    "next_renewal_date": "갱신일",
+    "payment_end_date": "납입 종료일",
+    "coverage_end_date": "보장 종료일",
+    "origination_year_month": "대출연월",
+    "start_month": "시작 월",
+    "end_month": "종료 월",
+    "start_year_month": "시작 월",
+    "year_month": "달",
+    "year": "연도",
+    "date_from": "시작일",
+    "date_to": "종료일",
+    # 고르는 칸
+    "frequency": "반복 주기",
+    "holiday_rule": "주말·공휴일 처리",
+    "payment_method": "결제수단",
+    "repayment_method": "상환 방식",
+    "payment_frequency": "납입 주기",
+    "product_type": "상품 유형",
+    "account_type": "계좌 유형",
+    "card_type": "카드 유형",
+    "policy_type": "보험 유형",
+    "pension_type": "연금 유형",
+    "deposit_kind": "예금·적금",
+    "insurer": "보험사",
+    "insured_name": "피보험자",
+    # 보험 적정 기준
+    "cancer": "암 진단",
+    "stroke": "뇌혈관 질환",
+    "heart": "심장 질환",
+    "hospitalization": "입원",
+    "death": "사망",
+    "disability": "후유장해",
+}
+_NO_LABEL_TYPES = {"value_error", "assertion_error"}
+
+
+def _field_label(loc: Any) -> str | None:
+    for part in reversed(loc or ()):
+        if isinstance(part, str):
+            return FIELD_LABELS.get(part)
+    return None
 
 
 def _num(value: Any) -> str:
@@ -88,5 +206,12 @@ def korean_message(error: dict) -> str:
     return FALLBACK_MESSAGE
 
 
+def labeled_message(error: dict) -> str:
+    """`korean_message` 앞에 칸의 화면 이름을 붙인다("이자율: 100보다 작게 적어 주세요.")."""
+    message = korean_message(error)
+    label = None if error.get("type") in _NO_LABEL_TYPES else _field_label(error.get("loc"))
+    return f"{label}: {message}" if label else message
+
+
 def translate_errors(errors: list[dict]) -> list[dict]:
-    return [{**error, "msg": korean_message(error)} for error in errors]
+    return [{**error, "msg": labeled_message(error)} for error in errors]
