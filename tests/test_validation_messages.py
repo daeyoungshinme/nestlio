@@ -3,7 +3,7 @@
 
 import pytest
 
-from app.validation_messages import FALLBACK_MESSAGE, korean_message
+from app.validation_messages import FALLBACK_MESSAGE, korean_message, labeled_message
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,7 @@ def test_api_422_is_korean_and_keeps_shape(client):
     (error,) = resp.json()["detail"]
     assert error["type"] == "less_than"
     assert error["loc"] == ["body", "interest_rate"]
-    assert error["msg"] == "100보다 작게 적어 주세요."
+    assert error["msg"] == "이자율: 100보다 작게 적어 주세요."
 
 
 def test_api_422_custom_validator_has_no_english_prefix(client):
@@ -78,3 +78,24 @@ def test_days_of_month_messages_have_no_field_name(client, seeded_db, days, expe
     resp = client.put(f"/api/v1/recurring/{created['id']}", json={"days_of_month": days})
     assert resp.status_code == 422
     assert resp.json()["detail"][0]["msg"] == expected
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        # 목록 안 칸은 그 칸 이름으로
+        ({"type": "greater_than_equal", "loc": ["body", "monthly_targets", 3, "target_amount"], "ctx": {"ge": 0}},
+         "월 금액: 0 이상으로 적어 주세요."),
+        ({"type": "missing", "loc": ["body", "amount"]}, "금액: 꼭 넣어야 하는 값이 빠졌어요."),
+        ({"type": "string_too_long", "loc": ["query", "q"], "ctx": {"max_length": 100}}, "검색어: 100자까지 적을 수 있어요."),
+        # 표에 없는 칸(id 등)은 영어 이름을 보이지 않도록 붙이지 않는다
+        ({"type": "less_than_equal", "loc": ["path", "transaction_id"], "ctx": {"le": 2147483647}},
+         "2,147,483,647 이하로 적어 주세요."),
+        # 스키마가 직접 쓴 문구는 이미 칸을 말한다
+        ({"type": "value_error", "loc": ["body", "email"], "msg": "Value error, 이메일 주소를 확인해 주세요."},
+         "이메일 주소를 확인해 주세요."),
+        ({"type": "less_than", "ctx": {"lt": 1}}, "1보다 작게 적어 주세요."),
+    ],
+)
+def test_labeled_message(error, expected):
+    assert labeled_message(error) == expected
