@@ -105,6 +105,23 @@ describe("TodosPage", () => {
     expect(fetchTodos).toHaveBeenCalledWith("done");
   });
 
+  it("완료 탭은 완료한 달별로 묶고 가장 최근 달만 펼친다", async () => {
+    fetchTodos.mockResolvedValue([
+      todo({ id: 1, title: "12월 일", completed_at: "2026-12-20T09:00:00", completer: me }),
+      todo({ id: 2, title: "12월 다른 일", completed_at: "2026-12-02T09:00:00", completer: me }),
+      todo({ id: 3, title: "11월 일", completed_at: "2026-11-15T09:00:00", completer: me }),
+    ]);
+    renderPage("/todos?tab=완료");
+
+    expect(await screen.findByRole("button", { name: /2026년 12월\s*2개/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("12월 다른 일")).toBeInTheDocument();
+    const november = screen.getByRole("button", { name: /2026년 11월\s*1개/ });
+    expect(november).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("11월 일")).toBeNull();
+    fireEvent.click(november);
+    expect(screen.getByText("11월 일")).toBeInTheDocument();
+  });
+
   it("각자 완료 할일은 진행 상황을 보여주고 내 몫 기준으로 체크한다", async () => {
     fetchTodos.mockResolvedValue([
       todo({

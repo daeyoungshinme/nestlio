@@ -110,3 +110,17 @@ export function sortOpenTodos(todos: TodoOut[], today: string): TodoOut[] {
     )
     .map(({ todo }) => todo);
 }
+
+/** 완료 탭을 완료한 달("YYYY-MM")별로 묶는다 — 서버가 최근 완료순으로 주므로 묶음도 최근 달부터, 묶음 안 순서도 그대로.
+ * 완료 시각이 없는 항목(옛 응답)은 맨 끝 "" 묶음으로. */
+export function groupTodosByCompletedMonth(todos: TodoOut[]): { yearMonth: string; todos: TodoOut[] }[] {
+  const groups = new Map<string, TodoOut[]>();
+  for (const todo of todos) {
+    const key = todo.completed_at?.slice(0, 7) ?? "";
+    const list = groups.get(key);
+    if (list) list.push(todo);
+    else groups.set(key, [todo]);
+  }
+  const entries = [...groups.entries()].map(([yearMonth, list]) => ({ yearMonth, todos: list }));
+  return [...entries.filter((g) => g.yearMonth !== ""), ...entries.filter((g) => g.yearMonth === "")];
+}
