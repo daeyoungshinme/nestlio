@@ -87,6 +87,46 @@ describe("RecurringManageSheet", () => {
     expect(screen.getAllByText("매월 5일").length).toBeGreaterThan(0);
   });
 
+  // 부부면 반복 내역이 20~30개라 한 줄로 쭉 그리면 화면 서너 장 — 흐름별 묶음으로 나누고 많으면 접는다.
+  it("켜진 반복 내역을 나가는 돈·저축·들어오는 돈으로 묶고, 10건이 넘으면 접되 손볼 줄이 든 묶음은 펼친다", async () => {
+    const bills = Array.from({ length: 11 }, (_, i) => ({
+      ...BILL,
+      id: 100 + i,
+      name: `고정비${i}`,
+      amount: "10000.00",
+      amount_varies: false,
+      account_id: 1,
+    }));
+    const salary = {
+      ...BILL,
+      id: 9,
+      name: "월급",
+      amount: "3000000.00",
+      amount_varies: false,
+      type: "income" as const,
+      account_id: 1,
+      skipped_due_date: "2026-08-25",
+    };
+    mockApi({
+      "GET /recurring": { items: [...bills, salary], upcoming: [] },
+      "GET /recurring/amount-suggestions": [],
+      "GET /accounts": [{ account: account({ id: 1 }), balance: "500000" }],
+    });
+    renderPage(<RecurringManageSheet categories={[HOUSING]} onClose={() => {}} />);
+
+    const expenseHeader = await screen.findByRole("button", { name: /나가는 돈 11건/ });
+    expect(expenseHeader).toHaveTextContent("한 달 11만원");
+    expect(expenseHeader).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("고정비0")).not.toBeInTheDocument();
+    // 건너뛴 회차가 있는 월급은 위 안내를 보고 찾을 수 있게 펼친 채
+    expect(screen.getByRole("button", { name: /들어오는 돈 1건/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("월급")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^저축/ })).not.toBeInTheDocument();
+
+    fireEvent.click(expenseHeader);
+    expect(screen.getByText("고정비0")).toBeInTheDocument();
+  });
+
   it("주말·공휴일로 옮겨 적는 날과 규칙을 보여 준다", async () => {
     const shifted = { ...BILL, next_due_date: "2026-08-15", next_post_date: "2026-08-18", holiday_rule: "next" as const };
     mockApi({ "GET /recurring": { items: [shifted], upcoming: [] }, "GET /recurring/amount-suggestions": [] });
