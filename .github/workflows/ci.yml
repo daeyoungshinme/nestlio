@@ -105,7 +105,7 @@ jobs:
       # 무해하다고 판단한 취약점은 `--ignore-vuln GHSA-xxxx`(사유 주석)로 화이트리스트.
       - run: PYTHONUTF8=1 pip-audit -r requirements.txt -r constraints.txt --progress-spinner off
       # 커버리지는 리포트만(게이트 없음) — 요약은 로그 끝, HTML은 아티팩트(설정: pyproject.toml [tool.coverage.*])
-      - run: pytest -v --cov --cov-report=term --cov-report=html
+      - run: pytest -n auto -v --cov --cov-report=term --cov-report=html
       - uses: actions/upload-artifact@v7
         if: always()
         with:

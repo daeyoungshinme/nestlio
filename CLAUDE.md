@@ -61,7 +61,7 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 | 의존성 | `pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt` (테스트 전용 의존성은 dev 파일에만. 전이 의존성 고정 `constraints.txt`는 `python scripts/update_constraints.py`로 재생성 — [deploy.md](.claude/rules/deploy.md)) |
 | 개발 서버 | `dev.sh` / `dev.bat` (인자 없이) — uvicorn `--reload`(8899) + Vite(5273), `http://localhost:5273` 접속. HMR. 한쪽이 종료되면 나머지도 정리하고 끝난다(dev.bat은 `scripts/dev_supervisor.ps1`가 한 창에서 감시) |
 | 프론트만 | `cd frontend && npm run dev` (`/api`·`/media`·`/healthz` → 8899 프록시) |
-| 테스트 | `pytest` (일부만: `pytest tests/test_goal_service.py -k linked`) |
+| 테스트 | 전체는 `pytest -n auto`(병렬, 직렬보다 4배쯤 빠름 — CI도 같음), 일부만: `pytest tests/test_goal_service.py -k linked` |
 | 린트 | `ruff check .` (pyflakes·import 정렬·bugbear·pyupgrade(UP)·comprehensions(C4)·시계 직접 호출 금지(DTZ003/005/011)만, 포매터 전면 재정렬 안 함) |
 | 마이그레이션 드리프트 | `python scripts/check_migration_drift.py` (임베디드 Postgres, 운영 DB 안 건드림 — CI `migration-drift`와 같음) |
 | API 타입 | `cd frontend && PYTHON="<절대경로>/.venv/Scripts/python.exe" npm run generate:api-types` |

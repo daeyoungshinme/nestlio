@@ -3,6 +3,8 @@
 pytest==9.2.0
 # 커버리지 리포트(CI backend job이 아티팩트로 올린다 — 게이트 없음). 설정은 pyproject.toml [tool.coverage.*].
 pytest-cov==7.1.0
+# 병렬 실행(`pytest -n auto` — CI backend job). 테스트마다 새 in-memory SQLite라 워커끼리 겹치지 않는다.
+pytest-xdist==3.9.0
 ruff==0.17.7
 # pre-commit 훅 러너 (.pre-commit-config.yaml). `pre-commit install` 로 훅 활성화.
 pre-commit==4.7.0
