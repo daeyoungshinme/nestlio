@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
@@ -66,6 +66,14 @@ describe("TagSection", () => {
     // 환불이 더 큰 태그는 "환불 N"으로
     expect(screen.getByText("환불 3,000원")).toBeInTheDocument();
     expect(summaryParams.at(-1)).toEqual({});
+  });
+
+  it("태그가 많으면 열 개만 보이고 나머지는 펼친다", async () => {
+    setup(Array.from({ length: 13 }, (_, i) => ({ id: i + 1, name: `태그${String(i + 1).padStart(2, "0")}`, transaction_count: 1, recurring_count: 0 })));
+    expect(await screen.findByText("#태그10")).toBeInTheDocument();
+    expect(screen.queryByText("#태그11")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "3개 더 보기" }));
+    expect(screen.getByText("#태그13")).toBeInTheDocument();
   });
 
   it("태그가 없으면 안내만 보인다", async () => {

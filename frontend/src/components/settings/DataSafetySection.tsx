@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, RotateCcw } from "lucide-react";
 import Button from "@/components/common/Button";
+import CappedList from "@/components/common/CappedList";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import ErrorEventList from "@/components/settings/ErrorEventList";
 import JobStatusList from "@/components/settings/JobStatusList";
 import { SettingsSectionCard } from "@/components/settings/shared";
+import { SETTINGS_LIST_VISIBLE } from "@/constants/settings";
 import { fetchHouseholdExport } from "@/api/settings";
 import { fetchDeletedTransactions } from "@/api/transactions";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -60,16 +62,21 @@ function DeletedTransactionsList() {
           rows.length === 0 ? (
             <p className="text-xs text-gray-500 dark:text-gray-400">최근 30일 안에 지운 거래가 없어요.</p>
           ) : (
-            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-              {rows.map((row) => (
-                <DeletedRow
-                  key={row.id}
-                  row={row}
-                  restoring={restore.isPending && restore.variables === row.id}
-                  onRestore={() => restore.mutate(row.id)}
-                />
-              ))}
-            </ul>
+            // 서버는 100건까지 준다 — 한꺼번에 지운 뒤엔 아래 자동 작업·오류 기록이 한참 밀려 앞 몇 건만 보인다.
+            <CappedList items={rows} limit={SETTINGS_LIST_VISIBLE}>
+              {(visible) => (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {visible.map((row) => (
+                    <DeletedRow
+                      key={row.id}
+                      row={row}
+                      restoring={restore.isPending && restore.variables === row.id}
+                      onRestore={() => restore.mutate(row.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </CappedList>
           )
         }
       </QueryBoundary>

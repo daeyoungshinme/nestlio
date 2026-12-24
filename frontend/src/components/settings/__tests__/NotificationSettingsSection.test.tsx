@@ -35,7 +35,11 @@ vi.mock("@/api/settings", () => ({
   testMonthlyEmail: vi.fn(),
 }));
 
-const { default: NotificationSettingsSection } = await import("@/components/settings/NotificationSettingsSection");
+const {
+  default: NotificationSettingsSection,
+  NOTIF_PREF_FIELDS,
+  NOTIF_PREF_GROUPS,
+} = await import("@/components/settings/NotificationSettingsSection");
 const { QUERY_KEYS } = await import("@/constants/queryKeys");
 
 function Harness() {
@@ -65,7 +69,8 @@ describe("NotificationSettingsSection", () => {
         <Harness />
       </QueryClientProvider>,
     );
-    const weekly = await screen.findByRole("switch", { name: /주간 요약/ });
+    fireEvent.click(await screen.findByRole("button", { name: /^요약 메일.*켜짐/ }));
+    const weekly = screen.getByRole("switch", { name: /주간 요약/ });
     fireEvent.click(weekly);
     // 저장 중엔 보낸 값을 바로 보여 주고, 다른 토글은 잠근다
     await waitFor(() => expect(screen.getByRole("switch", { name: /월간 요약/ })).toBeDisabled());
@@ -78,5 +83,26 @@ describe("NotificationSettingsSection", () => {
     });
 
     expect(setNotificationPrefs).toHaveBeenLastCalledWith({ ...allOff, email_weekly: true, email_monthly: true });
+  });
+
+  it("토글은 묶음으로 접혀 있고, 제목 줄에 켜진 수를 보인다", async () => {
+    fetchSettings.mockResolvedValue(settingsWith({ ...allOff, todo: true, partner_saving: true }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+    const couple = await screen.findByRole("button", { name: /부부 소식/ });
+    expect(couple).toHaveTextContent("2/5개 켜짐");
+    expect(screen.queryByRole("switch", { name: /부부 할일/ })).toBeNull();
+    fireEvent.click(couple);
+    expect(screen.getByRole("switch", { name: /부부 할일/ })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("모든 알림 항목이 정확히 한 묶음에 들어 있다", () => {
+    const grouped = NOTIF_PREF_GROUPS.flatMap((g) => g.keys);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    expect([...grouped].sort()).toEqual(NOTIF_PREF_FIELDS.map((f) => f.key).sort());
+    expect([...grouped].sort()).toEqual(Object.keys(allOff).sort());
   });
 });

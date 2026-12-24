@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import CappedList from "@/components/common/CappedList";
 import QueryBoundary from "@/components/common/QueryBoundary";
+import { SETTINGS_LIST_VISIBLE } from "@/constants/settings";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import { fetchErrorEvents } from "@/api/settings";
 import { JOB_LABELS } from "@/constants/jobs";
@@ -29,11 +31,15 @@ export default function ErrorEventList() {
           rows.length === 0 ? (
             <p className="text-xs text-gray-500 dark:text-gray-400">최근 90일 동안 난 오류가 없어요.</p>
           ) : (
-            <ul className="space-y-1.5">
-              {rows.map((row) => (
-                <ErrorRow key={row.id} row={row} />
-              ))}
-            </ul>
+            <CappedList items={rows} limit={SETTINGS_LIST_VISIBLE}>
+              {(visible) => (
+                <ul className="space-y-1.5">
+                  {visible.map((row) => (
+                    <ErrorRow key={row.id} row={row} />
+                  ))}
+                </ul>
+              )}
+            </CappedList>
           )
         }
       </QueryBoundary>

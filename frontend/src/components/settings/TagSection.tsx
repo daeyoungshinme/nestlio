@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import Button from "@/components/common/Button";
+import CappedList from "@/components/common/CappedList";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import FormInput from "@/components/common/FormInput";
 import Modal from "@/components/common/Modal";
@@ -41,6 +42,8 @@ function periodParams(period: Period, today = currentDateIso()): { date_from?: s
 
 /** 태그 관리 — 기간별 태그 합계와 이름 바꾸기·합치기·삭제, 지난 거래에 한꺼번에 붙이기·떼기(`TagAssignModal`). 태그는
  * 거래에 붙일 때 생기므로 따로 만들기는 없다. 이름·연결이 바뀌면 거래 행도 태그 이름을 싣고 있어 거래 목록까지 다시 받는다. */
+const TAGS_VISIBLE = 10;
+
 export default function TagSection() {
   const tagsQuery = useTags();
   const [period, setPeriod] = useState<Period>("month");
@@ -109,8 +112,11 @@ function TagList({
   return (
     <>
       {summaryFailed && <p className="text-xs text-gray-500 dark:text-gray-400">기간 합계를 불러오지 못했어요.</p>}
+      {/* 많이 쓴 태그가 먼저라 앞 몇 개면 충분하다 — 태그는 쓸수록 늘어 목록이 끝없이 길어진다. */}
+      <CappedList items={rows} limit={TAGS_VISIBLE} unit="개">
+        {(visible) => (
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-        {rows.map(({ tag, sum }) => (
+        {visible.map(({ tag, sum }) => (
           <li key={tag.id}>
             <button
               type="button"
@@ -129,6 +135,8 @@ function TagList({
           </li>
         ))}
       </ul>
+        )}
+      </CappedList>
     </>
   );
 }
