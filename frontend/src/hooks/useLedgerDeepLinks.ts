@@ -4,13 +4,15 @@ import { currentYearMonth } from "@/utils/date";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-/** 가계부가 읽고 지우는 일회성 파라미터 전부 — 한 replace로 함께 지운다. */
-const LEDGER_LINK_PARAMS = ["date", "category", "month", "recurring", "tag", "q", "settlement"] as const;
+/** 가계부가 읽고 지우는 일회성 파라미터 전부 — 한 replace로 함께 지운다. `month`는 여기 없다 — 보고 있는 달이라 남긴다. */
+const LEDGER_LINK_PARAMS = ["date", "category", "recurring", "tag", "q", "settlement"] as const;
+/** 보고 있는 달 — 상태로만 쥐면 다른 화면에 다녀오거나 뒤로가기·새로고침할 때 이번 달로 돌아갔다. */
+export const LEDGER_MONTH_PARAM = "month";
 
 export interface LedgerDeepLinkHandlers {
   /** `?date=YYYY-MM-DD` — 옛 일정 경로 리다이렉트·알림 딥링크. 그 날을 고른다. */
   onDate: (date: string) => void;
-  /** `?category=<id>[&month=YYYY-MM]` — 코칭·절감 점검의 "이 카테고리 지출 보기". */
+  /** `?category=<id>[&month=YYYY-MM]` — 코칭·절감 점검의 "이 카테고리 지출 보기". 달은 이 훅이 `?month=`에 남긴다. */
   onCategory: (categoryId: number, yearMonth: string | null) => void;
   /** `?recurring=manage` — 계획 탭의 "반복 거래 규칙 수정하기"(`recurringManageLink`). */
   onRecurringManage: () => void;
@@ -23,14 +25,20 @@ export interface LedgerDeepLinkHandlers {
   onSettlement: (yearMonth: string) => void;
 }
 
-/** 첫 렌더의 달 — 딥링크가 가리키는 달을 처음부터 받는다(이번 달을 먼저 받았다가 바꾸지 않게). */
-export function initialLedgerMonth(searchParams: URLSearchParams): string {
+/** 딥링크가 가리키는 달(날짜 → 정산 달), 없으면 null. */
+function linkedMonth(searchParams: URLSearchParams): string | null {
   const d = searchParams.get("date");
   if (d && ISO_DATE_RE.test(d)) return d.slice(0, 7);
   const settlement = searchParams.get("settlement");
   if (settlement && YEAR_MONTH_RE.test(settlement)) return settlement;
-  const ym = searchParams.get("month");
-  return searchParams.has("category") && ym && YEAR_MONTH_RE.test(ym) ? ym : currentYearMonth();
+  return null;
+}
+
+/** 가계부가 보는 달 — 딥링크가 가리키는 달, 아니면 `?month=`, 아니면 이번 달. 딥링크를 지우기 전 첫 렌더부터 그 달을 받는다
+ * (이번 달을 먼저 받았다가 바꾸지 않게) — 지울 때 같은 달을 `?month=`에 남긴다. */
+export function ledgerMonth(searchParams: URLSearchParams): string {
+  const ym = searchParams.get(LEDGER_MONTH_PARAM);
+  return linkedMonth(searchParams) ?? (ym && YEAR_MONTH_RE.test(ym) ? ym : currentYearMonth());
 }
 
 /** 가계부 딥링크를 한 곳에서 소비한다 — 있는 것만 처리하고 처리할 수 없는 값까지 **한 번의 replace로** 지운다.
@@ -74,10 +82,14 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
     const settlement = params.get("settlement");
     if (settlement && YEAR_MONTH_RE.test(settlement)) onSettlement(settlement);
 
+    // 링크가 가리킨 달(날짜·정산)을 같은 replace로 `?month=`에 남긴다 — 따로 바꾸면 같은 틱의 두 replace가 서로를 덮어쓴다.
+    // `?category=&month=`의 달은 지우지 않으니 그대로 남는다.
+    const month = linkedMonth(params);
     setSearchParamsRef.current(
       (prev) => {
         const next = new URLSearchParams(prev);
         for (const n of LEDGER_LINK_PARAMS) next.delete(n);
+        if (month) next.set(LEDGER_MONTH_PARAM, month);
         return next;
       },
       { replace: true },
