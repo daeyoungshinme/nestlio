@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   completionProgressLabel,
   filterTodosByAssignee,
+  groupTodosByCompletedMonth,
   isCheckedBy,
   isMyTurn,
   sortOpenTodos,
@@ -139,5 +140,21 @@ describe("기한 긴급도", () => {
 
     const sorted = sortOpenTodos([later, laterHigh, noDueUrgent, soon, overdue, todayLow, todayHigh, laterLow], today);
     expect(sorted.map((t) => t.id)).toEqual([3, 5, 7, 6, 4, 2, 1, 8]);
+  });
+});
+
+describe("groupTodosByCompletedMonth", () => {
+  it("완료한 달별로 묶고 서버 순서(최근 완료순)를 지키며, 완료 시각이 없는 것은 맨 끝에 둔다", () => {
+    const groups = groupTodosByCompletedMonth([
+      todo({ id: 1, completed_at: "2026-12-20T09:00:00" }),
+      todo({ id: 4, completed_at: null }),
+      todo({ id: 2, completed_at: "2026-12-02T09:00:00" }),
+      todo({ id: 3, completed_at: "2026-11-15T09:00:00" }),
+    ]);
+    expect(groups.map((g) => [g.yearMonth, g.todos.map((t) => t.id)])).toEqual([
+      ["2026-12", [1, 2]],
+      ["2026-11", [3]],
+      ["", [4]],
+    ]);
   });
 });

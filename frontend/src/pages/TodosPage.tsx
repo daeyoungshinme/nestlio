@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ListChecks, Plus } from "lucide-react";
 import Button from "@/components/common/Button";
+import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import Tabs from "@/components/common/Tabs";
@@ -11,7 +12,15 @@ import { useTabParam } from "@/hooks/useTabParam";
 import { useMe, useUsers } from "@/hooks/useReferenceData";
 import { useTodoActions } from "@/hooks/useTodoActions";
 import { currentDateIso } from "@/utils/date";
-import { filterTodosByAssignee, sortOpenTodos, TODO_ASSIGNEE_FILTERS, type TodoAssigneeFilter } from "@/utils/todos";
+import { formatYearMonth } from "@/utils/format";
+import {
+  filterTodosByAssignee,
+  groupTodosByCompletedMonth,
+  sortOpenTodos,
+  TODO_ASSIGNEE_FILTERS,
+  type TodoAssigneeFilter,
+} from "@/utils/todos";
+import type { TodoOut } from "@/types";
 
 /** 부부 할일 — 서로 등록하고 맡기고 함께 체크한다. 주 메뉴에 없고 홈의 "우리 할일" 카드에서 들어온다. */
 export default function TodosPage() {
@@ -58,25 +67,41 @@ export default function TodosPage() {
               />
             );
           }
-          return (
-            <div className="space-y-2">
-              {filtered.map((todo) => (
-                <TodoRow
-                  key={todo.id}
-                  todo={todo}
-                  today={today}
-                  myId={me?.id}
-                  users={users}
-                  onEdit={openEdit}
-                  onDelete={openDelete}
-                  onToggleComplete={toggleComplete}
-                />
-              ))}
-              {activeTab === "완료" && (
-                <p className="text-center text-xs text-gray-500 dark:text-gray-400">최근 완료한 50개까지 보여요.</p>
-              )}
-            </div>
+          const renderRow = (todo: TodoOut) => (
+            <TodoRow
+              key={todo.id}
+              todo={todo}
+              today={today}
+              myId={me?.id}
+              users={users}
+              onEdit={openEdit}
+              onDelete={openDelete}
+              onToggleComplete={toggleComplete}
+            />
           );
+          if (activeTab === "완료") {
+            // 최근 50개가 카드로 이어지면 지난 기록을 찾기 어려워 완료한 달별로 묶고 가장 최근 달만 펼친다.
+            return (
+              <div className="space-y-3">
+                {groupTodosByCompletedMonth(filtered).map((group, index) => (
+                  <CollapsibleGroup
+                    key={group.yearMonth || "none"}
+                    header={
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        {group.yearMonth ? formatYearMonth(group.yearMonth) : "완료 날짜 없음"}
+                      </span>
+                    }
+                    amount={`${group.todos.length}개`}
+                    defaultOpen={index === 0}
+                  >
+                    {group.todos.map(renderRow)}
+                  </CollapsibleGroup>
+                ))}
+                <p className="text-center text-xs text-gray-500 dark:text-gray-400">최근 완료한 50개까지 보여요.</p>
+              </div>
+            );
+          }
+          return <div className="space-y-2">{filtered.map(renderRow)}</div>;
         }}
       </QueryBoundary>
 
