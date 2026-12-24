@@ -20,10 +20,10 @@ import { useAccounts, useRecurringAll } from "@/hooks/useReferenceData";
 import { useRecurringMutations } from "@/hooks/useRecurringMutations";
 import { useRecurringWithoutAccount } from "@/hooks/useRecurringWithoutAccount";
 import { cautionCalloutClass, cautionCalloutTextClass, transactionTypeBadgeStyle } from "@/utils/colors";
-import { formatDate, formatKrw } from "@/utils/format";
-import { recurringMonthlyTotals } from "@/utils/recurringMonthly";
+import { formatDate, formatKrw, formatKrwCompact } from "@/utils/format";
+import { monthlyShare, recurringFlow, recurringMonthlyTotals } from "@/utils/recurringMonthly";
 import { HOLIDAY_RULE_LABEL, nextPostDate, recurringScheduleLabel } from "@/utils/recurringSchedule";
-import type { RecurringMonthlyTotals } from "@/utils/recurringMonthly";
+import type { RecurringFlow, RecurringMonthlyTotals } from "@/utils/recurringMonthly";
 import type { AccountWithBalanceOut, CategoryOut, RecurringAmountSuggestionOut, RecurringCandidateOut, RecurringOut } from "@/types";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ledgerSearchLink } from "@/constants/routes";
@@ -31,6 +31,17 @@ import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
 /** "매달 적고 있는 내역" 후보는 서버가 다 주는데 실제 반복 내역 목록보다 위에 있어, 앞 몇 건만 보이고 나머지는 펼친다. */
 const CANDIDATES_VISIBLE = 3;
+
+/** 켜진 반복 내역 묶음 — 위 "한 달로 치면" 합계와 같은 순서·기준. */
+const FLOW_GROUPS: { flow: RecurringFlow; label: string }[] = [
+  { flow: "expense", label: "나가는 돈" },
+  { flow: "savings", label: "저축" },
+  { flow: "income", label: "들어오는 돈" },
+];
+
+/** 켜진 반복 내역이 이보다 많으면 묶음을 접은 채 시작한다 — 부부면 20~30개가 흔하고 한 줄이 휴대폰에서 80px쯤이라
+ * 다 펼치면 화면 서너 장이다. 손볼 게 있는 줄(통장 선택·예상 금액 제안·건너뛴 회차)이 든 묶음은 그래도 펼친다. */
+const GROUPS_OPEN_MAX = 10;
 
 /** 켜진 반복 내역이 한 달에 움직이는 돈 — 매주·매년이 섞여 있어도 한 달 기준으로 견줄 수 있게. */
 function MonthlyTotalsLine({ totals }: { totals: RecurringMonthlyTotals }) {
@@ -134,18 +145,18 @@ function RecurringRow({
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
           {item.category.name} · {formatKrw(item.amount)}
           {item.amount_varies && " (예상)"} · 다음 예정일 {nextPostDate(item)}
-          {nextPostDate(item) !== item.next_due_date && ` (${formatDate(item.next_due_date)}이 휴일이라 옮김)`}
+          {nextPostDate(item) !== item.next_due_date && ` (${formatDate(item.next_due_date)}이 휴일이라 옮김)`} ·{" "}
+          {/* 자동으로 적힌 거래의 메모는 반복 내역 이름이다 — 전체 기간에서 그 이름으로 찾는다(금액이 달마다 어땠는지 보게).
+              따로 한 줄을 두면 줄마다 36px씩 늘어 글 끝에 잇는다 — 인라인 세로 여백은 줄 높이를 늘리지 않고 누를 자리만 키운다. */}
+          <Link
+            to={ledgerSearchLink(item.name)}
+            onClick={onShowHistory}
+            aria-label={`${item.name} 적힌 내역 보기`}
+            className="whitespace-nowrap py-2.5 font-medium text-primary-600 hover:underline dark:text-primary-400"
+          >
+            적힌 내역
+          </Link>
         </p>
-        {/* 자동으로 적힌 거래의 메모는 반복 내역 이름이다 — 전체 기간에서 그 이름으로 찾는다(금액이 달마다 어땠는지 보게) */}
-        <Link
-          to={ledgerSearchLink(item.name)}
-          onClick={onShowHistory}
-          aria-label={`${item.name} 적힌 내역 보기`}
-          // 조밀한 줄 안의 보조 링크 — 모바일에선 36px 높이(TOUCH_TARGET_COMPACT_MOBILE_ONLY와 같은 절충), 왼쪽 정렬
-          className="inline-flex min-h-9 items-center text-xs font-medium text-primary-600 hover:underline sm:min-h-0 dark:text-primary-400"
-        >
-          적힌 내역 보기
-        </Link>
         {suggestion && onApplySuggestion && (
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-600 dark:text-gray-300">
@@ -246,6 +257,54 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
   const activeItems = useMemo(() => (items ?? []).filter((item) => item.is_active), [items]);
   const inactiveItems = useMemo(() => (items ?? []).filter((item) => !item.is_active), [items]);
   const monthly = useMemo(() => recurringMonthlyTotals(activeItems), [activeItems]);
+  const activeGroups = useMemo(
+    () =>
+      FLOW_GROUPS.map(({ flow, label }) => {
+        const rows = activeItems.filter((item) => recurringFlow(item) === flow);
+        return { flow, label, rows, monthly: Math.round(rows.reduce((sum, item) => sum + monthlyShare(item), 0)) };
+      }).filter((group) => group.rows.length > 0),
+    [activeItems],
+  );
+  const needsAttention = (item: RecurringOut) =>
+    suggestions.has(item.id) || Boolean(item.skipped_due_date) || withoutAccountIds.has(item.id);
+
+  const renderActiveRow = (item: RecurringOut) => (
+    <RecurringRow
+      key={item.id}
+      item={item}
+      onEdit={() => setFormTarget(item)}
+      suggestion={suggestions.get(item.id)}
+      onApplySuggestion={() => {
+        const suggestion = suggestions.get(item.id);
+        if (suggestion) updateMutation.mutate({ id: item.id, payload: { amount: suggestion.suggested_amount } });
+      }}
+      applying={updateMutation.isPending && updateMutation.variables?.id === item.id}
+      onUnskip={(dueDate) => unskipMutation.mutate({ id: item.id, dueDate })}
+      unskipping={unskipMutation.isPending && unskipMutation.variables?.id === item.id}
+      onShowHistory={onClose}
+      accountPicker={
+        withoutAccountIds.has(item.id) && (
+          <AccountPicker
+            item={item}
+            accounts={accounts}
+            saving={updateMutation.isPending && updateMutation.variables?.id === item.id}
+            // 비활성이 된 카드가 남아 있으면 함께 뗀다 — 카드가 있으면 서버가 계좌를 저장된 값으로 되돌린다.
+            onSave={(account_id) =>
+              updateMutation.mutate({
+                id: item.id,
+                payload: item.card_id ? { card_id: null, account_id } : { account_id },
+              })
+            }
+          />
+        )
+      }
+      action={{
+        label: "비활성화",
+        icon: <Power size={16} />,
+        onClick: () => setDeactivateTarget(item),
+      }}
+    />
+  );
 
   return (
     <>
@@ -339,45 +398,20 @@ export default function RecurringManageSheet({ categories, onClose }: Props) {
 
             {monthly && <MonthlyTotalsLine totals={monthly} />}
 
-            <div className="divide-y divide-gray-100 dark:divide-gray-800">
-              {activeItems.map((item) => (
-                <RecurringRow
-                  key={item.id}
-                  item={item}
-                  onEdit={() => setFormTarget(item)}
-                  suggestion={suggestions.get(item.id)}
-                  onApplySuggestion={() => {
-                    const suggestion = suggestions.get(item.id);
-                    if (suggestion) updateMutation.mutate({ id: item.id, payload: { amount: suggestion.suggested_amount } });
-                  }}
-                  applying={updateMutation.isPending && updateMutation.variables?.id === item.id}
-                  onUnskip={(dueDate) => unskipMutation.mutate({ id: item.id, dueDate })}
-                  unskipping={unskipMutation.isPending && unskipMutation.variables?.id === item.id}
-                  onShowHistory={onClose}
-                  accountPicker={
-                    withoutAccountIds.has(item.id) && (
-                      <AccountPicker
-                        item={item}
-                        accounts={accounts}
-                        saving={updateMutation.isPending && updateMutation.variables?.id === item.id}
-                        // 비활성이 된 카드가 남아 있으면 함께 뗀다 — 카드가 있으면 서버가 계좌를 저장된 값으로 되돌린다.
-                        onSave={(account_id) =>
-                          updateMutation.mutate({
-                            id: item.id,
-                            payload: item.card_id ? { card_id: null, account_id } : { account_id },
-                          })
-                        }
-                      />
-                    )
-                  }
-                  action={{
-                    label: "비활성화",
-                    icon: <Power size={16} />,
-                    onClick: () => setDeactivateTarget(item),
-                  }}
-                />
-              ))}
-            </div>
+            {activeGroups.map(({ flow, label, rows, monthly: groupMonthly }) => (
+              <CollapsibleGroup
+                key={flow}
+                defaultOpen={activeItems.length <= GROUPS_OPEN_MAX || rows.some(needsAttention)}
+                header={
+                  <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {label} {rows.length}건
+                  </span>
+                }
+                amount={groupMonthly > 0 ? `한 달 ${formatKrwCompact(groupMonthly)}` : undefined}
+              >
+                <div className="divide-y divide-gray-100 dark:divide-gray-800">{rows.map(renderActiveRow)}</div>
+              </CollapsibleGroup>
+            ))}
 
             {inactiveItems.length > 0 && (
               <CollapsibleGroup

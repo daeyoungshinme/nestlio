@@ -9,6 +9,13 @@ export function monthlyShare(item: Pick<RecurringOut, "amount" | "frequency" | "
   return amount * Math.max(1, item.days_of_month?.length ?? 0);
 }
 
+/** 돈이 움직이는 쪽 — 한 달 합계와 관리 시트의 묶음이 같은 기준을 쓴다(저축 카테고리의 지출은 저축). */
+export type RecurringFlow = "expense" | "savings" | "income";
+
+export function recurringFlow(item: Pick<RecurringOut, "type" | "category">): RecurringFlow {
+  return item.type === "income" ? "income" : item.category?.is_savings ? "savings" : "expense";
+}
+
 export interface RecurringMonthlyTotals {
   expense: number;
   savings: number;
@@ -23,8 +30,7 @@ export function recurringMonthlyTotals(items: RecurringOut[]): RecurringMonthlyT
   if (active.length === 0) return null;
   const sums = { expense: 0, savings: 0, income: 0 };
   for (const item of active) {
-    const key = item.type === "income" ? "income" : item.category?.is_savings ? "savings" : "expense";
-    sums[key] += monthlyShare(item);
+    sums[recurringFlow(item)] += monthlyShare(item);
   }
   return {
     expense: Math.round(sums.expense),
