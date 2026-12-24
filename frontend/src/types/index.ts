@@ -1323,6 +1323,26 @@ export interface SettingsOut {
   couple_photo_url: string | null;
   insurance_targets: InsuranceTargetsOut;
   insurance_over_coverage_tolerance_pct: number;
+  /** 요청한 사람이 홈에서 숨긴 카드(사람마다 다르다). 라벨은 `constants/homeCards.ts`. */
+  home_hidden_cards: HomeCardId[];
+}
+
+/** 홈에서 각자 숨길 수 있는 카드 — 백엔드 `app/schemas/settings.HomeCardId`. */
+export type HomeCardId =
+  | "retrospective"
+  | "settlement"
+  | "low_balance"
+  | "maturity"
+  | "card_target"
+  | "upcoming_expense"
+  | "today_schedule"
+  | "todos"
+  | "allowance"
+  | "coaching"
+  | "review_links";
+
+export interface HomeCardsIn {
+  hidden: HomeCardId[];
 }
 
 /** 정액 보장별 적정 가입금액(원, 입원일당은 1일 금액). "0"이면 기준 없음. */

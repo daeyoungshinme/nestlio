@@ -7,6 +7,8 @@ import type {
   CardDeductionProfilesIn,
   CoachingThresholdsIn,
   ErrorEventOut,
+  HomeCardId,
+  HomeCardsIn,
   InsuranceTargetsIn,
   JobStatusOut,
   NotificationPrefsIn,
@@ -32,6 +34,9 @@ export const setCoachingThresholds = (payload: CoachingThresholdsIn) =>
 
 export const setInsuranceTargets = (payload: InsuranceTargetsIn) =>
   apiPut<SettingsOut>("/settings/insurance-targets", payload);
+
+export const setHomeCards = (hidden: HomeCardId[]) =>
+  apiPut<SettingsOut>("/settings/home-cards", { hidden } satisfies HomeCardsIn);
 
 export const setNotificationPrefs = (payload: NotificationPrefsIn) =>
   apiPut<SettingsOut>("/settings/notification-prefs", payload);

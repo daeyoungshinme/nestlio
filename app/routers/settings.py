@@ -12,6 +12,7 @@ from app.schemas.settings import (
     AllowancesIn,
     CoachingThresholdsIn,
     ErrorEventOut,
+    HomeCardsIn,
     InsuranceTargetsIn,
     JobStatusOut,
     NotificationPrefsIn,
@@ -26,6 +27,7 @@ from app.services import (
     coaching_settings_service,
     couple_photo_service,
     error_event_service,
+    home_layout_service,
     insurance_target_service,
     job_run_service,
     notification_service,
@@ -92,6 +94,17 @@ def set_insurance_targets(
     current_user: User = Depends(get_current_user),
 ):
     insurance_target_service.set_targets(db, payload.model_dump(), current_user.id)
+    return settings_service.build_settings_out(db, current_user.id)
+
+
+@router.put("/home-cards", response_model=SettingsOut)
+def set_home_cards(
+    payload: HomeCardsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """요청한 사람이 홈에서 숨길 카드를 통째로 바꾼다(배우자 홈은 그대로)."""
+    home_layout_service.set_hidden(db, current_user.id, payload.hidden)
     return settings_service.build_settings_out(db, current_user.id)
 
 

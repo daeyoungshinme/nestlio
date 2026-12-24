@@ -1464,6 +1464,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/home-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Home Cards
+         * @description 요청한 사람이 홈에서 숨길 카드를 통째로 바꾼다(배우자 홈은 그대로).
+         */
+        put: operations["set_home_cards_api_v1_settings_home_cards_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/allowances": {
         parameters: {
             query?: never;
@@ -5032,6 +5052,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HomeCardsIn */
+        HomeCardsIn: {
+            /** Hidden */
+            hidden: ("retrospective" | "settlement" | "low_balance" | "maturity" | "card_target" | "upcoming_expense" | "today_schedule" | "todos" | "allowance" | "coaching" | "review_links")[];
+        };
         /**
          * HousingDeductionEstimateOut
          * @description `deduction`은 돌려받는 세금이 아니라 소득에서 빼 주는 금액. `subscription_eligible`은 총급여를 모르면 null.
@@ -6882,6 +6907,11 @@ export interface components {
             insurance_over_coverage_tolerance_pct: number;
             /** Couple Photo Url */
             couple_photo_url?: string | null;
+            /**
+             * Home Hidden Cards
+             * @default []
+             */
+            home_hidden_cards: ("retrospective" | "settlement" | "low_balance" | "maturity" | "card_target" | "upcoming_expense" | "today_schedule" | "todos" | "allowance" | "coaching" | "review_links")[];
         };
         /**
          * SettlementItemOut
@@ -10787,6 +10817,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InsuranceTargetsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_home_cards_api_v1_settings_home_cards_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeCardsIn"];
             };
         };
         responses: {

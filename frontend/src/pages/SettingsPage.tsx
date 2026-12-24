@@ -6,6 +6,7 @@ import CoachingThresholdsSection from "@/components/settings/CoachingThresholdsS
 import CouplePhotoSection from "@/components/settings/CouplePhotoSection";
 import DataSafetySection from "@/components/settings/DataSafetySection";
 import AllowanceSection from "@/components/settings/AllowanceSection";
+import HomeCardsSection from "@/components/settings/HomeCardsSection";
 import HouseholdSection from "@/components/settings/HouseholdSection";
 import NotificationSettingsSection from "@/components/settings/NotificationSettingsSection";
 import TagSection from "@/components/settings/TagSection";
@@ -36,6 +37,7 @@ export default function SettingsPage() {
           <>
             {/* 자주 쓰는 순서: 계정(+화면) → 가구·초대 → 각자 용돈 → 알림(메일 연결 상태 포함) → 부부 사진 → 고급 → 태그 → 데이터 지키기 */}
             <AccountSection />
+            <HomeCardsSection hidden={settings.home_hidden_cards ?? []} />
             <HouseholdSection />
             <AllowanceSection />
             <NotificationSettingsSection
