@@ -1,9 +1,7 @@
-import { ArrowRight, ExternalLink } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ExternalLink } from "lucide-react";
 import AssetRow from "@/components/accounts/AssetRow";
 import { MaturityText, ProductBadges, ReturnAmountText } from "@/components/accounts/productRowParts";
 import { GROWLIO_APP_URL, growlioPortfolioUrl, isGrowlioLinkedInvestment } from "@/constants/growlio";
-import { planViewLink } from "@/constants/routes";
 import { formatKrw, resolveOwnerLabel } from "@/utils/format";
 import type { FinancialGoalOut, SavingsProductMaturityOut, SavingsProductOut, UserOut } from "@/types";
 
@@ -21,7 +19,8 @@ interface Props {
   onDelete: () => void;
 }
 
-/** 자산 › 저축·투자 한 행 — 유형·목표 배지, 이번 달 계획, 원금·평가손익, growlio 동기화·포트폴리오 링크. */
+/** 자산 › 저축·투자 한 행 — 유형·목표 배지, 이번 달 계획, 원금·평가손익, growlio 동기화·포트폴리오 링크. 월별 계획 링크는
+ * 모든 행이 같은 곳(계획 › 이번 달)이라 섹션 위에 한 번만 둔다(`SavingsProductsSection`). */
 export default function SavingsProductRow({
   product,
   monthlyPlan,
@@ -48,14 +47,6 @@ export default function SavingsProductRow({
             <ReturnAmountText product={product} label="원금" />
           </p>
           {maturity && <MaturityText maturity={maturity} />}
-          {(product.product_type === "savings" || product.product_type === "investment") && (
-            <Link
-              to={planViewLink("이번 달")}
-              className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-primary dark:hover:text-primary-400 mt-1"
-            >
-              월별 계획 보기 <ArrowRight size={12} />
-            </Link>
-          )}
         </>
       }
       amount={<p className="mt-1 text-base font-bold text-gray-900 dark:text-gray-50">{formatKrw(product.current_balance)}</p>}

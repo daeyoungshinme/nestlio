@@ -146,6 +146,21 @@ describe("AccountsSection", () => {
     await waitFor(() => expect(api.syncAccount).toHaveBeenCalledWith(5));
   });
 
+  it("계좌가 많으면 묶음마다 다섯 개만 보이고 나머지는 펼친다", async () => {
+    api.fetchAccounts.mockResolvedValue(
+      Array.from({ length: 7 }, (_, i) => ({
+        account: { id: i + 1, name: `통장${i + 1}`, account_type: "bank", owner_user_id: null, growlio_account_id: null, last_synced_at: null, is_active: true },
+        balance: "1000",
+      })) as unknown as AccountWithBalanceOut[],
+    );
+    renderWithClient(<AccountsSection users={[]} />);
+
+    expect(await screen.findByText("통장5")).toBeInTheDocument();
+    expect(screen.queryByText("통장6")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2개 더 보기" }));
+    expect(screen.getByText("통장7")).toBeInTheDocument();
+  });
+
   it("잔액을 고쳤을 때만 잔액을 보낸다", async () => {
     api.fetchAccounts.mockResolvedValue([
       {
@@ -194,6 +209,19 @@ describe("SavingsProductsSection", () => {
     expect(await screen.findByText(/월 250,000원/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "growlio 동기화" })[0]);
     await waitFor(() => expect(api.syncSavingsProduct).toHaveBeenCalledWith(11));
+  });
+
+  it("묶음마다 다섯 개만 보이고 나머지는 펼치며, 월별 계획 링크는 섹션에 하나만 둔다", async () => {
+    api.fetchSavingsProducts.mockResolvedValue(
+      Array.from({ length: 8 }, (_, i) => product({ id: i + 1, name: `투자${i + 1}`, product_type: "investment" })),
+    );
+    renderWithClient(<SavingsProductsSection users={[]} />);
+
+    expect(await screen.findByText("투자5")).toBeInTheDocument();
+    expect(screen.queryByText("투자6")).toBeNull();
+    expect(screen.getAllByRole("link", { name: /월별 계획 보기/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "3개 더 보기" }));
+    expect(screen.getByText("투자8")).toBeInTheDocument();
   });
 });
 

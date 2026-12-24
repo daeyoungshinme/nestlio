@@ -2,12 +2,16 @@ import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import Button from "@/components/common/Button";
+import CappedList from "@/components/common/CappedList";
 import { fetchFailedGrowlioPushes, retryGrowlioPush } from "@/api/netWorth";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { errorCalloutClass, errorCalloutTextClass } from "@/utils/colors";
 import { formatKrw } from "@/utils/format";
 import { toast } from "@/utils/toast";
 import type { GrowlioPushFailedOut } from "@/types";
+
+/** 연결이 끊긴 동안 쌓이면 건마다 [다시 보내기] 줄이라 아래 섹션이 한참 밀린다 — 앞 몇 건만 보이고 나머지는 펼친다. */
+const FAILURES_VISIBLE = 3;
 
 const TYPE_LABEL: Record<GrowlioPushFailedOut["transaction_type"], string> = {
   DEPOSIT: "입금",
@@ -45,8 +49,10 @@ export default function GrowlioPushFailuresBanner() {
       <p className={`mt-1 text-xs ${errorCalloutTextClass()}`}>
         가계부에는 저장됐지만 growlio 계좌에는 빠져 있어요. 계좌 연동을 확인한 뒤 다시 보내 주세요.
       </p>
+      <CappedList items={failures} limit={FAILURES_VISIBLE}>
+        {(visible) => (
       <ul className="mt-3 space-y-2">
-        {failures.map((item) => (
+        {visible.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
             <div className="min-w-0">
               <p className="truncate text-gray-800 dark:text-gray-100">
@@ -69,6 +75,8 @@ export default function GrowlioPushFailuresBanner() {
           </li>
         ))}
       </ul>
+        )}
+      </CappedList>
     </section>
   );
 }

@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import SavingsProductRow from "@/components/accounts/SavingsProductRow";
 import { goalsLinkedToProduct, growlioIdSet } from "@/components/accounts/productRowParts";
 import AssetSectionShell from "@/components/accounts/AssetSectionShell";
+import CappedList from "@/components/common/CappedList";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import GrowlioImportModal from "@/components/common/GrowlioImportModal";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import InlineStatsBar from "@/components/common/InlineStatsBar";
-import { GROUP_THRESHOLD } from "@/constants/accounts";
+import { GROUP_THRESHOLD, ROWS_VISIBLE } from "@/constants/accounts";
 import {
   createSavingsProduct,
   deactivateSavingsProduct,
@@ -18,6 +21,8 @@ import {
   updateSavingsProduct,
 } from "@/api/savingsProducts";
 import { ASSET_RELATED_KEYS, QUERY_KEYS } from "@/constants/queryKeys";
+import { planViewLink } from "@/constants/routes";
+import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { useAssetSection } from "@/hooks/useAssetSection";
 import { useGoals, useSavingsProducts } from "@/hooks/useReferenceData";
 import { useSavingsProductsPlan } from "@/hooks/usePlanQueries";
@@ -176,6 +181,14 @@ export default function SavingsProductsSection({ users }: Props) {
                     : []),
                 ]}
               />
+              {data.some((p) => p.product_type === "savings" || p.product_type === "investment") && (
+                <Link
+                  to={planViewLink("이번 달")}
+                  className={`inline-flex items-center gap-1 ${TOUCH_TARGET_MIN_HEIGHT} text-xs text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400`}
+                >
+                  월별 계획 보기 <ArrowRight size={12} aria-hidden="true" />
+                </Link>
+              )}
 
               {shouldGroup ? (
                 <div className="space-y-4">
@@ -193,12 +206,18 @@ export default function SavingsProductsSection({ users }: Props) {
                       amount={formatKrw(total)}
                       defaultOpen
                     >
-                      {rows.map(renderRow)}
+                      <CappedList items={rows} limit={ROWS_VISIBLE} unit="개">
+                        {(visible) => visible.map(renderRow)}
+                      </CappedList>
                     </CollapsibleGroup>
                   ))}
                 </div>
               ) : (
-                <div className="space-y-2">{data.map(renderRow)}</div>
+                <div className="space-y-2">
+                  <CappedList items={data} limit={ROWS_VISIBLE} unit="개">
+                    {(visible) => visible.map(renderRow)}
+                  </CappedList>
+                </div>
               )}
             </div>
           </AssetSectionShell>
