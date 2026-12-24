@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
 import { REFERENCE_ROUTES } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
+import { currentDateIso, shiftDateIso } from "@/utils/date";
 import type { NotificationOut } from "@/types";
 
 vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
@@ -17,7 +18,8 @@ function notification(overrides: Partial<NotificationOut>): NotificationOut {
     related_type: null,
     related_id: null,
     year_month: null,
-    sent_at: "2026-07-14T09:00:00",
+    // 오늘 — 이레가 지난 읽은 알림은 "지난 알림"으로 접힌다
+    sent_at: `${currentDateIso()}T09:00:00`,
     detail: "식비 예산의 90%를 썼어요.",
     is_read: false,
     reactions: [],
@@ -58,6 +60,64 @@ describe("Header 알림함", () => {
 
     await user.click(within(inbox).getByRole("button", { name: "모두 읽음" }));
     expect(apiWrites).toContainEqual(expect.objectContaining({ method: "POST", url: "/notifications/read-all" }));
+  });
+
+  it("이레가 지난 읽은 알림은 지난 알림으로 접고, 안 읽은 알림은 오래돼도 보인다", async () => {
+    const old = `${shiftDateIso(currentDateIso(), -10)}T09:00:00`;
+    mockApi({
+      ...REFERENCE_ROUTES,
+      "GET /notifications": {
+        items: [
+          notification({ id: 1, notif_type: "todo", detail: "새 할일", is_read: true }),
+          notification({ id: 2, notif_type: "email_weekly", detail: "지난주 요약", is_read: true, sent_at: old }),
+          notification({ id: 3, notif_type: "event_reminder", detail: "안 읽은 옛 일정", sent_at: old }),
+        ],
+        unread_count: 1,
+      },
+    });
+    const user = userEvent.setup();
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    const inbox = screen.getByRole("dialog", { name: "알림" });
+    expect(within(inbox).getByText("새 할일")).toBeInTheDocument();
+    expect(within(inbox).getByText("안 읽은 옛 일정")).toBeInTheDocument();
+    expect(within(inbox).queryByText("지난주 요약")).not.toBeInTheDocument();
+
+    await user.click(within(inbox).getByRole("button", { name: "지난 알림 1건 더 보기" }));
+    expect(within(inbox).getByText("지난주 요약")).toBeInTheDocument();
+  });
+
+  it("읽었거나 이미 응원한 알림은 이모지 줄 대신 응원 요약 한 줄만 보인다", async () => {
+    mockApi({
+      ...REFERENCE_ROUTES,
+      "GET /notifications": {
+        items: [
+          notification({ id: 1, notif_type: "partner_saving", detail: "새 저축", is_read: false }),
+          notification({
+            id: 2,
+            notif_type: "goal_milestone",
+            detail: "목표 50%",
+            is_read: true,
+            reactions: [{ user_id: "u-partner", display_name: "배우자", emoji: "🎉", message: null, created_at: "2026-12-01T09:00:00" }],
+          }),
+        ],
+        unread_count: 1,
+      },
+    });
+    const user = userEvent.setup();
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    const inbox = screen.getByRole("dialog", { name: "알림" });
+    // 안 읽은 새 알림만 이모지 다섯 개
+    expect(within(inbox).getAllByRole("button", { name: "👏로 응원하기" })).toHaveLength(1);
+    expect(within(inbox).getByText("🎉 배우자")).toBeInTheDocument();
+
+    await user.click(within(inbox).getByRole("button", { name: "목표 마일스톤 달성 응원하기" }));
+    expect(within(inbox).getAllByRole("button", { name: "👏로 응원하기" })).toHaveLength(2);
+    await user.click(within(inbox).getAllByRole("button", { name: "👏로 응원하기" })[1]);
+    expect(apiWrites).toContainEqual(expect.objectContaining({ method: "PUT", url: "/notifications/2/reaction" }));
   });
 
   it("알림이 없으면 빈 상태를 보인다", async () => {
