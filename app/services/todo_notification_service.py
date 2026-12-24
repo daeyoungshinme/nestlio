@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.todo import Todo
 from app.models.user import User
 from app.services import (
-    email_templates,
+    email_messages,
     notification_log_service,
     notification_service,
     notification_settings_service,
@@ -65,7 +65,7 @@ def _notify_assigned(
         notification_service.queue_email_best_effort(
             db,
             f"[Nestlio] {mail_label}: {title}",
-            email_templates.todo_summary_text(todo, header=mail_label),
+            email_messages.todo_summary_text(todo, header=mail_label),
             to=notification_settings_service.recipients_excluding(db, actor.id),
             background_tasks=background_tasks,
             today=now.date(),

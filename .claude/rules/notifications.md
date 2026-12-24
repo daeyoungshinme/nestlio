@@ -4,6 +4,7 @@ paths:
   - "app/services/gmail_service.py"
   - "app/services/google_auth.py"
   - "app/services/email_templates.py"
+  - "app/services/email_messages.py"
   - "app/services/event_reminder_service.py"
   - "app/services/invite_service.py"
   - "app/routers/notifications.py"
@@ -21,7 +22,7 @@ paths:
   - 수신자를 좁힐 땐 `to=`(배우자 일정 알림이 행위자 제외).
   - 요청 처리 중에 보내는 알림(일정·할일 배우자 알림, 예산 경보)은 `queue_email_best_effort(..., background_tasks=)`로 수신자만 정하고 Gmail 호출은 응답 뒤 `BackgroundTasks`(자체 세션)로 미룬다 — 인앱 기록·dedup은 요청 안에서 남긴다.
   - `background_tasks`가 없으면(예약 잡) 바로 보낸다.
-  - 제목·본문 문자열은 `email_templates`에서 만든다(텍스트 본문은 인앱 `detail`로도 쓰인다).
+  - 제목·본문 문자열은 알림 한 줄·화면 링크면 `email_messages`(말단), 요약 메일 HTML(주간·월간·연말 결산)이면 `email_templates`에서 만든다(텍스트 본문은 인앱 `detail`로도 쓰인다).
   - 사용자가 직접 누른 테스트 메일은 반대로 `gmail_service.send_email`을 직접 불러 예외를 라우터까지 올린다.
   - 초대장도 `send_email`을 직접 부르지만 실패는 흡수해 `Invite.email_sent=False`로 남긴다(초대는 만들어지고 화면이 수락 링크를 복사하라고 안내한다 — `invite_service._send_invite_email`).
   - 테스트 메일은 정규 발송 기록(`log_sent`)을 남기지 않는다(남기면 그 주기 예약 발송이 dedup에 막힌다).
@@ -33,11 +34,11 @@ paths:
 - 같은 알림의 중복 발송은 `NotificationLog`(`notif_type` + 기간 키) 기록으로 막는다. 헬퍼(`already_sent`/`log_sent`, 목표 마일스톤용 `highest_crossed_milestone`/`milestone_already_logged`/`log_milestone`)는 다른 서비스를 import하지 않는 말단 모듈 `notification_log_service.py`에 있다(`notification_service`를 import하면 순환이 되는 모듈도 쓸 수 있게). 새 알림 종류도 이 패턴을 따른다.
 - 배우자 지출 하루 요약(`partner_daily_spending`)은 dedup 키가 `YYYY-MM-DD:<사용자 id 앞 8자>`(`partner_daily_spending_key`)이고 `log_sent(read_by=기록한 사람, now=)`로 본인에게는 읽음으로 남긴다 — 기준은 집계 창 (어제 20:00, 오늘 20:00](`partner_daily_spending_window` — 자정으로 자르면 20시 이후 기록이 빠진다. 창이 **닫힌** 날만 남긴다 — 열린 날을 미리 남기면 그 뒤 기록이 영영 빠진다; 잡은 `log_missed_partner_daily_spending`으로 최근 3일을 채운다)에 기록한(`created_at`) 손 입력(`Transaction.source == "manual"`) 지출(반복거래 자동 생성·CSV 가져오기·저축 제외).
   - 메일은 보내지 않는다.
-- 지난달 정산 알림(`settlement_reminder`, 토글 있음)은 키가 정산한 달(`YYYY-MM`)이라 그 달 정산을 마친 뒤 차액이 생겨도 다시 알리지 않는다. 문장은 `settlement_service.pending_message`(월간 요약 메일의 "부부 정산" 줄과 공유), 링크는 `email_templates.settlement_ledger_link`(가계부 `?settlement=YYYY-MM` — 알림함도 같은 곳으로 간다).
+- 지난달 정산 알림(`settlement_reminder`, 토글 있음)은 키가 정산한 달(`YYYY-MM`)이라 그 달 정산을 마친 뒤 차액이 생겨도 다시 알리지 않는다. 문장은 `settlement_service.pending_message`(월간 요약 메일의 "부부 정산" 줄과 공유), 링크는 `email_messages.settlement_ledger_link`(가계부 `?settlement=YYYY-MM` — 알림함도 같은 곳으로 간다).
 - 월간 요약 메일은 지난달 계획 대비 실적 아래에 올해 누적 한 줄(`annual_plan_service.progress_to_date` → `email_templates.annual_progress_line` — 1월~지난달 수입·지출 실적 / 계획(%), 계획 › 연간 머리글과 같은 계산; 1월 1일 메일은 지난해 한 해)을 넣는다. 그해 계획이 없으면 줄이 없다. 이어서 막 시작한 이번 달에 나갈 큰 지출(`upcoming_expense_service.month_items` → `email_templates.big_expense_lines`, 다섯 건까지)을 넣는다 — 계획 화면의 "다가오는 큰 지출"은 다음 달부터라 이번 달 몫은 메일이 알린다.
 - 주간 요약 메일 맨 아래에는 막 시작한 이번 주(발송일부터 이레)에 자동으로 적힐 반복 수입·지출(`recurring_service.pending_occurrences` → `email_templates.week_recurring_lines` — 미리 적거나 건너뛴 회차는 빠진다, 6줄까지. 금액이 매번 다른 반복 내역은 "(예상)", 그게 든 합계는 "약")을 넣는다.
 - 주간 요약 메일은 지난주 합계 아래에 "이번 달 지금까지"(발송일 기준 — 홈 "이번 달 흐름"과 같은 값)를 넣는다: 지난달 같은 날까지와 견준 생활비(`month_pace_service` → `email_templates.month_pace_line`, 더 썼으면 늘어난 카테고리)와 앞으로 쓸 수 있는 돈(`month_outlook_service` → `month_outlook_line`). 견줄 기록·수입 계획이 없으면 그 줄은 빠지고, 둘 다 없으면 칸도 없다.
-- 연말 부부 결산(`year_review`, 별도 토글 없음 — 월간 요약 `email_monthly`를 따른다)은 1월 월간 요약 잡이 `send_year_review`로 지난해를 한 번 보낸다(키 = 그해 `YYYY`, 기록 없는 해는 건너뜀). 내용은 결산 화면과 같은 `year_review_service.build`, 링크는 `email_templates.year_review_link`(알림함도 `/year-review?year=`로 간다). 올해 연간계획이 아직 비어 있으면(`annual_plan_service.plan_year_to_start`) "{올해}년 계획 세우기" 링크(`email_templates.annual_plan_link`)를 함께 넣는다.
+- 연말 부부 결산(`year_review`, 별도 토글 없음 — 월간 요약 `email_monthly`를 따른다)은 1월 월간 요약 잡이 `send_year_review`로 지난해를 한 번 보낸다(키 = 그해 `YYYY`, 기록 없는 해는 건너뜀). 내용은 결산 화면과 같은 `year_review_service.build`, 링크는 `email_messages.year_review_link`(알림함도 `/year-review?year=`로 간다). 올해 연간계획이 아직 비어 있으면(`annual_plan_service.plan_year_to_start`) "{올해}년 계획 세우기" 링크(`email_messages.annual_plan_link`)를 함께 넣는다.
 - 앱 오류(`app_error`)는 `error_event_service`가 남긴다 — 키는 날짜(`YYYY-MM-DD`), `related_id`는 `ErrorEvent.id`라 같은 오류는 하루 한 번. 알림 설정 토글 없음(`google_reauth`처럼 항상).
 - 보험 갱신 알림(`insurance_renewal`, 토글 있음)은 키가 갱신일(`YYYY-MM-DD`)·`related_id`가 계약이라 갱신일을 다음 해로 고치면 다시 알린다. 시점은 `settings.insurance_renewal_alert_days`(30일)이고 절감 점검 화면에 보이는 기간(90·45일)과 별개다. 갱신일이 지난 채면 알릴 수 없으므로 점검 화면이 새 날짜를 넣으라고 안내한다(`renewal_date_passed`).
 - 반복 내역 미리 알림(`recurring_reminder`, 토글 있음)은 반복 내역 폼의 "며칠 전에 알릴까요"(`reminder_days_before`, 0이면 끔, `RECURRING_REMINDER_MAX_DAYS` 31일까지만 본다)대로 적힐 날(주말·공휴일이면 옮긴 날) 전날까지 알림함에만 남긴다 — 메일은 주간 요약의 이번 주 예정 줄이 맡는다(`_notify_each_once(email=False)`). 회차는 `recurring_service.pending_occurrences`라 미리 적거나 건너뛴 회차는 빠지고, 키가 적힐 날(`YYYY-MM-DD`)·`related_id`가 반복 내역이라 알림함이 그날 가계부(`?date=`)로 잇는다.

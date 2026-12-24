@@ -19,7 +19,7 @@ from app.models.transaction import Transaction
 from app.services import (
     balance_forecast_service,
     deduction_deadline_service,
-    email_templates,
+    email_messages,
     insurance_service,
     loan_projection_service,
     loan_service,
@@ -57,7 +57,7 @@ def check_savings_pace_reminder(db: Session, today: date | None = None) -> bool:
     if planned <= 0 or remaining <= 0:
         return False
     streak = notification_service.savings_streak(db, today, today)
-    subject, body = email_templates.savings_pace_reminder_message(planned, remaining, streak)
+    subject, body = email_messages.savings_pace_reminder_message(planned, remaining, streak)
     notification_service.send_email_best_effort(db, subject, body, today=today)
     notification_log_service.log_sent(db, "savings_pace_reminder", year_month, detail=body)
     return True
@@ -81,8 +81,8 @@ def check_settlement_reminder(db: Session, today: date | None = None) -> bool:
     message = settlement_service.pending_message(db, year_month)
     if message is None:
         return False
-    link = email_templates.settlement_ledger_link(settings.app_base_url, year_month)
-    subject, body = email_templates.settlement_reminder_message(message, link)
+    link = email_messages.settlement_ledger_link(settings.app_base_url, year_month)
+    subject, body = email_messages.settlement_reminder_message(message, link)
     notification_service.send_email_best_effort(db, subject, body, today=today)
     notification_log_service.log_sent(db, "settlement_reminder", year_month, detail=message)
     return True
@@ -124,14 +124,14 @@ def check_insurance_renewals(db: Session, today: date | None = None) -> int:
     today = today or today_kst()
     if not notification_settings_service.is_enabled(db, "insurance_renewal"):
         return 0
-    link = email_templates.insurance_review_link(settings.app_base_url)
+    link = email_messages.insurance_review_link(settings.app_base_url)
     items = []
     for policy in insurance_service.list_policies(db):
         if not policy.is_renewable or policy.next_renewal_date is None:
             continue
         days_left = (policy.next_renewal_date - today).days
         if 0 <= days_left <= settings.insurance_renewal_alert_days:
-            message = email_templates.insurance_renewal_message(
+            message = email_messages.insurance_renewal_message(
                 policy.name, policy.next_renewal_date, days_left, policy.policy_type == "auto", link
             )
             items.append((policy.id, policy.next_renewal_date.isoformat(), message))
@@ -157,7 +157,7 @@ def check_recurring_reminders(db: Session, today: date | None = None) -> int:
         for day in days:
             days_left = (day - today).days
             if 1 <= days_left <= lead:
-                message = email_templates.recurring_reminder_message(
+                message = email_messages.recurring_reminder_message(
                     recurring.name,
                     recurring.type,
                     recurring.amount,
@@ -181,7 +181,7 @@ def check_savings_maturity(db: Session, today: date | None = None) -> int:
     today = today or today_kst()
     if not notification_settings_service.is_enabled(db, "savings_maturity"):
         return 0
-    link = email_templates.savings_section_link(settings.app_base_url)
+    link = email_messages.savings_section_link(settings.app_base_url)
     items = []
     for row in savings_maturity_service.list_maturities(db, today):
         days_left = row["days_left"]
@@ -189,7 +189,7 @@ def check_savings_maturity(db: Session, today: date | None = None) -> int:
             continue
         stage = "soon" if days_left > 0 else "due"
         total = row["estimate"].total_after_tax if row["estimate"] else None
-        message = email_templates.savings_maturity_message(row["name"], row["maturity_date"], days_left, total, link)
+        message = email_messages.savings_maturity_message(row["name"], row["maturity_date"], days_left, total, link)
         items.append((row["product_id"], f"{row['maturity_date'].isoformat()}:{stage}", message))
     return _notify_each_once(db, "savings_maturity", "예적금 만기 알림", "savings_product", items, today)
 
@@ -200,7 +200,7 @@ def check_loan_maturity(db: Session, today: date | None = None) -> int:
     today = today or today_kst()
     if not notification_settings_service.is_enabled(db, "loan_maturity"):
         return 0
-    link = email_templates.loans_section_link(settings.app_base_url)
+    link = email_messages.loans_section_link(settings.app_base_url)
     items = []
     for loan in loan_service.list_loans(db):
         months_left = loan_projection_service.remaining_months(loan, today)
@@ -210,7 +210,7 @@ def check_loan_maturity(db: Session, today: date | None = None) -> int:
             continue
         maturity_month = shift_month(today, months_left)
         stage = "soon" if months_left > 1 else "near"
-        message = email_templates.loan_maturity_message(loan.name, maturity_month, months_left, loan.balance, link)
+        message = email_messages.loan_maturity_message(loan.name, maturity_month, months_left, loan.balance, link)
         items.append((loan.id, f"{year_month_str(maturity_month)}:{stage}", message))
     return _notify_each_once(db, "loan_maturity", "대출 만기 알림", "loan", items, today)
 
@@ -225,9 +225,9 @@ def check_low_balance(db: Session, today: date | None = None) -> int:
     if not rows:
         return 0
     already = notification_log_service.ids_with_key_from(db, "low_balance", today.isoformat())
-    link = email_templates.accounts_section_link(settings.app_base_url)
+    link = email_messages.accounts_section_link(settings.app_base_url)
     items = [
-        (row["account_id"], row["short_on"].isoformat(), email_templates.low_balance_message(row, link))
+        (row["account_id"], row["short_on"].isoformat(), email_messages.low_balance_message(row, link))
         for row in rows
         if row["account_id"] not in already
     ]
@@ -239,7 +239,7 @@ def check_loan_paid_off(db: Session, today: date | None = None) -> int:
     적힌다. 대출을 이미 비활성화했어도 알린다(반복거래는 따로 남는다). 키가 마지막 상환 날짜라 잔액을 고쳐 다시 갚아 나가다 또 0이 되면 그때도 알린다. 설정 토글은 없다(고쳐야
     할 기록이라 `app_error`처럼 항상)."""
     today = today or today_kst()
-    link = email_templates.recurring_manage_link(settings.app_base_url)
+    link = email_messages.recurring_manage_link(settings.app_base_url)
     names: dict[tuple[int, str], list[str]] = defaultdict(list)
     for recurring in (
         db.query(RecurringExpense)
@@ -257,7 +257,7 @@ def check_loan_paid_off(db: Session, today: date | None = None) -> int:
         )
         if last_paid is None:  # 상환이 아니라 처음부터 0원으로 적은 대출
             continue
-        message = email_templates.loan_paid_off_message(loan_name, recurring_names, link)
+        message = email_messages.loan_paid_off_message(loan_name, recurring_names, link)
         items.append((loan_id, last_paid.isoformat(), message))
     return _notify_each_once(db, "loan_paid_off", "대출 완납 알림", "loan", items, today)
 
@@ -277,8 +277,8 @@ def check_deduction_deadline(db: Session, today: date | None = None) -> bool:
     pension, subscription = deduction_deadline_service.remaining(db, today)
     if not pension and not subscription:
         return False
-    link = email_templates.deduction_review_link(settings.app_base_url)
-    subject, body, detail = email_templates.deduction_deadline_message(31 - today.day, pension, subscription, link)
+    link = email_messages.deduction_review_link(settings.app_base_url)
+    subject, body, detail = email_messages.deduction_deadline_message(31 - today.day, pension, subscription, link)
     notification_service.send_email_best_effort(db, subject, body, today=today)
     notification_log_service.log_sent(db, "deduction_deadline", period_key, detail=detail)
     return True
