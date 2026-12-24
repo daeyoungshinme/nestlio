@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { SetStateAction } from "react";
+import { useSearchParams } from "react-router-dom";
 import AnnualPlanPanel from "@/components/financialPlan/AnnualPlanPanel";
 import CashflowPlanMonthView from "@/components/financialPlan/CashflowPlanMonthView";
 import MonthPicker from "@/components/common/MonthPicker";
@@ -7,10 +8,28 @@ import SkeletonCard from "@/components/common/SkeletonCard";
 import { currentYearMonth } from "@/utils/date";
 import { useCashflowPlan, useSavingsProductsPlan } from "@/hooks/usePlanQueries";
 
+/** `?month=`가 계획 범위의 "YYYY-MM"이면 그 달, 아니면 이번 달. */
+function monthFromParam(raw: string | null): string {
+  const match = raw ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(raw) : null;
+  const year = match ? Number(match[1]) : 0;
+  return match && year >= 2000 && year <= 2100 ? raw! : currentYearMonth();
+}
+
 /** 계획 화면 본문. 연간은 AnnualPlanPanel이 자체 쿼리로, 이번 달은 그 달 계획·저축 계획을 받은 뒤 CashflowPlanMonthView가
- * 그린다. 고른 달은 여기서 들고 있어 본문이 다시 그려져도 유지된다. */
+ * 그린다. 고른 달은 주소(`?month=`)에 둔다 — 상태로만 쥐면 가계부에 다녀오거나 뒤로가기·새로고침할 때 이번 달로 돌아갔다. */
 export default function CashflowPlanTab({ view }: { view: "monthly" | "annual" }) {
-  const [yearMonth, setYearMonth] = useState(currentYearMonth);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const yearMonth = monthFromParam(searchParams.get("month"));
+  const setYearMonth = (next: SetStateAction<string>) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        const value = typeof next === "function" ? next(monthFromParam(prev.get("month"))) : next;
+        params.set("month", value);
+        return params;
+      },
+      { replace: true },
+    );
 
   // 연간 보기는 AnnualPlanPanel이 자체 쿼리를 쓴다 — 이 달 쿼리는 월 보기에서만 보낸다.
   // 달을 옮기는 동안 이전 달을 그대로 두어(keepPrevious) 전체 스켈레톤·펼친 섹션 접힘·월 선택기 사라짐을 막는다.
