@@ -8,14 +8,14 @@ from app.models.category import Category
 from app.models.notification_log import NotificationLog
 from app.services import (
     card_deduction_service,
-    notification_service,
+    notification_reminder_service,
     notification_settings_service,
     savings_product_service,
 )
 from tests.factories import make_transaction, make_user
 
 D = Decimal
-check = notification_service.check_deduction_deadline
+check = notification_reminder_service.check_deduction_deadline
 DEC_13 = date(2026, 12, 13)
 
 

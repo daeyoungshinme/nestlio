@@ -7,10 +7,15 @@ from unittest.mock import patch
 import pytest
 
 from app.models.notification_log import NotificationLog
-from app.services import account_service, notification_service, notification_settings_service, recurring_service
+from app.services import (
+    account_service,
+    notification_reminder_service,
+    notification_settings_service,
+    recurring_service,
+)
 
 D = Decimal
-check = notification_service.check_recurring_reminders
+check = notification_reminder_service.check_recurring_reminders
 
 
 @pytest.fixture
@@ -101,7 +106,7 @@ def test_lead_is_capped(setup):
     db, _, add = setup
     add(start=date(2026, 9, 20), reminder_days_before=365)
     assert check(db, today=date(2026, 7, 17)) == 0
-    assert check(db, today=date(2026, 9, 20) - timedelta(days=notification_service.RECURRING_REMINDER_MAX_DAYS)) == 1
+    assert check(db, today=date(2026, 9, 20) - timedelta(days=notification_reminder_service.RECURRING_REMINDER_MAX_DAYS)) == 1
 
 
 def test_silent_when_turned_off(setup):

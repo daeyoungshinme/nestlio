@@ -92,7 +92,7 @@ def test_safety_net_rolls_back_failed_step_and_runs_the_rest(seeded_db, monkeypa
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", later_step)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", later_step)
     # 4번째 단계도 막아 둔다 — 안 막으면 실제 today_kst()로 돌아 말일 3일간만 결과가 달라진다.
-    monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", later_step)
+    monkeypatch.setattr(jobs.notification_reminder_service, "check_savings_pace_reminder", later_step)
     monkeypatch.setattr(jobs.notification_inbox_service, "log_missed_partner_daily_spending", later_step)
 
     with pytest.raises(RuntimeError, match="예산 초과 체크") as exc_info:
@@ -109,7 +109,7 @@ def test_safety_net_runs_savings_pace_reminder_with_kst_today(seeded_db, monkeyp
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", noop)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", noop)
     monkeypatch.setattr(
-        jobs.notification_service, "check_savings_pace_reminder", lambda db, today: seen.append(today)
+        jobs.notification_reminder_service, "check_savings_pace_reminder", lambda db, today: seen.append(today)
     )
     monkeypatch.setattr(jobs.notification_inbox_service, "log_missed_partner_daily_spending", noop)
     monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 28, 20, 0))
@@ -126,7 +126,7 @@ def test_safety_net_injects_kst_today_into_every_dated_step(seeded_db, monkeypat
     )
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", lambda db, now: None)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", lambda db, today: seen.update(goal=today))
-    monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", lambda db, today: None)
+    monkeypatch.setattr(jobs.notification_reminder_service, "check_savings_pace_reminder", lambda db, today: None)
     monkeypatch.setattr(
         jobs.notification_inbox_service, "log_missed_partner_daily_spending", lambda db, last_day, now: seen.update(spending=last_day)
     )
@@ -154,7 +154,7 @@ def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypa
     monkeypatch.setattr(jobs.notification_service, "check_all_categories_threshold", noop)
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", noop)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", noop)
-    monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", noop)
+    monkeypatch.setattr(jobs.notification_reminder_service, "check_savings_pace_reminder", noop)
     monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 28, 20, 0))
 
     jobs.daily_threshold_safety_net()
@@ -173,7 +173,7 @@ def test_safety_net_run_before_dawn_closes_yesterday(seeded_db, monkeypatch):
     )
     monkeypatch.setattr(jobs.goal_service, "sync_challenge_statuses", lambda db, now: None)
     monkeypatch.setattr(jobs.notification_service, "check_all_goal_milestones", lambda db, today: None)
-    monkeypatch.setattr(jobs.notification_service, "check_savings_pace_reminder", lambda db, today: seen.update(pace=today))
+    monkeypatch.setattr(jobs.notification_reminder_service, "check_savings_pace_reminder", lambda db, today: seen.update(pace=today))
     monkeypatch.setattr(
         jobs.notification_inbox_service,
         "log_missed_partner_daily_spending",

@@ -6,11 +6,15 @@ from decimal import Decimal
 import pytest
 
 from app.models.notification_log import NotificationLog
-from app.services import account_service, notification_service, notification_settings_service
+from app.services import (
+    account_service,
+    notification_reminder_service,
+    notification_settings_service,
+)
 from tests.factories import make_transaction
 
 D = Decimal
-check = notification_service.check_low_balance
+check = notification_reminder_service.check_low_balance
 
 
 @pytest.fixture

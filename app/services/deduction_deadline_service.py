@@ -1,7 +1,7 @@
 """연말 공제 마감 — 12월 31일까지 넣어야 인정되는 연금저축·IRP와 청약저축에 올해 얼마를 더 넣을 수 있는지 모은다.
 
 금액은 연말정산 화면과 같은 계산(pension_credit_service·housing_deduction_service)이다. 계좌가 없는 사람에게 가입을
-권하지 않도록 **그 사람 명의의 활성 상품이 있을 때만** 담는다. 쓰는 곳은 notification_service.check_deduction_deadline."""
+권하지 않도록 **그 사람 명의의 활성 상품이 있을 때만** 담는다. 쓰는 곳은 notification_reminder_service.check_deduction_deadline."""
 
 from dataclasses import dataclass
 from datetime import date
