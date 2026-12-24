@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, useNavigate } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { currentDateIso, formatDayHeader, shiftYearMonth } from "@/utils/date";
 import type { EventOut, TransactionListOut, TransactionOut } from "@/types";
@@ -91,6 +91,10 @@ function GoToDate({ date }: { date: string }) {
   );
 }
 
+function CurrentSearch() {
+  return <p data-testid="search">{useLocation().search}</p>;
+}
+
 function renderAt(url = "/transactions", deepLinkDate?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -98,6 +102,7 @@ function renderAt(url = "/transactions", deepLinkDate?: string) {
       <MemoryRouter initialEntries={[url]}>
         <TransactionsPage />
         {deepLinkDate && <GoToDate date={deepLinkDate} />}
+        <CurrentSearch />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -120,6 +125,29 @@ describe("TransactionsPage", () => {
     expect(screen.getByText("300만원")).toBeInTheDocument();
     const [filters] = fetchTransactions.mock.calls[0];
     expect(filters.date_from.slice(0, 7)).toBe(TODAY.slice(0, 7));
+  });
+
+  // 달을 상태로만 쥐어 다른 화면에 다녀오거나 새로고침하면 이번 달로 돌아갔다.
+  it("opens the month from ?month= and keeps the month it moves to in the address", async () => {
+    const lastMonth = shiftYearMonth(TODAY.slice(0, 7), -1);
+    renderAt(`/transactions?month=${lastMonth}`);
+
+    await screen.findAllByText("점심 김밥");
+    expect(fetchTransactions.mock.calls[0][0].date_from.slice(0, 7)).toBe(lastMonth);
+
+    fireEvent.click(screen.getByRole("button", { name: "이전 달" }));
+    const twoBack = shiftYearMonth(lastMonth, -1);
+    expect(screen.getByTestId("search")).toHaveTextContent(`?month=${twoBack}`);
+    await vi.waitFor(() =>
+      expect(fetchTransactions.mock.calls.some(([f]) => f.date_from.startsWith(twoBack))).toBe(true),
+    );
+  });
+
+  it("keeps the month of a ?date= link after the link is cleared", async () => {
+    const lastMonthDay = `${shiftYearMonth(TODAY.slice(0, 7), -1)}-15`;
+    renderAt(`/transactions?date=${lastMonthDay}`);
+    await screen.findByRole("region", { name: `${formatDayHeader(lastMonthDay)} 내역` });
+    expect(screen.getByTestId("search")).toHaveTextContent(`?month=${lastMonthDay.slice(0, 7)}`);
   });
 
   it("한꺼번에 고치기는 지금 보이는 목록으로 열린다", async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderHeart, ListChecks, Repeat } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LEDGER_VIEWS, ROUTES } from "@/constants/routes";
@@ -25,7 +25,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ledgerServerFilters, useFilteredLedger, useLedgerFilterState } from "@/hooks/useLedgerFilters";
 import { SHARED_OWNER_FILTER } from "@/types/ledgerFilters";
 import { useLedgerMonth, useLedgerSearchAll } from "@/hooks/useLedgerMonth";
-import { initialLedgerMonth, useLedgerDeepLinks } from "@/hooks/useLedgerDeepLinks";
+import { LEDGER_MONTH_PARAM, ledgerMonth, useLedgerDeepLinks } from "@/hooks/useLedgerDeepLinks";
 import { useTransactionActions } from "@/hooks/useTransactionActions";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { currentDateIso, currentYearMonth, shiftYearMonth } from "@/utils/date";
@@ -49,10 +49,20 @@ function defaultDateHint(yearMonth: string): string {
  * 누르거나 "한 달 전체"로 돌아온다(구 독립 `/schedule` 페이지는 "일정" 보기로 병합됐고, `?date=YYYY-MM-DD`로
  * 들어오면 그 날을 선택한다). */
 export default function TransactionsPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, changeView] = useTabParam("view", LEDGER_VIEWS, "내역");
-  // 딥링크(?date=·?category=&month=)가 가리키는 달을 처음부터 받는다 — 이번 달을 먼저 받았다가 바꾸지 않게.
-  const [yearMonth, setYearMonth] = useState(() => initialLedgerMonth(searchParams));
+  // 보고 있는 달은 주소(`?month=`)에 둔다 — 다른 화면에 다녀오거나 뒤로가기·새로고침해도 남게. 딥링크(?date=·?settlement=)가
+  // 가리키는 달은 지우기 전부터 그 달이다(useLedgerDeepLinks가 지울 때 같은 달을 남긴다).
+  const yearMonth = ledgerMonth(searchParams);
+  const setYearMonth = (next: SetStateAction<string>) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set(LEDGER_MONTH_PARAM, typeof next === "function" ? next(ledgerMonth(prev)) : next);
+        return params;
+      },
+      { replace: true },
+    );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [searchScope, setSearchScope] = useState<SearchScope>("month");
@@ -109,20 +119,15 @@ export default function TransactionsPage() {
   // 딥링크는 한 훅이 한 번의 replace로 지운다(파라미터마다 소비 훅을 두면 같은 틱의 삭제가 서로 덮어쓴다).
   // 이미 마운트된 상태에서 ?date=만 바뀌어도 맞는 달의 거래를 보이도록 달도 함께 맞춘다.
   useLedgerDeepLinks({
-    onDate: (d) => {
-      setYearMonth(d.slice(0, 7));
-      setSelectedDate(d);
-    },
+    onDate: (d) => setSelectedDate(d),
     // 코칭 조언의 "보기"가 그 카테고리 지출을 그 달로 연다.
-    onCategory: (categoryId, ym) => {
-      if (ym) setYearMonth(ym);
+    onCategory: (categoryId) => {
       setSelectedDate(null);
       filters.onChangeTopFilter("expense");
       filters.onChangeCategoryFilter(categoryId);
     },
     onRecurringManage: () => setShowRecurringSheet(true),
-    onSettlement: (ym) => {
-      setYearMonth(ym);
+    onSettlement: () => {
       setSelectedDate(null);
       setShowSettlement(true);
     },
