@@ -43,7 +43,13 @@ export default function TransactionQuestionsCard({ meId, listOpen, onListOpenCha
         />
       )}
       {questionId !== null && (
-        <TransactionQuestionModal target={{ questionId }} meId={meId} onClose={() => onQuestionChange(null)} />
+        <TransactionQuestionModal
+          target={{ questionId }}
+          meId={meId}
+          onClose={() => onQuestionChange(null)}
+          // 그날로 가면 목록 창도 닫는다 — 남으면 고른 날짜를 가린다.
+          onNavigate={() => onListOpenChange(false)}
+        />
       )}
     </>
   );

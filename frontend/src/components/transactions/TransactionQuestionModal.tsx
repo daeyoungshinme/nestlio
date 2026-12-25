@@ -27,11 +27,13 @@ interface Props {
   target: Target;
   meId: string | undefined;
   onClose: () => void;
+  /** "그날 가계부 보기"를 누르면 이 창과 함께 닫을 것(목록 창) — 없으면 이 창만 닫는다. */
+  onNavigate?: () => void;
 }
 
 /** 가계부 내역 하나를 배우자에게 묻고 답하는 창. 거래 수정 폼에서 열면(`transaction`) 그 거래의 열린 질문 — 없으면 묻는 칸,
  * 알림함·목록에서 열면(`questionId`) 그 질문을 보인다. 묻는 사람은 답할 수 없고(서버 400), 해결은 누구나 한다. */
-export default function TransactionQuestionModal({ target, meId, onClose }: Props) {
+export default function TransactionQuestionModal({ target, meId, onClose, onNavigate }: Props) {
   const byTransaction = "transaction" in target;
   const query = useQuery<TransactionQuestionOut | null>({
     queryKey: byTransaction
@@ -52,7 +54,15 @@ export default function TransactionQuestionModal({ target, meId, onClose }: Prop
         >
           {(question) => {
             const open = question !== null && question.resolved_at === null;
-            if (open) return <OpenQuestion question={question} meId={meId} onClose={onClose} linkToDay={!byTransaction} />;
+            if (open) return (
+                <OpenQuestion
+                  question={question}
+                  meId={meId}
+                  onClose={onClose}
+                  onNavigate={onNavigate}
+                  linkToDay={!byTransaction}
+                />
+              );
             if (!byTransaction) {
               // 알림함에서 연 질문이 이미 해결됐다 — 묻는 칸 대신 지난 대화만 보인다.
               return question ? <PastQuestion question={question} meId={meId} /> : null;
@@ -200,11 +210,13 @@ function OpenQuestion({
   question,
   meId,
   onClose,
+  onNavigate,
   linkToDay,
 }: {
   question: TransactionQuestionOut;
   meId: string | undefined;
   onClose: () => void;
+  onNavigate?: () => void;
   /** 알림함·목록에서 열었으면 그날 가계부로 가는 링크를 둔다(거래 수정 폼에서 열었으면 이미 그 거래를 보고 있다). */
   linkToDay: boolean;
 }) {
@@ -241,7 +253,10 @@ function OpenQuestion({
               {" · "}
               <Link
                 to={`${ROUTES.transactions}?date=${question.transaction.transaction_date}`}
-                onClick={onClose}
+                onClick={() => {
+                  onClose();
+                  onNavigate?.();
+                }}
                 className="text-primary hover:underline"
               >
                 그날 가계부 보기
