@@ -41,25 +41,30 @@ export default function EstimatedAmountCard({ row = false }: { row?: boolean }) 
           {data.length > 1 && " 등"}
         </button>
       )}
-      {open && (
-        <Modal onClose={() => setOpen(false)} title="실제 금액 적기">
-          <div className="space-y-4 overflow-y-auto p-6">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              예상 금액으로 기록된 내역이에요. 실제로 나간 금액을 적어 주세요. 금액이 맞으면 그대로 저장하면 돼요.
-            </p>
-            {data.length === 0 ? (
-              <EmptyState compact title="다 확인했어요" description="금액을 확인할 내역이 없어요." />
-            ) : (
-              <ul className="space-y-3">
-                {data.map((tx) => (
-                  <EstimatedItem key={tx.id} tx={tx} />
-                ))}
-              </ul>
-            )}
-          </div>
-        </Modal>
-      )}
+      {open && <EstimatedAmountModal data={data} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** 예상 금액으로 적힌 내역의 실제 금액을 적는 창 — 위 한 줄과 월말 정리 화면이 같이 쓴다. */
+export function EstimatedAmountModal({ data, onClose }: { data: TransactionOut[]; onClose: () => void }) {
+  return (
+    <Modal onClose={onClose} title="실제 금액 적기">
+      <div className="space-y-4 overflow-y-auto p-6">
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          예상 금액으로 기록된 내역이에요. 실제로 나간 금액을 적어 주세요. 금액이 맞으면 그대로 저장하면 돼요.
+        </p>
+        {data.length === 0 ? (
+          <EmptyState compact title="다 확인했어요" description="금액을 확인할 내역이 없어요." />
+        ) : (
+          <ul className="space-y-3">
+            {data.map((tx) => (
+              <EstimatedItem key={tx.id} tx={tx} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
   );
 }
 

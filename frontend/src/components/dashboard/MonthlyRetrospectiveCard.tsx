@@ -5,7 +5,7 @@ import { ChevronDown, Crown } from "lucide-react";
 import SkeletonCard from "@/components/common/SkeletonCard";
 import { fetchMonthlyRetrospective } from "@/api/dashboard";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import { ROUTES, ledgerCategoryLink, planViewLink } from "@/constants/routes";
+import { ROUTES, ledgerCategoryLink, monthCloseLink, planViewLink } from "@/constants/routes";
 import { accentOutlineClass, cautionTextClass } from "@/utils/colors";
 import { diffAmounts } from "@/utils/amount";
 import { coupleContribution } from "@/utils/contribution";
@@ -139,6 +139,9 @@ function MonthlyRetrospectiveCard({ yearMonth }: { yearMonth: string }) {
           <div>
             <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">이번 달에 해볼 것</p>
             <div className="flex flex-wrap gap-1.5">
+              <Link to={monthCloseLink(data.year_month)} className={actionLinkClass}>
+                지난달 정리하기
+              </Link>
               <Link to={planViewLink("이번 달")} className={actionLinkClass}>
                 이번 달 계획 다듬기
               </Link>

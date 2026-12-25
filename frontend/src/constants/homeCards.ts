@@ -9,6 +9,7 @@ export const HOME_CARD_FIELDS: { id: HomeCardId; label: string; hint?: string }[
   { id: "maturity", label: "확인할 것 · 예적금 만기" },
   { id: "card_target", label: "확인할 것 · 카드 실적", hint: "말일 열흘 전부터" },
   { id: "upcoming_expense", label: "확인할 것 · 다음 달 큰 지출", hint: "말일 열흘 전부터" },
+  { id: "month_close", label: "확인할 것 · 월말 정리", hint: "말일 사흘 전부터 다음 달 7일까지" },
   { id: "today_schedule", label: "오늘 일정" },
   { id: "todos", label: "할일" },
   { id: "allowance", label: "각자 용돈" },

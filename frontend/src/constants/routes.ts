@@ -20,6 +20,7 @@ export const ROUTES = {
   expenseProjects: "/expense-projects",
   /** 연말 부부 결산(`?year=`) — 주 메뉴에 없고 홈 연말 카드·계획 실적 분석에서 들어간다. */
   yearReview: "/year-review",
+  monthClose: "/month-close",
   login: "/login",
   inviteAccept: "/invite/accept",
   authCallback: "/auth/callback",
@@ -80,6 +81,16 @@ export function ledgerTagLink(tag: { id: number; name: string }): string {
 
 export function expenseProjectLink(projectId: number): string {
   return `${ROUTES.expenseProjects}/${projectId}`;
+}
+
+/** 월말 정리 — 그 달을 닫으며 볼 다섯 단계. 백엔드 `email_templates.retrospective_links`(월간 메일)와 같은 주소. */
+export function monthCloseLink(yearMonth?: string): string {
+  return yearMonth ? `${ROUTES.monthClose}?month=${yearMonth}` : ROUTES.monthClose;
+}
+
+/** 계획 › 이번 달을 그 달로 연다 — CashflowPlanTab이 `?month=`을 읽는다. */
+export function planMonthLink(yearMonth: string): string {
+  return `${planViewLink("이번 달")}&month=${yearMonth}`;
 }
 
 export function yearReviewLink(year: number): string {

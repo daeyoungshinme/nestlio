@@ -84,6 +84,7 @@ npm run generate:icons      # public/favicon.svg → PNG/ICO
 | `/goals`, `/goals/:id` | `GoalsPage`(→ `financialPlan/GoalsTab`, 카드 `GoalListCard`), `GoalDetailPage`(카드는 `financialPlan/goalDetail/`) | 재무목표·챌린지·순자산·통합 목표. 상세 `frontend-plan-goals.md` |
 | `/review` | `SavingsReviewPage` | 절감 점검 `[소비 \| 보험 \| 연말정산]`(`?tab=`). 주 메뉴에 없음. 상세 `frontend-screens.md` |
 | `/year-review` | `YearReviewPage` | 연말 부부 결산(`?year=`, 올해까지). 주 메뉴에 없음 — 12~1월 홈 `SavingsReviewLinkCard`의 결산 줄, 계획 "실적 분석"(그해)의 `YearReviewLink`로 진입. 상세 `frontend-screens.md` |
+| `/month-close` | `MonthClosePage` | 월말 정리 — 그 달을 닫으며 볼 다섯 단계(`?month=`, 1~7일 기본은 지난달). 주 메뉴에 없음 — 말일 사흘 전~다음 달 7일 홈 `HomeMonthCloseCard`, 월초 회고 칩, 월간 메일 첫 링크로 진입. 상세 `frontend-screens.md` |
 | `/todos` | `TodosPage` | 부부 할일 `[진행 중 \| 완료]`(`?tab=`). 주 메뉴에 없음 — 홈 `TodoCard`로 진입. 상세 `frontend-screens.md` |
 | `/expense-projects`, `/:id` | `ExpenseProjectsPage`, `ExpenseProjectDetailPage` | 지출 묶음. 주 메뉴에 없음 — 가계부 상단 버튼. 상세 `frontend-screens.md` |
 | `/settings` | 설정 | 헤더 톱니 아이콘으로 진입. 상세 `frontend-screens.md` |

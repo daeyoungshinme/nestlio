@@ -342,9 +342,10 @@ _PLAN_SECTION_LABELS = {"income": "수입", "fixed": "고정지출", "variable":
 
 def retrospective_links(year_month: str, overspent: list[dict], base_url: str) -> list[tuple[str, str]]:
     """월간 회고의 "다음 행동" 링크 (라벨, 절대 URL) — 회고 카드(프론트)와 같은 목적지: 이번 달 계획, 넘친 카테고리의
-    지난달 지출, 절감 점검. 경로는 frontend/src/constants/routes.ts(ROUTES.plan·savingsReview·ledgerCategoryLink)와 맞춘다."""
+    지난달 지출, 절감 점검, 그리고 맨 앞에 지난달 정리(월말 정리 화면). 경로는 frontend/src/constants/routes.ts
+    (ROUTES.plan·savingsReview·ledgerCategoryLink·monthCloseLink)와 맞춘다."""
     base = base_url.rstrip("/")
-    links = [("이번 달 계획 다듬기", f"{base}/plan")]
+    links = [("지난달 정리하기", f"{base}/month-close?month={year_month}"), ("이번 달 계획 다듬기", f"{base}/plan")]
     links += [
         (f"{row['name']} 지출 보기", f"{base}/transactions?category={row['category_id']}&month={year_month}")
         for row in overspent

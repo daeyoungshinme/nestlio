@@ -49,6 +49,7 @@ vi.mock("@/components/home/HomeSettlementCard", () => stub("정산"));
 vi.mock("@/components/home/HomeMaturityCard", () => stub("만기"));
 vi.mock("@/components/home/HomeCardTargetCard", () => stub("카드 실적"));
 vi.mock("@/components/home/HomeUpcomingExpenseCard", () => stub("큰 지출"));
+vi.mock("@/components/home/HomeMonthCloseCard", () => stub("월말 정리"));
 vi.mock("@/components/home/MonthFlowCard", () => stub("이번 달 흐름"));
 vi.mock("@/components/home/AllowanceCard", () => stub("용돈"));
 vi.mock("@/components/dashboard/MonthlyRetrospectiveCard", () => stub("회고"));
@@ -74,13 +75,13 @@ function renderHome(hidden: HomeCardId[]) {
 
 describe("DashboardPage 숨긴 홈 카드", () => {
   it("숨긴 카드는 그리지 않고, 대표 목표·이번 달 흐름은 늘 그린다", async () => {
-    renderHome(["coaching", "todos", "settlement", "allowance"]);
+    renderHome(["coaching", "todos", "settlement", "allowance", "month_close"]);
 
     expect(await screen.findByText("대표 목표")).toBeInTheDocument();
     expect(screen.getByText("이번 달 흐름")).toBeInTheDocument();
     expect(screen.getByText("오늘 일정")).toBeInTheDocument();
     expect(screen.getByText("잔액 부족")).toBeInTheDocument();
-    for (const name of ["코칭", "할일", "정산", "용돈"]) {
+    for (const name of ["코칭", "할일", "정산", "용돈", "월말 정리"]) {
       expect(screen.queryByText(name)).not.toBeInTheDocument();
     }
   });

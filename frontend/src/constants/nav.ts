@@ -32,6 +32,7 @@ const PAGE_TITLES: { to: string; label: string }[] = [
   { to: ROUTES.todos, label: "부부 할일" },
   { to: ROUTES.expenseProjects, label: "지출 묶음" },
   { to: ROUTES.yearReview, label: "연말 결산" },
+  { to: ROUTES.monthClose, label: "월말 정리" },
 ];
 
 /** 현재 경로에 대응하는 페이지 타이틀. 가장 긴 prefix가 이긴다(`/transactions/import` > `/transactions`). */
