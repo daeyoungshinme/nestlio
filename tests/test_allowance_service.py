@@ -70,6 +70,59 @@ def test_month_status_counts_only_own_variable_and_irregular_spending(seeded_db)
     assert row["status"] == "warn"  # 가구 예산 경고 기준(기본 90%) 이상
 
 
+def _status(db, user_id, year_month):
+    return next(r for r in allowance_service.month_status(db, year_month) if r["user_id"] == user_id)
+
+
+def test_rollover_adds_last_months_leftover_and_subtracts_overspend(seeded_db):
+    """이월을 켠 사람은 이번 달 용돈 = 정한 용돈 + (지난달 용돈 − 지난달 쓴 돈). 끈 사람은 그대로(carried null)."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    spouse = _spouse(db)
+    allowance_service.set_allowances(
+        db, {user.id: Decimal("300000"), spouse.id: Decimal("200000")}, user.id, rollovers={user.id: True}
+    )
+    make_transaction(db, user, food, "250000", date(2026, 7, 10), owner_user_id=user.id)  # 지난달 5만원 남김
+    make_transaction(db, spouse, food, "260000", date(2026, 7, 10), owner_user_id=spouse.id)  # 이월 끔 — 영향 없음
+    make_transaction(db, user, food, "100000", date(2026, 8, 2), owner_user_id=user.id)
+
+    mine = _status(db, user.id, "2026-08")
+    assert (mine["base_allowance"], mine["carried"], mine["allowance"]) == (Decimal("300000"), Decimal("50000"), Decimal("350000"))
+    assert (mine["spent"], mine["remaining"]) == (Decimal("100000"), Decimal("250000"))
+    theirs = _status(db, spouse.id, "2026-08")
+    assert (theirs["carried"], theirs["allowance"]) == (None, Decimal("200000"))
+
+    # 지난달에 넘쳤으면 모자란 만큼 뺀다 — 9월은 8월 10만원 쓴 걸로 +20만원, 한 달 치만(7월 몫은 넘어오지 않는다)
+    assert _status(db, user.id, "2026-09")["carried"] == Decimal("200000")
+    make_transaction(db, user, food, "400000", date(2026, 8, 20), owner_user_id=user.id)
+    sept = _status(db, user.id, "2026-09")
+    assert (sept["carried"], sept["allowance"]) == (Decimal("-200000"), Decimal("100000"))
+
+
+def test_rollover_never_goes_below_zero_and_crosses_year(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    allowance_service.set_allowances(db, {user.id: Decimal("100000")}, user.id, rollovers={user.id: True})
+    make_transaction(db, user, food, "350000", date(2026, 12, 15), owner_user_id=user.id)
+    make_transaction(db, user, food, "10000", date(2027, 1, 3), owner_user_id=user.id)
+
+    jan = _status(db, user.id, "2027-01")
+    assert (jan["carried"], jan["allowance"], jan["remaining"]) == (Decimal("-250000"), Decimal("0"), Decimal("-10000"))
+    # 용돈이 0원인 달에 쓰면 넘친 것
+    assert (jan["pct"], jan["status"]) == (100.0, "critical")
+
+
+def test_rollover_flag_round_trip_and_corrupted_value(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    assert allowance_service.get_rollovers(db) == {user.id: False}
+    allowance_service.set_allowances(db, {}, user.id, rollovers={user.id: True})
+    assert allowance_service.get_rollovers(db) == {user.id: True}
+    assert allowance_service.list_allowances(db)[0]["rollover"] is True
+    db.query(UserSetting).filter(UserSetting.key == f"allowance_rollover:{user.id}").update({"value": "yes"})
+    db.commit()
+    assert allowance_service.get_rollovers(db) == {user.id: False}
+    with pytest.raises(allowance_service.AllowanceUserNotFoundError):
+        allowance_service.set_allowances(db, {}, user.id, rollovers={uuid.uuid4(): True})
+
+
 def test_allowance_alert_logs_once_per_level_per_month(seeded_db):
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
     allowance_service.set_allowances(db, {user.id: Decimal("100000")}, user.id)

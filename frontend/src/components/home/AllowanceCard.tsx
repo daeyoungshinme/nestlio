@@ -4,7 +4,7 @@ import ProgressBar from "@/components/common/ProgressBar";
 import { fetchAllowanceStatus } from "@/api/dashboard";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { ROUTES } from "@/constants/routes";
-import { planStatusBarClass, planStatusTextClass } from "@/utils/colors";
+import { amountToneClass, planStatusBarClass, planStatusTextClass } from "@/utils/colors";
 import { formatKrwCompact, formatPercent } from "@/utils/format";
 import { netExpenseCompactLabel, netExpensePct } from "@/utils/refund";
 import { meFirst, personLabel } from "@/utils/ownerSpending";
@@ -45,6 +45,12 @@ export default function AllowanceCard({ meId, yearMonth }: { meId?: string; year
                 ? `${formatKrwCompact(-Number(row.remaining))} 넘었어요`
                 : `${formatKrwCompact(Number(row.remaining))} 남았어요`}
             </p>
+            {row.carried != null && Number(row.carried) !== 0 && (
+              <p className={`mt-0.5 text-xs ${amountToneClass(Number(row.carried) > 0 ? "positive" : "negative")}`}>
+                지난달 이월 {Number(row.carried) > 0 ? "+" : "−"}
+                {formatKrwCompact(Math.abs(Number(row.carried)))}
+              </p>
+            )}
             <div className="mt-1">
               <ProgressBar pct={row.pct} barClassName={planStatusBarClass(row.status)} />
             </div>

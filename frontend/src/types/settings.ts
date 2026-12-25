@@ -33,11 +33,15 @@ export interface AllowanceOut {
   user_id: string;
   display_name: string;
   amount: string;
+  /** 남은 용돈(넘쳤으면 모자란 만큼)을 다음 달 용돈에 더한다. */
+  rollover: boolean;
 }
 
 export interface AllowanceItemIn {
   user_id: string;
   amount: string;
+  /** 생략하면 그대로 */
+  rollover?: boolean | null;
 }
 
 export interface AllowancesIn {
@@ -48,7 +52,12 @@ export interface AllowancesIn {
 export interface AllowanceStatusOut {
   user_id: string;
   display_name: string;
+  /** 이번 달 용돈 — 이월을 켰으면 정한 용돈 + 이월액(0원 아래로 안 내려감) */
   allowance: string;
+  /** 설정에서 정한 월 용돈. 배포 직후의 옛 캐시에는 없을 수 있다 */
+  base_allowance?: string;
+  /** 지난달에서 넘어온 금액(남았으면 +, 넘쳤으면 −) — 이월을 끈 사람은 null. 옛 캐시에는 없을 수 있다 */
+  carried?: string | null;
   spent: string;
   remaining: string;
   pct: number;

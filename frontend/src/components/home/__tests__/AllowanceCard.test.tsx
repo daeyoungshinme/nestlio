@@ -47,4 +47,13 @@ describe("AllowanceCard", () => {
     await vi.waitFor(() => expect(fetchAllowanceStatus).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("이월을 켠 사람은 지난달 이월을 한 줄로, 끈 사람은 없다", async () => {
+    renderCard([
+      { user_id: "me", display_name: "대영", allowance: "350000", base_allowance: "300000", carried: "50000", spent: "0", remaining: "350000", pct: 0, status: "ok" },
+      { user_id: "spouse", display_name: "지은", allowance: "100000", base_allowance: "300000", carried: "-200000", spent: "0", remaining: "100000", pct: 0, status: "ok" },
+    ]);
+    expect(await screen.findByText("지난달 이월 +5만원")).toBeInTheDocument();
+    expect(screen.getByText("지난달 이월 −20만원")).toBeInTheDocument();
+  });
 });

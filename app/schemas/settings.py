@@ -186,11 +186,15 @@ class AllowanceOut(BaseModel):
     user_id: uuid.UUID
     display_name: str
     amount: Decimal
+    # 남은 용돈(넘쳤으면 모자란 만큼)을 다음 달 용돈에 더한다
+    rollover: bool
 
 
 class AllowanceItemIn(BaseModel):
     user_id: uuid.UUID
     amount: KrwAmount
+    # 생략하면 그대로
+    rollover: bool | None = None
 
 
 class AllowancesIn(BaseModel):
@@ -202,7 +206,12 @@ class AllowanceStatusOut(BaseModel):
 
     user_id: uuid.UUID
     display_name: str
+    # 이번 달 용돈 — 이월을 켰으면 정한 용돈 + 이월액(0원 아래로 안 내려감)
     allowance: Decimal
+    # 설정에서 정한 월 용돈
+    base_allowance: Decimal
+    # 지난달에서 넘어온 금액(남았으면 +, 넘쳤으면 −). 이월을 끈 사람은 null
+    carried: Decimal | None
     spent: Decimal
     remaining: Decimal
     pct: float

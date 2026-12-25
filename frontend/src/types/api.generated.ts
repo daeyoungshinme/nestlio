@@ -3354,6 +3354,8 @@ export interface components {
             user_id: string;
             /** Amount */
             amount: number | string;
+            /** Rollover */
+            rollover?: boolean | null;
         };
         /**
          * AllowanceOut
@@ -3369,6 +3371,8 @@ export interface components {
             display_name: string;
             /** Amount */
             amount: string;
+            /** Rollover */
+            rollover: boolean;
         };
         /**
          * AllowanceStatusOut
@@ -3384,6 +3388,10 @@ export interface components {
             display_name: string;
             /** Allowance */
             allowance: string;
+            /** Base Allowance */
+            base_allowance: string;
+            /** Carried */
+            carried: string | null;
             /** Spent */
             spent: string;
             /** Remaining */
