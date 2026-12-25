@@ -54,6 +54,31 @@ class GiftUpdateIn(GiftBaseIn):
     transaction_id: DbInt | None = None
 
 
+# 받은 명단 한꺼번에 넣기 — 화면(utils/giftPaste.ts의 GIFT_BULK_MAX)과 같은 값
+GIFT_BULK_MAX = 500
+
+
+class GiftBulkRowIn(BaseModel):
+    person_name: PersonName
+    amount: GiftAmount
+    relation: Relation = None
+    memo: GiftMemo = None
+
+
+class GiftBulkIn(BaseModel):
+    """결혼식 뒤 축의금 명단처럼 받은 돈 여러 건 — 행사·날짜·누구 쪽 손님은 모든 줄에 같다."""
+
+    event_kind: GiftEventKind
+    event_date: date
+    side_user_id: uuid.UUID | None = None
+    rows: list[GiftBulkRowIn] = Field(min_length=1, max_length=GIFT_BULK_MAX)
+
+
+class GiftBulkOut(BaseModel):
+    created: int
+    total_amount: Decimal
+
+
 class GiftOut(BaseModel):
     id: int
     direction: GiftDirection

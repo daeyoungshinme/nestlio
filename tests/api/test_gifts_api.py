@@ -78,3 +78,36 @@ def test_validation_messages_are_korean(client):
     messages = " ".join(d["msg"] for d in res.json()["detail"])
     assert "이름" in messages and "금액" in messages and "행사" in messages
     assert client.get(f"{BASE}/history", params={"name": ""}).status_code == 422
+
+
+def _bulk(rows, **overrides):
+    body = {"event_kind": "wedding", "event_date": "2026-10-03", "rows": rows}
+    body.update(overrides)
+    return body
+
+
+def test_bulk_creates_received_rows(client):
+    res = client.post(
+        f"{BASE}/bulk",
+        json=_bulk([{"person_name": "김철수", "amount": "100000", "relation": "대학 친구"}, {"person_name": "이영희", "amount": "50000"}]),
+    )
+    assert res.status_code == 201
+    assert res.json() == {"created": 2, "total_amount": "150000"}
+    gifts = client.get(BASE).json()
+    assert {(g["person_name"], g["direction"], g["amount"]) for g in gifts} == {
+        ("김철수", "received", "100000.00"),
+        ("이영희", "received", "50000.00"),
+    }
+
+
+def test_bulk_rejects_whole_list_with_row_number(client):
+    res = client.post(f"{BASE}/bulk", json=_bulk([{"person_name": "김철수", "amount": "100000"}, {"person_name": "이영희", "amount": "0"}]))
+    assert res.status_code == 422
+    assert res.json()["detail"][0]["msg"] == "2번째 줄 금액: 0보다 크게 적어 주세요."
+    assert client.get(BASE).json() == []
+
+
+def test_bulk_row_limits(client):
+    assert client.post(f"{BASE}/bulk", json=_bulk([])).status_code == 422
+    too_many = [{"person_name": f"손님{i}", "amount": "10000"} for i in range(501)]
+    assert client.post(f"{BASE}/bulk", json=_bulk(too_many)).status_code == 422

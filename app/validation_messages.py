@@ -218,11 +218,23 @@ def korean_message(error: dict) -> str:
     return FALLBACK_MESSAGE
 
 
+def _row_label(loc: Any) -> str | None:
+    """붙여넣은 명단처럼 줄로 받는 목록(`rows`)이면 몇 번째 줄인지 — 화면이 줄 번호로 찾는다."""
+    parts = list(loc or ())
+    for key, index in zip(parts, parts[1:], strict=False):
+        if key == "rows" and isinstance(index, int):
+            return f"{index + 1}번째 줄"
+    return None
+
+
 def labeled_message(error: dict) -> str:
-    """`korean_message` 앞에 칸의 화면 이름을 붙인다("이자율: 100보다 작게 적어 주세요.")."""
+    """`korean_message` 앞에 칸의 화면 이름을 붙인다("이자율: 100보다 작게 적어 주세요."). 줄 목록이면 줄 번호도
+    ("3번째 줄 금액: …")."""
     message = korean_message(error)
     label = None if error.get("type") in _NO_LABEL_TYPES else _field_label(error.get("loc"))
-    return f"{label}: {message}" if label else message
+    row = _row_label(error.get("loc"))
+    prefix = " ".join(part for part in (row, label) if part)
+    return f"{prefix}: {message}" if prefix else message
 
 
 def translate_errors(errors: list[dict]) -> list[dict]:

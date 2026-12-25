@@ -27,6 +27,27 @@ export interface GiftUpdateIn extends GiftBaseIn {
   transaction_id?: number | null;
 }
 
+/** 받은 명단 한 줄 — 행사·날짜·누구 쪽 손님은 `GiftBulkIn`이 모든 줄에 같게. */
+export interface GiftBulkRowIn {
+  person_name: string;
+  amount: string;
+  relation?: string | null;
+  memo?: string | null;
+}
+
+/** 결혼식 뒤 축의금 명단처럼 받은 돈 여러 건 — 하나라도 틀리면 아무것도 저장하지 않는다(422에 "N번째 줄"). */
+export interface GiftBulkIn {
+  event_kind: GiftEventKind;
+  event_date: string;
+  side_user_id?: string | null;
+  rows: GiftBulkRowIn[];
+}
+
+export interface GiftBulkOut {
+  created: number;
+  total_amount: string;
+}
+
 export interface GiftOut {
   id: number;
   direction: GiftDirection;

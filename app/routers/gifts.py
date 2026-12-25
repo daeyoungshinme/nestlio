@@ -7,7 +7,16 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.common import DbIntPath, bounded_str
-from app.schemas.gift import GiftCreateIn, GiftDirection, GiftHistoryOut, GiftOut, GiftPersonOut, GiftUpdateIn
+from app.schemas.gift import (
+    GiftBulkIn,
+    GiftBulkOut,
+    GiftCreateIn,
+    GiftDirection,
+    GiftHistoryOut,
+    GiftOut,
+    GiftPersonOut,
+    GiftUpdateIn,
+)
 from app.services import gift_ledger_service
 
 router = APIRouter(prefix="/gifts", tags=["gifts"])
@@ -42,6 +51,19 @@ def person_history(
 @router.post("", response_model=GiftOut, status_code=status.HTTP_201_CREATED)
 def create_gift(payload: GiftCreateIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return gift_ledger_service.create_gift(db, **payload.model_dump(), created_by=current_user.id)
+
+
+@router.post("/bulk", response_model=GiftBulkOut, status_code=status.HTTP_201_CREATED)
+def create_received_bulk(payload: GiftBulkIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    created, total = gift_ledger_service.create_received_bulk(
+        db,
+        event_kind=payload.event_kind,
+        event_date=payload.event_date,
+        side_user_id=payload.side_user_id,
+        rows=[row.model_dump() for row in payload.rows],
+        created_by=current_user.id,
+    )
+    return GiftBulkOut(created=created, total_amount=total)
 
 
 @router.put("/{gift_id}", response_model=GiftOut)
