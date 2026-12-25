@@ -12,6 +12,8 @@ from app.schemas.net_worth import NetWorthOut
 from app.schemas.savings_product import SavingsProductOut
 from app.schemas.settings import SettingsOut
 from app.schemas.user import UserOut
+from app.services.month_close_service import PlanAction as MonthClosePlanAction
+from app.services.month_close_service import StepKey, StepStatus
 from app.services.upcoming_expense_service import PlanAction, UpcomingSource
 
 
@@ -152,3 +154,23 @@ class MonthlyRetrospectiveOut(BaseModel):
     plan_summary: CashflowPlanSummaryOut | None = None
     # 예산을 넘긴 카테고리(넘친 금액 큰 순, 최대 2개) — 회고 카드·메일의 "이 카테고리 보기" 링크
     overspent_categories: list[CategoryBudgetRowOut] = []
+
+
+class MonthCloseStepOut(BaseModel):
+    """월말 정리 한 단계 — `todo`(할 것 남음)·`done`·`skip`(이 가구엔 해당 없음: 두 사람이 아님, 통장 없음)."""
+
+    key: StepKey
+    status: StepStatus
+    # 남은 건수(예상 금액 거래·두 번 적은 쌍·안 맞춘 통장), 정산은 남았으면 1
+    count: int = 0
+    # 정산에서 보낼 돈(남았을 때만)
+    amount: Decimal | None = None
+    # 다음 달 계획을 채우는 방법(next_plan이 todo일 때만)
+    action: MonthClosePlanAction | None = None
+
+
+class MonthCloseOut(BaseModel):
+    year_month: str
+    next_year_month: str
+    steps: list[MonthCloseStepOut]
+    remaining: int

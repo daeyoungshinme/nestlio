@@ -295,3 +295,14 @@ def test_low_balance(client, seeded_db, frozen_today):
     make_transaction(db, user, rent, "30000", frozen_today + timedelta(days=1), account_id=account.id)
     [row] = client.get("/api/v1/dashboard/low-balance").json()
     assert (row["account_name"], Decimal(row["short_by"]), row["short_on"]) == ("통장", Decimal("20000"), "2026-07-16")
+
+
+def test_month_close_defaults_by_day_and_takes_a_month(client, frozen_today):
+    body = client.get("/api/v1/dashboard/month-close").json()
+    assert body["year_month"] == frozen_today.strftime("%Y-%m")  # 15일이라 이번 달
+    assert [s["key"] for s in body["steps"]] == ["estimated", "duplicates", "balances", "settlement", "next_plan"]
+    assert body["remaining"] == 1  # 빈 가구는 다음 달 계획만 남는다
+
+    december = client.get("/api/v1/dashboard/month-close", params={"year_month": "2026-12"}).json()
+    assert (december["next_year_month"], december["steps"][-1]["action"]) == ("2027-01", "new_year_wizard")
+    assert client.get("/api/v1/dashboard/month-close", params={"year_month": "2026-13"}).status_code == 422

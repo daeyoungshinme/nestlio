@@ -197,3 +197,30 @@ export interface UpcomingExpensesOut {
   total: string;
   monthly_reserve: string;
 }
+
+/** 월말 정리 한 단계의 이름 — 화면에 보이는 순서와 같다. */
+export type MonthCloseStepKey = "estimated" | "duplicates" | "balances" | "settlement" | "next_plan";
+/** `skip`은 이 가구엔 해당 없음(두 사람이 아님·통장 없음). */
+export type MonthCloseStepStatus = "todo" | "done" | "skip";
+/** 다음 달 계획을 채우는 방법 — 이번 달 계획 옮기기 / 새해 계획 마법사 / 계획 화면에서 직접. */
+export type MonthClosePlanAction = "copy_previous_month" | "new_year_wizard" | "open_plan";
+
+export interface MonthCloseStepOut {
+  key: MonthCloseStepKey;
+  status: MonthCloseStepStatus;
+  /** 남은 건수(예상 금액 거래·두 번 적은 쌍·안 맞춘 통장), 정산은 남았으면 1 */
+  count: number;
+  /** 정산에서 보낼 돈(남았을 때만) */
+  amount: string | null;
+  /** next_plan이 todo일 때만 */
+  action: MonthClosePlanAction | null;
+}
+
+/** 월말 정리 — `GET /dashboard/month-close`. 달을 안 주면 1~7일엔 지난달, 그 뒤엔 이번 달. */
+export interface MonthCloseOut {
+  year_month: string;
+  next_year_month: string;
+  steps: MonthCloseStepOut[];
+  /** todo인 단계 수 */
+  remaining: number;
+}
