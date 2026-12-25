@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown, ChevronUp, Gift, MessageCircleQuestion } from "lucide-react";
 import { fetchCategorySuggestion, fetchMemoSuggestions } from "@/api/transactions";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
@@ -81,6 +81,8 @@ interface Props {
   onRepeat?: () => void;
   /** 두 사람인 가구의 수정 폼에서만 — 이 내역을 배우자에게 묻거나 물어본 내용을 보는 버튼. */
   onAsk?: { label: string; onClick: () => void };
+  /** 경조사비 지출이면 "경조사 장부에 적기" — 수정 폼은 남긴다. */
+  onGift?: () => void;
   /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). `linked`(원 거래가 남아 있음)면
    * 카테고리·쓴 사람·결제수단·지출 묶음이 원 거래를 따라가므로 그 칸을 숨긴다(지금 값을 그대로 보낸다). */
   editingRefund?: "linked" | "unlinked";
@@ -112,6 +114,7 @@ export default function TransactionForm({
   onSplit,
   onRepeat,
   onAsk,
+  onGift,
   editingRefund,
   refundedAmount,
   loanPrincipal,
@@ -426,6 +429,19 @@ export default function TransactionForm({
           className="w-full justify-center"
         >
           {onAsk.label}
+        </Button>
+      )}
+
+      {onGift && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onGift}
+          disabled={submitting}
+          icon={<Gift size={16} aria-hidden="true" />}
+          className="w-full justify-center"
+        >
+          경조사 장부에 적기
         </Button>
       )}
 

@@ -6,19 +6,22 @@ paths:
   - "frontend/src/components/review/**"
   - "frontend/src/components/todos/**"
   - "frontend/src/components/expenseProjects/**"
+  - "frontend/src/components/gifts/**"
   - "frontend/src/components/settings/**"
   - "frontend/src/pages/DashboardPage.tsx"
   - "frontend/src/pages/AccountsPage.tsx"
   - "frontend/src/pages/SavingsReviewPage.tsx"
   - "frontend/src/pages/TodosPage.tsx"
   - "frontend/src/pages/ExpenseProject*.tsx"
+  - "frontend/src/pages/GiftLedgerPage.tsx"
+  - "frontend/src/utils/gifts.ts"
   - "frontend/src/pages/SettingsPage.tsx"
   - "frontend/src/hooks/useAssetSection.ts"
   - "frontend/src/hooks/useTodoActions.tsx"
   - "frontend/src/utils/todos.ts"
 ---
 
-# 홈·자산·절감 점검·할일·지출 묶음·설정 화면
+# 홈·자산·절감 점검·할일·지출 묶음·경조사 장부·설정 화면
 
 ## 홈 (`/`)
 
@@ -92,6 +95,10 @@ paths:
 ## 지출 묶음 (`/expense-projects`)
 
 지출 묶음(결혼 준비 등 여러 달에 걸친 지출). 주 메뉴에 없고 가계부 상단 "지출 묶음" 버튼으로 진입. 상세는 총액·예산(`ProjectBudgetBar` — 총예산은 예산을 정한 항목의 합인데 총액은 모든 항목의 합이라, 예산 없는 항목의 사용액이 섞이면 `unbudgetedSpent`로 한 줄 밝힌다)·사람별 합계·항목별 거래, "거래 묶기"(`ProjectAssignModal` — 지난 지출을 검색해 일괄 묶기·옮기기·풀기, **보이는** 선택만 적용. 원 거래가 남은 환불은 원 거래를 따라 옮겨지므로 후보에서 뺀다). 컴포넌트는 `components/expenseProjects/`. 거래 폼은 지출일 때 `ProjectItemSelect`로 항목을 고른다(진행 중 묶음이 있을 때만 보임, "자주 쓰는 항목" 즉시 등록에는 싣지 않음). 거래가 묶인 묶음의 삭제 버튼은 확인 창 대신 막힌 이유와 보관을 알린다(서버 409). 저장·일괄 묶기는 `EXPENSE_PROJECT_RELATED_KEYS`
+
+## 경조사 장부 (`/gifts`)
+
+누구에게 얼마를 냈고 받았는지. 주 메뉴에 없고 가계부 상단 "경조사" 버튼으로 진입. `[사람별 | 기록]`(`?tab=`) — 사람별은 `GET /gifts/people` 한 번을 받아 이름 찾기는 화면이 거르고(`matchesGiftName` — 서버 `name_key`처럼 공백·대소문자 무시), 받은 합이 낸 합보다 크면 "N원 덜 드림". 사람을 누르면 그 사람의 기록 창(`GiftPersonModal`, `GET /gifts/history`) — 기록마다 고치기, "이 분과의 기록 더하기". 기록 탭(`GET /gifts`, 그 탭일 때만)은 해마다 접는 묶음(가장 최근 해만 펼침)에 [전체 | 낸 돈 | 받은 돈] — 합계는 하나로 거를 때만(섞어 더하면 뜻이 없다). 폼(`GiftFormModal`)은 이름을 적으면(300ms 디바운스) 그 이름과 주고받은 합과 최근 기록 3줄을 보이고, 새 낸 돈은 "가계부에도 지출로 적기"(기본 켬, 카테고리를 안 고르면 서버가 경조사비 — 없으면 화면이 막는다). 수정은 `transaction_id`를 보내지 않아 가계부 연결을 그대로 둔다(금액·날짜를 고쳐도 가계부 내역은 그대로라고 안내). 가계부 수정 폼의 "경조사 장부에 적기"(`utils/gifts.canRecordGift` — 이름에 "경조사"가 든 카테고리의 지출, 환불·저축 제외)는 그 거래의 금액·날짜·메모·쓴 사람으로 채운 낸 돈 폼을 연다(수정 폼은 남긴다, 이미 다른 기록과 이은 지출이면 서버 409). 저장은 `giftsAll`을, 가계부에 적거나 이으면 `TRANSACTION_RELATED_KEYS`도 무효화한다. 컴포넌트는 `components/gifts/`
 
 ## 설정 (`/settings`)
 

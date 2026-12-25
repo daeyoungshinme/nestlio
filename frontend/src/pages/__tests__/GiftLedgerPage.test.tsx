@@ -1,0 +1,192 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
+import { PARTNER, REFERENCE_ROUTES } from "@/test/fixtures";
+import { renderPage } from "@/test/renderPage";
+import type { CategoryOut, GiftOut, GiftPersonOut } from "@/types";
+
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/toast", () => ({ toast: (...args: unknown[]) => toast(...args) }));
+vi.mock("@/api/client", async () => (await import("@/test/apiMock")).apiClientMock);
+
+const { default: GiftLedgerPage } = await import("@/pages/GiftLedgerPage");
+
+const GIFT_CATEGORY: CategoryOut = {
+  id: 9,
+  name: "경조사비",
+  kind: "expense",
+  type: "irregular",
+  color: "#999999",
+  is_active: true,
+  is_discretionary: false,
+  is_debt: false,
+  is_savings: false,
+  sort_order: 0,
+  benchmark_group: null,
+  budget_rollover: false,
+};
+
+function gift(overrides: Partial<GiftOut> = {}): GiftOut {
+  return {
+    id: 1,
+    direction: "received",
+    person_name: "김민준",
+    relation: "대학 동기",
+    event_kind: "wedding",
+    event_date: "2025-05-10",
+    amount: "100000",
+    side_user_id: null,
+    memo: null,
+    transaction_id: null,
+    created_by_id: "u-me",
+    created_at: "2025-05-10T10:00:00",
+    updated_at: "2025-05-10T10:00:00",
+    ...overrides,
+  };
+}
+
+function person(overrides: Partial<GiftPersonOut> = {}): GiftPersonOut {
+  return {
+    name: "김민준",
+    relation: "대학 동기",
+    given_total: "50000",
+    received_total: "100000",
+    given_count: 1,
+    received_count: 1,
+    balance: "50000",
+    last_event_date: "2025-05-10",
+    ...overrides,
+  };
+}
+
+describe("GiftLedgerPage", () => {
+  beforeEach(() => {
+    resetApiMock();
+    toast.mockClear();
+    mockApi({ ...REFERENCE_ROUTES, "GET /categories": [GIFT_CATEGORY] });
+  });
+
+  it("사람별로 낸 돈·받은 돈과 덜 드린 금액을 보이고 이름으로 찾는다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /gifts/people": [person(), person({ name: "이서연", relation: null, received_total: "0", received_count: 0, balance: "-50000" })],
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts" });
+
+    const row = await screen.findByRole("button", { name: /김민준/ });
+    expect(within(row).getByText("50,000원 덜 드림")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /이서연/ })).not.toHaveTextContent("덜 드림");
+
+    await user.type(screen.getByLabelText("이름으로 찾기"), "서연");
+    expect(screen.queryByRole("button", { name: /김민준/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /이서연/ })).toBeInTheDocument();
+  });
+
+  it("기록이 없으면 빈 상태를 보인다", async () => {
+    mockApi({ "GET /gifts/people": [] });
+    renderPage(<GiftLedgerPage />, { route: "/gifts" });
+
+    expect(await screen.findByText("아직 적은 경조사가 없어요")).toBeInTheDocument();
+  });
+
+  it("사람을 누르면 그 사람과의 기록을 보이고 기록을 눌러 고친다", async () => {
+    const user = userEvent.setup();
+    const records = [gift(), gift({ id: 2, direction: "given", amount: "50000", event_date: "2024-03-02" })];
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": () => ({ name: "김민준", given_total: "50000", received_total: "100000", records }),
+      "PUT /gifts/1": gift({ amount: "150000" }),
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts" });
+
+    await user.click(await screen.findByRole("button", { name: /김민준/ }));
+    const personDialog = await screen.findByRole("dialog", { name: "김민준" });
+    expect(within(personDialog).getByText("받은 것보다 50,000원 덜 드렸어요.")).toBeInTheDocument();
+
+    await user.click(within(personDialog).getByRole("button", { name: /100,000원/ }));
+    const form = await screen.findByRole("dialog", { name: "경조사 기록 고치기" });
+    const amount = within(form).getByLabelText(/금액/, { selector: "input" });
+    await user.clear(amount);
+    await user.type(amount, "150000");
+    await user.click(within(form).getByRole("button", { name: "저장" }));
+
+    await waitFor(() => expect(apiWrites).toHaveLength(1));
+    expect(apiWrites[0]).toMatchObject({ method: "PUT", url: "/gifts/1", data: { amount: "150000", direction: "received" } });
+    // 수정은 transaction_id를 보내지 않아 가계부 연결을 그대로 둔다.
+    expect(apiWrites[0].data).not.toHaveProperty("transaction_id");
+  });
+
+  it("새 낸 돈은 이름을 적으면 지난 기록을 보이고, 가계부에도 경조사비로 적는다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": ({ name }: { name: string }) =>
+        name === "김민준"
+          ? { name, given_total: "0", received_total: "100000", records: [gift()] }
+          : { name, given_total: "0", received_total: "0", records: [] },
+      "POST /gifts": gift({ id: 3, direction: "given" }),
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts" });
+
+    await user.click(await screen.findByRole("button", { name: "기록하기" }));
+    const form = await screen.findByRole("dialog", { name: "경조사 기록하기" });
+    await user.type(within(form).getByLabelText(/누구에게 냈나요/), "김민준");
+    expect(await within(form).findByText("2025.05.10 결혼식 · 받음 100,000원")).toBeInTheDocument();
+
+    await user.click(within(form).getByRole("button", { name: "10만원" }));
+    await user.selectOptions(within(form).getByLabelText("누구 쪽 손님"), PARTNER.id);
+    expect(within(form).getByLabelText("가계부에도 지출로 적기")).toBeChecked();
+    await user.click(within(form).getByRole("button", { name: "저장" }));
+
+    await waitFor(() => expect(apiWrites).toHaveLength(1));
+    expect(apiWrites[0]).toMatchObject({
+      method: "POST",
+      url: "/gifts",
+      data: {
+        direction: "given",
+        person_name: "김민준",
+        amount: "100000",
+        side_user_id: PARTNER.id,
+        record_transaction: true,
+        category_id: null,
+      },
+    });
+    expect(toast).toHaveBeenCalledWith("기록하고 가계부에도 적었어요.", "success");
+  });
+
+  it("받은 돈에는 가계부에 적는 칸이 없다", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /gifts/people": [person()] });
+    renderPage(<GiftLedgerPage />, { route: "/gifts" });
+
+    await user.click(await screen.findByRole("button", { name: "기록하기" }));
+    const form = await screen.findByRole("dialog", { name: "경조사 기록하기" });
+    await user.click(within(form).getByRole("button", { name: "받은 돈" }));
+    expect(within(form).queryByLabelText("가계부에도 지출로 적기")).not.toBeInTheDocument();
+    expect(within(form).getByLabelText(/누구에게 받았나요/)).toBeInTheDocument();
+  });
+
+  it("기록 탭은 해마다 묶고 낸 돈·받은 돈으로 거른다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts": [
+        gift({ id: 1, event_date: "2026-05-10" }),
+        gift({ id: 2, direction: "given", person_name: "이서연", amount: "50000", event_date: "2026-03-01" }),
+        gift({ id: 3, person_name: "박지훈", event_date: "2025-10-01" }),
+      ],
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts?tab=기록" });
+
+    expect(await screen.findByText("2026년 · 2건")).toBeInTheDocument();
+    expect(screen.getByText("2025년 · 1건")).toBeInTheDocument();
+    expect(screen.getByText("이서연")).toBeInTheDocument();
+    // 지난해 묶음은 접혀 있다.
+    expect(screen.queryByText("박지훈")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "받은 돈" }));
+    expect(screen.getByText("2026년 · 1건")).toBeInTheDocument();
+    expect(screen.queryByText("이서연")).not.toBeInTheDocument();
+  });
+});

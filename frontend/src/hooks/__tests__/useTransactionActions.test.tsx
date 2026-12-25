@@ -40,6 +40,7 @@ vi.mock("@/components/transactions/TransactionForm", () => ({
     onRefund?: () => void;
     onSplit?: () => void;
     onRepeat?: () => void;
+    onGift?: () => void;
   }) => {
     formProps(props.initialValues);
     return (
@@ -62,8 +63,22 @@ vi.mock("@/components/transactions/TransactionForm", () => ({
             다시 적기
           </button>
         )}
+        {props.onGift && (
+          <button type="button" onClick={props.onGift}>
+            경조사 열기
+          </button>
+        )}
       </>
     );
+  },
+}));
+
+// 경조사 폼 자체는 GiftLedgerPage 테스트가 본다 — 여기선 거래에서 채워 넘기는 값만.
+const giftProps = vi.fn();
+vi.mock("@/components/gifts/GiftFormModal", () => ({
+  default: (props: { prefill: unknown }) => {
+    giftProps(props.prefill);
+    return <p>경조사 폼</p>;
   },
 }));
 
@@ -135,6 +150,53 @@ describe("useTransactionActions", () => {
     const action = toast.mock.calls[0][2] as { label: string; onClick: () => void };
     act(() => action.onClick());
     await waitFor(() => expect(deleteTransaction.mock.calls[0]?.[0]).toBe(99));
+  });
+
+  it("경조사비 지출의 수정 폼은 경조사 장부 폼을 그 거래 값으로 채워 열고 수정 폼은 남긴다", async () => {
+    const gift = {
+      id: 8,
+      type: "expense",
+      amount: "100000.00",
+      refunded_amount: "0.00",
+      refund_of_id: null,
+      transaction_date: "2026-07-10",
+      description: "민준 결혼식",
+      savings_product_id: null,
+      owner_user_id: null,
+      category: { id: 4, name: "경조사비", is_savings: false },
+    } as unknown as TransactionOut;
+    const food = { ...gift, id: 9, category: { id: 1, name: "식비", is_savings: false } } as unknown as TransactionOut;
+    function Harness() {
+      const actions = useTransactionActions(args);
+      return (
+        <>
+          <button type="button" onClick={() => actions.openEdit(food)}>
+            식비 열기
+          </button>
+          <button type="button" onClick={() => actions.openEdit(gift)}>
+            경조사비 열기
+          </button>
+          {actions.modals}
+        </>
+      );
+    }
+    render(<Harness />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "식비 열기" }));
+    expect(await screen.findByRole("button", { name: "제출" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "경조사 열기" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "경조사비 열기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "경조사 열기" }));
+    expect(await screen.findByText("경조사 폼")).toBeInTheDocument();
+    expect(giftProps).toHaveBeenLastCalledWith({
+      transaction_id: 8,
+      amount: "100000.00",
+      event_date: "2026-07-10",
+      memo: "민준 결혼식",
+      side_user_id: null,
+    });
+    expect(screen.getByRole("button", { name: "제출" })).toBeInTheDocument();
   });
 
   it("나누면 금액이 달라진 수정 폼까지 닫고, 대출 상환은 나눌 수 없다", async () => {
@@ -315,7 +377,7 @@ describe("useTransactionActions", () => {
       transaction_date: today,
       recurring_expense_id: 5,
       refunded_amount: "0",
-      category: { id: 3, is_savings: false },
+      category: { id: 3, name: "주거", is_savings: false },
     } as TransactionOut;
     updateTransaction.mockResolvedValue({ ...tx, amount: "1000.00" });
     fetchRecurring.mockResolvedValue({
@@ -355,7 +417,7 @@ describe("useTransactionActions", () => {
       id: 7,
       amount: "12000",
       type: "expense",
-      category: { id: 3 },
+      category: { id: 3, name: "식비" },
       transaction_date: "2026-07-10",
       description: null,
       payment_method: "credit_card",

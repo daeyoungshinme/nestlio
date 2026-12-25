@@ -21,6 +21,8 @@ export const ROUTES = {
   /** 연말 부부 결산(`?year=`) — 주 메뉴에 없고 홈 연말 카드·계획 실적 분석에서 들어간다. */
   yearReview: "/year-review",
   monthClose: "/month-close",
+  /** 경조사 장부 — 주 메뉴에 없고 가계부 상단 버튼·경조사비 거래의 수정 폼에서 들어간다. */
+  gifts: "/gifts",
   login: "/login",
   inviteAccept: "/invite/accept",
   authCallback: "/auth/callback",
@@ -125,6 +127,7 @@ type SavingsReviewTab = (typeof SAVINGS_REVIEW_TABS)[number];
 
 /** `/todos`의 탭(`?tab=`). */
 export const TODO_TABS = ["진행 중", "완료"] as const;
+export const GIFT_TABS = ["사람별", "기록"] as const;
 
 export function savingsReviewLink(tab?: SavingsReviewTab): string {
   return tab ? `${ROUTES.savingsReview}?tab=${tab}` : ROUTES.savingsReview;

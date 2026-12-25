@@ -9,6 +9,7 @@ export type * from "@/types/transactions";
 export type * from "@/types/tags";
 export type * from "@/types/settlement";
 export type * from "@/types/expenseProjects";
+export type * from "@/types/gifts";
 export type * from "@/types/recurring";
 export type * from "@/types/reports";
 export type * from "@/types/schedule";
