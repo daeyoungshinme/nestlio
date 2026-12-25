@@ -213,6 +213,32 @@ def annual_plan_link(base_url: str, year: int) -> str:
     return f"{base_url.rstrip('/')}/plan?view={quote('연간')}&year={year}"
 
 
+def transaction_question_link(base_url: str, question_id: int) -> str:
+    """가계부에서 그 질문을 연다 — 프론트 가계부의 `?question=`."""
+    return f"{base_url.rstrip('/')}/transactions?question={question_id}"
+
+
+def transaction_line(tx) -> str:
+    """질문 알림에 붙이는 거래 한 줄 — "12/3 마트 52,000원"."""
+    what = tx.description or tx.category.name
+    return f"{tx.transaction_date.month}/{tx.transaction_date.day} {what} {format_won(abs(tx.amount))}"
+
+
+def transaction_question_message(asker: str, tx, question: str, link: str) -> tuple[str, str]:
+    """(제목, 본문) — 배우자가 가계부 내역 하나를 물었을 때."""
+    body = f"{asker}님이 가계부 내역을 물어봤어요.\n\n{transaction_line(tx)}\n질문: {question}\n\n답하기: {link}"
+    return f"[Nestlio] {asker}님이 물어봤어요: {question}", body
+
+
+def transaction_answer_message(answerer: str, tx, question: str, answer: str, link: str) -> tuple[str, str]:
+    """(제목, 본문) — 물어본 내역에 배우자가 답했을 때."""
+    body = (
+        f"{answerer}님이 물어본 내역에 답했어요.\n\n{transaction_line(tx)}\n질문: {question}\n답: {answer}"
+        f"\n\n가계부에서 보기: {link}"
+    )
+    return f"[Nestlio] {answerer}님이 답했어요: {answer}", body
+
+
 def invite_message(accept_url: str, expiry_days: int) -> tuple[str, str]:
     body = (
         "nestlio에 배우자로 초대되었습니다.\n\n"

@@ -31,6 +31,8 @@ export type NotifType =
   | "loan_paid_off"
   | "partner_daily_spending"
   | "todo"
+  | "transaction_question"
+  | "transaction_answer"
   | "google_reauth"
   | "app_error"
   | "year_review"

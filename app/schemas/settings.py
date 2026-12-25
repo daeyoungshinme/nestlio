@@ -95,6 +95,7 @@ class NotificationPrefsOut(BaseModel):
     partner_saving: bool = True
     partner_daily_spending: bool = True
     todo: bool = True
+    transaction_question: bool = True
 
 
 class NotificationPrefsIn(NotificationPrefsOut):

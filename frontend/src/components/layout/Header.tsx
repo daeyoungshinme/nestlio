@@ -47,6 +47,8 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   loan_paid_off: "대출 완납",
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
+  transaction_question: "배우자가 물어본 내역",
+  transaction_answer: "물어본 내역의 답",
   google_reauth: "Gmail 연동 만료",
   app_error: "앱 오류",
   year_review: "연말 부부 결산",

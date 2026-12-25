@@ -265,3 +265,38 @@ export interface ImportUpcomingRecurringOut extends UpcomingRecurringOut {
   description: string;
   amount: string;
 }
+
+/** 거래 확인 요청 — 질문 한 줄. 답은 묻지 않은 사람(배우자)만. */
+export interface TransactionQuestionIn {
+  body: string;
+}
+
+export interface TransactionAnswerIn {
+  answer: string;
+}
+
+/** 질문이 달린 거래 요약(환불은 음수 금액 그대로). */
+export interface TransactionQuestionTxOut {
+  id: number;
+  transaction_date: string;
+  type: string;
+  amount: string;
+  description: string | null;
+  category_name: string;
+}
+
+/** 거래 확인 요청 — `GET /transactions/questions`·`/transactions/{id}/question`. 해결 전이면 `resolved_at`이 null. */
+export interface TransactionQuestionOut {
+  id: number;
+  transaction_id: number;
+  asked_by_id: string;
+  asked_by_name: string;
+  body: string;
+  answer: string | null;
+  answered_by_id: string | null;
+  answered_by_name: string | null;
+  created_at: string;
+  answered_at: string | null;
+  resolved_at: string | null;
+  transaction: TransactionQuestionTxOut | null;
+}

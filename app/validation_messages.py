@@ -49,6 +49,8 @@ FIELD_LABELS: dict[str, str] = {
     "title": "제목",
     "description": "설명",
     "memo": "메모",
+    "body": "질문",
+    "answer": "답",
     "message": "메시지",
     "location": "장소",
     "color": "색",

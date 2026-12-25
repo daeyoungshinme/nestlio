@@ -201,6 +201,7 @@ def test_set_notification_prefs_overrides_and_persists(client, gmail_disconnecte
         "partner_saving": False,
         "partner_daily_spending": False,
         "todo": False,
+        "transaction_question": False,
     }
     resp = client.put("/api/v1/settings/notification-prefs", json=payload)
     assert resp.status_code == 200
