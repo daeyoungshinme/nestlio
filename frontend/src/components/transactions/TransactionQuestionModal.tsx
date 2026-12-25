@@ -8,6 +8,7 @@ import {
   fetchTransactionQuestion,
   resolveTransactionQuestion,
 } from "@/api/transactionQuestions";
+import { fetchTransaction } from "@/api/transactions";
 import Button from "@/components/common/Button";
 import Modal from "@/components/common/Modal";
 import QueryBoundary from "@/components/common/QueryBoundary";
@@ -21,7 +22,7 @@ import { QUESTION_EXAMPLES, QUESTION_MAX_LENGTH, questionTxLine } from "@/utils/
 import { toast } from "@/utils/toast";
 import type { TransactionOut, TransactionQuestionOut } from "@/types";
 
-type Target = { transaction: TransactionOut } | { questionId: number };
+type Target = { transaction: TransactionOut } | { questionId: number } | { transactionId: number };
 
 interface Props {
   target: Target;
@@ -31,9 +32,53 @@ interface Props {
   onNavigate?: () => void;
 }
 
+type BodyProps = Omit<Props, "target">;
+
 /** 가계부 내역 하나를 배우자에게 묻고 답하는 창. 거래 수정 폼에서 열면(`transaction`) 그 거래의 열린 질문 — 없으면 묻는 칸,
- * 알림함·목록에서 열면(`questionId`) 그 질문을 보인다. 묻는 사람은 답할 수 없고(서버 400), 해결은 누구나 한다. */
-export default function TransactionQuestionModal({ target, meId, onClose, onNavigate }: Props) {
+ * 알림함·목록에서 열면(`questionId`) 그 질문을 보인다. 큰 지출 알림의 "물어보기"(`transactionId`)는 거래를 받아 수정 폼에서
+ * 연 것처럼 그린다. 묻는 사람은 답할 수 없고(서버 400), 해결은 누구나 한다. */
+export default function TransactionQuestionModal({ target, ...rest }: Props) {
+  return (
+    <Modal onClose={rest.onClose} title="배우자에게 물어보기">
+      <div className="space-y-4 overflow-y-auto p-6">
+        {"transactionId" in target ? (
+          <ByTransactionId transactionId={target.transactionId} {...rest} />
+        ) : (
+          <QuestionBody target={target} {...rest} />
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function ByTransactionId({ transactionId, ...rest }: BodyProps & { transactionId: number }) {
+  const query = useQuery({
+    queryKey: QUERY_KEYS.transaction(transactionId),
+    queryFn: () => fetchTransaction(transactionId),
+  });
+  return (
+    <QueryBoundary
+      query={query}
+      compact
+      errorMessage="이 내역을 찾지 못했어요. 지워졌을 수 있어요."
+      loadingFallback={<SkeletonCard rows={2} bare />}
+    >
+      {(transaction) => <QuestionBody target={{ transaction }} linkToDay {...rest} />}
+    </QueryBoundary>
+  );
+}
+
+function QuestionBody({
+  target,
+  meId,
+  onClose,
+  onNavigate,
+  linkToDay,
+}: BodyProps & {
+  target: { transaction: TransactionOut } | { questionId: number };
+  /** 가계부 밖(알림함)에서 연 거래라 그날 가계부 링크를 둔다. */
+  linkToDay?: boolean;
+}) {
   const byTransaction = "transaction" in target;
   const query = useQuery<TransactionQuestionOut | null>({
     queryKey: byTransaction
@@ -44,41 +89,37 @@ export default function TransactionQuestionModal({ target, meId, onClose, onNavi
   });
 
   return (
-    <Modal onClose={onClose} title="배우자에게 물어보기">
-      <div className="space-y-4 overflow-y-auto p-6">
-        <QueryBoundary
-          query={query}
-          compact
-          errorMessage="물어본 내용을 불러오지 못했습니다."
-          loadingFallback={<SkeletonCard rows={2} bare />}
-        >
-          {(question) => {
-            const open = question !== null && question.resolved_at === null;
-            if (open) return (
-                <OpenQuestion
-                  question={question}
-                  meId={meId}
-                  onClose={onClose}
-                  onNavigate={onNavigate}
-                  linkToDay={!byTransaction}
-                />
-              );
-            if (!byTransaction) {
-              // 알림함에서 연 질문이 이미 해결됐다 — 묻는 칸 대신 지난 대화만 보인다.
-              return question ? <PastQuestion question={question} meId={meId} /> : null;
-            }
-            return (
-              <AskForm
-                transaction={target.transaction}
-                previous={question}
-                meId={meId}
-                onAsked={onClose}
-              />
-            );
-          }}
-        </QueryBoundary>
-      </div>
-    </Modal>
+    <QueryBoundary
+      query={query}
+      compact
+      errorMessage="물어본 내용을 불러오지 못했습니다."
+      loadingFallback={<SkeletonCard rows={2} bare />}
+    >
+      {(question) => {
+        const open = question !== null && question.resolved_at === null;
+        if (open) return (
+            <OpenQuestion
+              question={question}
+              meId={meId}
+              onClose={onClose}
+              onNavigate={onNavigate}
+              linkToDay={!byTransaction || !!linkToDay}
+            />
+          );
+        if (!byTransaction) {
+          // 알림함에서 연 질문이 이미 해결됐다 — 묻는 칸 대신 지난 대화만 보인다.
+          return question ? <PastQuestion question={question} meId={meId} /> : null;
+        }
+        return (
+          <AskForm
+            transaction={target.transaction}
+            previous={question}
+            meId={meId}
+            onAsked={onClose}
+          />
+        );
+      }}
+    </QueryBoundary>
   );
 }
 

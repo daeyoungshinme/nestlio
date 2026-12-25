@@ -20,6 +20,7 @@ import LedgerResults from "@/components/transactions/LedgerResults";
 import LedgerSearchInput from "@/components/transactions/LedgerSearchInput";
 import LedgerDayDetail from "@/components/transactions/LedgerDayDetail";
 import RecurringManageSheet from "@/components/transactions/RecurringManageSheet";
+import TransactionQuestionModal from "@/components/transactions/TransactionQuestionModal";
 import TransactionQuestionsCard from "@/components/transactions/TransactionQuestionsCard";
 import { TransactionQuestionsContext } from "@/components/transactions/transactionQuestionsContext";
 import { useOpenTransactionQuestions } from "@/hooks/useOpenTransactionQuestions";
@@ -75,6 +76,8 @@ export default function TransactionsPage() {
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showQuestions, setShowQuestions] = useState(false);
   const [questionId, setQuestionId] = useState<number | null>(null);
+  // 큰 지출 알림의 "물어보기"(`?ask=`) — 그 거래의 물어보기 창.
+  const [askTransactionId, setAskTransactionId] = useState<number | null>(null);
   const debouncedQuery = useDebouncedValue(searchInput.trim(), 300);
   const calendarRef = useRef<HTMLDivElement>(null);
   const dayDetailRef = useRef<HTMLDivElement>(null);
@@ -135,6 +138,7 @@ export default function TransactionsPage() {
     onRecurringManage: () => setShowRecurringSheet(true),
     onQuestion: (id) => setQuestionId(id),
     onOpenQuestions: () => setShowQuestions(true),
+    onAsk: (id) => setAskTransactionId(id),
     onSettlement: () => {
       setSelectedDate(null);
       setShowSettlement(true);
@@ -401,6 +405,14 @@ export default function TransactionsPage() {
             users={users}
             meId={authUserId ?? me?.id}
             onClose={() => setShowBulkEdit(false)}
+          />
+        )}
+
+        {askTransactionId !== null && (
+          <TransactionQuestionModal
+            target={{ transactionId: askTransactionId }}
+            meId={authUserId ?? me?.id}
+            onClose={() => setAskTransactionId(null)}
           />
         )}
 

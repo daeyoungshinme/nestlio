@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
+import { apiWrites, httpError, mockApi, resetApiMock } from "@/test/apiMock";
 import { ME, PARTNER } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
 import type { TransactionOut, TransactionQuestionOut } from "@/types";
@@ -68,6 +68,29 @@ describe("TransactionQuestionModal", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(apiWrites).toEqual([{ method: "POST", url: "/transactions/7/question", data: { body: "공통으로 할까?" } }]);
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("물어봤어요"), "success");
+  });
+
+  it("알림함에서 거래 id로 열면 거래를 받아 묻는 칸을 보인다", async () => {
+    mockApi({ "GET /transactions/7": TX, "GET /transactions/7/question": null });
+    renderPage(<TransactionQuestionModal target={{ transactionId: 7 }} meId={ME.id} onClose={vi.fn()} />);
+
+    expect(await screen.findByText("12/3 마트 52,000원")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "물어보기" })).toBeInTheDocument();
+  });
+
+  it("거래 id로 연 거래가 지워졌으면 서버 문구로 알린다", async () => {
+    mockApi({ "GET /transactions/9": httpError(404, "거래 내역을 찾을 수 없습니다.") });
+    renderPage(<TransactionQuestionModal target={{ transactionId: 9 }} meId={ME.id} onClose={vi.fn()} />);
+
+    expect(await screen.findByText("거래 내역을 찾을 수 없습니다.")).toBeInTheDocument();
+  });
+
+  it("거래 id로 연 거래에 열린 질문이 있으면 대화와 그날 가계부 링크를 보인다", async () => {
+    mockApi({ "GET /transactions/7": TX, "GET /transactions/7/question": question() });
+    renderPage(<TransactionQuestionModal target={{ transactionId: 7 }} meId={ME.id} onClose={vi.fn()} />);
+
+    expect(await screen.findByText("이거 뭐야?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "그날 가계부 보기" })).toHaveAttribute("href", "/transactions?date=2026-12-03");
   });
 
   it("지난번에 해결한 질문이 있으면 함께 보이고 새로 물을 수 있다", async () => {

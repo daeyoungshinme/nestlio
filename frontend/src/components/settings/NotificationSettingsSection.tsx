@@ -34,7 +34,15 @@ export const NOTIF_PREF_GROUPS: { label: string; keys: (keyof NotificationPrefsO
   },
   {
     label: "부부 소식",
-    keys: ["goal_milestone", "challenge_success", "partner_saving", "partner_daily_spending", "todo", "transaction_question"],
+    keys: [
+      "goal_milestone",
+      "challenge_success",
+      "partner_saving",
+      "partner_daily_spending",
+      "big_expense",
+      "todo",
+      "transaction_question",
+    ],
   },
 ];
 
@@ -94,6 +102,11 @@ export const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string
     key: "partner_daily_spending",
     label: "배우자 지출 하루 요약",
     hint: "매일 저녁 8시, 배우자가 그날 기록한 지출 건수·합계를 알림함에 알려줘요(반복 지출·저축 제외)",
+  },
+  {
+    key: "big_expense",
+    label: "평소보다 큰 지출",
+    hint: "배우자가 직접 적은 지출이 그 카테고리에서 평소 한 번에 쓰던 돈보다 훨씬 크면 알림함에 알려줘요 — 기준은 설정 › 고급 › 코칭 민감도",
   },
   {
     key: "todo",

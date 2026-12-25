@@ -15,7 +15,7 @@ import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
-import { accountsSectionLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
+import { accountsSectionLink, ledgerAskLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { unreadCountBadgeClass } from "@/utils/colors";
 import { currentDateIso } from "@/utils/date";
@@ -48,6 +48,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   partner_daily_spending: "배우자 오늘 지출",
   todo: "부부 할일",
   transaction_question: "배우자가 물어본 내역",
+  big_expense: "평소보다 큰 지출",
   transaction_answer: "물어본 내역의 답",
   google_reauth: "Gmail 연동 만료",
   app_error: "앱 오류",
@@ -80,6 +81,10 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   // 거래 확인 요청·답 — related_id가 질문 id, 가계부가 그 질문 창을 연다(useLedgerDeepLinks).
   if ((n.notif_type === "transaction_question" || n.notif_type === "transaction_answer") && n.related_id) {
     return { to: ledgerQuestionLink(n.related_id), label: n.notif_type === "transaction_question" ? "답하기" : "답 보기" };
+  }
+  // 평소보다 큰 지출 — related_id가 거래 id, 가계부가 그 거래의 "배우자에게 물어보기" 창을 연다.
+  if (n.notif_type === "big_expense" && n.related_id) {
+    return { to: ledgerAskLink(n.related_id), label: "물어보기" };
   }
   if (n.notif_type === "insurance_renewal") {
     return { to: savingsReviewLink("보험"), label: "보험 점검 보기" };

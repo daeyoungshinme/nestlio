@@ -188,6 +188,21 @@ describe("Header 알림함", () => {
     expect(screen.getByRole("link", { name: "대출 보기" })).toHaveAttribute("href", "/accounts?section=대출");
   });
 
+  it("평소보다 큰 지출 알림은 그 거래의 물어보기 창으로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [notification({ notif_type: "big_expense", related_type: "transaction", related_id: 41, detail: "큰 지출" })],
+        unread_count: 1,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 1건" }));
+    expect(screen.getByText("평소보다 큰 지출")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "물어보기" })).toHaveAttribute("href", "/transactions?ask=41");
+  });
+
   it("통장 잔액 부족 알림은 자산의 계좌로 가는 링크를 단다", async () => {
     const user = userEvent.setup();
     mockApi({

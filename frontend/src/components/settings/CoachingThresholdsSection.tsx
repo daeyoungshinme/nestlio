@@ -12,6 +12,9 @@ import { COACHING_THRESHOLD_PRESETS } from "@/constants/coachingPresets";
 import { toast } from "@/utils/toast";
 import { errorMessageTextClass } from "@/utils/colors";
 import {
+  BIG_EXPENSE_AMOUNT_KEYS,
+  BIG_EXPENSE_AMOUNT_MAX,
+  BIG_EXPENSE_MULTIPLIER_RANGE,
   coachingThresholdErrors,
   MONTH_RANGE,
   MONTH_THRESHOLD_KEYS,
@@ -43,6 +46,13 @@ const THRESHOLD_FIELDS: { key: keyof CoachingThresholdsOut; label: string }[] = 
   { key: "savings_execution_critical_pct", label: "남은 돈 저축 위험" },
   { key: "emergency_fund_min_months", label: "비상금 최소(개월)" },
   { key: "emergency_fund_target_months", label: "비상금 목표(개월)" },
+];
+
+/** 배우자에게 알리는 "평소보다 큰 지출" 기준 — %가 아니라 배수·원이라 칸을 따로 둔다. */
+const BIG_EXPENSE_FIELDS: { key: keyof CoachingThresholdsOut; label: string }[] = [
+  { key: "big_expense_multiplier", label: "평소(최근 6개월 중간값)의 몇 배" },
+  { key: "big_expense_min_amount", label: "최소 금액(원)" },
+  { key: "big_expense_no_history_amount", label: "기록이 적은 카테고리는 이 금액부터(원, 0이면 끔)" },
 ];
 
 /** 임계값으로 상태(ok/warn/critical)를 계산하는 응답 — 대시보드·연간 리포트 벤치마크(routers/reports.py)와
@@ -88,7 +98,7 @@ export default function CoachingThresholdsSection({ thresholds }: { thresholds: 
         defaultOpen={false}
       >
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          홈 코칭이 뜨는 기준이에요(비상금만 개월, 나머지는 %). 프리셋을 고르거나 항목별로 조정하세요.
+          홈 코칭이 뜨는 기준이에요(비상금만 개월, 큰 지출 알림은 배수·원, 나머지는 %). 프리셋을 고르거나 항목별로 조정하세요.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {COACHING_THRESHOLD_PRESETS.map((preset) => (
@@ -129,6 +139,35 @@ export default function CoachingThresholdsSection({ thresholds }: { thresholds: 
               }}
             />
           ))}
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">평소보다 큰 지출 알림</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            배우자가 직접 적은 지출이 그 카테고리에서 평소 한 번에 쓰던 돈의 몇 배 이상이고 최소 금액도 넘으면 알림함에
+            알려요. 지난 기록이 5건이 안 되는 카테고리는 아래 금액 하나로만 봐요.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {BIG_EXPENSE_FIELDS.map(({ key, label }) => {
+              const isAmount = BIG_EXPENSE_AMOUNT_KEYS.includes(key);
+              return (
+                <FormInput
+                  key={key}
+                  label={label}
+                  type="number"
+                  inputMode={isAmount ? "numeric" : "decimal"}
+                  min={isAmount ? 0 : BIG_EXPENSE_MULTIPLIER_RANGE.min}
+                  max={isAmount ? BIG_EXPENSE_AMOUNT_MAX : BIG_EXPENSE_MULTIPLIER_RANGE.max}
+                  step={isAmount ? 10000 : 0.5}
+                  value={draft[key]}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setThresholdEdits((prev) => ({ ...prev, [key]: raw === "" ? "" : Number(raw) }));
+                    setActivePresetKey(null);
+                  }}
+                />
+              );
+            })}
+          </div>
         </div>
         {errors.length > 0 ? (
           <ul role="alert" className={`text-xs space-y-0.5 ${errorMessageTextClass()}`}>

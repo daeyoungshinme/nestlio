@@ -41,6 +41,7 @@ from app.schemas.transaction import (
     UpcomingRecurringOut,
 )
 from app.services import (
+    big_expense_service,
     notification_inbox_service,
     notification_service,
     transaction_bulk_edit_service,
@@ -134,6 +135,7 @@ def create_transaction(
     )
     notification_service.alert_budget_after_transaction_save(db, tx, background_tasks)
     notification_inbox_service.log_partner_saving_best_effort(db, current_user, tx)
+    big_expense_service.check_best_effort(db, current_user, tx)
     if tx.growlio_sync_failed:
         response.headers["X-Growlio-Sync-Warning"] = "1"
     return tx
@@ -298,6 +300,15 @@ def restore_deleted_transaction(
     if tx.growlio_sync_failed:
         response.headers["X-Growlio-Sync-Warning"] = "1"
     return {"transaction": tx, "warnings": warnings}
+
+
+@router.get("/{tx_id}", response_model=TransactionOut)
+def get_transaction(tx_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """거래 하나 — 알림함 "물어보기"(가계부 `?ask=`)가 그 거래의 질문 창을 열 때 쓴다."""
+    tx = transaction_service.get_transaction(db, tx_id)
+    if tx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="거래 내역을 찾을 수 없습니다.")
+    return tx
 
 
 @router.get("/{tx_id}/duplicate", response_model=DuplicatePairOut | None)

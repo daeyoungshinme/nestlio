@@ -91,6 +91,11 @@ class Settings(BaseSettings):
     savings_execution_warn_pct: float = 80
     variable_trend_flag_pct: float = 20
     category_benchmark_top_n: int = 2
+    # 평소보다 큰 지출 알림(big_expense_service) — 그 카테고리 최근 6개월 한 번 금액 중앙값의 몇 배 이상이고 최소 금액
+    # 이상이면 배우자 알림함에 남긴다. 비교할 거래가 적은 카테고리는 절대 금액 하나로만 본다. 설정 화면에서 바꾼다.
+    big_expense_multiplier: float = 3
+    big_expense_min_amount: int = 100_000
+    big_expense_no_history_amount: int = 500_000
 
     # 표준 카테고리(app/constants/benchmark_groups.py)별 "일반적인 2인 가구" 지출 가이드라인.
     # 통계청 등 공식 통계 연동이 아니라 통상적으로 통용되는 참고 비율(소득 대비 %)이며,

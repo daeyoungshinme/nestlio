@@ -5,7 +5,7 @@ import { currentYearMonth } from "@/utils/date";
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 가계부가 읽고 지우는 일회성 파라미터 전부 — 한 replace로 함께 지운다. `month`는 여기 없다 — 보고 있는 달이라 남긴다. */
-const LEDGER_LINK_PARAMS = ["date", "category", "recurring", "tag", "q", "settlement", "question", "questions"] as const;
+const LEDGER_LINK_PARAMS = ["date", "category", "recurring", "tag", "q", "settlement", "question", "questions", "ask"] as const;
 /** 보고 있는 달 — 상태로만 쥐면 다른 화면에 다녀오거나 뒤로가기·새로고침할 때 이번 달로 돌아갔다. */
 export const LEDGER_MONTH_PARAM = "month";
 
@@ -27,6 +27,8 @@ export interface LedgerDeepLinkHandlers {
   onQuestion: (questionId: number) => void;
   /** `?questions=open` — 홈 "확인할 것"의 물어본 내역 줄(`ledgerQuestionsLink`). 해결 안 된 질문 목록을 연다. */
   onOpenQuestions: () => void;
+  /** `?ask=<거래 id>` — 큰 지출 알림의 "물어보기"(`ledgerAskLink`). 그 거래의 물어보기 창을 연다(달은 바꾸지 않는다). */
+  onAsk: (transactionId: number) => void;
 }
 
 /** 딥링크가 가리키는 달(날짜 → 정산 달), 없으면 null. */
@@ -64,7 +66,7 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
   useEffect(() => {
     const params = searchParamsRef.current;
     if (!LEDGER_LINK_PARAMS.some((n) => params.has(n))) return;
-    const { onDate, onCategory, onRecurringManage, onTag, onSearch, onSettlement, onQuestion, onOpenQuestions } =
+    const { onDate, onCategory, onRecurringManage, onTag, onSearch, onSettlement, onQuestion, onOpenQuestions, onAsk } =
       handlersRef.current;
 
     const date = params.get("date");
@@ -92,6 +94,11 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
       if (Number.isInteger(questionId) && questionId > 0) onQuestion(questionId);
     } else if (params.get("questions") === "open") {
       onOpenQuestions();
+    }
+    const rawAsk = params.get("ask");
+    if (rawAsk !== null) {
+      const transactionId = Number(rawAsk);
+      if (Number.isInteger(transactionId) && transactionId > 0) onAsk(transactionId);
     }
 
     // 링크가 가리킨 달(날짜·정산)을 같은 replace로 `?month=`에 남긴다 — 따로 바꾸면 같은 틱의 두 replace가 서로를 덮어쓴다.

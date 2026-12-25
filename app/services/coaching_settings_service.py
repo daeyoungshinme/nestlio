@@ -31,9 +31,13 @@ THRESHOLD_FIELDS = (
     "savings_execution_critical_pct",
     "emergency_fund_min_months",
     "emergency_fund_target_months",
+    "big_expense_multiplier",
+    "big_expense_min_amount",
+    "big_expense_no_history_amount",
 )
-# 개월 수는 정수로 쓴다(문구 "6개월치"·통장 구성 target_months).
+# 개월 수는 정수로 쓴다(문구 "6개월치"·통장 구성 target_months). 원 단위 금액도 정수.
 MONTH_FIELDS = ("emergency_fund_min_months", "emergency_fund_target_months")
+AMOUNT_FIELDS = ("big_expense_min_amount", "big_expense_no_history_amount")
 
 _PREFIX = "coaching_"
 
@@ -44,7 +48,7 @@ def get_thresholds(db: Session) -> dict[str, float]:
     thresholds = user_setting_service.get_overrides(
         db, _PREFIX, THRESHOLD_FIELDS, float, lambda field: getattr(settings, field)
     )
-    for field in MONTH_FIELDS:
+    for field in (*MONTH_FIELDS, *AMOUNT_FIELDS):
         thresholds[field] = int(thresholds[field])
     return thresholds
 

@@ -19,6 +19,7 @@ function renderAt(url: string) {
     onSettlement: vi.fn(),
     onQuestion: vi.fn(),
     onOpenQuestions: vi.fn(),
+    onAsk: vi.fn(),
   };
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -93,6 +94,15 @@ describe("useLedgerDeepLinks", () => {
 
     const bad = renderAt("/transactions?question=abc");
     expect(bad.onQuestion).not.toHaveBeenCalled();
+  });
+
+  it("물어보기 링크는 그 거래의 물어보기 창을 열고 지운다", () => {
+    const handlers = renderAt("/transactions?ask=41");
+    expect(handlers.onAsk).toHaveBeenCalledWith(41);
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+
+    const bad = renderAt("/transactions?ask=0");
+    expect(bad.onAsk).not.toHaveBeenCalled();
   });
 });
 

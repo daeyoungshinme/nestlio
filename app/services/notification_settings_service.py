@@ -42,6 +42,7 @@ NOTIF_TYPES = (
     "partner_daily_spending",
     "todo",
     "transaction_question",
+    "big_expense",
 )
 
 NOTIFY_RECIPIENT_EMAILS_KEY = "notify_recipient_emails"

@@ -18,9 +18,22 @@ const thresholds = {
   savings_execution_critical_pct: 50,
   emergency_fund_min_months: 3,
   emergency_fund_target_months: 6,
+  big_expense_multiplier: 3,
+  big_expense_min_amount: 100000,
+  big_expense_no_history_amount: 500000,
 };
 
 describe("coachingThresholdErrors", () => {
+  it("checks big-expense multiplier and won amounts outside the % range", () => {
+    expect(coachingThresholdErrors({ ...thresholds, big_expense_min_amount: 300000 })).toEqual([]);
+    expect(coachingThresholdErrors({ ...thresholds, big_expense_multiplier: 1 })).toEqual([
+      "큰 지출 배수는 1.5~20배로 입력해 주세요.",
+    ]);
+    expect(coachingThresholdErrors({ ...thresholds, big_expense_no_history_amount: 100000001 })).toEqual([
+      "큰 지출 금액은 0원~1억 원 사이 원 단위로 입력해 주세요.",
+    ]);
+  });
+
   it("accepts a preset as is", () => {
     for (const preset of COACHING_THRESHOLD_PRESETS)
       expect(coachingThresholdErrors({ ...thresholds, ...preset.values })).toEqual([]);

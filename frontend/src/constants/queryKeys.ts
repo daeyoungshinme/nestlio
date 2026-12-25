@@ -20,6 +20,8 @@ export const QUERY_KEYS = {
     ["transactions", filters] as const,
   /** Prefix for invalidating every transactions filter variant at once. */
   transactionsAll: ["transactions"] as const,
+  /** 거래 하나(알림함 "물어보기") — transactionsAll 하위라 거래 저장 때 함께 무효화된다. */
+  transaction: (id: number) => ["transactions", "id", id] as const,
   /** 최근 지운 거래(되돌리기 목록) — transactionsAll 하위라 거래 삭제·되돌리기 때 함께 무효화된다. */
   deletedTransactions: ["transactions", "deleted"] as const,
   /** 예약 작업 마지막 실행 기록(설정 › 데이터 지키기) */

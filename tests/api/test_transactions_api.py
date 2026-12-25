@@ -399,6 +399,45 @@ def test_creating_savings_transaction_leaves_partner_saving_notification(client,
     assert partner[0]["is_read"] is True
 
 
+def test_big_expense_leaves_notification_for_partner(client, seeded_db, frozen_today):
+    from tests.factories import make_user
+
+    make_user(seeded_db["db"])
+    resp = client.post(
+        "/api/v1/transactions",
+        json={
+            "amount": "600000",
+            "type": "expense",
+            "category_id": seeded_db["food"].id,
+            "transaction_date": frozen_today.isoformat(),
+            "description": "가전",
+        },
+    )
+
+    assert resp.status_code == 201
+    items = client.get("/api/v1/notifications").json()["items"]
+    big = [n for n in items if n["notif_type"] == "big_expense"]
+    assert len(big) == 1
+    assert big[0]["related_id"] == resp.json()["id"]
+    assert big[0]["detail"] == "Spouse 1님이 큰 지출을 적었어요: 7/15 가전 600,000원"
+
+
+def test_get_single_transaction(client, seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = transaction_service.create_transaction(
+        db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("12000"),
+        transaction_date=date(2026, 7, 1), description="점심",
+    )
+
+    body = client.get(f"/api/v1/transactions/{tx.id}").json()
+
+    assert (body["id"], body["description"], Decimal(body["amount"])) == (tx.id, "점심", Decimal("12000"))
+    assert client.get("/api/v1/transactions/999999").status_code == 404
+    # 같은 접두어의 고정 경로는 그대로 그 엔드포인트로 간다
+    assert client.get("/api/v1/transactions/estimated").status_code == 200
+    assert client.get("/api/v1/transactions/questions").status_code == 200
+
+
 def test_category_suggestion_history_then_keyword_then_null(client, seeded_db, frozen_today):
     """폼의 메모 → 카테고리 제안: 과거 이력이 키워드보다 먼저, 둘 다 없으면 null. 이력은 최근 1년만."""
     db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
