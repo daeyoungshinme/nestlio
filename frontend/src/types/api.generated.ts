@@ -2891,6 +2891,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Gifts */
+        get: operations["list_gifts_api_v1_gifts_get"];
+        put?: never;
+        /** Create Gift */
+        post: operations["create_gift_api_v1_gifts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gifts/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List People */
+        get: operations["list_people_api_v1_gifts_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gifts/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Person History */
+        get: operations["person_history_api_v1_gifts_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gifts/{gift_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Gift */
+        put: operations["update_gift_api_v1_gifts__gift_id__put"];
+        post?: never;
+        /** Delete Gift */
+        delete: operations["delete_gift_api_v1_gifts__gift_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tags": {
         parameters: {
             query?: never;
@@ -4911,6 +4981,156 @@ export interface components {
             name: string;
             /** Amount */
             amount: string;
+        };
+        /** GiftCreateIn */
+        GiftCreateIn: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "given" | "received";
+            /** Person Name */
+            person_name: string;
+            /** Relation */
+            relation?: string | null;
+            /**
+             * Event Kind
+             * @enum {string}
+             */
+            event_kind: "wedding" | "funeral" | "first_birthday" | "other";
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /** Amount */
+            amount: number | string;
+            /** Side User Id */
+            side_user_id?: string | null;
+            /** Memo */
+            memo?: string | null;
+            /** Transaction Id */
+            transaction_id?: number | null;
+            /**
+             * Record Transaction
+             * @default false
+             */
+            record_transaction: boolean;
+            /** Category Id */
+            category_id?: number | null;
+        };
+        /** GiftHistoryOut */
+        GiftHistoryOut: {
+            /** Name */
+            name: string;
+            /** Given Total */
+            given_total: string;
+            /** Received Total */
+            received_total: string;
+            /** Records */
+            records: components["schemas"]["GiftOut"][];
+        };
+        /** GiftOut */
+        GiftOut: {
+            /** Id */
+            id: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "given" | "received";
+            /** Person Name */
+            person_name: string;
+            /** Relation */
+            relation: string | null;
+            /**
+             * Event Kind
+             * @enum {string}
+             */
+            event_kind: "wedding" | "funeral" | "first_birthday" | "other";
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /** Amount */
+            amount: string;
+            /** Side User Id */
+            side_user_id: string | null;
+            /** Memo */
+            memo: string | null;
+            /** Transaction Id */
+            transaction_id: number | null;
+            /**
+             * Created By Id
+             * Format: uuid
+             */
+            created_by_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * GiftPersonOut
+         * @description 사람별 합 — `balance`는 받은 합 − 낸 합(양수면 받은 만큼 아직 덜 돌려드림).
+         */
+        GiftPersonOut: {
+            /** Name */
+            name: string;
+            /** Relation */
+            relation: string | null;
+            /** Given Total */
+            given_total: string;
+            /** Received Total */
+            received_total: string;
+            /** Given Count */
+            given_count: number;
+            /** Received Count */
+            received_count: number;
+            /** Balance */
+            balance: string;
+            /**
+             * Last Event Date
+             * Format: date
+             */
+            last_event_date: string;
+        };
+        /** GiftUpdateIn */
+        GiftUpdateIn: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "given" | "received";
+            /** Person Name */
+            person_name: string;
+            /** Relation */
+            relation?: string | null;
+            /**
+             * Event Kind
+             * @enum {string}
+             */
+            event_kind: "wedding" | "funeral" | "first_birthday" | "other";
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /** Amount */
+            amount: number | string;
+            /** Side User Id */
+            side_user_id?: string | null;
+            /** Memo */
+            memo?: string | null;
+            /** Transaction Id */
+            transaction_id?: number | null;
         };
         /** GoalArchiveIn */
         GoalArchiveIn: {
@@ -14246,6 +14466,210 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExpenseProjectOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_gifts_api_v1_gifts_get: {
+        parameters: {
+            query?: {
+                direction?: ("given" | "received") | null;
+                q?: string | null;
+                year?: number | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_gift_api_v1_gifts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_people_api_v1_gifts_people_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftPersonOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    person_history_api_v1_gifts_history_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_gift_api_v1_gifts__gift_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                gift_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_gift_api_v1_gifts__gift_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                gift_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

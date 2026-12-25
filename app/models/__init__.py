@@ -11,6 +11,7 @@ from app.models.event import Event
 from app.models.event_occurrence_completion import EventOccurrenceCompletion
 from app.models.expense_project import ExpenseProject, ExpenseProjectItem
 from app.models.financial_goal import FinancialGoal
+from app.models.gift_record import GiftRecord
 from app.models.goal_funding_source import GoalFundingSource
 from app.models.goal_monthly_target import GoalMonthlyTarget
 from app.models.google_oauth_token import GoogleOAuthToken
@@ -52,6 +53,7 @@ __all__ = [
     "ExpenseProject",
     "ExpenseProjectItem",
     "FinancialGoal",
+    "GiftRecord",
     "GoalFundingSource",
     "GoalMonthlyTarget",
     "GoogleOAuthToken",
