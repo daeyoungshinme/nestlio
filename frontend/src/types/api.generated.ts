@@ -359,6 +359,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/month-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Month Close
+         * @description 월말 정리 — 그 달을 닫으며 확인할 다섯 단계가 얼마나 남았는지. 달을 안 주면 1~7일엔 지난달, 그 뒤엔 이번 달.
+         */
+        get: operations["month_close_api_v1_dashboard_month_close_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions": {
         parameters: {
             query?: never;
@@ -5850,6 +5870,42 @@ export interface components {
             /** Amount */
             amount: string;
         };
+        /** MonthCloseOut */
+        MonthCloseOut: {
+            /** Year Month */
+            year_month: string;
+            /** Next Year Month */
+            next_year_month: string;
+            /** Steps */
+            steps: components["schemas"]["MonthCloseStepOut"][];
+            /** Remaining */
+            remaining: number;
+        };
+        /**
+         * MonthCloseStepOut
+         * @description 월말 정리 한 단계 — `todo`(할 것 남음)·`done`·`skip`(이 가구엔 해당 없음: 두 사람이 아님, 통장 없음).
+         */
+        MonthCloseStepOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "estimated" | "duplicates" | "balances" | "settlement" | "next_plan";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "todo" | "done" | "skip";
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Amount */
+            amount?: string | null;
+            /** Action */
+            action?: ("copy_previous_month" | "new_year_wizard" | "open_plan") | null;
+        };
         /**
          * MonthOutlookOut
          * @description 이번 달 앞으로 쓸 수 있는 돈과 계산 내역. `available`이 음수면 부족액이고 `daily`는 null이다.
@@ -8488,6 +8544,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthlyRetrospectiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    month_close_api_v1_dashboard_month_close_get: {
+        parameters: {
+            query?: {
+                year_month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthCloseOut"];
                 };
             };
             /** @description Validation Error */

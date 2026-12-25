@@ -35,6 +35,8 @@ BUDGETS = {
     "/api/v1/dashboard/month-outlook": 13,
     # 자산 › 통장 구성 14 → 9
     "/api/v1/account-structure": 9,
+    # 2026-12-25 월말 정리(처음 넣은 상한) — 정산·중복·잔액·계획을 한 번에 센다
+    "/api/v1/dashboard/month-close": 11,
 }
 
 

@@ -15,6 +15,7 @@ from app.schemas.dashboard import (
     DashboardBootstrapOut,
     DashboardOut,
     LowBalanceOut,
+    MonthCloseOut,
     MonthlyRetrospectiveOut,
     MonthOutlookOut,
     MonthPaceOut,
@@ -31,6 +32,7 @@ from app.services import (
     dashboard_service,
     housing_deduction_service,
     medical_credit_service,
+    month_close_service,
     month_outlook_service,
     month_pace_service,
     net_worth_service,
@@ -151,3 +153,14 @@ def monthly_retrospective(
     """지난달(가장 최근 완결된 달) 요약 — 부부가 함께 돌아보는 월간 회고 카드용.
     월간 요약 이메일(notification_service.send_monthly_summary)과 dashboard_service.build_retrospective를 공유한다."""
     return dashboard_service.build_retrospective(db, today_kst())
+
+
+@router.get("/month-close", response_model=MonthCloseOut)
+def month_close(
+    year_month: YearMonth | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """월말 정리 — 그 달을 닫으며 확인할 다섯 단계가 얼마나 남았는지. 달을 안 주면 1~7일엔 지난달, 그 뒤엔 이번 달."""
+    today = today_kst()
+    return month_close_service.build(db, year_month or month_close_service.default_month(today), today)
