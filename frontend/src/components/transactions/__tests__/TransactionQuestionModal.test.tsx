@@ -145,6 +145,17 @@ describe("TransactionQuestionsCard", () => {
     expect(await screen.findByLabelText("답")).toBeInTheDocument();
   });
 
+  it("질문 창에서 그날 가계부로 가면 목록 창도 함께 닫는다", async () => {
+    mockApi({ "GET /transactions/questions": [question()], "GET /transactions/questions/12": question() });
+    renderPage(<CardHarness initialList />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /이거 뭐야\?/ }));
+    fireEvent.click(await screen.findByRole("link", { name: "그날 가계부 보기" }));
+
+    await waitFor(() => expect(screen.queryByText("물어본 내역", { selector: "h2" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("link", { name: "그날 가계부 보기" })).not.toBeInTheDocument();
+  });
+
   it("열린 질문이 없으면 줄을 그리지 않는다", async () => {
     mockApi({ "GET /transactions/questions": [] });
     const { container } = renderPage(<CardHarness />);
