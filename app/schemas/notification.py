@@ -6,7 +6,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict
 
 from app.schemas.common import bounded_str
 
-# notification_log.notif_type(String(30))에 기록되는 값. 새 알림 종류를 추가하면 여기와 프론트 NotifType(types/index.ts)·
+# notification_log.notif_type(String(30))에 기록되는 값. 새 알림 종류를 추가하면 여기와 프론트 NotifType(types/notifications.ts)·
 # 알림함 제목(Header.tsx NOTIF_TYPE_LABEL)을 함께 고친다. "other"는 출력 폴백 전용.
 NotifType = Literal[
     "email_weekly",

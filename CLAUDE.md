@@ -49,7 +49,7 @@
 3. `app/services/` 로직 + 도메인 예외(`app/errors.py` 베이스 상속) — [app/services/CLAUDE.md](app/services/CLAUDE.md)
 4. `app/routers/` 엔드포인트, 새 라우터면 `app/main.py`의 `API_ROUTERS`에 등록
 5. 테스트: 서비스 `tests/test_<module>.py` + HTTP `tests/api/test_<router>_api.py` — [tests/CLAUDE.md](tests/CLAUDE.md)
-6. `api.generated.ts` 재생성 → 손 타입 `frontend/src/types/index.ts` 수정 → `frontend/src/api/<리소스>.ts` → 화면. 영속 캐시 대상 응답 형태를 바꿨으면 `buster`도 — [frontend/CLAUDE.md](frontend/CLAUDE.md)
+6. `api.generated.ts` 재생성 → 손 타입 `frontend/src/types/<도메인>.ts` 수정 → `frontend/src/api/<리소스>.ts` → 화면. 영속 캐시 대상 응답 형태를 바꿨으면 `buster`도 — [frontend/CLAUDE.md](frontend/CLAUDE.md)
 7. 하위 CLAUDE.md·`.claude/rules/`에 적힌 동작(모듈 지도·라우트 표·잡 표 등)을 바꿨으면 그 문서도 같이 고친다. 새 상세 규칙은 CLAUDE.md가 아니라 맞는 rules 문서에 적고, 코드·docstring에서 바로 읽히는 내용은 적지 않는다
 
 growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\growlio`) PR이 따로 필요하다. 배포 순서가 어긋나도 깨지지 않게 nestlio 쪽은 구버전 growlio(404·필드 없음)를 best-effort로 견디게 만든다(기존 `fetch_*` 패턴).

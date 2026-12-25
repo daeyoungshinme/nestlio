@@ -1,5 +1,5 @@
 /**
- * 손으로 쓴 API 타입(`./index.ts`)이 백엔드 스키마에서 생성된 타입(`./api.generated.ts`)과
+ * 손으로 쓴 API 타입(`./index.ts`가 다시 내보내는 도메인별 파일)이 백엔드 스키마에서 생성된 타입(`./api.generated.ts`)과
  * 필드 이름이 어긋나면 `tsc`가 실패하도록 하는 타입 전용 가드 (런타임 코드 없음, 어디서도 import하지 않음).
  * CI `api-types-drift` 잡은 생성 파일 ↔ 백엔드만 비교하므로, 백엔드에 필드를 추가/삭제하고
  * `npm run generate:api-types`만 돌린 채 손 타입을 안 고치면 이 파일이 잡아낸다.
