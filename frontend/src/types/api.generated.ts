@@ -338,6 +338,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/tax-simplified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tax Simplified
+         * @description 연말정산 간소화 대조 — 사람마다 적어 둔 홈택스 간소화 금액과 앱 추정의 차이.
+         */
+        get: operations["tax_simplified_api_v1_dashboard_tax_simplified_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/monthly-retrospective": {
         parameters: {
             query?: never;
@@ -1539,6 +1559,26 @@ export interface paths {
          * @description 연말정산 점검용 사람별 총급여·자녀 수 저장.
          */
         put: operations["set_card_deduction_profiles_api_v1_settings_card_deduction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/tax-simplified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Tax Simplified
+         * @description 한 사람·한 해의 홈택스 간소화 금액 저장 — 그해 대조 결과를 돌려준다.
+         */
+        put: operations["set_tax_simplified_api_v1_settings_tax_simplified_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7255,6 +7295,88 @@ export interface components {
             /** Transaction Count */
             transaction_count: number;
         };
+        /** TaxSimplifiedCardOut */
+        TaxSimplifiedCardOut: {
+            /** Card Id */
+            card_id: number;
+            /** Name */
+            name: string;
+            /** Spent */
+            spent: string;
+        };
+        /**
+         * TaxSimplifiedIn
+         * @description 한 사람·한 해의 홈택스 간소화 금액. 빈 칸(null)은 아직 안 적은 항목.
+         */
+        TaxSimplifiedIn: {
+            /** Year */
+            year: number;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Credit */
+            credit?: (number | string) | null;
+            /** Debit Cash */
+            debit_cash?: (number | string) | null;
+            /** Medical */
+            medical?: (number | string) | null;
+            /** Pension */
+            pension?: (number | string) | null;
+        };
+        /**
+         * TaxSimplifiedItemOut
+         * @description 항목 하나. `debit_cash`의 앱 값은 현금·이체를 모두 더한 최대치다(현금영수증 여부를 몰라서).
+         */
+        TaxSimplifiedItemOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "credit" | "debit_cash" | "medical" | "pension";
+            /** Simplified */
+            simplified: string | null;
+            /** App */
+            app: string;
+            /** Diff */
+            diff: string | null;
+            /** Direction */
+            direction: ("match" | "app_short" | "app_over") | null;
+        };
+        /**
+         * TaxSimplifiedOut
+         * @description 연말정산 간소화 대조 — `GET /dashboard/tax-simplified`.
+         */
+        TaxSimplifiedOut: {
+            /** Year */
+            year: number;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** People */
+            people: components["schemas"]["TaxSimplifiedPersonOut"][];
+            /** Unassigned Card Spent */
+            unassigned_card_spent: string;
+        };
+        /** TaxSimplifiedPersonOut */
+        TaxSimplifiedPersonOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Entered */
+            entered: boolean;
+            /** Items */
+            items: components["schemas"]["TaxSimplifiedItemOut"][];
+            /** Cards */
+            cards: components["schemas"]["TaxSimplifiedCardOut"][];
+        };
         /** TestEmailResultOut */
         TestEmailResultOut: {
             /** Sent */
@@ -8513,6 +8635,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MedicalCreditOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tax_simplified_api_v1_dashboard_tax_simplified_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSimplifiedOut"];
                 };
             };
             /** @description Validation Error */
@@ -11096,6 +11251,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CardDeductionProfileOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_tax_simplified_api_v1_settings_tax_simplified_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxSimplifiedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSimplifiedOut"];
                 };
             };
             /** @description Validation Error */

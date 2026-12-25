@@ -5,6 +5,8 @@ import type {
   AllowancesIn,
   CardDeductionProfileOut,
   CardDeductionProfilesIn,
+  TaxSimplifiedIn,
+  TaxSimplifiedOut,
   CoachingThresholdsIn,
   ErrorEventOut,
   HomeCardId,
@@ -25,6 +27,9 @@ export const setAllowances = (payload: AllowancesIn) => apiPut<AllowanceOut[]>("
 
 export const setCardDeductionProfiles = (payload: CardDeductionProfilesIn) =>
   apiPut<CardDeductionProfileOut[]>("/settings/card-deduction", payload);
+
+export const setTaxSimplified = (payload: TaxSimplifiedIn) =>
+  apiPut<TaxSimplifiedOut>("/settings/tax-simplified", payload);
 
 export const setNotifyEmails = (emails: string[]) =>
   apiPut<SettingsOut>("/settings/notify-emails", { emails } satisfies NotifyEmailsIn);

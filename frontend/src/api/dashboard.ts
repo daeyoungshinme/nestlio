@@ -1,5 +1,5 @@
 import { apiGet } from "@/api/client";
-import type { AllowanceStatusOut, CardDeductionOut, DashboardOut, HousingDeductionOut, MedicalCreditOut, MonthCloseOut, MonthlyRetrospectiveOut, MonthOutlookOut, LowBalanceOut, MonthPaceOut, PensionCreditOut, UpcomingExpensesOut } from "@/types";
+import type { AllowanceStatusOut, CardDeductionOut, DashboardOut, HousingDeductionOut, MedicalCreditOut, MonthCloseOut, MonthlyRetrospectiveOut, MonthOutlookOut, LowBalanceOut, MonthPaceOut, PensionCreditOut, TaxSimplifiedOut, UpcomingExpensesOut } from "@/types";
 
 export const fetchDashboard = (yearMonth: string) =>
   apiGet<DashboardOut>("/dashboard", { params: { year_month: yearMonth } });
@@ -17,6 +17,9 @@ export const fetchHousingDeduction = (year: number) =>
 /** 의료비 세액공제 점검 */
 export const fetchMedicalCredit = (year: number) =>
   apiGet<MedicalCreditOut>("/dashboard/medical-credit", { params: { year } });
+
+export const fetchTaxSimplified = (year: number) =>
+  apiGet<TaxSimplifiedOut>("/dashboard/tax-simplified", { params: { year } });
 
 export const fetchCardDeduction = (year: number) =>
   apiGet<CardDeductionOut>("/dashboard/card-deduction", { params: { year } });

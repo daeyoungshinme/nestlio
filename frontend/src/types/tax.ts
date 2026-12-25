@@ -136,3 +136,52 @@ export interface MedicalCreditOut {
   unassigned: string;
   categories: MedicalCreditCategoryOut[];
 }
+
+/** 연말정산 간소화 대조 항목 — 신용카드 / 체크카드·현금영수증 / 의료비 / 연금저축·IRP. */
+export type TaxSimplifiedField = "credit" | "debit_cash" | "medical" | "pension";
+/** 간소화 − 앱이 1만 원 넘게 크면 `app_short`(앱에 덜 적힘), 작으면 `app_over`. */
+export type TaxSimplifiedDirection = "match" | "app_short" | "app_over";
+
+/** 한 사람·한 해의 홈택스 간소화 금액 — `PUT /settings/tax-simplified`. null은 아직 안 적은 항목. */
+export interface TaxSimplifiedIn {
+  year: number;
+  user_id: string;
+  credit?: string | null;
+  debit_cash?: string | null;
+  medical?: string | null;
+  pension?: string | null;
+}
+
+/** `debit_cash`의 앱 값은 현금·이체를 모두 더한 최대치(현금영수증 여부를 몰라서). */
+export interface TaxSimplifiedItemOut {
+  key: TaxSimplifiedField;
+  simplified: string | null;
+  app: string;
+  /** 간소화 − 앱(간소화를 안 적었으면 null) */
+  diff: string | null;
+  direction: TaxSimplifiedDirection | null;
+}
+
+/** 명의 카드별 그해 공제 대상 사용액(카드 공제 점검과 같은 제외 기준). */
+export interface TaxSimplifiedCardOut {
+  card_id: number;
+  name: string;
+  spent: string;
+}
+
+export interface TaxSimplifiedPersonOut {
+  user_id: string;
+  display_name: string;
+  entered: boolean;
+  items: TaxSimplifiedItemOut[];
+  cards: TaxSimplifiedCardOut[];
+}
+
+/** 연말정산 간소화 대조 — `GET /dashboard/tax-simplified`. */
+export interface TaxSimplifiedOut {
+  year: number;
+  as_of: string;
+  people: TaxSimplifiedPersonOut[];
+  /** 명의자 없는 카드로 쓴 돈(어느 쪽 대조에도 안 들어감) */
+  unassigned_card_spent: string;
+}
