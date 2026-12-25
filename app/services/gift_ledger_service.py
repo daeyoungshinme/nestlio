@@ -1,0 +1,267 @@
+"""경조사 장부 — 누구에게 얼마를 냈고(`given`) 받았는지(`received`) 사람별로 모아 본다. 결혼식·장례식에 갈 때 "그분은 우리
+결혼 때 10만원"을 바로 보려는 것이 목적이다.
+
+- 사람은 따로 테이블이 없고 이름으로 묶는다(`name_key` — 앞뒤·연속 공백 정리, 대소문자 무시). 같은 이름의 다른 사람은
+  관계·메모로 구분해 적는다(한계).
+- 낸 돈은 가계부 지출과 이을 수 있다: 새로 적거나(`record_transaction` — 지출 거래를 만들어 잇는다) 이미 적은 지출을 고른다
+  (`transaction_id`). 한 거래는 한 기록에만, 저축 아닌 지출(환불 제외)만. 기록을 고치거나 지워도 거래는 그대로다.
+- `transaction_service.create_transaction`이 안에서 커밋하므로 "가계부에도 적기"는 기록의 다른 칸을 모두 검사한 뒤 거래를
+  만들고 곧바로 기록을 저장한다.
+"""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import extract, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.errors import ConflictError, InvalidInputError
+from app.models.category import Category
+from app.models.gift_record import GiftRecord
+from app.models.transaction import Transaction
+from app.services import transaction_service, user_service
+from app.services.transaction_validation import lock_transactions
+
+DIRECTIONS = ("given", "received")
+EVENT_KINDS = ("wedding", "funeral", "first_birthday", "other")
+# 가계부에도 적을 때 카테고리를 고르지 않으면 이 이름의 활성 지출 카테고리를 쓴다(기본 시드 카테고리)
+DEFAULT_CATEGORY_NAME = "경조사비"
+# 가계부에 새로 적는 지출의 메모 끝말("홍길동 결혼식")
+EVENT_KIND_LABEL = {"wedding": "결혼식", "funeral": "조의", "first_birthday": "돌잔치", "other": "경조사"}
+HISTORY_LIMIT = 20
+LIST_LIMIT = 1000
+
+
+class GiftSideUserError(InvalidInputError):
+    def __init__(self) -> None:
+        super().__init__("누구 쪽 손님인지 고른 사람을 찾을 수 없어요.")
+
+
+class GiftTransactionNotAllowedError(InvalidInputError):
+    pass
+
+
+class GiftCategoryNotFoundError(InvalidInputError):
+    def __init__(self) -> None:
+        super().__init__("가계부에 적을 경조사비 카테고리가 없어요. 카테고리를 골라 주세요.")
+
+
+class GiftTransactionLinkedError(ConflictError):
+    def __init__(self) -> None:
+        super().__init__("이 가계부 내역은 이미 다른 경조사 기록과 이어져 있어요.")
+
+
+def normalize_name(name: str) -> str:
+    """앞뒤·연속 공백 정리 — 저장하는 이름."""
+    return " ".join(name.split())
+
+
+def name_key(name: str) -> str:
+    """같은 사람 판정 — 공백 정리 + 대소문자 무시."""
+    return normalize_name(name).casefold()
+
+
+def _validate_link(db: Session, tx_id: int, *, current: GiftRecord | None) -> None:
+    """이미 적은 지출과 잇기 — 저축 아닌 지출(환불 제외)만, 다른 기록과 이어진 거래는 409."""
+    lock_transactions(db, [tx_id])
+    tx = db.get(Transaction, tx_id)
+    if tx is None:
+        raise GiftTransactionNotAllowedError("이을 가계부 내역을 찾을 수 없어요.")
+    if tx.type != "expense" or tx.amount <= 0 or tx.category.is_savings:
+        raise GiftTransactionNotAllowedError("경조사 기록에는 저축이 아닌 지출만 이을 수 있어요.")
+    other = db.scalar(select(GiftRecord.id).where(GiftRecord.transaction_id == tx_id))
+    if other is not None and (current is None or other != current.id):
+        raise GiftTransactionLinkedError()
+
+
+def _category_for_record(db: Session, category_id: int | None) -> int:
+    """가계부에 새로 적을 카테고리 — 고른 것(저축 아닌 활성 지출만), 없으면 이름이 경조사비인 활성 지출 카테고리."""
+    if category_id is not None:
+        category = db.get(Category, category_id)
+        if category is None or not category.is_active or category.kind != "expense" or category.is_savings:
+            raise GiftTransactionNotAllowedError("가계부에 적을 카테고리는 저축이 아닌 지출 카테고리여야 해요.")
+        return category_id
+    category_id = db.scalar(
+        select(Category.id)
+        .where(
+            Category.name == DEFAULT_CATEGORY_NAME,
+            Category.kind == "expense",
+            Category.is_active.is_(True),
+            Category.is_savings.is_(False),
+        )
+        .order_by(Category.id)
+    )
+    if category_id is None:
+        raise GiftCategoryNotFoundError()
+    return category_id
+
+
+def _commit(db: Session) -> None:
+    # 같은 거래를 동시에 잇는 두 요청은 사전 검사를 둘 다 통과한다 — 유니크 위반을 409로.
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise GiftTransactionLinkedError() from exc
+
+
+def create_gift(
+    db: Session,
+    *,
+    direction: str,
+    person_name: str,
+    relation: str | None,
+    event_kind: str,
+    event_date: date,
+    amount: Decimal,
+    side_user_id: uuid.UUID | None,
+    memo: str | None,
+    transaction_id: int | None,
+    record_transaction: bool,
+    category_id: int | None,
+    created_by: uuid.UUID,
+) -> GiftRecord:
+    user_service.ensure_assignable(db, side_user_id, GiftSideUserError())
+    if direction != "given" and (transaction_id is not None or record_transaction):
+        raise GiftTransactionNotAllowedError("받은 돈은 가계부 지출과 잇지 않아요.")
+    if transaction_id is not None and record_transaction:
+        raise GiftTransactionNotAllowedError("이미 적은 내역을 고르거나 새로 적기 중 하나만 할 수 있어요.")
+    name = normalize_name(person_name)
+    if transaction_id is not None:
+        _validate_link(db, transaction_id, current=None)
+    elif record_transaction:
+        tx = transaction_service.create_transaction(
+            db,
+            user_id=created_by,
+            category_id=_category_for_record(db, category_id),
+            type_="expense",
+            amount=amount,
+            transaction_date=event_date,
+            description=f"{name} {EVENT_KIND_LABEL[event_kind]}",
+            owner_user_id=side_user_id,
+        )
+        transaction_id = tx.id
+    gift = GiftRecord(
+        direction=direction,
+        person_name=name,
+        relation=relation,
+        event_kind=event_kind,
+        event_date=event_date,
+        amount=amount,
+        side_user_id=side_user_id,
+        memo=memo,
+        transaction_id=transaction_id,
+        created_by_id=created_by,
+    )
+    db.add(gift)
+    _commit(db)
+    db.refresh(gift)
+    return gift
+
+
+
+def update_gift(db: Session, gift_id: int, fields: dict) -> GiftRecord | None:
+    """`fields`에 든 칸만 바꾼다(`transaction_id`를 빼면 연결 유지, null이면 연결 해제). 이은 거래의 금액·날짜는 바꾸지 않는다."""
+    gift = db.get(GiftRecord, gift_id)
+    if gift is None:
+        return None
+    if "side_user_id" in fields:
+        user_service.ensure_assignable(db, fields["side_user_id"], GiftSideUserError(), current=gift.side_user_id)
+    direction = fields.get("direction", gift.direction)
+    tx_id = fields.get("transaction_id", gift.transaction_id)
+    if direction != "given" and tx_id is not None:
+        raise GiftTransactionNotAllowedError("받은 돈은 가계부 지출과 잇지 않아요.")
+    if "transaction_id" in fields and tx_id is not None and tx_id != gift.transaction_id:
+        _validate_link(db, tx_id, current=gift)
+    if "person_name" in fields:
+        fields = {**fields, "person_name": normalize_name(fields["person_name"])}
+    for key, value in fields.items():
+        setattr(gift, key, value)
+    _commit(db)
+    db.refresh(gift)
+    return gift
+
+
+def delete_gift(db: Session, gift_id: int) -> bool:
+    gift = db.get(GiftRecord, gift_id)
+    if gift is None:
+        return False
+    db.delete(gift)
+    db.commit()
+    return True
+
+
+def get_gift(db: Session, gift_id: int) -> GiftRecord | None:
+    return db.get(GiftRecord, gift_id)
+
+
+def list_gifts(
+    db: Session, *, direction: str | None = None, query: str | None = None, year: int | None = None
+) -> list[GiftRecord]:
+    """최근 행사부터. `query`는 이름·관계·메모에 걸리는 부분 일치(공백 정리, 대소문자 무시)."""
+    stmt = select(GiftRecord).order_by(GiftRecord.event_date.desc(), GiftRecord.id.desc())
+    if direction is not None:
+        stmt = stmt.where(GiftRecord.direction == direction)
+    if year is not None:
+        stmt = stmt.where(extract("year", GiftRecord.event_date) == year)
+    rows = list(db.scalars(stmt))
+    if query:
+        needle = name_key(query)
+        rows = [
+            g
+            for g in rows
+            if needle in name_key(g.person_name)
+            or needle in name_key(g.relation or "")
+            or needle in name_key(g.memo or "")
+        ]
+    return rows[:LIST_LIMIT]
+
+
+def _summaries(rows: list[GiftRecord]) -> dict[str, dict]:
+    people: dict[str, dict] = {}
+    # 최근 행사부터 돌아 첫 값이 가장 최근 이름·관계가 되게
+    for g in sorted(rows, key=lambda r: (r.event_date, r.id), reverse=True):
+        person = people.setdefault(
+            name_key(g.person_name),
+            {
+                "name": g.person_name,
+                "relation": None,
+                "given_total": Decimal("0"),
+                "received_total": Decimal("0"),
+                "given_count": 0,
+                "received_count": 0,
+                "last_event_date": g.event_date,
+            },
+        )
+        if person["relation"] is None and g.relation:
+            person["relation"] = g.relation
+        person[f"{g.direction}_total"] += g.amount
+        person[f"{g.direction}_count"] += 1
+    return people
+
+
+def people(db: Session, *, query: str | None = None) -> list[dict]:
+    """사람별 낸 합·받은 합·`balance`(받은 합 − 낸 합 — 양수면 아직 덜 돌려드림), 최근 행사 순."""
+    result = []
+    needle = name_key(query) if query else None
+    for key, person in _summaries(list(db.scalars(select(GiftRecord)))).items():
+        if needle and needle not in key and needle not in name_key(person["relation"] or ""):
+            continue
+        result.append({**person, "balance": person["received_total"] - person["given_total"]})
+    return sorted(result, key=lambda p: (p["last_event_date"], p["name"]), reverse=True)
+
+
+def history(db: Session, name: str) -> dict:
+    """한 사람(같은 `name_key`)의 기록 — 폼에서 이름을 칠 때 지난 기록 한 줄. 최근 `HISTORY_LIMIT`건, 합계는 전부."""
+    key = name_key(name)
+    rows = [g for g in db.scalars(select(GiftRecord)) if name_key(g.person_name) == key]
+    rows.sort(key=lambda r: (r.event_date, r.id), reverse=True)
+    summary = _summaries(rows).get(key)
+    return {
+        "name": summary["name"] if summary else normalize_name(name),
+        "given_total": summary["given_total"] if summary else Decimal("0"),
+        "received_total": summary["received_total"] if summary else Decimal("0"),
+        "records": rows[:HISTORY_LIMIT],
+    }

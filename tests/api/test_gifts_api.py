@@ -1,0 +1,80 @@
+from datetime import date
+
+from app.models.transaction import Transaction
+from tests.factories import make_transaction, make_user
+
+BASE = "/api/v1/gifts"
+
+
+def _payload(**overrides):
+    body = {
+        "direction": "received",
+        "person_name": " 김철수 ",
+        "relation": " ",
+        "event_kind": "wedding",
+        "event_date": "2026-05-09",
+        "amount": "100000",
+    }
+    body.update(overrides)
+    return body
+
+
+def test_create_list_people_history_update_delete(client, seeded_db):
+    db = seeded_db["db"]
+    partner = make_user(db)
+    res = client.post(BASE, json=_payload(side_user_id=str(partner.id)))
+    assert res.status_code == 201
+    gift = res.json()
+    assert (gift["person_name"], gift["relation"], gift["amount"], gift["transaction_id"]) == ("김철수", None, "100000.00", None)
+    assert gift["side_user_id"] == str(partner.id)
+
+    res = client.post(BASE, json=_payload(direction="given", amount="50000", event_date="2026-09-01", record_transaction=True))
+    given = res.json()
+    assert res.status_code == 201 and given["transaction_id"] is not None
+    assert db.get(Transaction, given["transaction_id"]).category_id == seeded_db["events"].id
+
+    assert [g["direction"] for g in client.get(BASE).json()] == ["given", "received"]
+    assert [g["direction"] for g in client.get(BASE, params={"direction": "received"}).json()] == ["received"]
+    people = client.get(f"{BASE}/people").json()
+    assert people == [
+        {
+            "name": "김철수",
+            "relation": None,
+            "given_total": "50000.00",
+            "received_total": "100000.00",
+            "given_count": 1,
+            "received_count": 1,
+            "balance": "50000.00",
+            "last_event_date": "2026-09-01",
+        }
+    ]
+    history = client.get(f"{BASE}/history", params={"name": "김철수"}).json()
+    assert [r["id"] for r in history["records"]] == [given["id"], gift["id"]]
+
+    # transaction_id를 생략하면 연결을 그대로 둔다
+    res = client.put(f"{BASE}/{given['id']}", json=_payload(direction="given", amount="60000", memo="봉투"))
+    assert res.status_code == 200
+    assert (res.json()["amount"], res.json()["memo"], res.json()["transaction_id"]) == ("60000.00", "봉투", given["transaction_id"])
+    res = client.put(f"{BASE}/{given['id']}", json=_payload(direction="given", transaction_id=None))
+    assert res.json()["transaction_id"] is None
+
+    assert client.delete(f"{BASE}/{gift['id']}").status_code == 204
+    assert client.delete(f"{BASE}/{gift['id']}").status_code == 404
+    assert client.put(f"{BASE}/{gift['id']}", json=_payload()).status_code == 404
+
+
+def test_link_conflicts_and_rules(client, seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    tx = make_transaction(db, user, seeded_db["events"], "100000", date(2026, 5, 9))
+    assert client.post(BASE, json=_payload(direction="given", transaction_id=tx.id)).status_code == 201
+    res = client.post(BASE, json=_payload(direction="given", person_name="이영희", transaction_id=tx.id))
+    assert res.status_code == 409
+    assert client.post(BASE, json=_payload(transaction_id=tx.id)).status_code == 400
+
+
+def test_validation_messages_are_korean(client):
+    res = client.post(BASE, json=_payload(person_name="  ", amount="0", event_kind="party"))
+    assert res.status_code == 422
+    messages = " ".join(d["msg"] for d in res.json()["detail"])
+    assert "이름" in messages and "금액" in messages and "행사" in messages
+    assert client.get(f"{BASE}/history", params={"name": ""}).status_code == 422

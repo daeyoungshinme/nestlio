@@ -61,6 +61,7 @@ paths:
   - 커밋 뒤 growlio 전송은 `growlio_push_service.send_staged_for`(거래 생성·수정·삭제와 공용).
   - `transaction_service` → `transaction_trash_service` 단방향.
   - 거래 확인 요청(`TransactionQuestion`)은 거래를 지우면 FK CASCADE로 함께 사라지고, 되살려도 돌아오지 않는다(스냅샷에 담지 않는다).
+  - 경조사 기록(`GiftRecord.transaction_id`)은 거래를 지우면 연결만 비고(`SET NULL`), 거래를 되살려도 다시 잇지 않는다.
 - **대출 상환 연결**(`loan_repayment_service`): 거래·반복거래의 `loan_id`를 고르면 그달 이자(잔액 × 이율 ÷ 12 추정, 같은 달에 이미 낸 이자는 뺌)를 뺀 원금만큼 대출 잔액을 줄이고 `Transaction.loan_principal`에 남긴다 — 수정·삭제는 이 값으로 되돌리고, 휴지통 복원은 다시 계산하지 않고 이 값을 뺀다.
   - 저축 아닌 지출에만, 활성·직접 등록·이자율 있는 대출만 새로 연결한다(`is_linkable` — 프론트 `utils/loanLink.ts`와 같은 기준). growlio 담보대출은 동기화가 잔액을 덮어써서 안 된다.
   - 이자만 내는 회차(만기일시, 거치식의 거치 중 — `loan_projection_service.grace_left`)는 월납입금액까지를 이자로 본다.

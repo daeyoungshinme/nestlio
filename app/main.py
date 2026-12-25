@@ -15,6 +15,7 @@ from app.routers import (
     dashboard,
     events,
     expense_projects,
+    gifts,
     goals,
     health,
     insurance,
@@ -64,6 +65,7 @@ API_ROUTERS = (
     notifications.router,
     annual_plan.router,
     expense_projects.router,
+    gifts.router,
     tags.router,
     settlement.router,
 )
