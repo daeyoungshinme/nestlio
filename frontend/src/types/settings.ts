@@ -94,6 +94,7 @@ export interface SettingsOut {
 export type HomeCardId =
   | "retrospective"
   | "settlement"
+  | "questions"
   | "low_balance"
   | "maturity"
   | "card_target"

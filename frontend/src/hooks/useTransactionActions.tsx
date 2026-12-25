@@ -5,6 +5,7 @@ import Modal from "@/components/common/Modal";
 import RefundModal from "@/components/transactions/RefundModal";
 import SplitModal from "@/components/transactions/SplitModal";
 import TransactionForm from "@/components/transactions/TransactionForm";
+import TransactionQuestionModal from "@/components/transactions/TransactionQuestionModal";
 import type { TransactionFormValues } from "@/components/transactions/TransactionForm";
 import { fetchRecurring } from "@/api/recurring";
 import { deleteTransaction, updateTransaction } from "@/api/transactions";
@@ -31,6 +32,7 @@ import type {
   LoanOut,
   SavingsProductOut,
   TransactionOut,
+  TransactionQuestionOut,
   UserOut,
 } from "@/types";
 
@@ -77,6 +79,7 @@ export function useTransactionActions({
   const [formTarget, setFormTarget] = useState<"new" | TransactionOut | null>(null);
   const [refundTarget, setRefundTarget] = useState<TransactionOut | null>(null);
   const [splitTarget, setSplitTarget] = useState<TransactionOut | null>(null);
+  const [questionTarget, setQuestionTarget] = useState<TransactionOut | null>(null);
   const [createDate, setCreateDate] = useState("");
   const [createProjectItemId, setCreateProjectItemId] = useState<number | undefined>(undefined);
   /** "다시 적기"로 연 추가 폼의 초기값. */
@@ -154,6 +157,16 @@ export function useTransactionActions({
     setFormTarget("new");
   };
 
+  // 물어보기는 두 사람일 때만. 열린 질문이 있는지는 가계부가 받아 둔 목록 캐시로만 본다(홈·계획에서 연 폼은 따로 묻지 않는다 —
+  // 버튼을 누르면 창이 그 거래의 질문을 다시 받는다).
+  const askAction = (target: TransactionOut) => {
+    if ((users?.length ?? 0) < 2) return undefined;
+    const open = queryClient
+      .getQueryData<TransactionQuestionOut[]>(QUERY_KEYS.openTransactionQuestions)
+      ?.some((q) => q.transaction_id === target.id && q.resolved_at === null);
+    return { label: open ? "물어본 내용 보기" : "배우자에게 물어보기", onClick: () => setQuestionTarget(target) };
+  };
+
   const renderForm = (target: "new" | TransactionOut, dateHint: string) => (
     <TransactionForm
       // 수정 폼에서 "다시 적기"로 넘어가면 새 폼으로 다시 만든다 — 같은 자리라 key가 없으면 수정하던 값·상태가 남는다.
@@ -168,6 +181,7 @@ export function useTransactionActions({
       onRefund={target !== "new" && refundableAmount(target) > 0 ? () => setRefundTarget(target) : undefined}
       onSplit={target !== "new" && canSplit(target) ? () => setSplitTarget(target) : undefined}
       onRepeat={target !== "new" && !isRefund(target) ? () => openRepeat(target) : undefined}
+      onAsk={target === "new" ? undefined : askAction(target)}
       editingRefund={target === "new" || !isRefund(target) ? undefined : isLinkedRefund(target) ? "linked" : "unlinked"}
       refundedAmount={target !== "new" && hasRefunds(target) ? target.refunded_amount : undefined}
       loanPrincipal={target === "new" || !target.loan_id ? undefined : target.loan_principal}
@@ -230,6 +244,14 @@ export function useTransactionActions({
             setFormTarget(null);
             toast(`내역을 ${rows.length}건으로 나눴습니다.`, "success");
           }}
+        />
+      )}
+      {questionTarget && (
+        // 수정 폼은 닫지 않는다 — 저장하지 않은 수정이 남는다(환불 기록과 같다).
+        <TransactionQuestionModal
+          target={{ transaction: questionTarget }}
+          meId={currentUserId}
+          onClose={() => setQuestionTarget(null)}
         />
       )}
       {deleteModal}

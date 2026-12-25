@@ -13,6 +13,7 @@ import HomeMonthCloseCard from "@/components/home/HomeMonthCloseCard";
 import HomeNoticeList from "@/components/home/HomeNoticeList";
 import HomeUpcomingExpenseCard from "@/components/home/HomeUpcomingExpenseCard";
 import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
+import HomeQuestionsCard from "@/components/home/HomeQuestionsCard";
 import HomeSettlementCard from "@/components/home/HomeSettlementCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthOutlook from "@/components/home/MonthOutlook";
@@ -170,6 +171,7 @@ export default function DashboardPage() {
       <HomeNoticeList>
         <EstimatedAmountCard row />
         {shows("settlement") && <HomeSettlementCard yearMonth={yearMonth} users={users} meId={me?.id} />}
+        {shows("questions") && <HomeQuestionsCard users={users} meId={me?.id} />}
         {shows("low_balance") && <HomeLowBalanceCard today={today} />}
         {shows("maturity") && <HomeMaturityCard products={savingsProducts} today={today} />}
         {shows("card_target") && <HomeCardTargetCard today={today} />}

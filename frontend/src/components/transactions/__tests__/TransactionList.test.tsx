@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import DailyTransactionGroups from "@/components/transactions/DailyTransactionGroups";
 import TransactionListItem from "@/components/transactions/TransactionListItem";
+import { TransactionQuestionsContext } from "@/components/transactions/transactionQuestionsContext";
 import type { TransactionOut } from "@/types";
 
 let nextId = 1;
@@ -32,6 +33,19 @@ describe("TransactionListItem", () => {
     fireEvent.click(screen.getByRole("button", { name: /점심/ }));
     expect(onEdit).toHaveBeenCalledWith(item);
     expect(screen.queryByRole("button", { name: /삭제/ })).toBeNull();
+  });
+
+  it("가계부가 내려 준 열린 질문의 거래에만 물어봄 배지를 단다", () => {
+    const asked = tx("2026-10-01");
+    const other = tx("2026-10-01", { description: "저녁" });
+    render(
+      <TransactionQuestionsContext.Provider value={new Set([asked.id])}>
+        <TransactionListItem tx={asked} onEdit={() => {}} />
+        <TransactionListItem tx={other} onEdit={() => {}} />
+      </TransactionQuestionsContext.Provider>,
+    );
+    expect(screen.getAllByText("물어봄")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /점심/ })).toHaveTextContent("물어봄");
   });
 
   it("drops the income/expense badge and keeps the category in the meta line", () => {

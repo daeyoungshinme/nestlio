@@ -5,6 +5,7 @@ import type { HomeCardId } from "@/types";
 export const HOME_CARD_FIELDS: { id: HomeCardId; label: string; hint?: string }[] = [
   { id: "retrospective", label: "월초 지난달 돌아보기", hint: "매달 1~7일에만 보여요" },
   { id: "settlement", label: "확인할 것 · 지난달 부부 정산" },
+  { id: "questions", label: "확인할 것 · 배우자와 물어본 내역" },
   { id: "low_balance", label: "확인할 것 · 통장 잔액 부족 예고" },
   { id: "maturity", label: "확인할 것 · 예적금 만기" },
   { id: "card_target", label: "확인할 것 · 카드 실적", hint: "말일 열흘 전부터" },

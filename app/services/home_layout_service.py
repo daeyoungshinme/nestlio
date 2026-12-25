@@ -12,10 +12,11 @@ from sqlalchemy.orm import Session
 from app.services import user_setting_service
 
 PREFIX = "home_hidden:"
-# 홈에 그려지는 순서. 앞 다섯은 "확인할 것" 묶음의 줄이다.
+# 홈에 그려지는 순서. retrospective 다음 일곱(settlement~month_close)은 "확인할 것" 묶음의 줄이다.
 HOME_CARD_IDS = (
     "retrospective",
     "settlement",
+    "questions",
     "low_balance",
     "maturity",
     "card_target",
