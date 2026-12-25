@@ -162,6 +162,38 @@ def create_gift(
 
 
 
+def create_received_bulk(
+    db: Session,
+    *,
+    event_kind: str,
+    event_date: date,
+    side_user_id: uuid.UUID | None,
+    rows: list[dict],
+    created_by: uuid.UUID,
+) -> tuple[int, Decimal]:
+    """받은 돈 여러 건을 한 커밋으로 — 하나라도 틀리면(스키마 422·누구 쪽 손님 400) 아무것도 저장하지 않는다.
+    가계부와는 잇지 않는다(받은 돈). 같은 이름이 두 줄이어도 그대로 두 건(동명이인·두 번 낸 사람)."""
+    user_service.ensure_assignable(db, side_user_id, GiftSideUserError())
+    total = Decimal(0)
+    for row in rows:
+        db.add(
+            GiftRecord(
+                direction="received",
+                person_name=normalize_name(row["person_name"]),
+                relation=row.get("relation"),
+                event_kind=event_kind,
+                event_date=event_date,
+                amount=row["amount"],
+                side_user_id=side_user_id,
+                memo=row.get("memo"),
+                created_by_id=created_by,
+            )
+        )
+        total += row["amount"]
+    db.commit()
+    return len(rows), total
+
+
 def update_gift(db: Session, gift_id: int, fields: dict) -> GiftRecord | None:
     """`fields`에 든 칸만 바꾼다(`transaction_id`를 빼면 연결 유지, null이면 연결 해제). 이은 거래의 금액·날짜는 바꾸지 않는다."""
     gift = db.get(GiftRecord, gift_id)

@@ -2943,6 +2943,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gifts/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Received Bulk */
+        post: operations["create_received_bulk_api_v1_gifts_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gifts/{gift_id}": {
         parameters: {
             query?: never;
@@ -4981,6 +4998,44 @@ export interface components {
             name: string;
             /** Amount */
             amount: string;
+        };
+        /**
+         * GiftBulkIn
+         * @description 결혼식 뒤 축의금 명단처럼 받은 돈 여러 건 — 행사·날짜·누구 쪽 손님은 모든 줄에 같다.
+         */
+        GiftBulkIn: {
+            /**
+             * Event Kind
+             * @enum {string}
+             */
+            event_kind: "wedding" | "funeral" | "first_birthday" | "other";
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /** Side User Id */
+            side_user_id?: string | null;
+            /** Rows */
+            rows: components["schemas"]["GiftBulkRowIn"][];
+        };
+        /** GiftBulkOut */
+        GiftBulkOut: {
+            /** Created */
+            created: number;
+            /** Total Amount */
+            total_amount: string;
+        };
+        /** GiftBulkRowIn */
+        GiftBulkRowIn: {
+            /** Person Name */
+            person_name: string;
+            /** Amount */
+            amount: number | string;
+            /** Relation */
+            relation?: string | null;
+            /** Memo */
+            memo?: string | null;
         };
         /** GiftCreateIn */
         GiftCreateIn: {
@@ -14601,6 +14656,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GiftHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_received_bulk_api_v1_gifts_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftBulkOut"];
                 };
             };
             /** @description Validation Error */

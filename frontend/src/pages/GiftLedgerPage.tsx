@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Gift, Plus } from "lucide-react";
+import { ArrowLeft, ClipboardList, Gift, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { fetchGiftPeople, fetchGifts } from "@/api/gifts";
@@ -11,6 +11,7 @@ import QueryBoundary from "@/components/common/QueryBoundary";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import Tabs from "@/components/common/Tabs";
 import GiftFormModal from "@/components/gifts/GiftFormModal";
+import GiftPasteModal from "@/components/gifts/GiftPasteModal";
 import GiftPersonModal from "@/components/gifts/GiftPersonModal";
 import GiftRow from "@/components/gifts/GiftRow";
 import { QUERY_KEYS } from "@/constants/queryKeys";
@@ -66,6 +67,7 @@ export default function GiftLedgerPage() {
   const [directionFilter, setDirectionFilter] = useState<DirectionFilter>("all");
   const [form, setForm] = useState<FormState>(null);
   const [personName, setPersonName] = useState<string | null>(null);
+  const [showPaste, setShowPaste] = useState(false);
   const { data: users } = useUsers();
   const peopleQuery = useQuery({ queryKey: QUERY_KEYS.giftPeople, queryFn: () => fetchGiftPeople() });
   const giftsQuery = useQuery({
@@ -84,9 +86,14 @@ export default function GiftLedgerPage() {
           <ArrowLeft size={16} aria-hidden="true" />
           가계부
         </Link>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({})}>
-          기록하기
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" icon={<ClipboardList size={14} />} onClick={() => setShowPaste(true)}>
+            명단 붙여넣기
+          </Button>
+          <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({})}>
+            기록하기
+          </Button>
+        </div>
       </div>
 
       <Tabs tabs={GIFT_TABS} activeTab={activeTab} onChange={changeTab} variant="pill" fullWidth />
@@ -99,7 +106,7 @@ export default function GiftLedgerPage() {
                 <EmptyState
                   icon={Gift}
                   title="아직 적은 경조사가 없어요"
-                  description="결혼식·장례식에 낸 돈과 받은 돈을 적어 두면, 다음에 얼마를 할지 바로 볼 수 있어요."
+                  description="결혼식·장례식에 낸 돈과 받은 돈을 적어 두면, 다음에 얼마를 할지 바로 볼 수 있어요. 결혼식 축의금 명단은 '명단 붙여넣기'로 한 번에 넣어요."
                 />
               );
             }
@@ -185,6 +192,7 @@ export default function GiftLedgerPage() {
           onClose={() => setPersonName(null)}
         />
       )}
+      {showPaste && <GiftPasteModal onClose={() => setShowPaste(false)} />}
       {form !== null && (
         <GiftFormModal
           key={form.gift?.id ?? "new"}

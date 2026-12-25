@@ -95,6 +95,9 @@ def test_days_of_month_messages_have_no_field_name(client, seeded_db, days, expe
         ({"type": "value_error", "loc": ["body", "email"], "msg": "Value error, 이메일 주소를 확인해 주세요."},
          "이메일 주소를 확인해 주세요."),
         ({"type": "less_than", "ctx": {"lt": 1}}, "1보다 작게 적어 주세요."),
+        # 줄로 받는 목록(붙여넣은 명단)은 몇 번째 줄인지도
+        ({"type": "greater_than", "loc": ["body", "rows", 2, "amount"], "ctx": {"gt": 0}}, "3번째 줄 금액: 0보다 크게 적어 주세요."),
+        ({"type": "value_error", "loc": ["body", "rows", 0, "memo"], "msg": "Value error, 직접 쓴 문구"}, "1번째 줄: 직접 쓴 문구"),
     ],
 )
 def test_labeled_message(error, expected):

@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -196,3 +197,42 @@ def test_savings_category_is_not_linkable(seeded_db):
     tx = make_transaction(db, user, savings, "100000", date(2026, 5, 9))
     with pytest.raises(gift_ledger_service.GiftTransactionNotAllowedError):
         _gift(db, user, direction="given", transaction_id=tx.id)
+
+
+def test_create_received_bulk_saves_every_row_in_one_commit(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    partner = make_user(db)
+    created, total = gift_ledger_service.create_received_bulk(
+        db,
+        event_kind="wedding",
+        event_date=date(2026, 10, 3),
+        side_user_id=partner.id,
+        rows=[
+            {"person_name": "  김  철수 ", "amount": Decimal("100000"), "relation": "대학 친구", "memo": None},
+            {"person_name": "이영희", "amount": Decimal("50000"), "relation": None, "memo": "회사 동기"},
+            # 같은 이름이 두 줄이어도 두 건 — 동명이인일 수 있다
+            {"person_name": "이영희", "amount": Decimal("30000"), "relation": None, "memo": None},
+        ],
+        created_by=user.id,
+    )
+    assert (created, total) == (3, Decimal("180000"))
+    records = db.query(GiftRecord).order_by(GiftRecord.id).all()
+    assert [r.person_name for r in records] == ["김 철수", "이영희", "이영희"]
+    assert {(r.direction, r.event_kind, r.event_date, r.side_user_id, r.transaction_id) for r in records} == {
+        ("received", "wedding", date(2026, 10, 3), partner.id, None)
+    }
+    assert db.query(Transaction).count() == 0
+
+
+def test_create_received_bulk_saves_nothing_for_unknown_side_user(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    with pytest.raises(gift_ledger_service.GiftSideUserError):
+        gift_ledger_service.create_received_bulk(
+            db,
+            event_kind="wedding",
+            event_date=date(2026, 10, 3),
+            side_user_id=uuid.uuid4(),
+            rows=[{"person_name": "김철수", "amount": Decimal("100000")}],
+            created_by=user.id,
+        )
+    assert db.query(GiftRecord).count() == 0

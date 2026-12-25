@@ -189,4 +189,40 @@ describe("GiftLedgerPage", () => {
     expect(screen.getByText("2026년 · 1건")).toBeInTheDocument();
     expect(screen.queryByText("이서연")).not.toBeInTheDocument();
   });
+
+  it("받은 명단을 붙여넣으면 미리보기에서 틀린 줄을 막고, 고치면 한 번에 적는다", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /gifts/people": [person()], "POST /gifts/bulk": { created: 2, total_amount: "150000" } });
+    renderPage(<GiftLedgerPage />, { route: "/gifts" });
+
+    await user.click(await screen.findByRole("button", { name: "명단 붙여넣기" }));
+    const dialog = await screen.findByRole("dialog", { name: "받은 명단 붙여넣기" });
+    const textarea = within(dialog).getByLabelText(/명단 \(한 줄에 한 분/);
+    await user.click(textarea);
+    await user.paste("이름\t금액\n김철수\t100,000\t대학 친구\n이영희 친구");
+
+    const preview = within(dialog).getByRole("list", { name: "미리보기" });
+    expect(within(preview).getByText("금액을 읽지 못했어요.")).toBeInTheDocument();
+    expect(within(dialog).getByText("틀린 줄 1개를 고치거나 지워 주세요.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "2분 받은 돈으로 적기" })).toBeDisabled();
+
+    await user.type(textarea, " 5만");
+    expect(within(dialog).getByText(/2분 · 합계 150,000원/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "2분 받은 돈으로 적기" }));
+
+    await waitFor(() => expect(apiWrites).toHaveLength(1));
+    expect(apiWrites[0]).toMatchObject({
+      method: "POST",
+      url: "/gifts/bulk",
+      data: {
+        event_kind: "wedding",
+        side_user_id: null,
+        rows: [
+          { person_name: "김철수", amount: "100000", relation: "대학 친구", memo: null },
+          { person_name: "이영희", amount: "50000", relation: "친구", memo: null },
+        ],
+      },
+    });
+    expect(toast).toHaveBeenCalledWith("받은 돈 2건(150,000원)을 적었어요.", "success");
+  });
 });
