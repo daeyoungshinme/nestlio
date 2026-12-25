@@ -73,6 +73,7 @@ export interface NotificationPrefsOut {
   partner_saving: boolean;
   partner_daily_spending: boolean;
   todo: boolean;
+  transaction_question: boolean;
 }
 
 export type NotificationPrefsIn = NotificationPrefsOut;

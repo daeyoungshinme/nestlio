@@ -33,6 +33,7 @@ from app.models.tag import Tag
 from app.models.todo import Todo
 from app.models.todo_completion import TodoCompletion
 from app.models.transaction import Transaction
+from app.models.transaction_question import TransactionQuestion
 from app.models.user import User
 from app.models.user_setting import UserSetting
 
@@ -73,6 +74,7 @@ __all__ = [
     "Todo",
     "TodoCompletion",
     "Transaction",
+    "TransactionQuestion",
     "User",
     "UserSetting",
 ]

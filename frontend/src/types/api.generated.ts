@@ -399,6 +399,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Questions
+         * @description 질문 목록(최근 것부터). 기본은 해결 전인 것만 — 화면이 묻는 사람으로 "내가 답할 것"을 가른다.
+         */
+        get: operations["list_questions_api_v1_transactions_questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Question */
+        get: operations["get_question_api_v1_transactions_questions__question_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Question
+         * @description 답하기(묻지 않은 사람만, 해결 전이면 고쳐 답할 수 있다) — 물은 사람에게 알린다.
+         */
+        post: operations["answer_question_api_v1_transactions_questions__question_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/questions/{question_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Question
+         * @description 해결했어요 — 누구나. 이미 해결했으면 그대로.
+         */
+        post: operations["resolve_question_api_v1_transactions_questions__question_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/{tx_id}/question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transaction Question
+         * @description 그 거래의 열린 질문, 없으면 가장 최근에 해결한 질문(없으면 null).
+         */
+        get: operations["transaction_question_api_v1_transactions__tx_id__question_get"];
+        put?: never;
+        /**
+         * Ask Question
+         * @description 거래에 질문 달기 — 배우자에게 알림함·메일로 알린다. 이미 답을 기다리는 질문이 있으면 409.
+         */
+        post: operations["ask_question_api_v1_transactions__tx_id__question_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions": {
         parameters: {
             query?: never;
@@ -6096,7 +6197,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "google_reauth" | "app_error" | "year_review" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "google_reauth" | "app_error" | "year_review" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -6187,6 +6288,11 @@ export interface components {
              * @default true
              */
             todo: boolean;
+            /**
+             * Transaction Question
+             * @default true
+             */
+            transaction_question: boolean;
         };
         /** NotificationPrefsOut */
         NotificationPrefsOut: {
@@ -6257,6 +6363,11 @@ export interface components {
              * @default true
              */
             todo: boolean;
+            /**
+             * Transaction Question
+             * @default true
+             */
+            transaction_question: boolean;
         };
         /** NotificationReactionIn */
         NotificationReactionIn: {
@@ -7529,6 +7640,11 @@ export interface components {
             /** Savings */
             savings: string;
         };
+        /** TransactionAnswerIn */
+        TransactionAnswerIn: {
+            /** Answer */
+            answer: string;
+        };
         /** TransactionCreateIn */
         TransactionCreateIn: {
             /** Amount */
@@ -7662,6 +7778,64 @@ export interface components {
             project_id: number;
             /** Project Name */
             project_name: string;
+        };
+        /** TransactionQuestionIn */
+        TransactionQuestionIn: {
+            /** Body */
+            body: string;
+        };
+        /** TransactionQuestionOut */
+        TransactionQuestionOut: {
+            /** Id */
+            id: number;
+            /** Transaction Id */
+            transaction_id: number;
+            /**
+             * Asked By Id
+             * Format: uuid
+             */
+            asked_by_id: string;
+            /** Asked By Name */
+            asked_by_name: string;
+            /** Body */
+            body: string;
+            /** Answer */
+            answer: string | null;
+            /** Answered By Id */
+            answered_by_id: string | null;
+            /** Answered By Name */
+            answered_by_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Answered At */
+            answered_at: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            transaction: components["schemas"]["TransactionQuestionTxOut"] | null;
+        };
+        /**
+         * TransactionQuestionTxOut
+         * @description 질문이 달린 거래 요약 — 목록에서 거래를 따로 읽지 않게. 환불은 음수 금액 그대로.
+         */
+        TransactionQuestionTxOut: {
+            /** Id */
+            id: number;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /** Type */
+            type: string;
+            /** Amount */
+            amount: string;
+            /** Description */
+            description: string | null;
+            /** Category Name */
+            category_name: string;
         };
         /** TransactionRestoreOut */
         TransactionRestoreOut: {
@@ -8732,6 +8906,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthCloseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_questions_api_v1_transactions_questions_get: {
+        parameters: {
+            query?: {
+                open?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionQuestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_question_api_v1_transactions_questions__question_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_question_api_v1_transactions_questions__question_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_question_api_v1_transactions_questions__question_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transaction_question_api_v1_transactions__tx_id__question_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionQuestionOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_question_api_v1_transactions__tx_id__question_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionQuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionQuestionOut"];
                 };
             };
             /** @description Validation Error */

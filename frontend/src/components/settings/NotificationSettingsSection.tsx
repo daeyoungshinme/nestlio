@@ -34,7 +34,7 @@ export const NOTIF_PREF_GROUPS: { label: string; keys: (keyof NotificationPrefsO
   },
   {
     label: "부부 소식",
-    keys: ["goal_milestone", "challenge_success", "partner_saving", "partner_daily_spending", "todo"],
+    keys: ["goal_milestone", "challenge_success", "partner_saving", "partner_daily_spending", "todo", "transaction_question"],
   },
 ];
 
@@ -99,6 +99,11 @@ export const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string
     key: "todo",
     label: "부부 할일",
     hint: "배우자가 할일을 맡기면 알림함과 이메일로, 완료하거나 삭제하면 알림함으로 알려줘요",
+  },
+  {
+    key: "transaction_question",
+    label: "가계부 내역 물어보기",
+    hint: "배우자가 내역을 물어보거나 내 질문에 답하면 알림함과 이메일로 알려줘요",
   },
 ];
 

@@ -60,6 +60,7 @@ export const SETTINGS: SettingsOut = {
     partner_saving: true,
     partner_daily_spending: false,
     todo: true,
+    transaction_question: true,
   },
   couple_photo_url: null,
   insurance_targets: { cancer: "0", stroke: "0", heart: "0", hospitalization: "0", death: "0", disability: "0" },

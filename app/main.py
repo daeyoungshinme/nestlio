@@ -32,6 +32,7 @@ from app.routers import (
     settlement,
     tags,
     todos,
+    transaction_questions,
     transactions,
     users,
 )
@@ -42,6 +43,7 @@ API_ROUTERS = (
     users.router,
     categories.router,
     dashboard.router,
+    transaction_questions.router,
     transactions.router,
     recurring.router,
     events.router,
