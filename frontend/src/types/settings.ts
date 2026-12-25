@@ -97,6 +97,7 @@ export type HomeCardId =
   | "maturity"
   | "card_target"
   | "upcoming_expense"
+  | "month_close"
   | "today_schedule"
   | "todos"
   | "allowance"

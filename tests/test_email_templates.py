@@ -188,6 +188,7 @@ def test_monthly_summary_html_plan_section_and_next_step_links():
     links = email_templates.retrospective_links("2026-09", overspent, "https://app.example.com/")
 
     assert links == [
+        ("지난달 정리하기", "https://app.example.com/month-close?month=2026-09"),
         ("이번 달 계획 다듬기", "https://app.example.com/plan"),
         ("<i>식비</i> 지출 보기", "https://app.example.com/transactions?category=7&month=2026-09"),
         ("절감 점검 보기", "https://app.example.com/review"),

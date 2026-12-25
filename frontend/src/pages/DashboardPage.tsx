@@ -9,6 +9,7 @@ import AllowanceCard from "@/components/home/AllowanceCard";
 import HomeCardTargetCard from "@/components/home/HomeCardTargetCard";
 import HomeLowBalanceCard from "@/components/home/HomeLowBalanceCard";
 import HomeMaturityCard from "@/components/home/HomeMaturityCard";
+import HomeMonthCloseCard from "@/components/home/HomeMonthCloseCard";
 import HomeNoticeList from "@/components/home/HomeNoticeList";
 import HomeUpcomingExpenseCard from "@/components/home/HomeUpcomingExpenseCard";
 import EstimatedAmountCard from "@/components/transactions/EstimatedAmountCard";
@@ -173,6 +174,7 @@ export default function DashboardPage() {
         {shows("maturity") && <HomeMaturityCard products={savingsProducts} today={today} />}
         {shows("card_target") && <HomeCardTargetCard today={today} />}
         {shows("upcoming_expense") && <HomeUpcomingExpenseCard today={today} />}
+        {shows("month_close") && <HomeMonthCloseCard today={today} />}
       </HomeNoticeList>
 
       <HomeGoalHero

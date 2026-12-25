@@ -26,6 +26,7 @@ paths:
 - "확인할 것"의 정산 줄 아래 `HomeLowBalanceCard`(`GET /dashboard/low-balance` — 일주일 안에 나갈 반복거래·미리 적은 거래가 앱 잔액보다 많은 통장이 있을 때만, 신용카드·현금·이미 0 이하인 통장 제외. 가장 먼저 모자라는 통장 하나만 자세히, 나머지는 "외 N곳")
 - 그 아래 `HomeMaturityCard`(예적금 만기가 30일 안이거나 지났을 때만 — bootstrap의 상품 목록만 쓰고 따로 묻지 않는다, 기준 `utils/maturity.MATURITY_NOTICE_DAYS`)
 - 그 아래 `HomeCardTargetCard`(말일까지 열흘 남은 때부터, 이번 달 실적을 덜 채운 카드가 있을 때만 — 그때만 `GET /cards`를 묻는다, 기준 `utils/cardTarget`·`utils/monthEnd`)와 `HomeUpcomingExpenseCard`(같은 월말 열흘, 다음 달에 큰 비정기 지출이 있을 때만 — 이번 달 계획의 `UpcomingExpensesCard`와 같은 캐시)
+- 맨 끝 `HomeMonthCloseCard`(말일 사흘 전부터 다음 달 7일까지(`utils/monthEnd.isMonthCloseWindow`), 그 달 월말 정리에 남은 단계가 있을 때만 — 그때만 `GET /dashboard/month-close`를 묻는다. 1~7일엔 지난달(`monthCloseDefaultMonth`, 서버 `default_month`와 같다), 누르면 월말 정리 화면)
 - 오늘 일정 카드(`TodayScheduleCard`)의 "7일 안에 예정된 고정 수입·지출" 줄마다 [냈어요/받았어요] — 가계부 예정 카드의 "미리 적기"와 같은 `RecordEarlyModal`. 금액이 매번 다른 반복 내역은 금액 앞에 "예상"을 붙이고, `RecordEarlyModal`은 채워 둔 예상 금액을 실제 금액으로 고치라고 안내한다
 - 배우자 응원은 `utils/cheers.ts::latestPartnerCheer`
 - **각자 숨기기**: 설정 › 내 홈 화면(`HomeCardsSection`)에서 끈 카드는 bootstrap `settings.home_hidden_cards`(사람별 — `user_settings` 키 `home_hidden:<user id>`, `home_layout_service`)로 `DashboardPage`가 아예 그리지 않는다(그 카드의 쿼리도 안 함). ID와 라벨은 `constants/homeCards.ts`(백엔드 `HOME_CARD_IDS`와 같은 값·같은 순서). 잡 배너·`EstimatedAmountCard`·`HomeGoalHero`·`MonthFlowCard`는 숨길 수 없다. 구 캐시엔 칸이 없을 수 있어 `?? []`
@@ -56,6 +57,13 @@ paths:
 - 연말정산 탭 맨 위는 연금저축·IRP 세액공제(`PensionCreditSection`, `GET /dashboard/pension-credit`) — 대상은 상품 폼의 "연말정산에서 공제받는 상품인가요?"로 표시한 상품, 귀속연도 선택은 카드 공제와 같이 쓴다. 그 아래 청약저축·전세대출 소득공제(`HousingDeductionSection`, `GET /dashboard/housing-deduction`)는 상품 폼의 같은 질문에서 "주택청약"을 고른 상품과 대출 폼에서 "전세·월세 보증금 대출"을 켠 대출이 대상이다. 다음은 의료비 세액공제(`MedicalCreditSection`, `GET /dashboard/medical-credit`) — 낸 사람별 문턱과, 남은 병원비를 누구 카드로 내면 유리한지(`medicalCreditAdvice`).
 - 연말정산 탭(`CardDeductionSection`)은 쿼리가 따로이고, 키 `cardDeduction`은 총급여가 localStorage에 남지 않게 `dashboardAll` 밖에 두고 `*_RELATED_KEYS` 묶음에 넣는다(11~2월엔 `SavingsReviewLinkCard`에 바로가기 줄).
 - 주 메뉴에 없음 — 홈·계획 "실적 분석"의 `SavingsReviewLinkCard`로 진입.
+
+## 월말 정리 (`/month-close`)
+
+- `GET /dashboard/month-close?year_month=`(`month_close_service.build`) 한 번으로 그 달을 닫으며 볼 다섯 단계를 차례로 — 예상 금액 내역 → 두 번 적은 내역 → 통장 잔액 맞추기 → 부부 정산 → 다음 달 계획. 단계마다 상태(남음·끝냄·해당 없음)와 한 줄, 남았으면 그 화면의 것으로 바로 잇는다: 가계부의 `EstimatedAmountModal`·`DuplicateReviewModal`, 자산의 `BalanceCheckModal`(모달을 열 때만 그 목록을 묻는다), 정산은 `ledgerSettlementLink`, 다음 달 계획은 서버 `action`대로 이번 달 계획 옮기기(`ConfirmModal` → `POST /cashflow-plan/copy-previous-month`) · 새해 계획(`annualPlanLink`) · 계획 › 이번 달(`planMonthLink`). 모두 끝내면 마쳤다는 한 줄.
+- `?month=`(이번 달을 넘지 않게, 없거나 틀리면 1~7일엔 지난달 — `monthCloseDefaultMonth`)는 `MonthPicker`가 replace로 바꾼다.
+- 쿼리 키 `monthClose`는 `dashboardAll` 하위라 거래·자산·계획 저장이 함께 무효화한다. 모달 안의 저장은 제 키만 무효화하기도 해서 모달을 닫을 때 `monthCloseAll`을 다시 받는다.
+- 주 메뉴에 없음 — 홈 "확인할 것"의 `HomeMonthCloseCard`, 월초 회고 "이번 달에 해볼 것"의 "지난달 정리하기", 월간 요약 메일 첫 링크(`email_templates.retrospective_links`)로 진입.
 
 ## 연말 부부 결산 (`/year-review`)
 

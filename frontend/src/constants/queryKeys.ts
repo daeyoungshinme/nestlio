@@ -10,6 +10,9 @@ export const QUERY_KEYS = {
   /** 화면을 연 달(`yearMonth`)의 지난달 회고 — 달이 키에 있어야 1일에 영속 캐시의 지지난달 회고가 먼저 그려지지 않는다. */
   monthlyRetrospective: (yearMonth: string) => ["dashboard", "retrospective", yearMonth] as const,
   monthlyRetrospectiveAll: ["dashboard", "retrospective"] as const,
+  /** 월말 정리 — dashboardAll 하위라 거래·자산·계획 저장이 이미 무효화한다. 달을 안 정하면 서버가 고른다("auto"). */
+  monthClose: (yearMonth: string | null) => ["dashboard", "month-close", yearMonth ?? "auto"] as const,
+  monthCloseAll: ["dashboard", "month-close"] as const,
   categories: (kind?: "income" | "expense") => ["categories", kind ?? "all"] as const,
   /** Prefix for invalidating every categories kind variant at once. */
   categoriesAll: ["categories"] as const,

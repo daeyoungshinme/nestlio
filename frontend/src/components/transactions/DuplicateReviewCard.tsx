@@ -54,7 +54,8 @@ export default function DuplicateReviewCard() {
   );
 }
 
-function DuplicateReviewModal({ data, onClose }: { data: DuplicateListOut; onClose: () => void }) {
+/** 쌍마다 한쪽을 지우거나 넘기는 창 — 위 한 줄과 월말 정리 화면이 같이 쓴다. */
+export function DuplicateReviewModal({ data, onClose }: { data: DuplicateListOut; onClose: () => void }) {
   const queryClient = useQueryClient();
   const invalidateAll = useInvalidateTransactionRelated();
   const restore = useRestoreDeletedTransaction();
