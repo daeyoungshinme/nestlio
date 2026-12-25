@@ -20,6 +20,7 @@ from app.schemas.settings import (
     SettingsOut,
     TestEmailResultOut,
 )
+from app.schemas.tax_simplified import TaxSimplifiedIn, TaxSimplifiedOut
 from app.services import (
     allowance_service,
     backup_service,
@@ -33,6 +34,7 @@ from app.services import (
     notification_service,
     notification_settings_service,
     settings_service,
+    tax_simplified_service,
 )
 from app.utils.dates import now_kst, today_kst
 
@@ -138,6 +140,18 @@ def set_card_deduction_profiles(
     """연말정산 점검용 사람별 총급여·자녀 수 저장."""
     items = [(item.user_id, item.salary, item.children) for item in payload.items]
     return card_deduction_service.set_profiles(db, items, current_user.id)
+
+
+@router.put("/tax-simplified", response_model=TaxSimplifiedOut)
+def set_tax_simplified(
+    payload: TaxSimplifiedIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """한 사람·한 해의 홈택스 간소화 금액 저장 — 그해 대조 결과를 돌려준다."""
+    values = {name: getattr(payload, name) for name in tax_simplified_service.FIELDS}
+    tax_simplified_service.set_entry(db, payload.year, payload.user_id, values, current_user.id)
+    return tax_simplified_service.build(db, payload.year, today_kst())
 
 
 @router.put("/notification-prefs", response_model=SettingsOut)

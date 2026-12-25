@@ -408,6 +408,30 @@ def test_card_deduction_profiles_round_trip_and_validation(client, seeded_db):
     assert put(children=11).status_code == 422
 
 
+def test_tax_simplified_save_and_read(client, seeded_db):
+    user = seeded_db["user"]
+
+    def put(**fields):
+        return client.put(
+            "/api/v1/settings/tax-simplified",
+            json={"year": 2026, "user_id": str(user.id), "credit": "1200000", "medical": None, **fields},
+        )
+
+    res = put()
+    assert res.status_code == 200
+    [person] = res.json()["people"]
+    credit = next(item for item in person["items"] if item["key"] == "credit")
+    assert (Decimal(credit["simplified"]), credit["direction"], person["entered"]) == (Decimal("1200000"), "app_short", True)
+    got = client.get("/api/v1/dashboard/tax-simplified", params={"year": 2026}).json()
+    assert got["people"] == res.json()["people"]
+    assert put(user_id="00000000-0000-0000-0000-000000000001").status_code == 400
+    bad = put(credit="-1")
+    assert bad.status_code == 422
+    assert bad.json()["detail"][0]["msg"].startswith("신용카드: ")
+    assert put(year=1999).status_code == 422
+    assert client.get("/api/v1/dashboard/tax-simplified", params={"year": 2101}).status_code == 422
+
+
 def test_list_recent_errors(client):
     from datetime import datetime
 

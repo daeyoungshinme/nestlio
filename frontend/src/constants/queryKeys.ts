@@ -154,6 +154,8 @@ export const QUERY_KEYS = {
   pensionCredit: (year: number) => ["card-deduction", "pension", year] as const,
   housingDeduction: (year: number) => ["card-deduction", "housing", year] as const,
   medicalCredit: (year: number) => ["card-deduction", "medical", year] as const,
+  /** 연말정산 간소화 대조 — 카드·의료비·연금 점검을 함께 읽어 같은 묶음이 무효화한다. */
+  taxSimplified: (year: number) => ["card-deduction", "simplified", year] as const,
   cardDeductionAll: ["card-deduction"] as const,
   /** 부부 정산(달별) — 거래·계좌/카드 소유자·카테고리·사람 이름을 실어 그 묶음들이 모두 무효화한다. */
   settlement: (yearMonth: string) => ["settlement", yearMonth] as const,

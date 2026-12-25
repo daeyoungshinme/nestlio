@@ -25,6 +25,7 @@ from app.schemas.housing_deduction import HousingDeductionOut
 from app.schemas.medical_credit import MedicalCreditOut
 from app.schemas.pension_credit import PensionCreditOut
 from app.schemas.settings import AllowanceStatusOut
+from app.schemas.tax_simplified import TaxSimplifiedOut
 from app.services import (
     allowance_service,
     balance_forecast_service,
@@ -37,6 +38,7 @@ from app.services import (
     month_pace_service,
     net_worth_service,
     pension_credit_service,
+    tax_simplified_service,
     upcoming_expense_service,
 )
 from app.utils.dates import now_kst, today_kst, year_month_str
@@ -143,6 +145,16 @@ def medical_credit(
 ):
     """의료비 세액공제 점검 — 낸 사람별 총급여 3% 문턱과 돌려받을 세금(추정)."""
     return medical_credit_service.build(db, year, today_kst())
+
+
+@router.get("/tax-simplified", response_model=TaxSimplifiedOut)
+def tax_simplified(
+    year: Annotated[int, Query(ge=PLAN_YEAR_MIN, le=PLAN_YEAR_MAX)],
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """연말정산 간소화 대조 — 사람마다 적어 둔 홈택스 간소화 금액과 앱 추정의 차이."""
+    return tax_simplified_service.build(db, year, today_kst())
 
 
 @router.get("/monthly-retrospective", response_model=MonthlyRetrospectiveOut)

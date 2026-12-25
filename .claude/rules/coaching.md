@@ -3,6 +3,7 @@ paths:
   - "app/services/*coaching*.py"
   - "app/services/spending_review_service.py"
   - "app/services/card_deduction_service.py"
+  - "app/services/tax_simplified_service.py"
   - "app/constants/card_deduction.py"
   - "app/services/insurance*_service.py"
   - "app/services/user_setting_service.py"
@@ -50,3 +51,7 @@ paths:
 ## 연말정산 카드 공제 (card_deduction_service)
 
 - 사람 축은 쓴 사람이 아니라 **카드 명의자**(`Card.owner_user_id`, 카드 없는 거래만 owner). 귀속연도별 세법 표·제외 카테고리 이름은 `app/constants/card_deduction.py` — **표에 없는 해는 "기준 미등록"**이라 해마다 법 본문을 확인하고 한 줄 추가한다. 제외 항목은 카테고리 이름으로 추정하므로 화면에 "추정"과 뺀 금액을 함께 보인다.
+
+## 연말정산 간소화 대조 (tax_simplified_service)
+
+- 부부가 홈택스 간소화 자료의 사람별 합계(신용카드 / 체크카드·현금영수증 / 의료비 / 연금저축·IRP)를 적으면 앱 추정과 견준다. 저장은 `user_settings` 키 `tax_simplified:<year>:<user id>`(JSON, 빈 칸 null). 앱 값은 위 세 점검의 집계를 그대로 쓴다 — 카드는 카드 명의자, 의료비는 낸 사람, 연금은 상품 명의자. 체크카드·현금영수증의 앱 값은 현금·이체를 모두 더한 **최대치**다(현금영수증 여부를 모른다). 차이 = 간소화 − 앱, 1만 원(`MISMATCH_WON`) 이상이면 앱에 덜 적힘(`app_short`)·더 적힘(`app_over`). 대중교통·전통시장은 앱이 모르므로 카드 합으로만 받는다. 명의 카드별 공제 대상 사용액(카드 공제와 같은 제외 기준)을 함께 내 카드사별 금액과 견주게 한다. 화면 키는 `card-deduction` 하위.

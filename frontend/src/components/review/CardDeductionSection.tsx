@@ -12,6 +12,7 @@ import { cardDeductionAdvice, defaultDeductionYear } from "@/components/review/c
 import HousingDeductionSection from "@/components/review/HousingDeductionSection";
 import MedicalCreditSection from "@/components/review/MedicalCreditSection";
 import PensionCreditSection from "@/components/review/PensionCreditSection";
+import TaxSimplifiedSection from "@/components/review/TaxSimplifiedSection";
 import { fetchCardDeduction } from "@/api/dashboard";
 import { setCardDeductionProfiles } from "@/api/settings";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
@@ -26,7 +27,7 @@ import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { CardDeductionOut, CardDeductionPersonOut, CardDeductionUsageOut } from "@/types";
 
-/** 절감 점검 › 연말정산 — 연금저축·IRP 세액공제(PensionCreditSection), 청약저축·전세대출 소득공제(HousingDeductionSection), 의료비 세액공제(MedicalCreditSection), 카드 명의자별 사용 누계, 총급여 25% 문턱, 예상 공제액(추정). */
+/** 절감 점검 › 연말정산 — 홈택스 간소화 대조(TaxSimplifiedSection), 연금저축·IRP 세액공제(PensionCreditSection), 청약저축·전세대출 소득공제(HousingDeductionSection), 의료비 세액공제(MedicalCreditSection), 카드 명의자별 사용 누계, 총급여 25% 문턱, 예상 공제액(추정). */
 export default function CardDeductionSection() {
   const [year, setYear] = useState(() => defaultDeductionYear(currentYearMonth()));
   const thisYear = currentYear();
@@ -45,6 +46,7 @@ export default function CardDeductionSection() {
         value={year}
         onChange={setYear}
       />
+      <TaxSimplifiedSection year={year} />
       <PensionCreditSection year={year} />
       <HousingDeductionSection year={year} />
       <MedicalCreditSection year={year} />
