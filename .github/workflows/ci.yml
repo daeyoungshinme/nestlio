@@ -170,7 +170,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: "placeholder-anon-key"
       - run: npm run check:bundle-size
 
-  # 손으로 옮긴 frontend/src/types/index.ts 는 정본이지만, 백엔드 스키마가 바뀌었는데
+  # 손으로 옮긴 frontend/src/types/(도메인별 파일, index.ts가 다시 내보냄)는 정본이지만, 백엔드 스키마가 바뀌었는데
   # 그 사실을 프론트에 반영하지 않는 드리프트를 잡을 방법이 없었다. api.generated.ts 를
   # 추적 파일로 두고, 여기서 FastAPI 스키마로 재생성한 뒤 커밋된 것과 달라지면 실패시킨다.
   # (스키마를 바꾼 PR은 `npm run generate:api-types` 를 돌려 재생성 파일을 함께 커밋해야 한다.)

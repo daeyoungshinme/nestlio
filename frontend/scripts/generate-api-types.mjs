@@ -4,7 +4,7 @@
 // 프로세스로 덤프한 뒤 openapi-typescript에 파일로 넘긴다. CI(ci.yml 의 api-types-drift
 // 잡)가 이 스크립트를 돌린 뒤 `git diff --exit-code`로 백엔드 스키마 ↔ 생성 타입 드리프트를 막는다.
 //
-// 손으로 옮긴 src/types/index.ts 는 계속 이 앱의 정본 타입이고, api.generated.ts 는
+// 손으로 옮긴 src/types/(도메인별 파일, index.ts가 다시 내보냄)는 계속 이 앱의 정본 타입이고, api.generated.ts 는
 // 드리프트 감지용 참조 산출물이다 (frontend/CLAUDE.md 참고).
 
 import { execFileSync } from "node:child_process";
