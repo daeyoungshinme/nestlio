@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Modal from "@/components/common/Modal";
+import GiftFormModal from "@/components/gifts/GiftFormModal";
 import RefundModal from "@/components/transactions/RefundModal";
 import SplitModal from "@/components/transactions/SplitModal";
 import TransactionForm from "@/components/transactions/TransactionForm";
@@ -20,6 +21,7 @@ import {
 import { diffAmounts } from "@/utils/amount";
 import { currentDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
+import { canRecordGift, giftPrefillOf } from "@/utils/gifts";
 import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
 import { recurringAmountOffer } from "@/utils/recurringAmountOffer";
 import { repeatFormValues } from "@/utils/repeatTransaction";
@@ -80,6 +82,7 @@ export function useTransactionActions({
   const [refundTarget, setRefundTarget] = useState<TransactionOut | null>(null);
   const [splitTarget, setSplitTarget] = useState<TransactionOut | null>(null);
   const [questionTarget, setQuestionTarget] = useState<TransactionOut | null>(null);
+  const [giftTarget, setGiftTarget] = useState<TransactionOut | null>(null);
   const [createDate, setCreateDate] = useState("");
   const [createProjectItemId, setCreateProjectItemId] = useState<number | undefined>(undefined);
   /** "다시 적기"로 연 추가 폼의 초기값. */
@@ -182,6 +185,7 @@ export function useTransactionActions({
       onSplit={target !== "new" && canSplit(target) ? () => setSplitTarget(target) : undefined}
       onRepeat={target !== "new" && !isRefund(target) ? () => openRepeat(target) : undefined}
       onAsk={target === "new" ? undefined : askAction(target)}
+      onGift={target !== "new" && canRecordGift(target) ? () => setGiftTarget(target) : undefined}
       editingRefund={target === "new" || !isRefund(target) ? undefined : isLinkedRefund(target) ? "linked" : "unlinked"}
       refundedAmount={target !== "new" && hasRefunds(target) ? target.refunded_amount : undefined}
       loanPrincipal={target === "new" || !target.loan_id ? undefined : target.loan_principal}
@@ -253,6 +257,10 @@ export function useTransactionActions({
           meId={currentUserId}
           onClose={() => setQuestionTarget(null)}
         />
+      )}
+      {giftTarget && (
+        // 수정 폼은 닫지 않는다(묻기와 같다). 이미 다른 기록과 이은 지출이면 서버가 409로 알린다.
+        <GiftFormModal prefill={giftPrefillOf(giftTarget)} onClose={() => setGiftTarget(null)} />
       )}
       {deleteModal}
     </>

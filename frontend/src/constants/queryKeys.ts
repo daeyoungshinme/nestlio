@@ -39,6 +39,11 @@ export const QUERY_KEYS = {
   openTransactionQuestions: ["transaction-questions", "open"] as const,
   transactionQuestion: (questionId: number) => ["transaction-questions", "id", questionId] as const,
   transactionQuestionFor: (txId: number) => ["transaction-questions", "tx", txId] as const,
+  /** 경조사 장부 — 기록·사람별 합·한 사람 기록이 모두 이 접두어 아래(저장 뒤 한 번에 무효화). */
+  giftsAll: ["gifts"] as const,
+  gifts: ["gifts", "list"] as const,
+  giftPeople: ["gifts", "people"] as const,
+  giftHistory: (name: string) => ["gifts", "history", name] as const,
   /** 메모 → 카테고리 제안. 거래 이력에서 배우므로 recentTransactionsAll 하위에 두어 거래 저장 때 함께 무효화된다. */
   /** recentTransactionsAll 하위 — 거래를 저장하면 다시 받는다. */
   memoSuggestions: (type: "income" | "expense", q: string) => ["recent-transactions", "memo-suggestions", type, q] as const,

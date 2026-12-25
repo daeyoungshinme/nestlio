@@ -25,6 +25,7 @@ const PlanPage = lazy(() => import("./pages/PlanPage"));
 const GoalsPage = lazy(() => import("./pages/GoalsPage"));
 const YearReviewPage = lazy(() => import("./pages/YearReviewPage"));
 const MonthClosePage = lazy(() => import("./pages/MonthClosePage"));
+const GiftLedgerPage = lazy(() => import("./pages/GiftLedgerPage"));
 const GoalDetailPage = lazy(() => import("./pages/GoalDetailPage"));
 const LegacyFinancialPlanRedirect = lazy(() => import("./pages/LegacyFinancialPlanRedirect"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
@@ -91,6 +92,7 @@ function AppRoutes() {
         <Route path={ROUTES.todos} element={<LazyRoute Component={TodosPage} />} />
         <Route path={ROUTES.yearReview} element={<LazyRoute Component={YearReviewPage} />} />
         <Route path={ROUTES.monthClose} element={<LazyRoute Component={MonthClosePage} />} />
+        <Route path={ROUTES.gifts} element={<LazyRoute Component={GiftLedgerPage} />} />
         <Route path={ROUTES.expenseProjects} element={<LazyRoute Component={ExpenseProjectsPage} />} />
         <Route path={`${ROUTES.expenseProjects}/:id`} element={<LazyRoute Component={ExpenseProjectDetailPage} />} />
         <Route path="*" element={<Navigate to={ROUTES.dashboard} replace />} />

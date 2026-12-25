@@ -1,5 +1,5 @@
 import { type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderHeart, ListChecks, Repeat } from "lucide-react";
+import { FolderHeart, Gift, ListChecks, Repeat } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LEDGER_VIEWS, ROUTES } from "@/constants/routes";
 import { useTabParam } from "@/hooks/useTabParam";
@@ -184,6 +184,13 @@ export default function TransactionsPage() {
             >
               <FolderHeart size={16} aria-hidden="true" />
               지출 묶음
+            </Link>
+            <Link
+              to={ROUTES.gifts}
+              className={`flex items-center gap-1.5 px-3 ${TOUCH_TARGET_MIN_HEIGHT} text-sm font-medium text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors`}
+            >
+              <Gift size={16} aria-hidden="true" />
+              경조사
             </Link>
             <button
               type="button"

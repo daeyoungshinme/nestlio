@@ -1,0 +1,63 @@
+/** 경조사 장부(`app/schemas/gift.py`). */
+
+export type GiftDirection = "given" | "received";
+export type GiftEventKind = "wedding" | "funeral" | "first_birthday" | "other";
+
+interface GiftBaseIn {
+  direction: GiftDirection;
+  person_name: string;
+  relation?: string | null;
+  event_kind: GiftEventKind;
+  event_date: string;
+  amount: string;
+  /** 누구 쪽 손님 — null은 공통 */
+  side_user_id?: string | null;
+  memo?: string | null;
+}
+
+/** 낸 돈만: 이미 적은 지출과 잇거나(`transaction_id`) 지출을 새로 적어 잇는다(`record_transaction` — 카테고리를 비우면 경조사비). */
+export interface GiftCreateIn extends GiftBaseIn {
+  transaction_id?: number | null;
+  record_transaction?: boolean;
+  category_id?: number | null;
+}
+
+/** `transaction_id`를 생략하면 연결 유지, null이면 연결 해제. */
+export interface GiftUpdateIn extends GiftBaseIn {
+  transaction_id?: number | null;
+}
+
+export interface GiftOut {
+  id: number;
+  direction: GiftDirection;
+  person_name: string;
+  relation: string | null;
+  event_kind: GiftEventKind;
+  event_date: string;
+  amount: string;
+  side_user_id: string | null;
+  memo: string | null;
+  transaction_id: number | null;
+  created_by_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 사람별 합 — `balance`는 받은 합 − 낸 합(양수면 받은 만큼 아직 덜 돌려드림). */
+export interface GiftPersonOut {
+  name: string;
+  relation: string | null;
+  given_total: string;
+  received_total: string;
+  given_count: number;
+  received_count: number;
+  balance: string;
+  last_event_date: string;
+}
+
+export interface GiftHistoryOut {
+  name: string;
+  given_total: string;
+  received_total: string;
+  records: GiftOut[];
+}
