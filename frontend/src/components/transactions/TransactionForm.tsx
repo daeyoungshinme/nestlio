@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, MessageCircleQuestion } from "lucide-react";
 import { fetchCategorySuggestion, fetchMemoSuggestions } from "@/api/transactions";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
@@ -79,6 +79,8 @@ interface Props {
   onSplit?: () => void;
   /** 수정 중인 내역과 같은 내용으로 새 내역 폼을 연다 — "다시 적기" 버튼(환불이 아닐 때만). */
   onRepeat?: () => void;
+  /** 두 사람인 가구의 수정 폼에서만 — 이 내역을 배우자에게 묻거나 물어본 내용을 보는 버튼. */
+  onAsk?: { label: string; onClick: () => void };
   /** 환불 거래 수정 — 유형은 바꿀 수 없고 금액은 양수로 적는다(서버가 부호를 유지). `linked`(원 거래가 남아 있음)면
    * 카테고리·쓴 사람·결제수단·지출 묶음이 원 거래를 따라가므로 그 칸을 숨긴다(지금 값을 그대로 보낸다). */
   editingRefund?: "linked" | "unlinked";
@@ -109,6 +111,7 @@ export default function TransactionForm({
   onRefund,
   onSplit,
   onRepeat,
+  onAsk,
   editingRefund,
   refundedAmount,
   loanPrincipal,
@@ -411,6 +414,19 @@ export default function TransactionForm({
             </Button>
           )}
         </div>
+      )}
+
+      {onAsk && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onAsk.onClick}
+          disabled={submitting}
+          icon={<MessageCircleQuestion size={16} aria-hidden="true" />}
+          className="w-full justify-center"
+        >
+          {onAsk.label}
+        </Button>
       )}
 
       {/* 모바일 키보드가 열리면 폼이 시트 높이를 넘겨 맨 아래 버튼이 화면 밖으로 밀린다. */}

@@ -15,7 +15,7 @@ import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
-import { accountsSectionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
+import { accountsSectionLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { unreadCountBadgeClass } from "@/utils/colors";
 import { currentDateIso } from "@/utils/date";
@@ -76,6 +76,10 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   // 반복 내역 미리 알림 — 키가 적힐 날(YYYY-MM-DD), 그날 가계부의 예정 카드에서 미리 적거나 건너뛴다.
   if (n.notif_type === "recurring_reminder" && n.year_month && ISO_DATE_PREFIX.test(n.year_month)) {
     return { to: `${ROUTES.transactions}?date=${n.year_month.slice(0, 10)}`, label: "그날 가계부 보기" };
+  }
+  // 거래 확인 요청·답 — related_id가 질문 id, 가계부가 그 질문 창을 연다(useLedgerDeepLinks).
+  if ((n.notif_type === "transaction_question" || n.notif_type === "transaction_answer") && n.related_id) {
+    return { to: ledgerQuestionLink(n.related_id), label: n.notif_type === "transaction_question" ? "답하기" : "답 보기" };
   }
   if (n.notif_type === "insurance_renewal") {
     return { to: savingsReviewLink("보험"), label: "보험 점검 보기" };

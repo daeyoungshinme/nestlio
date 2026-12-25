@@ -33,6 +33,12 @@ export const QUERY_KEYS = {
   transactionDuplicates: ["transaction-duplicates"] as const,
   /** 예상 금액으로 자동 기록돼 확인할 거래. */
   estimatedTransactions: ["transactions-estimated"] as const,
+  /** 배우자에게 물어본 내역 — 거래 요약(메모·카테고리 이름)을 실어 거래 묶음이 함께 무효화한다. */
+  transactionQuestionsAll: ["transaction-questions"] as const,
+  /** 해결 안 된 질문 목록(가계부 카드·홈 줄이 같은 캐시). */
+  openTransactionQuestions: ["transaction-questions", "open"] as const,
+  transactionQuestion: (questionId: number) => ["transaction-questions", "id", questionId] as const,
+  transactionQuestionFor: (txId: number) => ["transaction-questions", "tx", txId] as const,
   /** 메모 → 카테고리 제안. 거래 이력에서 배우므로 recentTransactionsAll 하위에 두어 거래 저장 때 함께 무효화된다. */
   /** recentTransactionsAll 하위 — 거래를 저장하면 다시 받는다. */
   memoSuggestions: (type: "income" | "expense", q: string) => ["recent-transactions", "memo-suggestions", type, q] as const,
@@ -255,6 +261,7 @@ export const TRANSACTION_RELATED_KEYS: QueryKey[] = [
   QUERY_KEYS.recentTransactionsAll,
   QUERY_KEYS.transactionDuplicates,
   QUERY_KEYS.estimatedTransactions,
+  QUERY_KEYS.transactionQuestionsAll,
   QUERY_KEYS.recurringAmountSuggestions,
   QUERY_KEYS.recurringCandidates,
   QUERY_KEYS.yearlyReportAll,

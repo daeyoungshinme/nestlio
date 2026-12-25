@@ -5,7 +5,7 @@ import { currentYearMonth } from "@/utils/date";
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 가계부가 읽고 지우는 일회성 파라미터 전부 — 한 replace로 함께 지운다. `month`는 여기 없다 — 보고 있는 달이라 남긴다. */
-const LEDGER_LINK_PARAMS = ["date", "category", "recurring", "tag", "q", "settlement"] as const;
+const LEDGER_LINK_PARAMS = ["date", "category", "recurring", "tag", "q", "settlement", "question", "questions"] as const;
 /** 보고 있는 달 — 상태로만 쥐면 다른 화면에 다녀오거나 뒤로가기·새로고침할 때 이번 달로 돌아갔다. */
 export const LEDGER_MONTH_PARAM = "month";
 
@@ -23,6 +23,10 @@ export interface LedgerDeepLinkHandlers {
   onSearch: (query: string) => void;
   /** `?settlement=YYYY-MM` — 정산 알림·월간 메일의 "정산하기". 그 달로 가서 정산 창을 연다. */
   onSettlement: (yearMonth: string) => void;
+  /** `?question=<id>` — 거래 확인 요청 알림·메일(`ledgerQuestionLink`). 그 질문 창을 연다(달은 바꾸지 않는다 — 질문은 달을 가리지 않는다). */
+  onQuestion: (questionId: number) => void;
+  /** `?questions=open` — 홈 "확인할 것"의 물어본 내역 줄(`ledgerQuestionsLink`). 해결 안 된 질문 목록을 연다. */
+  onOpenQuestions: () => void;
 }
 
 /** 딥링크가 가리키는 달(날짜 → 정산 달), 없으면 null. */
@@ -60,7 +64,8 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
   useEffect(() => {
     const params = searchParamsRef.current;
     if (!LEDGER_LINK_PARAMS.some((n) => params.has(n))) return;
-    const { onDate, onCategory, onRecurringManage, onTag, onSearch, onSettlement } = handlersRef.current;
+    const { onDate, onCategory, onRecurringManage, onTag, onSearch, onSettlement, onQuestion, onOpenQuestions } =
+      handlersRef.current;
 
     const date = params.get("date");
     if (date && ISO_DATE_RE.test(date)) onDate(date);
@@ -81,6 +86,13 @@ export function useLedgerDeepLinks(handlers: LedgerDeepLinkHandlers): void {
     }
     const settlement = params.get("settlement");
     if (settlement && YEAR_MONTH_RE.test(settlement)) onSettlement(settlement);
+    const rawQuestion = params.get("question");
+    if (rawQuestion !== null) {
+      const questionId = Number(rawQuestion);
+      if (Number.isInteger(questionId) && questionId > 0) onQuestion(questionId);
+    } else if (params.get("questions") === "open") {
+      onOpenQuestions();
+    }
 
     // 링크가 가리킨 달(날짜·정산)을 같은 replace로 `?month=`에 남긴다 — 따로 바꾸면 같은 틱의 두 replace가 서로를 덮어쓴다.
     // `?category=&month=`의 달은 지우지 않으니 그대로 남는다.

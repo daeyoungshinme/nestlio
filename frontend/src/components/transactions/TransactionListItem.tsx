@@ -1,3 +1,4 @@
+import { useHasOpenQuestion } from "@/components/transactions/transactionQuestionsContext";
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { neutralBadgeClass, transactionAmountTextColor } from "@/utils/colors";
 import { formatDate, formatKrw, resolveOwnerLabel } from "@/utils/format";
@@ -33,6 +34,7 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
     showDate ? formatDate(tx.transaction_date) : null,
   ].filter(Boolean);
 
+  const asked = useHasOpenQuestion(tx.id);
   return (
     <button
       type="button"
@@ -44,6 +46,9 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
           <span className="text-sm font-medium text-gray-900 dark:text-gray-50 truncate">{title}</span>
           {refund && (
             <span className={`shrink-0 px-1.5 py-0.5 rounded-sm text-[11px] font-medium ${neutralBadgeClass()}`}>환불</span>
+          )}
+          {asked && (
+            <span className={`shrink-0 px-1.5 py-0.5 rounded-sm text-[11px] font-medium ${neutralBadgeClass()}`}>물어봄</span>
           )}
           {tx.amount_estimated && (
             <span className={`shrink-0 px-1.5 py-0.5 rounded-sm text-[11px] font-medium ${neutralBadgeClass()}`}>예상 금액</span>

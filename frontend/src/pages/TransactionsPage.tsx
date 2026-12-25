@@ -20,6 +20,10 @@ import LedgerResults from "@/components/transactions/LedgerResults";
 import LedgerSearchInput from "@/components/transactions/LedgerSearchInput";
 import LedgerDayDetail from "@/components/transactions/LedgerDayDetail";
 import RecurringManageSheet from "@/components/transactions/RecurringManageSheet";
+import TransactionQuestionsCard from "@/components/transactions/TransactionQuestionsCard";
+import { TransactionQuestionsContext } from "@/components/transactions/transactionQuestionsContext";
+import { useOpenTransactionQuestions } from "@/hooks/useOpenTransactionQuestions";
+import { openQuestionTxIds } from "@/utils/transactionQuestions";
 import { useSwipeMonth } from "@/hooks/useSwipeMonth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ledgerServerFilters, useFilteredLedger, useLedgerFilterState } from "@/hooks/useLedgerFilters";
@@ -69,6 +73,8 @@ export default function TransactionsPage() {
   const [showRecurringSheet, setShowRecurringSheet] = useState(false);
   const [showSettlement, setShowSettlement] = useState(false);
   const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const [showQuestions, setShowQuestions] = useState(false);
+  const [questionId, setQuestionId] = useState<number | null>(null);
   const debouncedQuery = useDebouncedValue(searchInput.trim(), 300);
   const calendarRef = useRef<HTMLDivElement>(null);
   const dayDetailRef = useRef<HTMLDivElement>(null);
@@ -127,6 +133,8 @@ export default function TransactionsPage() {
       filters.onChangeCategoryFilter(categoryId);
     },
     onRecurringManage: () => setShowRecurringSheet(true),
+    onQuestion: (id) => setQuestionId(id),
+    onOpenQuestions: () => setShowQuestions(true),
     onSettlement: () => {
       setSelectedDate(null);
       setShowSettlement(true);
@@ -156,6 +164,8 @@ export default function TransactionsPage() {
   }, [me, users]);
   // 사람이 둘 이상일 때만 의미가 있다(혼자면 전부 나 아니면 공통).
   const showUser = (users?.length ?? 0) > 1;
+  const openQuestions = useOpenTransactionQuestions(showUser);
+  const askedTxIds = useMemo(() => openQuestionTxIds(openQuestions.data), [openQuestions.data]);
 
   return (
     <QueryBoundary
@@ -163,6 +173,7 @@ export default function TransactionsPage() {
       errorMessage="가계부 정보를 불러오지 못했습니다."
       loadingFallback={<SkeletonCard rows={5} />}
     >
+      <TransactionQuestionsContext.Provider value={askedTxIds}>
       <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <MonthPicker yearMonth={yearMonth} onChange={changeMonth} />
@@ -222,6 +233,16 @@ export default function TransactionsPage() {
 
         {view === "내역" && <EstimatedAmountCard />}
         {view === "내역" && <DuplicateReviewCard />}
+        {/* 알림함 링크로 연 질문 창은 보기와 상관없이 뜬다 — 카드는 두 사람일 때만 그린다. */}
+        {showUser && (
+          <TransactionQuestionsCard
+            meId={authUserId ?? me?.id}
+            listOpen={showQuestions}
+            onListOpenChange={setShowQuestions}
+            questionId={questionId}
+            onQuestionChange={setQuestionId}
+          />
+        )}
 
         <Tabs tabs={LEDGER_VIEWS} activeTab={view} onChange={changeView} variant="pill" fullWidth />
 
@@ -383,6 +404,7 @@ export default function TransactionsPage() {
           />
         )}
       </div>
+      </TransactionQuestionsContext.Provider>
     </QueryBoundary>
   );
 }

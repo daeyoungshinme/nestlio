@@ -126,6 +126,7 @@ class InsuranceTargetsIn(BaseModel):
 HomeCardId = Literal[
     "retrospective",
     "settlement",
+    "questions",
     "low_balance",
     "maturity",
     "card_target",

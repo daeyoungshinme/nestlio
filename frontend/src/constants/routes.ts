@@ -68,6 +68,16 @@ export function ledgerSettlementLink(yearMonth: string): string {
   return `${ROUTES.transactions}?settlement=${yearMonth}`;
 }
 
+/** 가계부에서 배우자에게 물어본 질문 하나를 연다(알림함·메일 — 서버 `email_messages.transaction_question_link`와 같은 모양). */
+export function ledgerQuestionLink(questionId: number): string {
+  return `${ROUTES.transactions}?question=${questionId}`;
+}
+
+/** 가계부에서 해결 안 된 질문 목록을 연다(홈 "확인할 것"). */
+export function ledgerQuestionsLink(): string {
+  return `${ROUTES.transactions}?questions=open`;
+}
+
 /** 가계부를 전체 기간 검색으로 연다(절감 점검의 가게별 지출). */
 export function ledgerSearchLink(query: string): string {
   return `${ROUTES.transactions}?${new URLSearchParams({ q: query }).toString()}`;
