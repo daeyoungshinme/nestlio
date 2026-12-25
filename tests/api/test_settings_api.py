@@ -349,12 +349,18 @@ def test_notify_emails_rejects_overlong_addresses(client):
 def test_allowances_get_put_round_trip_and_validation(client, seeded_db):
     user = seeded_db["user"]
     assert client.get("/api/v1/settings/allowances").json() == [
-        {"user_id": str(user.id), "display_name": user.display_name, "amount": "0"}
+        {"user_id": str(user.id), "display_name": user.display_name, "amount": "0", "rollover": False}
     ]
 
     resp = client.put("/api/v1/settings/allowances", json={"items": [{"user_id": str(user.id), "amount": "300000"}]})
     assert resp.status_code == 200
     assert resp.json()[0]["amount"] in ("300000", "300000.00")
+
+    # 이월은 보낼 때만 바뀌고, 생략하면 그대로
+    item = {"user_id": str(user.id), "amount": "300000"}
+    assert client.put("/api/v1/settings/allowances", json={"items": [{**item, "rollover": True}]}).json()[0]["rollover"] is True
+    assert client.put("/api/v1/settings/allowances", json={"items": [item]}).json()[0]["rollover"] is True
+    assert client.put("/api/v1/settings/allowances", json={"items": [{**item, "rollover": False}]}).json()[0]["rollover"] is False
 
     # 가구 구성원이 아니면 400, 음수는 422
     stranger = "00000000-0000-0000-0000-000000000001"

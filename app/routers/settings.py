@@ -122,7 +122,12 @@ def set_allowances(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    allowance_service.set_allowances(db, {item.user_id: item.amount for item in payload.items}, current_user.id)
+    allowance_service.set_allowances(
+        db,
+        {item.user_id: item.amount for item in payload.items},
+        current_user.id,
+        rollovers={item.user_id: item.rollover for item in payload.items if item.rollover is not None},
+    )
     return allowance_service.list_allowances(db)
 
 
