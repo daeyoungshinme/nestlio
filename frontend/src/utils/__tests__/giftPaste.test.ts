@@ -32,6 +32,21 @@ describe("parseGiftList", () => {
     expect(rows.every((row) => row.error === null)).toBe(true);
   });
 
+  it("엑셀 명단 맨 앞의 번호 칸은 이름에 넣지 않는다", () => {
+    const { rows, skippedHeader } = parseGiftList("번호\t이름\t금액\t관계\n1\t김민준\t50000\t친구\n2\t이서연\t100,000\n3. 박지훈 5만원 회사\n4) 최민수 3만");
+    expect(skippedHeader).toBe(true);
+    expect(rows.map(({ person_name, amount, relation }) => [person_name, amount, relation])).toEqual([
+      ["김민준", "50000", "친구"],
+      ["이서연", "100000", null],
+      ["박지훈", "50000", "회사"],
+      ["최민수", "30000", null],
+    ]);
+  });
+
+  it("맨 앞 숫자 뒤에 금액이 없으면 번호가 아니라 금액이다", () => {
+    expect(parseGiftList("50000\t김철수\t친구").rows[0]).toMatchObject({ person_name: "김철수", amount: "50000", relation: "친구" });
+  });
+
   it("금액이 앞에 와도 읽는다", () => {
     expect(parseGiftList("100000 김철수 친구").rows[0]).toMatchObject({ person_name: "김철수", amount: "100000", relation: "친구" });
   });

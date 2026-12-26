@@ -65,6 +65,15 @@ function splitFields(line: string): { fields: string[]; spaced: boolean } {
   return { fields: fields.map((field) => field.trim()).filter((field) => field !== ""), spaced };
 }
 
+/** 엑셀 명단 맨 앞의 번호 칸("1"·"1."·"2)") — 그 뒤에 금액으로 읽히는 칸이 또 있을 때만 번호로 본다. 그렇지 않으면 맨 앞
+ * 금액("50000 김철수")이다. */
+const ROW_NUMBER = /^\d{1,4}[.)]?$/;
+
+function dropRowNumber(fields: string[]): string[] {
+  if (fields.length < 3 || !ROW_NUMBER.test(fields[0])) return fields;
+  return fields.slice(2).some((field) => parseWon(field) !== null) ? fields.slice(1) : fields;
+}
+
 const nameKey = (name: string) => name.trim().split(/\s+/).join(" ").toLocaleLowerCase();
 const isHeader = (fields: string[]) => fields.some((field) => /이름|성함|금액/.test(field));
 
@@ -97,7 +106,8 @@ function readLine(fields: string[], line: number, spaced: boolean): Omit<PastedG
   return { line, person_name, amount, relation, memo, error };
 }
 
-/** 붙여넣은 글을 줄마다 읽는다 — 빈 줄은 건너뛰고, 금액이 없는 첫 줄이 "이름·금액" 같은 머리글이면 건너뛴다. */
+/** 붙여넣은 글을 줄마다 읽는다 — 빈 줄은 건너뛰고, 금액이 없는 첫 줄이 "이름·금액" 같은 머리글이면 건너뛴다. 맨 앞 번호
+ * 칸은 뺀다(`dropRowNumber`). */
 export function parseGiftList(text: string): PastedGiftList {
   const rows: PastedGiftRow[] = [];
   const seen = new Set<string>();
@@ -105,7 +115,7 @@ export function parseGiftList(text: string): PastedGiftList {
   text.split(/\r?\n/).forEach((raw, index) => {
     const { fields, spaced } = splitFields(raw);
     if (fields.length === 0) return;
-    const row = readLine(fields, index + 1, spaced);
+    const row = readLine(dropRowNumber(fields), index + 1, spaced);
     if (rows.length === 0 && !skippedHeader && row.amount === null && isHeader(fields)) {
       skippedHeader = true;
       return;
