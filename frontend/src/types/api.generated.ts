@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/no-spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * No Spend
+         * @description 그 달(기본 이번 달) 생활비를 안 쓴 날 — 홈 "이번 달 흐름" 한 줄과 가계부 달력 표시.
+         */
+        get: operations["no_spend_api_v1_dashboard_no_spend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/low-balance": {
         parameters: {
             query?: never;
@@ -6496,6 +6516,28 @@ export interface components {
             /** Net Worth */
             net_worth: string;
         };
+        /**
+         * NoSpendOut
+         * @description 그 달 생활비(변동·비정기 지출)를 안 쓴 날 — 이번 달은 어제까지, 첫 거래 전 날 제외. no_spend_service 참고.
+         */
+        NoSpendOut: {
+            /** Year Month */
+            year_month: string;
+            /** Days */
+            days: string[];
+            /** Count */
+            count: number;
+            /** Counted Days */
+            counted_days: number;
+            previous: components["schemas"]["NoSpendPreviousOut"] | null;
+        };
+        /** NoSpendPreviousOut */
+        NoSpendPreviousOut: {
+            /** Count */
+            count: number;
+            /** Counted Days */
+            counted_days: number;
+        };
         /** NotificationListOut */
         NotificationListOut: {
             /** Items */
@@ -8951,6 +8993,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthPaceOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    no_spend_api_v1_dashboard_no_spend_get: {
+        parameters: {
+            query?: {
+                year_month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoSpendOut"];
                 };
             };
             /** @description Validation Error */

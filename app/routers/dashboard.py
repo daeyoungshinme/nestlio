@@ -19,6 +19,7 @@ from app.schemas.dashboard import (
     MonthlyRetrospectiveOut,
     MonthOutlookOut,
     MonthPaceOut,
+    NoSpendOut,
     UpcomingExpensesOut,
 )
 from app.schemas.housing_deduction import HousingDeductionOut
@@ -37,6 +38,7 @@ from app.services import (
     month_outlook_service,
     month_pace_service,
     net_worth_service,
+    no_spend_service,
     pension_credit_service,
     tax_simplified_service,
     upcoming_expense_service,
@@ -93,6 +95,17 @@ def month_outlook(db: Session = Depends(get_db), _: User = Depends(get_current_u
 def month_pace(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """지난달 같은 날까지와 견준 이번 달 생활비(월초 이틀·지난달 기록 없으면 null)."""
     return month_pace_service.build(db, today_kst())
+
+
+@router.get("/no-spend", response_model=NoSpendOut)
+def no_spend(
+    year_month: YearMonth | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """그 달(기본 이번 달) 생활비를 안 쓴 날 — 홈 "이번 달 흐름" 한 줄과 가계부 달력 표시."""
+    today = today_kst()
+    return no_spend_service.build(db, year_month or year_month_str(today), today=today)
 
 
 @router.get("/low-balance", response_model=list[LowBalanceOut])
