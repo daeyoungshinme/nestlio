@@ -42,6 +42,8 @@ BUDGETS = {
     "/api/v1/gifts": 1,
     "/api/v1/gifts/people": 1,
     "/api/v1/gifts/history?name=김민준": 1,
+    # 2026-12-26 홈 무지출 한 줄·가계부 달력 — 첫 거래 날 + 두 달의 쓴 날짜
+    "/api/v1/dashboard/no-spend": 2,
     # 큰 지출 알림의 "물어보기"가 여는 거래 하나
     "/api/v1/transactions/1": 2,
 }

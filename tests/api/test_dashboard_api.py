@@ -306,3 +306,22 @@ def test_month_close_defaults_by_day_and_takes_a_month(client, frozen_today):
     december = client.get("/api/v1/dashboard/month-close", params={"year_month": "2026-12"}).json()
     assert (december["next_year_month"], december["steps"][-1]["action"]) == ("2027-01", "new_year_wizard")
     assert client.get("/api/v1/dashboard/month-close", params={"year_month": "2026-13"}).status_code == 422
+
+
+def test_no_spend_defaults_to_this_month_until_yesterday(client, seeded_db, frozen_today):
+    """frozen_today = 2026-07-15 — 이번 달은 1~14일, 지난달 같은 기간과 견준다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    for day in (date(2026, 6, 3), date(2026, 7, 2), date(2026, 7, 3)):
+        transaction_service.create_transaction(
+            db, user_id=user.id, category_id=food.id, type_="expense", amount=Decimal("9000"), transaction_date=day
+        )
+
+    body = client.get("/api/v1/dashboard/no-spend").json()
+    assert (body["year_month"], body["count"], body["counted_days"]) == ("2026-07", 12, 14)
+    assert "2026-07-02" not in body["days"] and body["days"][0] == "2026-07-01"
+    # 6월은 첫 거래 날(3일)부터 14일까지 — 3일은 쓴 날
+    assert body["previous"] == {"count": 11, "counted_days": 12}
+
+    past = client.get("/api/v1/dashboard/no-spend", params={"year_month": "2026-06"}).json()
+    assert (past["count"], past["counted_days"]) == (27, 28)
+    assert client.get("/api/v1/dashboard/no-spend", params={"year_month": "2026-13"}).status_code == 422

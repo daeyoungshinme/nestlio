@@ -156,6 +156,22 @@ export interface MonthPaceOut {
   increases: MonthPaceCategoryOut[];
 }
 
+/** 그 달 생활비(변동·비정기 지출)를 안 쓴 날 — 이번 달은 어제까지, 가구 첫 거래 전 날 제외. */
+export interface NoSpendPreviousOut {
+  count: number;
+  /** 지난달 센 날 수 — 첫 거래 전 날이 빠져 이번 달과 다를 수 있다. */
+  counted_days: number;
+}
+
+export interface NoSpendOut {
+  year_month: string;
+  days: string[];
+  count: number;
+  counted_days: number;
+  /** 지난달 같은 기간 — 셀 날이 없으면 null. */
+  previous: NoSpendPreviousOut | null;
+}
+
 export interface MonthOutlookOut {
   year_month: string;
   expected_income: string;

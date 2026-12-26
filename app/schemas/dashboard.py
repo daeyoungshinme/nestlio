@@ -65,6 +65,21 @@ class MonthPaceOut(BaseModel):
     increases: list[MonthPaceCategoryOut]
 
 
+class NoSpendPreviousOut(BaseModel):
+    count: int
+    counted_days: int  # 지난달 센 날 수(첫 거래 전 날은 빠져 이번 달과 다를 수 있다)
+
+
+class NoSpendOut(BaseModel):
+    """그 달 생활비(변동·비정기 지출)를 안 쓴 날 — 이번 달은 어제까지, 첫 거래 전 날 제외. no_spend_service 참고."""
+
+    year_month: str
+    days: list[date]
+    count: int
+    counted_days: int
+    previous: NoSpendPreviousOut | None  # 지난달 같은 기간(셀 날이 없으면 null)
+
+
 class LowBalanceOut(BaseModel):
     """일주일 안에 나갈 돈(반복거래·미리 적은 거래, 신용카드 제외) 때문에 모자라게 될 통장."""
 
