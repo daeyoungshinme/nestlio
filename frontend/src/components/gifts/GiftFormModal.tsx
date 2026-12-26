@@ -25,7 +25,7 @@ import {
 } from "@/utils/gifts";
 import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
-import type { GiftCreateIn, GiftDirection, GiftEventKind, GiftOut } from "@/types";
+import type { GiftCreateIn, GiftDirection, GiftEventKind, GiftOut, GiftPendingEventOut } from "@/types";
 
 /** 서버 `models/gift_record.py`의 길이와 같다. */
 const PERSON_NAME_MAX = 50;
@@ -55,20 +55,24 @@ interface Props {
   prefill?: GiftPrefill;
   /** 새 기록의 이름을 미리 채운다("이 분께 기록하기"). */
   personName?: string;
+  /** 지난 경조사 일정에서 연다(홈 "장부에 적기") — 낸 돈으로 이름·행사·날짜를 채운다("가계부에도 적기"는 기본 켬). */
+  fromEvent?: GiftPendingEventOut;
   onClose: () => void;
 }
 
 /** 경조사 기록 추가·수정 — 이름을 적으면 그 사람과 주고받은 지난 기록을 한 줄씩 보여 준다. */
-export default function GiftFormModal({ gift, prefill, personName, onClose }: Props) {
+export default function GiftFormModal({ gift, prefill, personName, fromEvent, onClose }: Props) {
   const fieldId = useId();
   const queryClient = useQueryClient();
   const { data: users } = useUsers();
   const { data: expenseCategories = [] } = useCategories("expense");
   const [direction, setDirection] = useState<GiftDirection>(gift?.direction ?? "given");
-  const [name, setName] = useState(gift?.person_name ?? personName ?? "");
+  const [name, setName] = useState(gift?.person_name ?? personName ?? fromEvent?.person_name ?? "");
   const [relation, setRelation] = useState(gift?.relation ?? "");
-  const [eventKind, setEventKind] = useState<GiftEventKind>(gift?.event_kind ?? "wedding");
-  const [eventDate, setEventDate] = useState(gift?.event_date ?? prefill?.event_date ?? currentDateIso());
+  const [eventKind, setEventKind] = useState<GiftEventKind>(gift?.event_kind ?? fromEvent?.event_kind ?? "wedding");
+  const [eventDate, setEventDate] = useState(
+    gift?.event_date ?? prefill?.event_date ?? fromEvent?.date ?? currentDateIso(),
+  );
   const [amount, setAmount] = useState(toAmountInputValue(gift?.amount ?? prefill?.amount ?? ""));
   const [side, setSide] = useState(gift?.side_user_id ?? prefill?.side_user_id ?? "");
   const [memo, setMemo] = useState(gift?.memo ?? prefill?.memo ?? "");

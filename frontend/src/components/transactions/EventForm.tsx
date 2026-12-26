@@ -3,8 +3,9 @@ import type { FormEvent } from "react";
 import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
 import OwnerSelect from "@/components/common/OwnerSelect";
+import EventGiftFields from "@/components/transactions/EventGiftFields";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
-import type { EventCreateIn, EventFrequency, EventOut, UserOut } from "@/types";
+import type { EventCreateIn, EventFrequency, EventOut, GiftEventKind, UserOut } from "@/types";
 import { parseDateIso, shiftDateIso } from "@/utils/date";
 
 const REMINDER_OPTIONS: { value: string; label: string }[] = [
@@ -29,6 +30,12 @@ interface EventFormValues {
   recurrence_end_date: string;
   reminder_minutes_before: string;
   assignee_id: string;
+  /** 경조사 일정 — 한 번짜리 일정에만 보낸다. */
+  gift: boolean;
+  gift_person_name: string;
+  gift_event_kind: GiftEventKind;
+  /** 응답에 경조사 칸이 있었나 — 칸이 없던 옛 응답으로 연 수정 폼은 경조사 칸을 숨기고 보내지 않는다(서버가 그대로 둔다). */
+  gift_known: boolean;
 }
 
 function splitOccurrence(iso: string): { date: string; time: string } {
@@ -50,6 +57,10 @@ export function emptyEventFormValues(dateHint: string): EventFormValues {
     recurrence_end_date: "",
     reminder_minutes_before: "",
     assignee_id: "",
+    gift: false,
+    gift_person_name: "",
+    gift_event_kind: "wedding",
+    gift_known: true,
   };
 }
 
@@ -69,6 +80,10 @@ export function eventToFormValues(event: EventOut): EventFormValues {
     recurrence_end_date: event.recurrence_end_date ?? "",
     reminder_minutes_before: event.reminder_minutes_before != null ? String(event.reminder_minutes_before) : "",
     assignee_id: event.assignee?.id ?? "",
+    gift: Boolean(event.gift_person_name),
+    gift_person_name: event.gift_person_name ?? "",
+    gift_event_kind: event.gift_event_kind ?? "wedding",
+    gift_known: event.gift_person_name !== undefined,
   };
 }
 
@@ -100,7 +115,16 @@ function toPayload(form: EventFormValues): EventCreateIn {
     recurrence_end_date: form.frequency !== "once" && form.recurrence_end_date ? form.recurrence_end_date : null,
     reminder_minutes_before: form.reminder_minutes_before ? Number(form.reminder_minutes_before) : null,
     assignee_id: form.assignee_id || null,
+    ...(form.gift_known ? giftPayload(form) : {}),
   };
+}
+
+/** 경조사 칸 — 둘 다 보내거나 둘 다 null(서버 422 조건과 같다). 반복 일정이면 비운다. */
+function giftPayload(form: EventFormValues): Pick<EventCreateIn, "gift_person_name" | "gift_event_kind"> {
+  const name = form.gift_person_name.trim();
+  return form.gift && form.frequency === "once" && name
+    ? { gift_person_name: name, gift_event_kind: form.gift_event_kind }
+    : { gift_person_name: null, gift_event_kind: null };
 }
 
 function daysBetween(from: string, to: string): number {
@@ -114,11 +138,18 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
   // 시작을 끝 뒤로 옮기면 저장할 때 서버가 거절한다 — 적는 동안 알리고 저장을 막는다
   const endBeforeStart = payload.end_at != null && payload.end_at < payload.start_at;
   const repeatEndsBeforeStart = payload.recurrence_end_date != null && payload.recurrence_end_date < form.start_date;
+  const giftNameMissing = form.gift_known && form.gift && form.frequency === "once" && !form.gift_person_name.trim();
   const invalid = endBeforeStart || repeatEndsBeforeStart;
+  // 경조사 칸을 켜자마자 빨간 글씨가 뜨지 않게 — 이름 없이 저장하려 할 때 알린다
+  const [triedSubmit, setTriedSubmit] = useState(false);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (invalid) return;
+    if (giftNameMissing) {
+      setTriedSubmit(true);
+      return;
+    }
     onSubmit(payload);
   };
 
@@ -252,6 +283,16 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
           </select>
         </div>
       </div>
+      {form.gift_known && form.frequency === "once" && (
+        <EventGiftFields
+          title={form.title}
+          gift={form.gift}
+          gift_person_name={form.gift_person_name}
+          gift_event_kind={form.gift_event_kind}
+          nameMissing={triedSubmit && giftNameMissing}
+          onChange={(values) => setForm((f) => ({ ...f, ...values }))}
+        />
+      )}
       <div className="flex justify-end gap-2 pt-2">
         <Button type="submit" loading={submitting} disabled={invalid}>
           {submitLabel}

@@ -5621,7 +5621,7 @@ export interface components {
         /** HomeCardsIn */
         HomeCardsIn: {
             /** Hidden */
-            hidden: ("retrospective" | "settlement" | "questions" | "low_balance" | "maturity" | "card_target" | "upcoming_expense" | "month_close" | "today_schedule" | "todos" | "allowance" | "coaching" | "review_links")[];
+            hidden: ("retrospective" | "settlement" | "questions" | "gift_followup" | "low_balance" | "maturity" | "card_target" | "upcoming_expense" | "month_close" | "today_schedule" | "todos" | "allowance" | "coaching" | "review_links")[];
         };
         /**
          * HousingDeductionEstimateOut
@@ -7555,7 +7555,7 @@ export interface components {
              * Home Hidden Cards
              * @default []
              */
-            home_hidden_cards: ("retrospective" | "settlement" | "questions" | "low_balance" | "maturity" | "card_target" | "upcoming_expense" | "month_close" | "today_schedule" | "todos" | "allowance" | "coaching" | "review_links")[];
+            home_hidden_cards: ("retrospective" | "settlement" | "questions" | "gift_followup" | "low_balance" | "maturity" | "card_target" | "upcoming_expense" | "month_close" | "today_schedule" | "todos" | "allowance" | "coaching" | "review_links")[];
         };
         /**
          * SettlementItemOut

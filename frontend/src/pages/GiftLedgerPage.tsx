@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ArrowLeft, ClipboardList, Gift, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { fetchGiftPeople, fetchGifts } from "@/api/gifts";
+import { Link, useSearchParams } from "react-router-dom";
+import { fetchGiftPeople, fetchGiftPendingEvents, fetchGifts } from "@/api/gifts";
 import Button from "@/components/common/Button";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import EmptyState from "@/components/common/EmptyState";
@@ -33,6 +33,9 @@ const DIRECTION_FILTERS: { value: DirectionFilter; label: string }[] = [
 ];
 
 type FormState = { gift?: GiftOut; personName?: string } | null;
+
+/** 홈 "장부에 적기"(`giftFromEventLink`)가 붙이는 파라미터. */
+const FROM_EVENT_PARAM = "from_event";
 
 function PersonRow({ person, onClick }: { person: GiftPersonOut; onClick: () => void }) {
   const owed = owedAmount(person);
@@ -70,6 +73,24 @@ export default function GiftLedgerPage() {
   const [showPaste, setShowPaste] = useState(false);
   const { data: users } = useUsers();
   const peopleQuery = useQuery({ queryKey: QUERY_KEYS.giftPeople, queryFn: () => fetchGiftPeople() });
+  // ?from_event=<일정 id> — 그 경조사 일정으로 채운 낸 돈 폼을 연다. 폼을 닫을 때 파라미터를 지운다(replace).
+  // 그새 장부에 적어 목록에 없으면 폼 없이 장부만 보인다.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const fromEventId = Number(searchParams.get(FROM_EVENT_PARAM)) || null;
+  const pendingQuery = useQuery({
+    queryKey: QUERY_KEYS.giftPendingEvents,
+    queryFn: fetchGiftPendingEvents,
+    enabled: fromEventId !== null,
+  });
+  const fromEvent = fromEventId !== null ? pendingQuery.data?.find((row) => row.event_id === fromEventId) : undefined;
+  const closeFromEvent = () =>
+    setSearchParams(
+      (params) => {
+        params.delete(FROM_EVENT_PARAM);
+        return params;
+      },
+      { replace: true },
+    );
   const giftsQuery = useQuery({
     queryKey: QUERY_KEYS.gifts,
     queryFn: () => fetchGifts(),
@@ -201,6 +222,7 @@ export default function GiftLedgerPage() {
           onClose={() => setForm(null)}
         />
       )}
+      {form === null && fromEvent && <GiftFormModal key={`event-${fromEvent.event_id}`} fromEvent={fromEvent} onClose={closeFromEvent} />}
     </div>
   );
 }
