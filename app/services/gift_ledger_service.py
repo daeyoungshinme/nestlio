@@ -13,7 +13,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import extract, select
+from sqlalchemy import extract, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -288,7 +288,10 @@ def people(db: Session, *, query: str | None = None) -> list[dict]:
 def history(db: Session, name: str) -> dict:
     """한 사람(같은 `name_key`)의 기록 — 폼에서 이름을 칠 때 지난 기록 한 줄. 최근 `HISTORY_LIMIT`건, 합계는 전부."""
     key = name_key(name)
-    rows = [g for g in db.scalars(select(GiftRecord)) if name_key(g.person_name) == key]
+    # 저장된 이름은 이미 공백을 정리했으므로(`normalize_name`) DB에서 소문자로 먼저 고르고, 파이썬 대소문자 접기와
+    # 다를 수 있는 글자(ß 등)를 위해 `name_key`로 한 번 더 거른다 — 이름을 칠 때마다 장부 전체를 읽지 않게.
+    candidates = db.scalars(select(GiftRecord).where(func.lower(GiftRecord.person_name) == normalize_name(name).lower()))
+    rows = [g for g in candidates if name_key(g.person_name) == key]
     rows.sort(key=lambda r: (r.event_date, r.id), reverse=True)
     summary = _summaries(rows).get(key)
     return {
