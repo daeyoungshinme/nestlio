@@ -55,7 +55,7 @@ function AllowanceForm({ rows }: { rows: AllowanceOut[] }) {
     >
       <p className="text-xs text-gray-500 dark:text-gray-400">
         각자 쓴 변동·비정기 지출(공통 지출·고정비·저축 제외)을 이 금액과 비교해 홈에 보여줘요. 비워 두면 쓰지 않아요.
-        넘기기를 켜면 지난달 용돈도 지금 정한 금액으로 계산해요 — 이번 달에 금액을 바꾸면 지난달 몫도 바뀐 금액으로 봐요.
+        금액을 바꾸면 이번 달부터 적용돼요. 지난달 몫·넘긴 용돈은 그때 금액 그대로예요.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {rows.map((r) => (

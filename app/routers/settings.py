@@ -127,6 +127,7 @@ def set_allowances(
         {item.user_id: item.amount for item in payload.items},
         current_user.id,
         rollovers={item.user_id: item.rollover for item in payload.items if item.rollover is not None},
+        today=today_kst(),
     )
     return allowance_service.list_allowances(db)
 
