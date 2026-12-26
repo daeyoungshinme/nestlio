@@ -7,7 +7,13 @@ import pytest
 from app.models.category import Category
 from app.models.gift_record import GiftRecord
 from app.models.transaction import Transaction
-from app.services import gift_ledger_service, transaction_refund_service, transaction_service, user_service
+from app.services import (
+    event_service,
+    gift_ledger_service,
+    transaction_refund_service,
+    transaction_service,
+    user_service,
+)
 from tests.factories import make_transaction, make_user
 
 
@@ -247,3 +253,87 @@ def test_create_received_bulk_saves_nothing_for_unknown_side_user(seeded_db):
             created_by=user.id,
         )
     assert db.query(GiftRecord).count() == 0
+
+
+# --- 지난 경조사 일정 중 장부에 낸 돈이 없는 것 ---
+
+TODAY = date(2026, 7, 15)
+
+
+def _gift_event(db, user, *, name="김민준", day=date(2026, 7, 14), kind="wedding", title=None):
+    return event_service.create_event(
+        db,
+        created_by=user.id,
+        title=title or f"{name} 결혼식",
+        start_at=datetime.combine(day, datetime.min.time()).replace(hour=12),
+        gift_person_name=name,
+        gift_event_kind=kind,
+    )
+
+
+def test_pending_events_lists_recent_gift_events_without_a_given_record(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    yesterday = _gift_event(db, user)
+    today = _gift_event(db, user, name="이서연", day=TODAY, kind="funeral", title="이서연 부친상")
+    _gift_event(db, user, name="박지훈", day=date(2026, 6, 30))  # 15일 전 — 창 밖
+    _gift_event(db, user, name="최유나", day=date(2026, 7, 16))  # 아직 안 온 날
+    # 경조사 칸이 없는 일정은 보지 않는다
+    event_service.create_event(db, created_by=user.id, title="병원", start_at=datetime(2026, 7, 14, 10))
+    # 그 사람이 예전에 낸 돈·받은 돈은 합계로 함께 준다
+    _gift(db, user, person_name="김민준", event_date=date(2025, 3, 1), amount=Decimal("100000"))
+    _gift(db, user, person_name=" 김민준", direction="given", event_date=date(2024, 1, 1), amount=Decimal("50000"))
+
+    rows = gift_ledger_service.pending_events(db, today=TODAY)
+
+    assert [r["event_id"] for r in rows] == [today.id, yesterday.id]  # 최근 순
+    kim = rows[1]
+    assert (kim["person_name"], kim["event_kind"], kim["date"], kim["title"]) == (
+        "김민준",
+        "wedding",
+        date(2026, 7, 14),
+        "김민준 결혼식",
+    )
+    assert (kim["given_total"], kim["received_total"]) == (Decimal("50000"), Decimal("100000"))
+    assert (rows[0]["given_total"], rows[0]["received_total"]) == (Decimal("0"), Decimal("0"))
+
+
+def test_pending_events_drops_events_with_a_given_record_near_the_day(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    _gift_event(db, user, name="김민준", day=date(2026, 7, 10))
+    _gift_event(db, user, name="이서연", day=date(2026, 7, 10))
+    _gift_event(db, user, name="박지훈", day=date(2026, 7, 10))
+    # 일주일 안에 낸 돈(이름 대소문자·공백이 달라도 같은 사람) → 적은 것
+    _gift(db, user, person_name="김민준 ", direction="given", event_date=date(2026, 7, 17))
+    # 받은 돈은 보지 않는다
+    _gift(db, user, person_name="이서연", direction="received", event_date=date(2026, 7, 10))
+    # 일주일 넘게 떨어진 낸 돈은 다른 행사
+    _gift(db, user, person_name="박지훈", direction="given", event_date=date(2026, 7, 2))
+
+    rows = gift_ledger_service.pending_events(db, today=TODAY)
+
+    assert sorted(r["person_name"] for r in rows) == ["박지훈", "이서연"]
+
+
+def test_pending_events_empty_without_gift_events(seeded_db):
+    assert gift_ledger_service.pending_events(seeded_db["db"], today=TODAY) == []
+
+
+def test_gift_event_fields_are_only_for_one_off_events(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    with pytest.raises(event_service.GiftEventRecurringError):
+        event_service.create_event(
+            db,
+            created_by=user.id,
+            title="모임",
+            start_at=datetime(2026, 7, 1, 12),
+            frequency="weekly",
+            gift_person_name="김민준",
+            gift_event_kind="other",
+        )
+    event = _gift_event(db, user)
+    # 반복으로 바꾸면서 경조사 칸을 그대로 두면(PUT에서 생략) 막는다
+    with pytest.raises(event_service.GiftEventRecurringError):
+        event_service.update_event(db, event.id, frequency="weekly")
+    # 경조사 칸을 함께 비우면 된다
+    updated = event_service.update_event(db, event.id, frequency="weekly", gift_person_name=None, gift_event_kind=None)
+    assert updated.frequency == "weekly" and updated.gift_person_name is None

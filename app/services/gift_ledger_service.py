@@ -10,7 +10,7 @@
 """
 
 import uuid
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import extract, func, select
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, InvalidInputError
 from app.models.category import Category
+from app.models.event import Event
 from app.models.gift_record import GiftRecord
 from app.models.transaction import Transaction
 from app.services import transaction_service, user_service
@@ -31,6 +32,10 @@ DEFAULT_CATEGORY_NAME = "경조사비"
 # 가계부에 새로 적는 지출의 메모 끝말("홍길동 결혼식")
 EVENT_KIND_LABEL = {"wedding": "결혼식", "funeral": "조의", "first_birthday": "돌잔치", "other": "경조사"}
 HISTORY_LIMIT = 20
+# 경조사 일정이 지난 뒤 이만큼(오늘 포함 15일) 홈이 "장부에 적기"를 권한다
+PENDING_EVENT_DAYS = 14
+# 행사일 앞뒤 이 안에 같은 사람에게 낸 돈 기록이 있으면 이미 적은 것으로 본다(미리 보내거나 며칠 뒤 적는 경우)
+PENDING_RECORD_MARGIN_DAYS = 7
 LIST_LIMIT = 1000
 
 
@@ -300,3 +305,48 @@ def history(db: Session, name: str) -> dict:
         "received_total": summary["received_total"] if summary else Decimal("0"),
         "records": rows[:HISTORY_LIMIT],
     }
+
+
+def pending_events(db: Session, *, today: date) -> list[dict]:
+    """지난 `PENDING_EVENT_DAYS`일(오늘 포함) 안에 있었던 경조사 일정 중 장부에 낸 돈이 아직 없는 것 — 최근 순.
+
+    같은 사람(`name_key`)에게 행사일 ±`PENDING_RECORD_MARGIN_DAYS`일 안에 낸 돈 기록이 있으면 적은 것으로 본다(받은 돈은
+    보지 않는다). 그 사람의 지금까지 낸 합·받은 합을 함께 준다. 일정 한 번 + 기록 한 번 읽는다."""
+    events = list(
+        db.scalars(
+            select(Event).where(
+                Event.gift_person_name.is_not(None),
+                Event.gift_event_kind.is_not(None),
+                Event.start_at >= datetime.combine(today - timedelta(days=PENDING_EVENT_DAYS), time.min),
+                Event.start_at < datetime.combine(today + timedelta(days=1), time.min),
+            )
+        )
+    )
+    if not events:
+        return []
+    lowered = {e.gift_person_name.lower() for e in events}
+    records: dict[str, list[GiftRecord]] = {}
+    for g in db.scalars(select(GiftRecord).where(func.lower(GiftRecord.person_name).in_(lowered))):
+        records.setdefault(name_key(g.person_name), []).append(g)
+
+    margin = timedelta(days=PENDING_RECORD_MARGIN_DAYS)
+    result = []
+    for event in events:
+        key = name_key(event.gift_person_name)
+        rows = records.get(key, [])
+        day = event.start_at.date()
+        if any(g.direction == "given" and abs(g.event_date - day) <= margin for g in rows):
+            continue
+        summary = _summaries(rows).get(key)
+        result.append(
+            {
+                "event_id": event.id,
+                "title": event.title,
+                "date": day,
+                "person_name": event.gift_person_name,
+                "event_kind": event.gift_event_kind,
+                "given_total": summary["given_total"] if summary else Decimal("0"),
+                "received_total": summary["received_total"] if summary else Decimal("0"),
+            }
+        )
+    return sorted(result, key=lambda r: (r["date"], r["event_id"]), reverse=True)

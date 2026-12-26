@@ -1,4 +1,5 @@
 /** 일정·할일 — app/schemas를 손으로 옮긴 타입(목록은 `index.ts`가 다시 내보낸다). */
+import type { GiftEventKind } from "@/types/gifts";
 import type { RecurringOut } from "@/types/recurring";
 import type { UserOut } from "@/types/users";
 
@@ -22,6 +23,9 @@ export interface EventOut {
   occurrence_start: string;
   /** 그 회차가 끝나는 시각(끝을 안 정했으면 null, 옛 응답이면 없음). 종일 일정은 끝나는 날 00:00 */
   occurrence_end?: string | null;
+  /** 경조사 일정이면 누구의 어떤 행사인지(둘 다 있거나 둘 다 null, 옛 응답이면 없음) */
+  gift_person_name?: string | null;
+  gift_event_kind?: GiftEventKind | null;
 }
 
 export interface RecurringOccurrenceOut {
@@ -48,6 +52,9 @@ export interface EventCreateIn {
   recurrence_end_date?: string | null;
   reminder_minutes_before?: number | null;
   assignee_id?: string | null;
+  /** 경조사 일정 — 둘 다 보내거나 둘 다 null, 한 번짜리 일정만. 수정에서 둘 다 생략하면 서버가 그대로 둔다. */
+  gift_person_name?: string | null;
+  gift_event_kind?: GiftEventKind | null;
 }
 
 export type EventUpdateIn = EventCreateIn;

@@ -207,3 +207,57 @@ def test_create_event_strips_title(client):
     resp = client.post("/api/v1/events", json={"title": "  병원  ", "start_at": "2026-07-01T09:00:00"})
     assert resp.status_code == 201
     assert resp.json()["title"] == "병원"
+
+
+def test_gift_event_fields_round_trip_and_are_kept_when_omitted(client):
+    created = client.post(
+        "/api/v1/events",
+        json={
+            "title": "민준 결혼식",
+            "start_at": "2026-07-18T12:00:00",
+            "gift_person_name": "  김  민준 ",
+            "gift_event_kind": "wedding",
+        },
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert (body["gift_person_name"], body["gift_event_kind"]) == ("김 민준", "wedding")
+    event_id = body["id"]
+
+    listed = client.get("/api/v1/events", params={"date_from": "2026-07-01", "date_to": "2026-07-31"}).json()["items"]
+    assert [(e["gift_person_name"], e["gift_event_kind"]) for e in listed if e["id"] == event_id] == [
+        ("김 민준", "wedding")
+    ]
+
+    # 경조사 칸을 모르는 옛 화면의 수정은 그대로 둔다
+    kept = client.put(f"/api/v1/events/{event_id}", json={"title": "결혼식", "start_at": "2026-07-18T13:00:00"})
+    assert kept.json()["gift_person_name"] == "김 민준"
+    # 반복으로 바꾸면서 경조사 칸을 남기면 422
+    assert (
+        client.put(
+            f"/api/v1/events/{event_id}", json={"title": "결혼식", "start_at": "2026-07-18T13:00:00", "frequency": "weekly"}
+        ).status_code
+        == 422
+    )
+    cleared = client.put(
+        f"/api/v1/events/{event_id}",
+        json={"title": "결혼식", "start_at": "2026-07-18T13:00:00", "gift_person_name": None, "gift_event_kind": None},
+    )
+    assert (cleared.json()["gift_person_name"], cleared.json()["gift_event_kind"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"gift_person_name": "김민준"}, "경조사 일정은 누구의 어떤 행사인지 함께 적어 주세요."),
+        ({"gift_event_kind": "wedding"}, "경조사 일정은 누구의 어떤 행사인지 함께 적어 주세요."),
+        (
+            {"gift_person_name": "김민준", "gift_event_kind": "wedding", "frequency": "monthly"},
+            "반복 일정은 경조사 일정으로 적을 수 없어요.",
+        ),
+    ],
+)
+def test_gift_event_fields_must_come_together_on_one_off_events(client, fields, message):
+    resp = client.post("/api/v1/events", json={"title": "결혼식", "start_at": "2026-07-18T12:00:00", **fields})
+    assert resp.status_code == 422
+    assert message in resp.json()["detail"][0]["msg"]

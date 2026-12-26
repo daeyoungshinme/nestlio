@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.errors import InvalidInputError
+from app.errors import InvalidInputError, UnprocessableError
 from app.models.event import Event
 from app.models.event_occurrence_completion import EventOccurrenceCompletion
 from app.services import recurring_service, user_service
@@ -22,6 +22,13 @@ class EventOccurrenceNotFoundError(InvalidInputError):
 
 class EventAssigneeNotFoundError(InvalidInputError):
     pass
+
+
+class GiftEventRecurringError(UnprocessableError):
+    """경조사 칸은 한 번짜리 일정에만 — 반복으로 바꾸면서 경조사 칸을 그대로 두면(PUT에서 생략) 여기서 막는다."""
+
+    def __init__(self) -> None:
+        super().__init__("반복 일정은 경조사 일정으로 적을 수 없어요.")
 
 
 def _ensure_assignable(db: Session, assignee_id: uuid.UUID | None) -> None:
@@ -85,6 +92,8 @@ def to_out_dict(event: Event, occurrence_start: datetime | None = None) -> dict:
         "completed_at": occurrence_completed_at(event, occurrence_start),
         "occurrence_start": occurrence_start,
         "occurrence_end": occurrence_end,
+        "gift_person_name": event.gift_person_name,
+        "gift_event_kind": event.gift_event_kind,
     }
 
 
@@ -126,8 +135,12 @@ def create_event(
     recurrence_end_date: date | None = None,
     reminder_minutes_before: int | None = None,
     assignee_id: uuid.UUID | None = None,
+    gift_person_name: str | None = None,
+    gift_event_kind: str | None = None,
 ) -> Event:
     _ensure_assignable(db, assignee_id)
+    if gift_person_name is not None and frequency != "once":
+        raise GiftEventRecurringError()
     event = Event(
         title=title,
         description=description,
@@ -139,6 +152,8 @@ def create_event(
         recurrence_end_date=recurrence_end_date,
         reminder_minutes_before=reminder_minutes_before,
         assignee_id=assignee_id,
+        gift_person_name=gift_person_name,
+        gift_event_kind=gift_event_kind,
         created_by=created_by,
     )
     db.add(event)
@@ -154,6 +169,8 @@ def update_event(db: Session, event_id: int, **fields) -> Event | None:
     # 이미 지정돼 있던 담당자는 제거됐어도 일정의 다른 칸을 고칠 수 있게 둔다.
     if "assignee_id" in fields and fields["assignee_id"] != event.assignee_id:
         _ensure_assignable(db, fields["assignee_id"])
+    if fields.get("frequency", event.frequency) != "once" and fields.get("gift_person_name", event.gift_person_name):
+        raise GiftEventRecurringError()
     schedule_changed = any(
         key in fields and fields[key] != getattr(event, key) for key in ("frequency", "start_at", "recurrence_end_date")
     )

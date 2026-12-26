@@ -34,6 +34,10 @@ class Event(Base):
     # "nullable timestamp = 상태 마커" 패턴 - 채워지면 완료. 단건 일정 전용이고, 반복 일정은 회차별로
     # occurrence_completions에 기록한다.
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
+    # 경조사 일정(결혼식·장례식 등) — 누구의 어떤 행사인지. 둘 다 있거나 둘 다 없고, 한 번짜리 일정에만 단다. 행사가 지나도
+    # 경조사 장부에 낸 돈이 없으면 홈이 "장부에 적기"를 권한다(`gift_ledger_service.pending_events`).
+    gift_person_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    gift_event_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)  # gift_ledger_service.EVENT_KINDS
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
 
