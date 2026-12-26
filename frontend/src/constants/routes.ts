@@ -75,6 +75,11 @@ export function ledgerQuestionLink(questionId: number): string {
   return `${ROUTES.transactions}?question=${questionId}`;
 }
 
+/** 가계부에서 거래 하나의 "배우자에게 물어보기" 창을 연다(큰 지출 알림 — 이미 물어봤으면 그 대화). */
+export function ledgerAskLink(transactionId: number): string {
+  return `${ROUTES.transactions}?ask=${transactionId}`;
+}
+
 /** 가계부에서 해결 안 된 질문 목록을 연다(홈 "확인할 것"). */
 export function ledgerQuestionsLink(): string {
   return `${ROUTES.transactions}?questions=open`;

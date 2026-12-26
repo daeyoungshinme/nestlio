@@ -70,6 +70,9 @@ def test_set_coaching_thresholds_overrides_and_persists(client, gmail_disconnect
         "savings_execution_critical_pct": 40,
         "emergency_fund_min_months": 2,
         "emergency_fund_target_months": 4,
+        "big_expense_multiplier": 2.5,
+        "big_expense_min_amount": 200000,
+        "big_expense_no_history_amount": 700000,
     }
     resp = client.put("/api/v1/settings/coaching-thresholds", json=payload)
     assert resp.status_code == 200
@@ -96,6 +99,8 @@ def _thresholds(**overrides):
         ({"savings_execution_warn_pct": 40, "savings_execution_critical_pct": 50}, "저축 실행률"),
         ({"emergency_fund_min_months": 6, "emergency_fund_target_months": 6}, "비상금 개월"),
         ({"emergency_fund_target_months": 0}, None),  # 1~24개월
+        ({"big_expense_multiplier": 1}, None),  # 1.5~20배
+        ({"big_expense_min_amount": 100_000_001}, None),  # 1억까지
     ],
 )
 def test_set_coaching_thresholds_rejects_out_of_range_or_inverted_pairs(client, overrides, message, gmail_disconnected):
@@ -202,6 +207,7 @@ def test_set_notification_prefs_overrides_and_persists(client, gmail_disconnecte
         "partner_daily_spending": False,
         "todo": False,
         "transaction_question": False,
+        "big_expense": False,
     }
     resp = client.put("/api/v1/settings/notification-prefs", json=payload)
     assert resp.status_code == 200

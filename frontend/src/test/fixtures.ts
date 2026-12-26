@@ -36,6 +36,9 @@ export const THRESHOLDS: CoachingThresholdsOut = {
   savings_execution_critical_pct: 50,
   emergency_fund_min_months: 3,
   emergency_fund_target_months: 6,
+  big_expense_multiplier: 3,
+  big_expense_min_amount: 100000,
+  big_expense_no_history_amount: 500000,
 };
 
 export const SETTINGS: SettingsOut = {
@@ -61,6 +64,7 @@ export const SETTINGS: SettingsOut = {
     partner_daily_spending: false,
     todo: true,
     transaction_question: true,
+    big_expense: true,
   },
   couple_photo_url: null,
   insurance_targets: { cancer: "0", stroke: "0", heart: "0", hospitalization: "0", death: "0", disability: "0" },

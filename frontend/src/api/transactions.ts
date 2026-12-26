@@ -45,6 +45,8 @@ export const fetchCategorySuggestion = (params: { type: "income" | "expense"; me
 export const fetchRecentTransactions = (params: { type: TransactionType; is_savings?: boolean; limit?: number }) =>
   apiGet<TransactionOut[]>("/transactions/recent-items", { params });
 
+export const fetchTransaction = (id: number) => apiGet<TransactionOut>(`/transactions/${id}`);
+
 export const createTransaction = (payload: TransactionCreateIn) =>
   apiPost<TransactionOut>("/transactions", payload);
 

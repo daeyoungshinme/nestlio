@@ -768,6 +768,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transactions/{tx_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Transaction
+         * @description 거래 하나 — 알림함 "물어보기"(가계부 `?ask=`)가 그 거래의 질문 창을 열 때 쓴다.
+         */
+        get: operations["get_transaction_api_v1_transactions__tx_id__get"];
+        /** Update Transaction */
+        put: operations["update_transaction_api_v1_transactions__tx_id__put"];
+        post?: never;
+        /** Delete Transaction */
+        delete: operations["delete_transaction_api_v1_transactions__tx_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{tx_id}/duplicate": {
         parameters: {
             query?: never;
@@ -863,24 +885,6 @@ export interface paths {
          */
         post: operations["split_transaction_api_v1_transactions__tx_id__split_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/transactions/{tx_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update Transaction */
-        put: operations["update_transaction_api_v1_transactions__tx_id__put"];
-        post?: never;
-        /** Delete Transaction */
-        delete: operations["delete_transaction_api_v1_transactions__tx_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4314,6 +4318,12 @@ export interface components {
             emergency_fund_min_months?: number | null;
             /** Emergency Fund Target Months */
             emergency_fund_target_months?: number | null;
+            /** Big Expense Multiplier */
+            big_expense_multiplier?: number | null;
+            /** Big Expense Min Amount */
+            big_expense_min_amount?: number | null;
+            /** Big Expense No History Amount */
+            big_expense_no_history_amount?: number | null;
         };
         /** CoachingThresholdsOut */
         CoachingThresholdsOut: {
@@ -4363,6 +4373,12 @@ export interface components {
             emergency_fund_min_months: number;
             /** Emergency Fund Target Months */
             emergency_fund_target_months: number;
+            /** Big Expense Multiplier */
+            big_expense_multiplier: number;
+            /** Big Expense Min Amount */
+            big_expense_min_amount: number;
+            /** Big Expense No History Amount */
+            big_expense_no_history_amount: number;
         };
         /**
          * CombinedMemberOut
@@ -6480,7 +6496,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "google_reauth" | "app_error" | "year_review" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -6576,6 +6592,11 @@ export interface components {
              * @default true
              */
             transaction_question: boolean;
+            /**
+             * Big Expense
+             * @default true
+             */
+            big_expense: boolean;
         };
         /** NotificationPrefsOut */
         NotificationPrefsOut: {
@@ -6651,6 +6672,11 @@ export interface components {
              * @default true
              */
             transaction_question: boolean;
+            /**
+             * Big Expense
+             * @default true
+             */
+            big_expense: boolean;
         };
         /** NotificationReactionIn */
         NotificationReactionIn: {
@@ -9931,6 +9957,107 @@ export interface operations {
             };
         };
     };
+    get_transaction_api_v1_transactions__tx_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_transaction_api_v1_transactions__tx_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_transaction_api_v1_transactions__tx_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     transaction_duplicate_api_v1_transactions__tx_id__duplicate_get: {
         parameters: {
             query?: never;
@@ -10096,74 +10223,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TransactionOut"][];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_transaction_api_v1_transactions__tx_id__put: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                tx_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransactionUpdateIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransactionOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_transaction_api_v1_transactions__tx_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                tx_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

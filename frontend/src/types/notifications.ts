@@ -33,6 +33,7 @@ export type NotifType =
   | "todo"
   | "transaction_question"
   | "transaction_answer"
+  | "big_expense"
   | "google_reauth"
   | "app_error"
   | "year_review"

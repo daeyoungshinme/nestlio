@@ -112,6 +112,9 @@ FIELD_LABELS: dict[str, str] = {
     "days_of_month": "매달 적을 날짜",
     "emergency_fund_min_months": "비상금 최소 개월",
     "emergency_fund_target_months": "비상금 목표 개월",
+    "big_expense_multiplier": "큰 지출 배수",
+    "big_expense_min_amount": "큰 지출 최소 금액",
+    "big_expense_no_history_amount": "기록이 적을 때 큰 지출 금액",
     # 날짜·기간
     "transaction_date": "날짜",
     "event_date": "날짜",

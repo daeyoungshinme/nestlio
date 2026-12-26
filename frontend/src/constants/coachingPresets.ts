@@ -1,6 +1,6 @@
 import type { CoachingThresholdsOut } from "@/types";
 
-/** 프리셋이 건드리지 않는 칸 — 목표 페이스·저축 실행률·지출 증가·비상금 개월은 가구 구성과 무관해 지금 값을 둔다. */
+/** 프리셋이 건드리지 않는 칸 — 목표 페이스·저축 실행률·지출 증가·비상금 개월·큰 지출 알림은 가구 구성과 무관해 지금 값을 둔다. */
 export type PresetExcludedKey =
   | "variable_trend_flag_pct"
   | "goal_pace_info_pct"
@@ -8,7 +8,10 @@ export type PresetExcludedKey =
   | "savings_execution_warn_pct"
   | "savings_execution_critical_pct"
   | "emergency_fund_min_months"
-  | "emergency_fund_target_months";
+  | "emergency_fund_target_months"
+  | "big_expense_multiplier"
+  | "big_expense_min_amount"
+  | "big_expense_no_history_amount";
 
 interface CoachingThresholdPreset {
   key: string;

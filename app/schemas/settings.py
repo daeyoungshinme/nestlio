@@ -15,6 +15,8 @@ MAX_NOTIFY_RECIPIENTS = 5
 MAX_EMAIL_LENGTH = 254
 _NOTIFY_EMAILS_STORAGE_LIMIT = 500
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# 큰 지출 알림 금액 칸의 상한(원) — 화면 `BIG_EXPENSE_AMOUNT_MAX`와 같다.
+BIG_EXPENSE_AMOUNT_MAX = 100_000_000
 
 
 class CoachingThresholdsOut(BaseModel):
@@ -41,6 +43,9 @@ class CoachingThresholdsOut(BaseModel):
     savings_execution_critical_pct: float
     emergency_fund_min_months: int
     emergency_fund_target_months: int
+    big_expense_multiplier: float
+    big_expense_min_amount: int
+    big_expense_no_history_amount: int
 
 
 class CoachingThresholdsIn(BaseModel):
@@ -68,6 +73,9 @@ class CoachingThresholdsIn(BaseModel):
     savings_execution_critical_pct: float | None = Field(default=None, ge=0, le=100)
     emergency_fund_min_months: int | None = Field(default=None, ge=1, le=24)
     emergency_fund_target_months: int | None = Field(default=None, ge=1, le=24)
+    big_expense_multiplier: float | None = Field(default=None, ge=1.5, le=20)
+    big_expense_min_amount: int | None = Field(default=None, ge=0, le=BIG_EXPENSE_AMOUNT_MAX)
+    big_expense_no_history_amount: int | None = Field(default=None, ge=0, le=BIG_EXPENSE_AMOUNT_MAX)
 
     @model_validator(mode="after")
     def _check_pair_order(self) -> "CoachingThresholdsIn":
@@ -96,6 +104,7 @@ class NotificationPrefsOut(BaseModel):
     partner_daily_spending: bool = True
     todo: bool = True
     transaction_question: bool = True
+    big_expense: bool = True
 
 
 class NotificationPrefsIn(NotificationPrefsOut):

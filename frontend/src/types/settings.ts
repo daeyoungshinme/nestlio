@@ -24,6 +24,12 @@ export interface CoachingThresholdsOut {
   savings_execution_critical_pct: number;
   emergency_fund_min_months: number;
   emergency_fund_target_months: number;
+  /** 큰 지출 알림 — 그 카테고리 최근 6개월 한 번 금액 중앙값의 몇 배 이상이면 배우자에게 알린다. */
+  big_expense_multiplier: number;
+  /** 큰 지출 알림의 최소 금액(원) — 배수를 넘어도 이보다 작으면 알리지 않는다. */
+  big_expense_min_amount: number;
+  /** 견줄 거래가 5건 미만인 카테고리에서 큰 지출로 볼 금액(원, 0이면 알리지 않음). */
+  big_expense_no_history_amount: number;
 }
 
 export type CoachingThresholdsIn = CoachingThresholdsOut;
@@ -83,6 +89,7 @@ export interface NotificationPrefsOut {
   partner_daily_spending: boolean;
   todo: boolean;
   transaction_question: boolean;
+  big_expense: boolean;
 }
 
 export type NotificationPrefsIn = NotificationPrefsOut;

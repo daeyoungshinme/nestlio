@@ -303,6 +303,10 @@ def update_transaction(
     return tx
 
 
+def get_transaction(db: Session, tx_id: int) -> Transaction | None:
+    return db.get(Transaction, tx_id)
+
+
 def list_estimated(db: Session) -> list[Transaction]:
     """금액이 매번 다른 반복거래가 예상 금액으로 적어 두고 아직 확인하지 않은 거래(오래된 것부터)."""
     return (

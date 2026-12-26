@@ -22,6 +22,7 @@ const allOff: NotificationPrefsOut = {
   partner_daily_spending: false,
   todo: false,
   transaction_question: false,
+  big_expense: false,
 };
 const settingsWith = (prefs: NotificationPrefsOut) =>
   ({ notification_prefs: prefs, notify_emails: ["a@example.com"], google_connected: true }) as SettingsOut;
@@ -94,7 +95,7 @@ describe("NotificationSettingsSection", () => {
       </QueryClientProvider>,
     );
     const couple = await screen.findByRole("button", { name: /부부 소식/ });
-    expect(couple).toHaveTextContent("2/6개 켜짐");
+    expect(couple).toHaveTextContent("2/7개 켜짐");
     expect(screen.queryByRole("switch", { name: /부부 할일/ })).toBeNull();
     fireEvent.click(couple);
     expect(screen.getByRole("switch", { name: /부부 할일/ })).toHaveAttribute("aria-checked", "true");
