@@ -38,6 +38,8 @@ class Event(Base):
     # 경조사 장부에 낸 돈이 없으면 홈이 "장부에 적기"를 권한다(`gift_ledger_service.pending_events`).
     gift_person_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
     gift_event_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)  # gift_ledger_service.EVENT_KINDS
+    # 홈 "장부에 적기"에서 "괜찮아요"로 넘긴 때 — 있으면 낸 돈이 없어도 다시 권하지 않는다(부부 함께).
+    gift_followup_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
 

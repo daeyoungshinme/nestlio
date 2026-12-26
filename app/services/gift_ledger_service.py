@@ -24,6 +24,7 @@ from app.models.gift_record import GiftRecord
 from app.models.transaction import Transaction
 from app.services import transaction_service, user_service
 from app.services.transaction_validation import lock_transactions
+from app.utils.dates import now_kst
 
 DIRECTIONS = ("given", "received")
 EVENT_KINDS = ("wedding", "funeral", "first_birthday", "other")
@@ -309,6 +310,7 @@ def history(db: Session, name: str) -> dict:
 
 def pending_events(db: Session, *, today: date) -> list[dict]:
     """지난 `PENDING_EVENT_DAYS`일(오늘 포함) 안에 있었던 경조사 일정 중 장부에 낸 돈이 아직 없는 것 — 최근 순.
+    "괜찮아요"로 넘긴 일정(`dismiss_pending_event`)은 뺀다.
 
     같은 사람(`name_key`)에게 행사일 ±`PENDING_RECORD_MARGIN_DAYS`일 안에 낸 돈 기록이 있으면 적은 것으로 본다(받은 돈은
     보지 않는다). 그 사람의 지금까지 낸 합·받은 합을 함께 준다. 일정 한 번 + 기록 한 번 읽는다."""
@@ -317,6 +319,7 @@ def pending_events(db: Session, *, today: date) -> list[dict]:
             select(Event).where(
                 Event.gift_person_name.is_not(None),
                 Event.gift_event_kind.is_not(None),
+                Event.gift_followup_dismissed_at.is_(None),
                 Event.start_at >= datetime.combine(today - timedelta(days=PENDING_EVENT_DAYS), time.min),
                 Event.start_at < datetime.combine(today + timedelta(days=1), time.min),
             )
@@ -350,3 +353,32 @@ def pending_events(db: Session, *, today: date) -> list[dict]:
             }
         )
     return sorted(result, key=lambda r: (r["date"], r["event_id"]), reverse=True)
+
+
+def _gift_event(db: Session, event_id: int) -> Event | None:
+    event = db.get(Event, event_id)
+    if event is None or event.gift_person_name is None or event.gift_event_kind is None:
+        return None
+    return event
+
+
+def dismiss_pending_event(db: Session, event_id: int) -> bool:
+    """홈 "장부에 적기"의 "괜찮아요" — 이 경조사 일정을 다시 권하지 않는다(부부 함께). 경조사 일정이 아니면 False(404)."""
+    event = _gift_event(db, event_id)
+    if event is None:
+        return False
+    if event.gift_followup_dismissed_at is None:
+        event.gift_followup_dismissed_at = now_kst()
+        db.commit()
+    return True
+
+
+def undismiss_pending_event(db: Session, event_id: int) -> bool:
+    """넘기기 되돌리기(토스트 "되돌리기"). 경조사 일정이 아니면 False(404)."""
+    event = _gift_event(db, event_id)
+    if event is None:
+        return False
+    if event.gift_followup_dismissed_at is not None:
+        event.gift_followup_dismissed_at = None
+        db.commit()
+    return True

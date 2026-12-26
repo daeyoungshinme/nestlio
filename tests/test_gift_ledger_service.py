@@ -337,3 +337,25 @@ def test_gift_event_fields_are_only_for_one_off_events(seeded_db):
     # 경조사 칸을 함께 비우면 된다
     updated = event_service.update_event(db, event.id, frequency="weekly", gift_person_name=None, gift_event_kind=None)
     assert updated.frequency == "weekly" and updated.gift_person_name is None
+
+
+def test_dismissed_pending_event_is_left_out_until_undismissed(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    kim = _gift_event(db, user)
+    lee = _gift_event(db, user, name="이서연", day=date(2026, 7, 13))
+
+    assert gift_ledger_service.dismiss_pending_event(db, kim.id) is True
+    assert gift_ledger_service.dismiss_pending_event(db, kim.id) is True  # 두 번 눌러도 그대로
+    assert [r["event_id"] for r in gift_ledger_service.pending_events(db, today=TODAY)] == [lee.id]
+
+    assert gift_ledger_service.undismiss_pending_event(db, kim.id) is True
+    assert [r["event_id"] for r in gift_ledger_service.pending_events(db, today=TODAY)] == [kim.id, lee.id]
+
+
+def test_dismiss_rejects_events_without_gift_fields(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    plain = event_service.create_event(db, created_by=user.id, title="병원", start_at=datetime(2026, 7, 14, 10))
+
+    assert gift_ledger_service.dismiss_pending_event(db, plain.id) is False
+    assert gift_ledger_service.undismiss_pending_event(db, plain.id) is False
+    assert gift_ledger_service.dismiss_pending_event(db, 999_999) is False

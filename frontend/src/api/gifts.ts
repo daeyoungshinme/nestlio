@@ -20,6 +20,11 @@ export const fetchGiftHistory = (name: string) => apiGet<GiftHistoryOut>("/gifts
 
 export const fetchGiftPendingEvents = () => apiGet<GiftPendingEventOut[]>("/gifts/pending-events");
 
+/** 홈 "장부에 적기"의 "괜찮아요" — 이 경조사 일정을 다시 권하지 않는다(부부 함께). */
+export const dismissGiftPendingEvent = (eventId: number) => apiPost(`/gifts/pending-events/${eventId}/dismiss`);
+
+export const undismissGiftPendingEvent = (eventId: number) => apiDelete(`/gifts/pending-events/${eventId}/dismiss`);
+
 export const createGift = (payload: GiftCreateIn) => apiPost<GiftOut>("/gifts", payload);
 
 export const updateGift = (id: number, payload: GiftUpdateIn) => apiPut<GiftOut>(`/gifts/${id}`, payload);
