@@ -135,3 +135,31 @@ def test_pending_events_lists_gift_events_not_yet_in_the_ledger(client, frozen_t
     assert [(r["person_name"], r["date"], r["event_kind"], r["given_total"]) for r in rows] == [
         ("김민준", "2026-07-14", "wedding", "0")
     ]
+
+
+def test_pending_event_dismiss_and_undo(client, frozen_today):
+    event_id = client.post(
+        "/api/v1/events",
+        json={
+            "title": "김민준 결혼식",
+            "start_at": "2026-07-14T12:00:00",
+            "gift_person_name": "김민준",
+            "gift_event_kind": "wedding",
+        },
+    ).json()["id"]
+
+    assert client.post(f"{BASE}/pending-events/{event_id}/dismiss").status_code == 204
+    assert client.get(f"{BASE}/pending-events").json() == []
+
+    assert client.delete(f"{BASE}/pending-events/{event_id}/dismiss").status_code == 204
+    assert [r["event_id"] for r in client.get(f"{BASE}/pending-events").json()] == [event_id]
+
+
+def test_pending_event_dismiss_404_for_plain_or_missing_events(client):
+    plain_id = client.post("/api/v1/events", json={"title": "병원", "start_at": "2026-07-14T10:00:00"}).json()["id"]
+
+    for event_id in (plain_id, 999_999):
+        res = client.post(f"{BASE}/pending-events/{event_id}/dismiss")
+        assert res.status_code == 404
+        assert res.json()["detail"] == "경조사 일정을 찾을 수 없어요."
+        assert client.delete(f"{BASE}/pending-events/{event_id}/dismiss").status_code == 404

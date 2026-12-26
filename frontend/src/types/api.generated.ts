@@ -2987,6 +2987,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gifts/pending-events/{event_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Pending Event
+         * @description 홈 "장부에 적기"의 "괜찮아요" — 낸 돈이 없어도 이 일정을 다시 권하지 않는다(부부 함께).
+         */
+        post: operations["dismiss_pending_event_api_v1_gifts_pending_events__event_id__dismiss_post"];
+        /**
+         * Undismiss Pending Event
+         * @description 넘기기 되돌리기.
+         */
+        delete: operations["undismiss_pending_event_api_v1_gifts_pending_events__event_id__dismiss_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gifts/bulk": {
         parameters: {
             query?: never;
@@ -14915,6 +14939,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GiftPendingEventOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_pending_event_api_v1_gifts_pending_events__event_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undismiss_pending_event_api_v1_gifts_pending_events__event_id__dismiss_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -56,6 +56,23 @@ def pending_events(db: Session = Depends(get_db), _: User = Depends(get_current_
     return gift_ledger_service.pending_events(db, today=today_kst())
 
 
+_EVENT_NOT_FOUND = "경조사 일정을 찾을 수 없어요."
+
+
+@router.post("/pending-events/{event_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+def dismiss_pending_event(event_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """홈 "장부에 적기"의 "괜찮아요" — 낸 돈이 없어도 이 일정을 다시 권하지 않는다(부부 함께)."""
+    if not gift_ledger_service.dismiss_pending_event(db, event_id):
+        raise HTTPException(status_code=404, detail=_EVENT_NOT_FOUND)
+
+
+@router.delete("/pending-events/{event_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+def undismiss_pending_event(event_id: DbIntPath, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """넘기기 되돌리기."""
+    if not gift_ledger_service.undismiss_pending_event(db, event_id):
+        raise HTTPException(status_code=404, detail=_EVENT_NOT_FOUND)
+
+
 @router.post("", response_model=GiftOut, status_code=status.HTTP_201_CREATED)
 def create_gift(payload: GiftCreateIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return gift_ledger_service.create_gift(db, **payload.model_dump(), created_by=current_user.id)
