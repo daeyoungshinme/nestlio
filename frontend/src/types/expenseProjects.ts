@@ -1,5 +1,5 @@
 /** 지출 묶음 — app/schemas를 손으로 옮긴 타입(목록은 `index.ts`가 다시 내보낸다). */
-import type { TransactionOut } from "@/types/transactions";
+import type { ForeignCurrency, TransactionOut } from "@/types/transactions";
 
 export interface ExpenseProjectItemIn {
   id?: number | null;
@@ -50,7 +50,15 @@ export interface ExpenseProjectOwnerOut {
   amount: string;
 }
 
+/** 외화로 낸 지출의 통화별 합(여행 묶음의 "¥42,000 · $120"). */
+export interface ExpenseProjectForeignTotalOut {
+  currency: ForeignCurrency;
+  amount: string;
+}
+
 export interface ExpenseProjectDetailOut extends ExpenseProjectOut {
   owners: ExpenseProjectOwnerOut[];
+  /** 외화로 낸 지출이 없으면 빈 목록. 옛 캐시·구버전 응답에는 없다 */
+  foreign_totals?: ExpenseProjectForeignTotalOut[];
   transactions: TransactionOut[];
 }

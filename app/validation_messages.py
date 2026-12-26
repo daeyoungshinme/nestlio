@@ -71,6 +71,8 @@ FIELD_LABELS: dict[str, str] = {
     "q": "검색어",
     # 금액·잔액
     "amount": "금액",
+    "foreign_currency": "외화 통화",
+    "foreign_amount": "외화 금액",
     "total_amount": "총액",
     "original_amount": "원래 금액",
     "budget_amount": "예산",

@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.schemas.common import DbInt, KrwAmount
-from app.schemas.transaction import BULK_DELETE_MAX, TransactionOut
+from app.schemas.transaction import BULK_DELETE_MAX, ForeignCurrency, TransactionOut
 
 MAX_PROJECT_ITEMS = 50
 # String(100) 컬럼 — 공백만 있는 이름은 화면에서 빈 줄로 보이므로 다듬고 1자 이상을 요구한다.
@@ -75,6 +75,13 @@ class ExpenseProjectOwnerOut(BaseModel):
     amount: Decimal
 
 
+class ExpenseProjectForeignTotalOut(BaseModel):
+    currency: ForeignCurrency
+    amount: Decimal
+
+
 class ExpenseProjectDetailOut(ExpenseProjectOut):
     owners: list[ExpenseProjectOwnerOut]
+    # 외화로 낸 지출의 통화별 합(없으면 빈 목록)
+    foreign_totals: list[ExpenseProjectForeignTotalOut] = []
     transactions: list[TransactionOut]

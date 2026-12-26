@@ -205,3 +205,14 @@ def test_restoring_a_piece_links_it_only_while_the_original_exists(seeded_db, go
 
     assert restored.amount == Decimal("27000")
     assert restored.split_of_id == (tx_id if original_exists else None)
+
+
+def test_split_clears_foreign_amount_on_original_and_pieces(seeded_db, goods):
+    """외화 금액은 나눈 원화와 맞지 않는다 — 원 거래도 조각도 비운다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "87000", DAY, foreign_currency="JPY", foreign_amount=Decimal("9500"))
+
+    original, piece = _split(db, tx, (goods, "20000"))
+
+    assert (original.foreign_currency, original.foreign_amount) == (None, None)
+    assert (piece.foreign_currency, piece.foreign_amount) == (None, None)

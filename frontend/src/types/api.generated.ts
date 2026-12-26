@@ -4750,8 +4750,23 @@ export interface components {
             items: components["schemas"]["ExpenseProjectItemOut"][];
             /** Owners */
             owners: components["schemas"]["ExpenseProjectOwnerOut"][];
+            /**
+             * Foreign Totals
+             * @default []
+             */
+            foreign_totals: components["schemas"]["ExpenseProjectForeignTotalOut"][];
             /** Transactions */
             transactions: components["schemas"]["TransactionOut"][];
+        };
+        /** ExpenseProjectForeignTotalOut */
+        ExpenseProjectForeignTotalOut: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "JPY" | "EUR" | "CNY" | "GBP" | "VND" | "THB" | "TWD" | "HKD" | "SGD" | "PHP" | "AUD" | "CAD" | "NZD" | "CHF" | "MYR" | "IDR";
+            /** Amount */
+            amount: string;
         };
         /**
          * ExpenseProjectIn
@@ -7988,6 +8003,10 @@ export interface components {
             owner_user_id?: string | null;
             /** Tags */
             tags?: string[] | null;
+            /** Foreign Currency */
+            foreign_currency?: ("USD" | "JPY" | "EUR" | "CNY" | "GBP" | "VND" | "THB" | "TWD" | "HKD" | "SGD" | "PHP" | "AUD" | "CAD" | "NZD" | "CHF" | "MYR" | "IDR") | null;
+            /** Foreign Amount */
+            foreign_amount?: number | string | null;
         };
         /** TransactionListOut */
         TransactionListOut: {
@@ -8050,6 +8069,10 @@ export interface components {
              * @default false
              */
             amount_estimated: boolean;
+            /** Foreign Currency */
+            foreign_currency?: ("USD" | "JPY" | "EUR" | "CNY" | "GBP" | "VND" | "THB" | "TWD" | "HKD" | "SGD" | "PHP" | "AUD" | "CAD" | "NZD" | "CHF" | "MYR" | "IDR") | null;
+            /** Foreign Amount */
+            foreign_amount?: string | null;
             /**
              * Source
              * @default manual
@@ -8186,6 +8209,10 @@ export interface components {
             owner_user_id?: string | null;
             /** Tags */
             tags?: string[] | null;
+            /** Foreign Currency */
+            foreign_currency?: ("USD" | "JPY" | "EUR" | "CNY" | "GBP" | "VND" | "THB" | "TWD" | "HKD" | "SGD" | "PHP" | "AUD" | "CAD" | "NZD" | "CHF" | "MYR" | "IDR") | null;
+            /** Foreign Amount */
+            foreign_amount?: number | string | null;
         };
         /** TrendRowOut */
         TrendRowOut: {

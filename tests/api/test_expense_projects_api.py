@@ -49,6 +49,7 @@ def test_transaction_link_assign_and_detail(client, seeded_db):
     assert float(detail["total_spent"]) == 300000
     assert [t["id"] for t in detail["transactions"]] == [tx["id"]]
     assert detail["owners"][0]["display_name"] == "공통"
+    assert detail["foreign_totals"] == []
     assert client.delete(f"{URL}/{ref['project_id']}").status_code == 409
 
 

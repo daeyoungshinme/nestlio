@@ -259,3 +259,21 @@ def test_bulk_paths_lock_transactions_in_id_order(seeded_db):
 
     assert len(locks) == 2
     assert all("ORDER BY household.transactions.id FOR UPDATE" in " ".join(sql.split()) for sql in locks)
+
+
+def test_detail_sums_foreign_amounts_by_currency_in_list_order(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    project = _wedding(db, "신혼여행")
+    trip = project["items"][0]["id"]
+    for currency, amount in (("USD", "120"), ("JPY", "30000"), ("JPY", "12000"), (None, None)):
+        make_transaction(
+            db, user, food, "10000", expense_project_item_id=trip,
+            foreign_currency=currency, foreign_amount=Decimal(amount) if amount else None,
+        )
+
+    out = service.detail(db, project["id"])
+
+    assert out["foreign_totals"] == [
+        {"currency": "USD", "amount": Decimal("120")},
+        {"currency": "JPY", "amount": Decimal("42000")},
+    ]
