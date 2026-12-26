@@ -323,6 +323,15 @@ export function successCalloutTextClass(): string {
   return "text-green-700 dark:text-green-300";
 }
 
+/** 가계부 달력 칸의 무지출 날 표시 — sm 이상은 작은 글자 배지, 모바일은 점 하나(일정 점은 primary라 색을 달리한다). */
+export function noSpendBadgeClass(): string {
+  return "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300";
+}
+
+export function noSpendDotClass(): string {
+  return "bg-green-500 dark:bg-green-400";
+}
+
 /** 에러 콜아웃 박스(배경+테두리)와 본문 — 페이지 단독 실패 안내. */
 export function errorCalloutClass(): string {
   return "bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700";

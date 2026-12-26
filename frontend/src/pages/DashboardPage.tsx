@@ -18,6 +18,7 @@ import HomeSettlementCard from "@/components/home/HomeSettlementCard";
 import MonthFlowCard from "@/components/home/MonthFlowCard";
 import MonthOutlook from "@/components/home/MonthOutlook";
 import MonthPaceLine from "@/components/home/MonthPaceLine";
+import NoSpendLine from "@/components/home/NoSpendLine";
 import EntryGapLine from "@/components/home/EntryGapLine";
 import MonthlyRetrospectiveCard from "@/components/dashboard/MonthlyRetrospectiveCard";
 import TodayScheduleCard from "@/components/dashboard/TodayScheduleCard";
@@ -207,6 +208,7 @@ export default function DashboardPage() {
           <>
             <MonthOutlook today={today} />
             <MonthPaceLine today={today} />
+            <NoSpendLine today={today} />
             <EntryGapLine lastRecordedOn={data.last_recorded_on} today={today} onAdd={() => setShowQuickAdd(true)} />
           </>
         }

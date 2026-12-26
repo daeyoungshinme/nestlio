@@ -25,6 +25,11 @@ vi.mock("@/api/events", () => ({
   deleteEvent: vi.fn(),
   completeEvent: vi.fn(),
 }));
+const fetchNoSpend = vi.fn();
+vi.mock("@/api/dashboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/dashboard")>()),
+  fetchNoSpend: (...args: unknown[]) => fetchNoSpend(...args),
+}));
 const ME = { id: "u-1", display_name: "나" };
 vi.mock("@/hooks/useReferenceData", () => {
   const ok = <T,>(data: T) => ({ data, isError: false, isLoading: false, refetch: vi.fn() });
@@ -112,6 +117,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fetchTransactions.mockResolvedValue(listOut([tx()]));
   fetchEvents.mockResolvedValue({ items: [], recurring_due: [] });
+  fetchNoSpend.mockResolvedValue({ year_month: TODAY.slice(0, 7), days: [], count: 0, counted_days: 0, previous: null });
 });
 
 // 분할(PR M) 전 안전망 — 가계부의 월 합계·내역 목록·일정 보기·조회 실패 표시를 고정한다.
@@ -254,6 +260,31 @@ describe("TransactionsPage", () => {
 
     expect((await screen.findAllByText("내역을 불러오지 못했습니다.")).length).toBeGreaterThan(0);
     expect(screen.queryByText("해당 조건의 내역이 없어요")).not.toBeInTheDocument();
+  });
+
+  it("marks the month's no-spend days on the calendar, but not for months still to come", async () => {
+    const lastMonth = shiftYearMonth(TODAY.slice(0, 7), -1);
+    fetchNoSpend.mockResolvedValue({
+      year_month: lastMonth,
+      days: [`${lastMonth}-05`],
+      count: 1,
+      counted_days: 28,
+      previous: null,
+    });
+    renderAt(`/transactions?month=${lastMonth}`);
+
+    const noSpendDay = await screen.findByRole("button", { name: dayCell(`${lastMonth}-05`) });
+    await vi.waitFor(() => expect(noSpendDay).toHaveAccessibleName(expect.stringContaining("무지출")));
+    expect(screen.getByRole("button", { name: dayCell(`${lastMonth}-06`) })).not.toHaveAccessibleName(
+      expect.stringContaining("무지출"),
+    );
+    expect(fetchNoSpend).toHaveBeenCalledWith(lastMonth);
+
+    fetchNoSpend.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
+    fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
+    await screen.findByRole("button", { name: dayCell(`${shiftYearMonth(TODAY.slice(0, 7), 1)}-01`) });
+    expect(fetchNoSpend).not.toHaveBeenCalledWith(shiftYearMonth(TODAY.slice(0, 7), 1));
   });
 
   it("reads the cell's amount after the date, not just the date", async () => {

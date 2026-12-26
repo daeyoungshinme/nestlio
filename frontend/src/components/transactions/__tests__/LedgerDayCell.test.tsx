@@ -13,7 +13,10 @@ const tx = (id: number, type: "income" | "expense", amount: string, isSavings = 
     category: { id: isSavings ? 9 : 1, name: isSavings ? "저축" : "식비", is_savings: isSavings },
   }) as unknown as TransactionOut;
 
-function renderCell(transactions: TransactionOut[]) {
+function renderCell(
+  transactions: TransactionOut[],
+  { noSpend = false, view = "내역" }: { noSpend?: boolean; view?: "내역" | "일정" } = {},
+) {
   render(
     <LedgerDayCell
       date="2026-11-19"
@@ -21,7 +24,8 @@ function renderCell(transactions: TransactionOut[]) {
       inCurrentMonth
       isToday={false}
       isSelected={false}
-      view="내역"
+      view={view}
+      noSpend={noSpend}
       transactions={transactions}
       events={[]}
       recurringDue={[]}
@@ -40,6 +44,16 @@ describe("LedgerDayCell", () => {
   it("shows a count instead of an amount when the net is 0 or the day is savings-only", () => {
     renderCell([tx(1, "expense", "300000", true)]);
     expect(screen.getByText("거래 1")).toBeInTheDocument();
+  });
+
+  it("marks a no-spend day only in the 내역 view", () => {
+    const cell = renderCell([], { noSpend: true });
+    expect(cell).toHaveAccessibleName(expect.stringContaining("무지출"));
+  });
+
+  it("hides the no-spend mark in the 일정 view", () => {
+    const cell = renderCell([], { noSpend: true, view: "일정" });
+    expect(cell).not.toHaveAccessibleName(expect.stringContaining("무지출"));
   });
 
   // aria-label로 날짜만 덮으면 칸의 금액·미리보기가 스크린리더에 안 읽힌다.
