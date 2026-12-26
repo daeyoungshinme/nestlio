@@ -1,7 +1,13 @@
 import { memo } from "react";
 import { Repeat } from "lucide-react";
 import type { LedgerView } from "@/constants/routes";
-import { recurringAccentIconClass, transactionAmountTextColor, transactionTypeBadgeStyle } from "@/utils/colors";
+import {
+  noSpendBadgeClass,
+  noSpendDotClass,
+  recurringAccentIconClass,
+  transactionAmountTextColor,
+  transactionTypeBadgeStyle,
+} from "@/utils/colors";
 import { formatDayHeader } from "@/utils/date";
 import { formatKrw, formatKrwAxis, formatKrwCompact } from "@/utils/format";
 import { LEDGER_DAY_CELL_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -25,6 +31,8 @@ interface Props {
   transactions: TransactionOut[];
   events: EventOut[];
   recurringDue: RecurringOut[];
+  /** 생활비(변동·비정기)를 안 쓴 날 — 서버 `GET /dashboard/no-spend`가 센 날. 내역 탭에서만 표시한다. */
+  noSpend?: boolean;
   onSelect: (date: string) => void;
 }
 
@@ -62,11 +70,15 @@ function LedgerDayCell({
   transactions,
   events,
   recurringDue,
+  noSpend = false,
   onSelect,
 }: Props) {
   // 모바일은 셀이 좁아(~36px) 금액·이름을 다 넣으면 행 높이가 들쭉날쭉해진다 — 내역 탭은 순액 한 줄,
   // 일정 탭은 첫 일정 한 줄만 보여주고 상세는 날짜를 눌러 캘린더 아래에서 본다. 순액은 상세와 같은 기준(저축 제외).
   const { income, expense, net } = dayCashflow(transactions);
+
+  // 날짜 옆에 둔다 — 모바일 순액 줄을 밀지 않게. 일정 탭에선 그날 거래를 보지 않으므로 숨긴다.
+  const showNoSpend = noSpend && inCurrentMonth && view === "내역";
 
   const incomeRecurring = recurringDue.filter((r) => r.type === "income");
   const expenseRecurring = recurringDue.filter((r) => r.type === "expense");
@@ -85,16 +97,30 @@ function LedgerDayCell({
     >
       {/* 날짜는 화면엔 숫자만, 스크린리더엔 "11월 19일 (목)"으로 — aria-label로 덮으면 칸의 금액·미리보기가 안 읽힌다. */}
       <span className="sr-only">{formatDayHeader(date)}</span>
-      <span
-        aria-hidden="true"
-        className={`text-xs sm:text-sm font-medium ${
-          isToday
-            ? "bg-primary-600 text-white rounded-full w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"
-            : "text-gray-700 dark:text-gray-300"
-        }`}
-      >
-        {day}
-      </span>
+      <div className="flex items-center gap-1 w-full min-w-0">
+        <span
+          aria-hidden="true"
+          className={`text-xs sm:text-sm font-medium ${
+            isToday
+              ? "bg-primary-600 text-white rounded-full w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"
+              : "text-gray-700 dark:text-gray-300"
+          }`}
+        >
+          {day}
+        </span>
+        {showNoSpend && (
+          <>
+            <span className="sr-only">무지출</span>
+            <span aria-hidden="true" className={`sm:hidden w-1.5 h-1.5 rounded-full shrink-0 ${noSpendDotClass()}`} />
+            <span
+              aria-hidden="true"
+              className={`hidden sm:inline-block text-[11px] leading-tight px-1 rounded-sm truncate ${noSpendBadgeClass()}`}
+            >
+              무지출
+            </span>
+          </>
+        )}
+      </div>
 
       {view === "일정" ? (
         <>

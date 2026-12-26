@@ -32,6 +32,7 @@ import { SHARED_OWNER_FILTER } from "@/types/ledgerFilters";
 import { useLedgerMonth, useLedgerSearchAll } from "@/hooks/useLedgerMonth";
 import { LEDGER_MONTH_PARAM, ledgerMonth, useLedgerDeepLinks } from "@/hooks/useLedgerDeepLinks";
 import { useTransactionActions } from "@/hooks/useTransactionActions";
+import { useNoSpendDays } from "@/hooks/useNoSpendDays";
 import { useAccounts, useCategories, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
 import { currentDateIso, currentYearMonth, shiftYearMonth } from "@/utils/date";
 import { formatKrwCompact } from "@/utils/format";
@@ -107,6 +108,7 @@ export default function TransactionsPage() {
   const { data: users } = useUsers();
 
   const month = useLedgerMonth(yearMonth, debouncedQuery);
+  const noSpendDays = useNoSpendDays(yearMonth, view === "내역");
   const eventActions = useEventActions({ users });
   const txActions = useTransactionActions({
     categories: categoriesQuery.data,
@@ -266,6 +268,7 @@ export default function TransactionsPage() {
             transactionsByDate={month.transactionsByDate}
             eventsByDate={month.eventsByDate}
             recurringDueByDate={month.recurringDueByDate}
+            noSpendDays={noSpendDays}
             onSelectDate={toggleDate}
           />
         </div>

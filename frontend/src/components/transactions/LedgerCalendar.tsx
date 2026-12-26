@@ -18,6 +18,8 @@ interface Props {
   transactionsByDate: Map<string, TransactionOut[]>;
   eventsByDate: Map<string, EventOut[]>;
   recurringDueByDate: Map<string, RecurringOut[]>;
+  /** 무지출 날(YYYY-MM-DD) — 아직 못 받았거나 실패하면 빈 집합(표시만 안 한다). */
+  noSpendDays?: ReadonlySet<string>;
   onSelectDate: (date: string) => void;
 }
 
@@ -29,6 +31,7 @@ export default function LedgerCalendar({
   transactionsByDate,
   eventsByDate,
   recurringDueByDate,
+  noSpendDays,
   onSelectDate,
 }: Props) {
   return (
@@ -50,6 +53,7 @@ export default function LedgerCalendar({
             transactions={transactionsByDate.get(cell.date) ?? EMPTY_TRANSACTIONS}
             events={eventsByDate.get(cell.date) ?? EMPTY_EVENTS}
             recurringDue={recurringDueByDate.get(cell.date) ?? EMPTY_RECURRING}
+            noSpend={noSpendDays?.has(cell.date) ?? false}
             onSelect={onSelectDate}
           />
         )}

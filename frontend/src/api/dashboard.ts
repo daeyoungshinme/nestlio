@@ -1,5 +1,5 @@
 import { apiGet } from "@/api/client";
-import type { AllowanceStatusOut, CardDeductionOut, DashboardOut, HousingDeductionOut, MedicalCreditOut, MonthCloseOut, MonthlyRetrospectiveOut, MonthOutlookOut, LowBalanceOut, MonthPaceOut, PensionCreditOut, TaxSimplifiedOut, UpcomingExpensesOut } from "@/types";
+import type { AllowanceStatusOut, CardDeductionOut, DashboardOut, HousingDeductionOut, MedicalCreditOut, MonthCloseOut, MonthlyRetrospectiveOut, MonthOutlookOut, LowBalanceOut, MonthPaceOut, NoSpendOut, PensionCreditOut, TaxSimplifiedOut, UpcomingExpensesOut } from "@/types";
 
 export const fetchDashboard = (yearMonth: string) =>
   apiGet<DashboardOut>("/dashboard", { params: { year_month: yearMonth } });
@@ -28,6 +28,8 @@ export const fetchMonthOutlook = () => apiGet<MonthOutlookOut>("/dashboard/month
 
 /** 지난달 같은 날까지와 견준 이번 달 생활비(없으면 null). */
 export const fetchMonthPace = () => apiGet<MonthPaceOut | null>("/dashboard/month-pace");
+export const fetchNoSpend = (yearMonth: string) =>
+  apiGet<NoSpendOut>("/dashboard/no-spend", { params: { year_month: yearMonth } });
 
 /** 월말 정리 — 달을 안 주면 서버가 정한다(1~7일엔 지난달). */
 export const fetchMonthClose = (yearMonth?: string) =>
