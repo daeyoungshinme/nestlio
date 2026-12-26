@@ -63,6 +63,7 @@ growlio API 응답을 새로 쓰거나 형태를 바꾸면 growlio(`d:\project\g
 | 프론트만 | `cd frontend && npm run dev` (`/api`·`/media`·`/healthz` → 8899 프록시) |
 | 테스트 | 전체는 `pytest -n auto`(병렬, 직렬보다 4배쯤 빠름 — CI도 같음), 일부만: `pytest tests/test_goal_service.py -k linked` |
 | 린트 | `ruff check .` (pyflakes·import 정렬·bugbear·pyupgrade(UP)·comprehensions(C4)·시계 직접 호출 금지(DTZ003/005/011)만, 포매터 전면 재정렬 안 함) |
+| 취약점 검사 | `PYTHONUTF8=1 pip-audit -r requirements.txt -r constraints.txt` (CI와 같음 — Windows에선 `PYTHONUTF8=1`이 없으면 한글 요구사항 주석을 cp949로 읽다 `UnicodeDecodeError`로 죽는다) |
 | 마이그레이션 드리프트 | `python scripts/check_migration_drift.py` (임베디드 Postgres, 운영 DB 안 건드림 — CI `migration-drift`와 같음) |
 | API 타입 | `cd frontend && PYTHON="<절대경로>/.venv/Scripts/python.exe" npm run generate:api-types` |
 | pre-commit | `pre-commit install` (ruff `--fix`, oxlint, 위생 훅) |

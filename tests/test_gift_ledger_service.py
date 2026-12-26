@@ -69,6 +69,17 @@ def test_history_by_name(seeded_db):
     assert (empty["name"], empty["records"], empty["given_total"]) == ("처음 보는", [], Decimal("0"))
 
 
+def test_history_matches_case_and_spacing_but_not_other_names(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    _gift(db, user, person_name="John  Smith")
+    _gift(db, user, person_name="john smith", direction="given", amount=Decimal("30000"))
+    _gift(db, user, person_name="John Smithson")
+
+    history = gift_ledger_service.history(db, "  JOHN   SMITH ")
+    assert len(history["records"]) == 2
+    assert (history["received_total"], history["given_total"]) == (Decimal("100000"), Decimal("30000"))
+
+
 def test_list_filters(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     _gift(db, user, event_date=date(2025, 4, 1))

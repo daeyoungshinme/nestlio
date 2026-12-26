@@ -13,6 +13,7 @@ import pytest
 from app.services import (
     account_service,
     cashflow_plan_service,
+    gift_ledger_service,
     goal_service,
     recurring_service,
     savings_product_service,
@@ -37,6 +38,12 @@ BUDGETS = {
     "/api/v1/account-structure": 9,
     # 2026-12-25 월말 정리(처음 넣은 상한) — 정산·중복·잔액·계획을 한 번에 센다
     "/api/v1/dashboard/month-close": 11,
+    # 2026-12-26 경조사 장부(처음 넣은 상한) — 기록 수와 상관없이 같아야 한다(가계부와 이은 기록 포함)
+    "/api/v1/gifts": 1,
+    "/api/v1/gifts/people": 1,
+    "/api/v1/gifts/history?name=김민준": 1,
+    # 큰 지출 알림의 "물어보기"가 여는 거래 하나
+    "/api/v1/transactions/1": 2,
 }
 
 
@@ -84,6 +91,23 @@ def household(seeded_db, frozen_today):
         start_date=date(today.year, today.month, 25),
         created_by=me.id,
     )
+    # 경조사 기록 — 사람 셋, 낸 돈 일부는 가계부에 함께 적어 거래와 잇는다
+    for index, name in enumerate(["김민준", "이서연", "박지훈"] * 3):
+        gift_ledger_service.create_gift(
+            db,
+            direction="given" if index % 2 == 0 else "received",
+            person_name=name,
+            relation="친구",
+            event_kind="wedding",
+            event_date=today - timedelta(days=30 * index),
+            amount=Decimal("100000"),
+            side_user_id=me.id,
+            memo=None,
+            transaction_id=None,
+            record_transaction=index % 4 == 0,
+            category_id=food.id,
+            created_by=me.id,
+        )
     return seeded_db
 
 
