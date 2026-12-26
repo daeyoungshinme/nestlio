@@ -117,7 +117,7 @@ def test_build_uses_income_plan_and_allowance(seeded_db):
     _plan(db, user, "variable", "500000")
     _plan(db, user, "irregular", "200000")
     savings_product_service.create_product(db, "적금", D("0"), D("700000"))
-    allowance_service.set_allowances(db, {user.id: D("300000")}, user.id)
+    allowance_service.set_allowances(db, {user.id: D("300000")}, user.id, today=date(2026, 1, 1))
 
     out = account_structure_service.build(db, YM)
 
@@ -183,7 +183,7 @@ def test_build_notes_allowance_in_plan_and_empty_plan(seeded_db):
 def test_build_slots_status(seeded_db):
     db, user = seeded_db["db"], seeded_db["user"]
     spouse = make_spouse(db)
-    allowance_service.set_allowances(db, {user.id: D("300000")}, user.id)
+    allowance_service.set_allowances(db, {user.id: D("300000")}, user.id, today=date(2026, 1, 1))
     account_service.create_account(db, "내 월급", "bank", D("0"), user.id, "salary")
     account_service.create_account(db, "내 부수입", "bank", D("0"), user.id, "salary")
     account_service.create_account(db, "고정비1", "bank", D("0"), None, "fixed")

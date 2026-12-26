@@ -242,7 +242,8 @@ def build(
     """`fund_context`는 호출부가 같은 달의 `emergency_fund_context`를 이미 조회했으면 넘겨 재조회를 피한다(코칭)."""
     month_start = parse_year_month(year_month)
     users = user_service.list_users(db)
-    allowances = allowance_service.get_allowances(db, users)
+    # 그 달 용돈(달별 기록) — 지난 달 배분표가 지금 금액으로 바뀌지 않게
+    allowances = allowance_service.allowances_for_month(db, year_month, users)
     items = cashflow_plan_service.list_items(db, year_month)
 
     plan_income: dict[uuid.UUID | None, Decimal] = defaultdict(lambda: _ZERO)
