@@ -26,6 +26,11 @@ updates:
       # Node를 올릴 때 이 줄과 함께 올린다.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7(Go 네이티브 포트)에는 JS API(ts.factory)가 없어 openapi-typescript(7.13.0, peer ts ^5.x)가
+      # 깨진다 → api-types-drift 실패(#500). .npmrc의 legacy-peer-deps 때문에 override로 따로 물릴 수도 없다.
+      # openapi-typescript가 TS 7을 지원하면 이 줄을 지운다.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     # 로컬 composite action(.github/actions/*)이 쓰는 setup-python/setup-node도 함께 올린다.
