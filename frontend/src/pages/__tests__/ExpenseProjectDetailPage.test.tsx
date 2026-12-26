@@ -54,6 +54,24 @@ describe("ExpenseProjectDetailPage", () => {
     useAuthStore.setState({ userId: ME.id });
   });
 
+  it("외화로 낸 돈을 통화별로 한 줄 보이고, 없으면 줄을 그리지 않는다", async () => {
+    render(
+      project({
+        foreign_totals: [
+          { currency: "USD", amount: "120.00" },
+          { currency: "JPY", amount: "42000.00" },
+        ],
+      }),
+    );
+    expect(await screen.findByText("외화로 낸 돈 $120 · ¥42,000")).toBeInTheDocument();
+  });
+
+  it("외화 합계가 없으면(옛 응답 포함) 외화 줄이 없다", async () => {
+    render(project());
+    expect(await screen.findByText("결혼 준비")).toBeInTheDocument();
+    expect(screen.queryByText(/외화로 낸 돈/)).toBeNull();
+  });
+
   it("총액·사람별 합계·항목을 보이고, 거래가 있으면 삭제 대신 보관하게 한다", async () => {
     render(project());
 

@@ -2,6 +2,7 @@ import { useHasOpenQuestion } from "@/components/transactions/transactionQuestio
 import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { neutralBadgeClass, transactionAmountTextColor } from "@/utils/colors";
 import { formatDate, formatKrw, resolveOwnerLabel } from "@/utils/format";
+import { formatForeign } from "@/utils/foreignCurrency";
 import { absAmount, amountSign, hasRefunds, isRefund } from "@/utils/refund";
 import type { TransactionOut, UserOut } from "@/types";
 
@@ -25,6 +26,8 @@ export default function TransactionListItem({ tx, onEdit, showDate, showUser, us
   const meta = [
     // 영속 캐시의 옛 응답엔 tags가 없을 수 있다
     tx.tags?.length ? tx.tags.map((t) => `#${t.name}`).join(" ") : null,
+    // 외화로 낸 지출은 낸 금액 그대로(원화 금액은 오른쪽)
+    tx.foreign_currency && tx.foreign_amount ? formatForeign(tx.foreign_currency, tx.foreign_amount) : null,
     hasRefunds(tx) ? `환불 ${formatKrw(tx.refunded_amount)}` : null,
     !hideCategoryBadge && tx.description ? tx.category.name : null,
     tx.savings_product ? `→ ${tx.savings_product.name}` : null,

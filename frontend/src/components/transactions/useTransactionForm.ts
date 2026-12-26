@@ -13,11 +13,13 @@ import {
   rememberPaymentWhenSaved,
 } from "@/components/transactions/transactionPayment";
 import { toAmountInputValue } from "@/utils/format";
+import { loadLastCurrency, loadLastRate, saveLastCurrency, saveLastRate, wonFromForeign } from "@/utils/foreignCurrency";
 import type {
   AccountWithBalanceOut,
   CardOut,
   CashflowPlanItemOut,
   CategoryOut,
+  ForeignCurrency,
   PaymentMethod,
   TransactionCreateIn,
   TransactionOut,
@@ -42,6 +44,12 @@ export interface TransactionFormValues {
   loan_id: string;
   /** 태그 이름. null이면 모른다(태그가 없던 옛 응답으로 연 수정 폼) — 보내지 않아 서버가 기존 태그를 유지한다. */
   tags: string[] | null;
+  /** 외화로 낸 지출의 통화 — ""면 외화가 아니고, null이면 모른다(외화 칸이 없던 옛 응답으로 연 수정 폼) — 보내지 않아
+   * 서버가 그대로 둔다. 원화 `amount`가 정본이라 외화는 기록으로만 남는다. */
+  foreign_currency: ForeignCurrency | "" | null;
+  foreign_amount: string;
+  /** 환율(1단위당 원) — 원화 금액을 채우는 데만 쓰고 보내지 않는다. 통화마다 마지막 값을 이 기기에 기억한다. */
+  foreign_rate: string;
 }
 
 export { CARD_PREFIX, METHOD_PREFIX } from "@/components/transactions/transactionPayment";
@@ -62,7 +70,16 @@ function buildPayload(v: TransactionFormValues, forSavings: boolean): Transactio
     loan_id: v.type === "expense" && !forSavings && v.loan_id ? Number(v.loan_id) : null,
     owner_user_id: v.owner_user_id || null,
     ...(v.tags !== null && { tags: v.tags }),
+    ...(v.foreign_currency !== null && foreignPayload(v, forSavings)),
   };
+}
+
+/** 외화 두 칸은 함께 보내거나 함께 비운다(서버가 짝을 검사한다) — 지출(저축 제외)에 외화 금액까지 적었을 때만. */
+function foreignPayload(v: TransactionFormValues, forSavings: boolean) {
+  const filled = v.type === "expense" && !forSavings && v.foreign_currency && Number(v.foreign_amount) > 0;
+  return filled
+    ? { foreign_currency: v.foreign_currency as ForeignCurrency, foreign_amount: v.foreign_amount }
+    : { foreign_currency: null, foreign_amount: null };
 }
 
 /** 거래 입력 폼의 상태와 동작 — 유형(지출/수입/저축·투자) 전환, 결제(카드 또는 결제수단) ↔ 계좌 연동, 자주 쓰는 항목
@@ -126,6 +143,9 @@ export function useTransactionForm({
     expense_project_item_id: initialValues?.expense_project_item_id ?? "",
     loan_id: initialValues?.loan_id ?? "",
     tags: initialValues?.tags === undefined ? [] : initialValues.tags,
+    foreign_currency: initialValues?.foreign_currency === undefined ? "" : initialValues.foreign_currency,
+    foreign_amount: initialValues?.foreign_amount ?? "",
+    foreign_rate: initialValues?.foreign_rate ?? "",
   });
   // 결제·계좌를 사람이 직접 골랐는지 — 고른 뒤엔 '누가 썼나'를 바꿔도 덮어쓰지 않는다.
   const paymentTouched = useRef(false);
@@ -169,6 +189,8 @@ export function useTransactionForm({
       payment_method: "",
       expense_project_item_id: "",
       loan_id: "",
+      // 외화는 지출에만 — 모르는 값(null)은 그대로 둬 보내지 않는다
+      ...(v.foreign_currency !== null && { foreign_currency: "", foreign_amount: "", foreign_rate: "" }),
     }));
   };
 
@@ -188,6 +210,18 @@ export function useTransactionForm({
     const staleAccount = isNew && isStaleAccount(values.account_id);
     const submitted = { ...values, card_id: staleCard ? "" : values.card_id, account_id: staleAccount ? "" : values.account_id };
     const saved = onSubmit(buildPayload(submitted, uiType === "savings"));
+    const currency = submitted.foreign_currency;
+    if (uiType === "expense" && currency && Number(submitted.foreign_amount) > 0) {
+      // 다음에 같은 통화로 적을 때의 환율 — 저장이 성공했을 때만
+      const rate = submitted.foreign_rate;
+      void Promise.resolve(saved).then(
+        () => {
+          saveLastCurrency(currency);
+          if (rate) saveLastRate(currency, rate);
+        },
+        () => {},
+      );
+    }
     if (isNew && uiType === "expense") {
       // 쓴 사람 기준으로 기억한다 — 배우자 카드로 배우자 지출을 대신 적었다고 내 다음 지출 기본값이 배우자 카드가 되지 않게
       // (공통 지출은 기록한 사람 몫). 저장이 실패하면 기억하지 않는다.
@@ -217,8 +251,11 @@ export function useTransactionForm({
           expense_project_item_id: "",
           // 매달 상환을 칩으로 적어도 잔액이 줄게 — 더는 연결할 수 없는 대출이면 뺀다
           loan_id: loans?.some((l) => l.id === tx.loan_id && isLoanLinkable(l)) ? String(tx.loan_id) : "",
-          // 자주 쓰는 항목은 내용만 다시 적는다 — 여행 같은 태그는 그때그때 다르다
+          // 자주 쓰는 항목은 내용만 다시 적는다 — 여행 같은 태그·외화는 그때그때 다르다
           tags: [],
+          foreign_currency: "",
+          foreign_amount: "",
+          foreign_rate: "",
         },
         Boolean(tx.savings_product_id),
       ),
@@ -236,6 +273,27 @@ export function useTransactionForm({
       description: item.name,
       owner_user_id: uiType === "income" ? (item.owner_user_id ?? "") : v.owner_user_id,
     }));
+  };
+
+  /** "외화로 냈어요" — 켜면 마지막에 쓴 통화와 그 환율로 시작한다. 끄면 외화 칸만 비운다(원화 금액은 그대로). */
+  const toggleForeign = (on: boolean) => {
+    if (!on) {
+      setValues((v) => ({ ...v, foreign_currency: "", foreign_amount: "", foreign_rate: "" }));
+      return;
+    }
+    const currency = loadLastCurrency();
+    setValues((v) => ({ ...v, foreign_currency: currency, foreign_amount: "", foreign_rate: loadLastRate(currency) }));
+  };
+  /** 외화 칸 변경 — 외화 금액·환율이 모두 있으면 원화 금액을 다시 채운다(원화 금액을 직접 고치면 외화는 그대로 둔다). */
+  const changeForeign = (patch: Partial<Pick<TransactionFormValues, "foreign_amount" | "foreign_rate">> & {
+    foreign_currency?: ForeignCurrency;
+  }) => {
+    setValues((v) => {
+      const next = { ...v, ...patch };
+      if (patch.foreign_currency && patch.foreign_rate === undefined) next.foreign_rate = loadLastRate(patch.foreign_currency);
+      const won = wonFromForeign(next.foreign_amount, next.foreign_rate);
+      return won ? { ...next, amount: won } : next;
+    });
   };
 
   /** "결제" 선택 = 카드(card:id) 또는 카드가 아닌 결제수단(method:값) — 규칙은 transactionPayment.ts. */
@@ -260,6 +318,7 @@ export function useTransactionForm({
     handleSubmit,
     quickAdd,
     applyPlanItem,
+    foreign: { toggle: toggleForeign, change: changeForeign },
     payment: {
       value: paymentSelectValue(values),
       cardOptions,

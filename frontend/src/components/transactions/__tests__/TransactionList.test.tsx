@@ -55,6 +55,17 @@ describe("TransactionListItem", () => {
     expect(screen.getByText("-12,000원")).toBeInTheDocument();
   });
 
+  it("shows the foreign amount paid next to the meta line", () => {
+    render(
+      <TransactionListItem
+        tx={tx("2026-10-01", { amount: "27459.00", foreign_currency: "JPY", foreign_amount: "3000.00" })}
+        onEdit={() => {}}
+      />,
+    );
+    expect(screen.getByText("¥3,000 · 식비 · 신용카드")).toBeInTheDocument();
+    expect(screen.getByText("-27,459원")).toBeInTheDocument();
+  });
+
   it("shows a refund (negative expense) with a badge and a plus sign", () => {
     render(<TransactionListItem tx={tx("2026-10-01", { amount: "-5000.00" })} onEdit={() => {}} />);
     expect(screen.getByText("환불")).toBeInTheDocument();
