@@ -12,6 +12,7 @@ import TagInput from "@/components/common/TagInput";
 import AllowanceLeftLine from "@/components/transactions/AllowanceLeftLine";
 import AmountCalculator from "@/components/transactions/AmountCalculator";
 import CategoryBudgetLine from "@/components/transactions/CategoryBudgetLine";
+import ForeignAmountFields from "@/components/transactions/ForeignAmountFields";
 import TransactionQuickPicks from "@/components/transactions/TransactionQuickPicks";
 import {
   AccountSelect,
@@ -31,6 +32,7 @@ import { PAYMENT_METHOD_LABEL } from "@/constants/transactions";
 import { countsAsAllowance } from "@/utils/categoryBudget";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
+import { formatForeign } from "@/utils/foreignCurrency";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useExpenseProjects, useTags } from "@/hooks/useReferenceData";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
@@ -131,12 +133,23 @@ export default function TransactionForm({
   /** 결제·계좌 접기/펼치기. 프리필로 값이 들어온 상태(수정 모드 포함)로 시작하면 숨겨져 놀라지 않도록 펼친 채로 시작한다.
    * 마지막 결제를 기억해 채운 값은 접힌 채로 두고 버튼에 요약을 보여준다. */
   const [showDetails, setShowDetails] = useState(
-    () => !isNew || Boolean(initialValues?.account_id || initialValues?.card_id),
+    () => !isNew || Boolean(initialValues?.account_id || initialValues?.card_id || initialValues?.foreign_currency),
   );
-  const paymentSummary =
-    uiType === "expense"
-      ? (payment.selectedCard?.name ?? (values.payment_method ? PAYMENT_METHOD_LABEL[values.payment_method] : null))
+  // 외화는 지출에만 — 환불은 원 거래의 외화를 따라가지 않고, 모르는 값(옛 응답)이면 칸을 숨겨 보내지 않는다
+  const showForeign = uiType === "expense" && !editingRefund && values.foreign_currency !== null;
+  const foreignSummary =
+    showForeign && values.foreign_currency && Number(values.foreign_amount) > 0
+      ? formatForeign(values.foreign_currency, values.foreign_amount)
       : null;
+  const paymentSummary =
+    [
+      uiType === "expense"
+        ? (payment.selectedCard?.name ?? (values.payment_method ? PAYMENT_METHOD_LABEL[values.payment_method] : null))
+        : null,
+      foreignSummary,
+    ]
+      .filter(Boolean)
+      .join(" · ") || null;
 
   // 메모를 먼저 썼는데 카테고리가 비었으면 메모로 카테고리를 제안한다(새 거래만, 저축은 카테고리가 정해져 있다).
   const memo = useDebouncedValue(values.description.trim(), 400);
@@ -357,7 +370,7 @@ export default function TransactionForm({
           aria-expanded={showDetails}
           className={`flex items-center gap-1 ${LABEL_SM} font-medium ${TOUCH_TARGET_MIN_HEIGHT}`}
         >
-          {uiType === "expense" ? "상세 입력 (결제 · 계좌)" : "상세 입력 (계좌)"}
+          {uiType === "expense" ? "상세 입력 (결제 · 계좌 · 외화)" : "상세 입력 (계좌)"}
           {!showDetails && paymentSummary && (
             <span className="font-normal text-gray-500 dark:text-gray-400">— {paymentSummary}</span>
           )}
@@ -367,6 +380,16 @@ export default function TransactionForm({
           <div className="grid gap-3 mt-1 grid-cols-2">
             {uiType === "expense" && paymentSelect(`${fieldId}-1`, "w-full")}
             {accountSelect(`${fieldId}-0`, "w-full")}
+            {showForeign && (
+              <ForeignAmountFields
+                currency={values.foreign_currency ?? ""}
+                amount={values.foreign_amount}
+                rate={values.foreign_rate}
+                wonAmount={values.amount}
+                onToggle={form.foreign.toggle}
+                onChange={form.foreign.change}
+              />
+            )}
           </div>
         )}
       </div>

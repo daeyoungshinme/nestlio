@@ -23,6 +23,7 @@ import { currentDateIso } from "@/utils/date";
 import { formatKrw } from "@/utils/format";
 import { canRecordGift, giftPrefillOf } from "@/utils/gifts";
 import { absAmount, hasRefunds, isLinkedRefund, isRefund, refundableAmount } from "@/utils/refund";
+import { impliedRate } from "@/utils/foreignCurrency";
 import { recurringAmountOffer } from "@/utils/recurringAmountOffer";
 import { repeatFormValues } from "@/utils/repeatTransaction";
 import { canSplit } from "@/utils/split";
@@ -54,6 +55,10 @@ function formValuesOf(tx: TransactionOut): Partial<TransactionFormValues> {
     loan_id: tx.loan_id ? String(tx.loan_id) : "",
     // 영속 캐시의 옛 응답엔 tags가 없다 — 빈 목록으로 보내면 기존 태그가 지워지므로 모름(null)으로 둔다
     tags: tx.tags ? tx.tags.map((t) => t.name) : null,
+    // 옛 응답엔 외화 칸이 없다 — 모름(null)이면 폼이 보내지 않아 서버가 그대로 둔다
+    foreign_currency: tx.foreign_currency === undefined ? null : (tx.foreign_currency ?? ""),
+    foreign_amount: tx.foreign_amount ?? "",
+    foreign_rate: tx.foreign_amount ? impliedRate(absAmount(tx.amount), tx.foreign_amount) : "",
   };
 }
 

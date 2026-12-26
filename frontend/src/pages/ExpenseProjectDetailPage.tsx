@@ -33,6 +33,7 @@ import { invalidateKeys } from "@/utils/queryClient";
 import { netExpenseLabel } from "@/utils/refund";
 import { toast } from "@/utils/toast";
 import type { ExpenseProjectDetailOut, ExpenseProjectIn } from "@/types";
+import { formatForeign } from "@/utils/foreignCurrency";
 
 /** 지출 묶음 하나 — 전체 기간 총액·예산, 누가 냈는지, 항목별 소계와 거래. 부부가 같은 화면을 본다. */
 export default function ExpenseProjectDetailPage() {
@@ -129,6 +130,13 @@ export default function ExpenseProjectDetailPage() {
                       {!project.is_active && " (보관됨)"}
                     </p>
                     <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-50">{netExpenseLabel(project.total_spent)}</p>
+                    {/* 외화로 낸 지출의 통화별 합 — 원화 총액에 이미 들어 있다(영속 캐시의 옛 응답엔 칸이 없다) */}
+                    {(project.foreign_totals ?? []).length > 0 && (
+                      <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        외화로 낸 돈{" "}
+                        {(project.foreign_totals ?? []).map((t) => formatForeign(t.currency, t.amount)).join(" · ")}
+                      </p>
+                    )}
                   </div>
                   <RowActionButtons
                     onEdit={() => setModal("edit")}
