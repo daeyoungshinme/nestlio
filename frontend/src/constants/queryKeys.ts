@@ -46,6 +46,8 @@ export const QUERY_KEYS = {
   gifts: ["gifts", "list"] as const,
   giftPeople: ["gifts", "people"] as const,
   giftHistory: (name: string) => ["gifts", "history", name] as const,
+  /** 장부에 아직 안 적은 지난 경조사 일정 — giftsAll 하위(장부 저장이 무효화), 일정 저장·삭제도 무효화한다. */
+  giftPendingEvents: ["gifts", "pending-events"] as const,
   /** 메모 → 카테고리 제안. 거래 이력에서 배우므로 recentTransactionsAll 하위에 두어 거래 저장 때 함께 무효화된다. */
   /** recentTransactionsAll 하위 — 거래를 저장하면 다시 받는다. */
   memoSuggestions: (type: "income" | "expense", q: string) => ["recent-transactions", "memo-suggestions", type, q] as const,

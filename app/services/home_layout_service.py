@@ -17,6 +17,7 @@ HOME_CARD_IDS = (
     "retrospective",
     "settlement",
     "questions",
+    "gift_followup",
     "low_balance",
     "maturity",
     "card_target",

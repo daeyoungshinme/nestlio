@@ -136,6 +136,7 @@ HomeCardId = Literal[
     "retrospective",
     "settlement",
     "questions",
+    "gift_followup",
     "low_balance",
     "maturity",
     "card_target",

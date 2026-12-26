@@ -225,4 +225,37 @@ describe("GiftLedgerPage", () => {
     });
     expect(toast).toHaveBeenCalledWith("받은 돈 2건(150,000원)을 적었어요.", "success");
   });
+
+  it("?from_event=로 열면 그 경조사 일정으로 채운 낸 돈 폼을 연다", async () => {
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": ({ name }: { name: string }) => ({ name, given_total: "0", received_total: "0", records: [] }),
+      "GET /gifts/pending-events": [
+        {
+          event_id: 7,
+          title: "이서연 부친상",
+          date: "2026-07-14",
+          person_name: "이서연",
+          event_kind: "funeral",
+          given_total: "0",
+          received_total: "0",
+        },
+      ],
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts?from_event=7" });
+
+    const form = await screen.findByRole("dialog", { name: "경조사 기록하기" });
+    expect(within(form).getByLabelText(/누구에게 냈나요/)).toHaveValue("이서연");
+    expect(within(form).getByLabelText("행사")).toHaveValue("funeral");
+    expect(within(form).getByLabelText(/^날짜/)).toHaveValue("2026-07-14");
+    expect(within(form).getByLabelText("가계부에도 지출로 적기")).toBeChecked();
+  });
+
+  it("그새 장부에 적어 목록에 없는 일정이면 폼을 열지 않는다", async () => {
+    mockApi({ "GET /gifts/people": [person()], "GET /gifts/pending-events": [] });
+    renderPage(<GiftLedgerPage />, { route: "/gifts?from_event=7" });
+
+    expect(await screen.findByText("김민준")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

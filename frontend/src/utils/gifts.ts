@@ -1,5 +1,6 @@
 import type { GiftDirection, GiftEventKind, GiftOut, GiftPersonOut, TransactionOut } from "@/types";
 import { absAmount, isRefund } from "@/utils/refund";
+import { parseDateIso } from "@/utils/date";
 import { formatDate, formatKrw } from "@/utils/format";
 
 export const GIFT_DIRECTION_LABEL: Record<GiftDirection, string> = { given: "낸 돈", received: "받은 돈" };
@@ -64,4 +65,34 @@ export function groupGiftsByYear(gifts: GiftOut[]): { year: string; gifts: GiftO
 export function matchesGiftName(name: string, query: string): boolean {
   const key = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
   return key(name).includes(key(query));
+}
+
+/** 일정 제목으로 짐작하는 경조사 종류 — 일정 폼이 "경조사 일정으로 적기"를 권할 때. 없으면 null. */
+const GIFT_TITLE_HINTS: [RegExp, GiftEventKind][] = [
+  [/돌잔치|돌찬치/, "first_birthday"],
+  [/결혼|웨딩|청첩/, "wedding"],
+  [/장례|조문|부고|빈소|발인|상가/, "funeral"],
+];
+
+export function guessGiftEventKind(title: string): GiftEventKind | null {
+  return GIFT_TITLE_HINTS.find(([pattern]) => pattern.test(title))?.[1] ?? null;
+}
+
+/** 행사가 오늘에서 며칠 전인지 — "오늘"·"어제"·"그제"·"N일 전". */
+export function giftEventWhen(date: string, today: string): string {
+  const days = Math.round((parseDateIso(today).getTime() - parseDateIso(date).getTime()) / 86_400_000);
+  if (days <= 0) return "오늘";
+  if (days === 1) return "어제";
+  if (days === 2) return "그제";
+  return `${days}일 전`;
+}
+
+/** 그 사람과 주고받은 기록 한 줄 — 일정 폼·홈 "장부에 적기". */
+export function giftTotalsLine(totals: { given_total: string; received_total: string }): string {
+  const given = Number(totals.given_total);
+  const received = Number(totals.received_total);
+  if (given === 0 && received === 0) return "장부에 처음 적는 분이에요";
+  return [given > 0 ? `지금까지 낸 돈 ${formatKrw(given)}` : null, received > 0 ? `받은 돈 ${formatKrw(received)}` : null]
+    .filter(Boolean)
+    .join(" · ");
 }

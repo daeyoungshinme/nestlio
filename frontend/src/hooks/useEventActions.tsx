@@ -8,8 +8,11 @@ import { useConfirmDelete } from "@/hooks/useConfirmDelete";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { occurrenceDate } from "@/utils/date";
+import { invalidateKeys } from "@/utils/queryClient";
 import { toast } from "@/utils/toast";
 import type { EventOut, UserOut } from "@/types";
+
+const EVENT_SAVE_KEYS = [QUERY_KEYS.eventsAll, QUERY_KEYS.giftPendingEvents];
 
 /** 부부 일정(Event)의 추가/수정/삭제/완료와 그 폼·확인 모달을 한 곳에 모은 훅. 가계부의 날짜 상세(`LedgerDayDetail`)와
  * "일정" 목록이 같은 동작을 공유한다(구 독립 `/schedule` 페이지의 로직을 가계부로 옮긴 것). 반환된 `modals`를
@@ -28,10 +31,11 @@ export function useEventActions({
   const [formTarget, setFormTarget] = useState<"new" | EventOut | null>(null);
   const [createDateHint, setCreateDateHint] = useState("");
   const queryClient = useQueryClient();
-  const invalidateEvents = () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.eventsAll });
+  // 경조사 일정이면 홈 "장부에 적기"도 바뀐다
+  const invalidateEvents = () => invalidateKeys(queryClient, EVENT_SAVE_KEYS);
 
   const { createMutation, updateMutation } = useCrudMutations({
-    invalidateKeys: [QUERY_KEYS.eventsAll],
+    invalidateKeys: EVENT_SAVE_KEYS,
     api: { create: createEvent, update: updateEvent },
     messages: { create: "일정을 등록했습니다.", update: "일정을 수정했습니다." },
     onCreateSuccess: () => {

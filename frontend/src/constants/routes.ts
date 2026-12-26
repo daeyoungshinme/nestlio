@@ -101,6 +101,11 @@ export function ledgerTagLink(tag: { id: number; name: string }): string {
   return `${ROUTES.transactions}?${params.toString()}`;
 }
 
+/** 지난 경조사 일정에서 장부의 낸 돈 폼을 연다(홈 "장부에 적기") — GiftLedgerPage가 `from_event`를 소비한다. */
+export function giftFromEventLink(eventId: number): string {
+  return `${ROUTES.gifts}?from_event=${eventId}`;
+}
+
 export function expenseProjectLink(projectId: number): string {
   return `${ROUTES.expenseProjects}/${projectId}`;
 }
