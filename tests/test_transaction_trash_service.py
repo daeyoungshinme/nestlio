@@ -66,3 +66,13 @@ def test_restore_clears_link_to_deleted_recurring_expense(seeded_db):
 
     assert restored.recurring_expense_id is None
     assert warnings == []
+
+
+def test_restore_keeps_foreign_amount(seeded_db):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    tx = make_transaction(db, user, food, "13500", foreign_currency="USD", foreign_amount=Decimal("10.50"))
+
+    transaction_service.delete_transaction(db, tx.id, caller_id=user.id)
+    restored, _ = transaction_trash_service.restore_deleted(db, tx.id)
+
+    assert (restored.foreign_currency, restored.foreign_amount) == ("USD", Decimal("10.50"))

@@ -105,6 +105,8 @@ def create_transaction(
     source: str = "manual",
     tags: list[str] | None = None,
     amount_estimated: bool = False,
+    foreign_currency: str | None = None,
+    foreign_amount: Decimal | None = None,
 ) -> Transaction:
     validate_category_kind(db, category_id, type_)
     validate_savings_link(db, category_id, type_, savings_product_id)
@@ -132,6 +134,8 @@ def create_transaction(
         owner_user_id=owner_user_id,
         source=source,
         amount_estimated=amount_estimated,
+        foreign_currency=foreign_currency,
+        foreign_amount=foreign_amount,
         tags=tag_service.resolve_tags(db, tags or []),
     )
     db.add(tx)

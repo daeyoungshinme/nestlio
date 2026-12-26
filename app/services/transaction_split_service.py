@@ -75,6 +75,9 @@ def split(db: Session, tx_id: int, *, expected_amount: Decimal, parts: list[Spli
 
     original.amount = remaining
     original.amount_estimated = False  # 실제 금액을 보고 나눈 것이다
+    # 외화 금액은 나눈 원화와 맞지 않는다 — 원 거래도 조각도 외화를 비운다(조각은 `_COPIED_FIELDS`에 없다)
+    original.foreign_currency = None
+    original.foreign_amount = None
     pieces = [
         Transaction(
             **{field: getattr(original, field) for field in _COPIED_FIELDS},

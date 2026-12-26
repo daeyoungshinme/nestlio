@@ -3,6 +3,8 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
+
 from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services import transaction_service
@@ -616,3 +618,39 @@ def test_confirm_estimated_amount(client, seeded_db):
     assert client.get("/api/v1/transactions/estimated").json() == []
     assert client.post(url, json={"amount": "1"}).status_code == 409
     assert client.post("/api/v1/transactions/99999/confirm-amount", json={"amount": "1"}).status_code == 404
+
+
+def test_foreign_amount_saved_kept_when_omitted_and_cleared_with_null(client, seeded_db):
+    food = seeded_db["food"]
+    base = {"amount": "13500", "type": "expense", "category_id": food.id, "transaction_date": "2026-08-10"}
+
+    created = client.post("/api/v1/transactions", json={**base, "foreign_currency": "USD", "foreign_amount": "10.5"})
+    assert created.status_code == 201
+    tx_id = created.json()["id"]
+    assert (created.json()["foreign_currency"], Decimal(created.json()["foreign_amount"])) == ("USD", Decimal("10.5"))
+
+    # 칸을 모르는 옛 화면의 저장은 외화를 지우지 않는다
+    kept = client.put(f"/api/v1/transactions/{tx_id}", json={**base, "amount": "14000"}).json()
+    assert (kept["foreign_currency"], Decimal(kept["foreign_amount"])) == ("USD", Decimal("10.5"))
+
+    cleared = client.put(
+        f"/api/v1/transactions/{tx_id}", json={**base, "foreign_currency": None, "foreign_amount": None}
+    ).json()
+    assert (cleared["foreign_currency"], cleared["foreign_amount"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"foreign_currency": "USD"},  # 금액 없이 통화만
+        {"foreign_amount": "10"},  # 통화 없이 금액만
+        {"foreign_currency": "KRW", "foreign_amount": "10"},  # 목록에 없는 통화
+        {"foreign_currency": "USD", "foreign_amount": "0"},  # 0은 적을 이유가 없다
+    ],
+)
+def test_foreign_amount_needs_pair_known_currency_and_positive_amount(client, seeded_db, extra):
+    body = {"amount": "13500", "type": "expense", "category_id": seeded_db["food"].id, "transaction_date": "2026-08-10"}
+
+    resp = client.post("/api/v1/transactions", json={**body, **extra})
+
+    assert resp.status_code == 422

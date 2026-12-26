@@ -5,12 +5,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from app.constants.currencies import FOREIGN_CURRENCIES
 from app.constants.payment_methods import PAYMENT_METHODS, PaymentMethod
 from app.models.transaction import TRANSACTION_SOURCES
 from app.schemas.account import AccountOut
 from app.schemas.card import CardOut
 from app.schemas.category import CategoryOut
-from app.schemas.common import DbInt, KrwAmount, TotalsOut, bounded_str
+from app.schemas.common import NUMERIC_14_2_MAX, DbInt, KrwAmount, TotalsOut, bounded_str
 from app.schemas.savings_product import SavingsProductOut
 from app.schemas.tag import TagName, TagNames, TagOut
 from app.schemas.user import UserOut
@@ -41,6 +42,11 @@ class TransactionProjectItemOut(BaseModel):
     project_name: str
 
 
+ForeignCurrency = Literal[FOREIGN_CURRENCIES]
+# 외화 금액 — Numeric(14,2), 0보다 커야 한다(원화 금액이 정본이라 0이면 적을 이유가 없다).
+ForeignAmount = Annotated[Decimal, Field(gt=0, lt=NUMERIC_14_2_MAX, decimal_places=2)]
+
+
 class TransactionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -69,6 +75,9 @@ class TransactionOut(BaseModel):
     refunded_amount: Decimal = Decimal("0")
     # 금액이 매번 다른 반복거래가 예상 금액으로 적었고 아직 확인하지 않음
     amount_estimated: bool = False
+    # 외화로 냈으면 통화와 외화 금액(둘 다 있거나 둘 다 null). 합계는 원화 amount만 본다
+    foreign_currency: ForeignCurrency | None = None
+    foreign_amount: Decimal | None = None
     # 어디서 생겼나 — manual(화면 입력)·import(CSV)·recurring(반복거래 자동 생성). 가계부 "출처" 필터
     source: Literal[TRANSACTION_SOURCES] = "manual"
     # 이 거래를 적은 반복거래(자동 기록·미리 적기). 그 반복거래를 지웠으면 null
@@ -98,6 +107,15 @@ class TransactionCreateIn(BaseModel):
     owner_user_id: uuid.UUID | None = None
     # 태그 이름(없으면 만든다, 앞의 #·대소문자 무시). 수정(PUT)에서 생략하면 기존 태그 유지, []이면 모두 뗀다
     tags: list[TagName] | None = TagNames
+    # 외화로 냈으면 통화와 외화 금액 — 함께 보내거나 함께 비운다. 수정(PUT)에서 둘 다 생략하면 그대로 둔다
+    foreign_currency: ForeignCurrency | None = None
+    foreign_amount: ForeignAmount | None = None
+
+    @model_validator(mode="after")
+    def _foreign_pair(self):
+        if (self.foreign_currency is None) != (self.foreign_amount is None):
+            raise ValueError("외화 통화와 외화 금액은 함께 적거나 함께 비워 주세요.")
+        return self
 
 
 class TransactionUpdateIn(TransactionCreateIn):

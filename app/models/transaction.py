@@ -79,6 +79,10 @@ class Transaction(Base):
     # 금액이 매번 다른 반복거래가 예상 금액으로 적은 거래 — 실제 금액을 확인하거나 금액을 고치면 풀린다
     # (transaction_service.confirm_amount·update_transaction)
     amount_estimated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # 외화로 냈으면 그 통화(app/constants/currencies.py)와 외화 금액 — 둘 다 있거나 둘 다 없다. 원화 `amount`가 정본이라
+    # 합계·예산·정산은 이 칸을 보지 않는다(카드 청구액이 환율 계산과 다르면 원화를 그 값으로 고친다).
+    foreign_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    foreign_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")  # TRANSACTION_SOURCES
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_kst, server_default=func.now(), onupdate=now_kst)

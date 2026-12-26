@@ -615,3 +615,15 @@ def test_card_deduction_usage_is_never_negative(seeded_db):
     usage = card_deduction_service.build(db, 2026, date(2026, 12, 3))["people"][0]["usage"]
 
     assert (usage["credit"], usage["debit"], usage["cash"], usage["excluded_total"]) == (0, 0, 0, 0)
+
+
+def test_refund_does_not_carry_foreign_amount(seeded_db):
+    """환불은 원 거래의 외화를 따라가지 않는다 — 돌려받은 원화만 적는다."""
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    original = make_transaction(db, user, food, "30000", foreign_currency="JPY", foreign_amount=Decimal("3300"))
+
+    refund = transaction_refund_service.create_refund(
+        db, original.id, user_id=user.id, amount=Decimal("10000"), transaction_date=original.transaction_date
+    )
+
+    assert (refund.foreign_currency, refund.foreign_amount) == (None, None)

@@ -32,6 +32,7 @@ def _blank_to_zero(v: object) -> object:
 # - SignedKrwBalance: 계좌 잔액처럼 마이너스(마이너스통장 등)가 정상인 Numeric(14, 2) 값
 _NUMERIC_12_2 = Decimal(10) ** 10
 _NUMERIC_14_2 = Decimal(10) ** 12
+NUMERIC_14_2_MAX = _NUMERIC_14_2
 KrwAmount = Annotated[Decimal, BeforeValidator(_blank_to_zero), Field(ge=0, lt=_NUMERIC_12_2, decimal_places=2)]
 KrwBalance = Annotated[Decimal, BeforeValidator(_blank_to_zero), Field(ge=0, lt=_NUMERIC_14_2, decimal_places=2)]
 SignedKrwBalance = Annotated[

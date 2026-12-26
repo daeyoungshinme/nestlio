@@ -132,6 +132,8 @@ def create_transaction(
         owner_user_id=payload.owner_user_id,
         bearer_token=bearer_token,
         tags=payload.tags,
+        foreign_currency=payload.foreign_currency,
+        foreign_amount=payload.foreign_amount,
     )
     notification_service.alert_budget_after_transaction_save(db, tx, background_tasks)
     notification_inbox_service.log_partner_saving_best_effort(db, current_user, tx)
@@ -416,6 +418,10 @@ def update_transaction(
     }
     if payload.tags is not None:
         optional_fields["tags"] = payload.tags
+    # 외화는 짝이라 하나라도 보냈으면 둘 다 넘긴다(스키마가 짝을 검사한다)
+    if payload.model_fields_set & {"foreign_currency", "foreign_amount"}:
+        optional_fields["foreign_currency"] = payload.foreign_currency
+        optional_fields["foreign_amount"] = payload.foreign_amount
     tx = transaction_service.update_transaction(
         db,
         tx_id,

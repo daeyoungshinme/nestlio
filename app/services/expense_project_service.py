@@ -9,6 +9,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, not_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.constants.currencies import FOREIGN_CURRENCIES
 from app.errors import ConflictError, InvalidInputError
 from app.models.expense_project import ExpenseProject, ExpenseProjectItem
 from app.models.transaction import Transaction
@@ -108,6 +109,20 @@ def _owner_totals(db: Session, transactions: list[Transaction]) -> list[dict]:
     return sorted(rows, key=lambda r: (r["owner_user_id"] is None, r["display_name"]))
 
 
+def _foreign_totals(transactions: list[Transaction]) -> list[dict]:
+    """외화로 낸 지출의 통화별 합 — 여행 묶음의 "¥42,000 · $120". 통화 목록 순(`FOREIGN_CURRENCIES`)이고, 원화 합과 달리
+    외화 칸이 있는 거래만 더한다(환불은 외화를 싣지 않는다)."""
+    totals: dict[str, Decimal] = {}
+    for tx in transactions:
+        if tx.foreign_currency is not None and tx.foreign_amount is not None:
+            totals[tx.foreign_currency] = totals.get(tx.foreign_currency, Decimal("0")) + tx.foreign_amount
+    order = {code: i for i, code in enumerate(FOREIGN_CURRENCIES)}
+    return [
+        {"currency": code, "amount": amount}
+        for code, amount in sorted(totals.items(), key=lambda kv: order.get(kv[0], len(order)))
+    ]
+
+
 def detail(db: Session, project_id: int) -> dict | None:
     project = db.get(ExpenseProject, project_id)
     if project is None:
@@ -124,6 +139,7 @@ def detail(db: Session, project_id: int) -> dict | None:
     return {
         **_single_out(db, project),
         "owners": _owner_totals(db, transactions),
+        "foreign_totals": _foreign_totals(transactions),
         "transactions": transactions,
     }
 

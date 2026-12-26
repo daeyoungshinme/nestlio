@@ -69,4 +69,5 @@ paths:
   - **연결만 한 지난 상환**(`loan_id` 있고 `loan_principal` NULL): 잔액에 이미 반영된 상환을 자산 › 대출 "지난 상환 연결"(`link_past`, `POST /loans/{id}/link-past`)로 한꺼번에 잇는다. 금액 수정·삭제·복원 모두 잔액을 건드리지 않는다 — 원금을 읽는 새 코드는 NULL을 0이 아니라 "모름"으로 다룬다. 다른 대출로 바꾸면 보통 상환으로 계산한다.
   - 반복거래 자동 생성 때 연결할 수 없게 된 대출은 연결 없이 만든다(비활성 상품과 같은 규칙).
   - CSV에는 싣지 않는다. 대출 수정은 잔액을 직접 고쳤을 때만 보낸다(`balance=None`이면 유지).
+- **외화로 낸 지출**(`Transaction.foreign_currency`·`foreign_amount`, 통화 목록 `app/constants/currencies.py`): 둘 다 있거나 둘 다 없다(입력 스키마가 짝을 검사해 422). 원화 `amount`가 정본이라 합계·예산·정산·연말정산은 외화 칸을 보지 않는다. 수정(PUT)에서 둘 다 생략하면 그대로 두고(태그·묶음과 같은 `model_fields_set` 규칙), `null`로 보내면 지운다. 환불은 원 거래 외화를 따라가지 않고(`FOLLOWED_FIELDS`에 없음), 나누기는 원 거래와 조각 모두 외화를 비운다(금액이 갈라져 맞지 않는다). 휴지통 스냅샷은 칸 순회라 자동으로 담긴다. CSV 가져오기·내보내기·반복거래·한꺼번에 고치기에는 싣지 않는다. 지출 묶음 상세는 통화별 외화 합(`foreign_totals`)을 준다.
 - **거래 출처(`Transaction.source`)**: `manual`(화면 입력 — `create_transaction` 기본값) · `import`(`transaction_import_service._create_group`) · `recurring`(`recurring_service.generate_due_transactions`). 되돌리기는 스냅샷 값을 유지한다. 새 생성 경로를 만들면 값을 정한다. 2026-11 이전 가져오기분은 구분할 수 없어 `manual`이다(마이그레이션 `b9d3f6a2c8e5`).

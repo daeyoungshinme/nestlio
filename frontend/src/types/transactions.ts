@@ -20,6 +20,26 @@ export interface TransactionProjectItemOut {
 
 export type TransactionSource = "manual" | "import" | "recurring";
 
+/** 외화로 낸 지출의 통화(ISO 4217) — 백엔드 `app/constants/currencies.py`와 같은 값. */
+export type ForeignCurrency =
+  | "USD"
+  | "JPY"
+  | "EUR"
+  | "CNY"
+  | "GBP"
+  | "VND"
+  | "THB"
+  | "TWD"
+  | "HKD"
+  | "SGD"
+  | "PHP"
+  | "AUD"
+  | "CAD"
+  | "NZD"
+  | "CHF"
+  | "MYR"
+  | "IDR";
+
 export interface TransactionOut {
   id: number;
   type: TransactionType;
@@ -47,6 +67,9 @@ export interface TransactionOut {
   refunded_amount: string;
   /** 예상 금액으로 자동 기록돼 아직 확인하지 않음. 배포 직후의 옛 캐시·구버전 응답에는 없을 수 있다 */
   amount_estimated?: boolean;
+  /** 외화로 냈으면 통화와 외화 금액(둘 다 있거나 둘 다 null) — 합계는 원화 amount만 본다. 옛 캐시·구버전 응답에는 없다 */
+  foreign_currency?: ForeignCurrency | null;
+  foreign_amount?: string | null;
   /** 어디서 생겼나 — 화면 입력·CSV 가져오기·반복거래 자동 생성 */
   source: TransactionSource;
   /** 이 거래를 적은 반복 내역(자동 기록·미리 적기). 구버전 응답에는 없다 */
@@ -100,6 +123,9 @@ export interface TransactionCreateIn {
   owner_user_id?: string | null;
   /** 태그 이름(없으면 만든다, 최대 10개·30자). 수정에서 생략하면 기존 태그 유지, []이면 모두 뗀다 */
   tags?: string[] | null;
+  /** 외화로 냈으면 통화와 외화 금액 — 함께 보내거나 함께 비운다(하나만 보내면 422). 수정에서 둘 다 생략하면 그대로 */
+  foreign_currency?: ForeignCurrency | null;
+  foreign_amount?: string | null;
 }
 
 export type TransactionUpdateIn = TransactionCreateIn;
