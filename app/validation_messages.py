@@ -55,6 +55,8 @@ FIELD_LABELS: dict[str, str] = {
     "relation": "관계",
     "direction": "낸 돈·받은 돈",
     "event_kind": "행사",
+    "gift_person_name": "경조사 이름",
+    "gift_event_kind": "경조사 행사",
     "side_user_id": "누구 쪽 손님",
     "message": "메시지",
     "location": "장소",

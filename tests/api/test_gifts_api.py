@@ -111,3 +111,27 @@ def test_bulk_row_limits(client):
     assert client.post(f"{BASE}/bulk", json=_bulk([])).status_code == 422
     too_many = [{"person_name": f"손님{i}", "amount": "10000"} for i in range(501)]
     assert client.post(f"{BASE}/bulk", json=_bulk(too_many)).status_code == 422
+
+
+def test_pending_events_lists_gift_events_not_yet_in_the_ledger(client, frozen_today):
+    # frozen_today = 2026-07-15
+    for name, day in [("김민준", "2026-07-14"), ("이서연", "2026-07-12")]:
+        assert (
+            client.post(
+                "/api/v1/events",
+                json={
+                    "title": f"{name} 결혼식",
+                    "start_at": f"{day}T12:00:00",
+                    "gift_person_name": name,
+                    "gift_event_kind": "wedding",
+                },
+            ).status_code
+            == 201
+        )
+    assert client.post("/api/v1/gifts", json=_payload(person_name="이서연", direction="given", event_date="2026-07-12")).status_code == 201
+
+    rows = client.get("/api/v1/gifts/pending-events").json()
+
+    assert [(r["person_name"], r["date"], r["event_kind"], r["given_total"]) for r in rows] == [
+        ("김민준", "2026-07-14", "wedding", "0")
+    ]

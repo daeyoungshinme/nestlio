@@ -50,6 +50,8 @@ def create_event(
         recurrence_end_date=payload.recurrence_end_date,
         reminder_minutes_before=payload.reminder_minutes_before,
         assignee_id=payload.assignee_id,
+        gift_person_name=payload.gift_person_name,
+        gift_event_kind=payload.gift_event_kind,
     )
     event_reminder_service.notify_other_spouse_best_effort(
         db, event, current_user.id, "새 일정이 등록되었습니다", background_tasks=background_tasks
@@ -78,6 +80,12 @@ def update_event(
         recurrence_end_date=payload.recurrence_end_date,
         reminder_minutes_before=payload.reminder_minutes_before,
         assignee_id=payload.assignee_id,
+        # 경조사 칸을 모르는 옛 화면이 보낸 수정은 지금 값을 그대로 둔다(둘 다 생략)
+        **(
+            {"gift_person_name": payload.gift_person_name, "gift_event_kind": payload.gift_event_kind}
+            if {"gift_person_name", "gift_event_kind"} & payload.model_fields_set
+            else {}
+        ),
     )
     if event is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="일정을 찾을 수 없습니다.")

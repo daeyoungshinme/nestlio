@@ -110,6 +110,18 @@ class GiftPersonOut(BaseModel):
     last_event_date: date
 
 
+class GiftPendingEventOut(BaseModel):
+    """지난 경조사 일정 중 장부에 낸 돈이 아직 없는 것 — 합계는 그 사람의 지금까지 기록 전부."""
+
+    event_id: int
+    title: str
+    date: date
+    person_name: str
+    event_kind: GiftEventKind
+    given_total: Decimal
+    received_total: Decimal
+
+
 class GiftHistoryOut(BaseModel):
     name: str
     given_total: Decimal

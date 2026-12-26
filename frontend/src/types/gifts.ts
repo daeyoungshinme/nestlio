@@ -76,6 +76,17 @@ export interface GiftPersonOut {
   last_event_date: string;
 }
 
+/** 지난 2주 안의 경조사 일정 중 장부에 낸 돈이 아직 없는 것 — 합계는 그 사람의 지금까지 기록 전부. */
+export interface GiftPendingEventOut {
+  event_id: number;
+  title: string;
+  date: string;
+  person_name: string;
+  event_kind: GiftEventKind;
+  given_total: string;
+  received_total: string;
+}
+
 export interface GiftHistoryOut {
   name: string;
   given_total: string;

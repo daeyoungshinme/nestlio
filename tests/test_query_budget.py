@@ -5,7 +5,7 @@
 절대값보다 변화를 본다."""
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -13,6 +13,7 @@ import pytest
 from app.services import (
     account_service,
     cashflow_plan_service,
+    event_service,
     gift_ledger_service,
     goal_service,
     recurring_service,
@@ -42,6 +43,8 @@ BUDGETS = {
     "/api/v1/gifts": 1,
     "/api/v1/gifts/people": 1,
     "/api/v1/gifts/history?name=김민준": 1,
+    # 홈 "장부에 적기" — 경조사 일정 한 번 + 그 사람들의 기록 한 번(일정 수와 상관없이)
+    "/api/v1/gifts/pending-events": 2,
     # 2026-12-26 홈 무지출 한 줄·가계부 달력 — 첫 거래 날 + 두 달의 쓴 날짜
     "/api/v1/dashboard/no-spend": 2,
     # 큰 지출 알림의 "물어보기"가 여는 거래 하나
@@ -109,6 +112,16 @@ def household(seeded_db, frozen_today):
             record_transaction=index % 4 == 0,
             category_id=food.id,
             created_by=me.id,
+        )
+    # 지난 경조사 일정 — 장부에 낸 돈이 있는 사람(이서연)·없는 사람
+    for days_ago, name in [(1, "최유나"), (3, "이서연"), (5, "정하준")]:
+        event_service.create_event(
+            db,
+            created_by=me.id,
+            title=f"{name} 결혼식",
+            start_at=datetime.combine(today - timedelta(days=days_ago), time(12)),
+            gift_person_name=name,
+            gift_event_kind="wedding",
         )
     return seeded_db
 

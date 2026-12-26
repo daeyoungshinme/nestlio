@@ -2967,6 +2967,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gifts/pending-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Events
+         * @description 지난 2주 안의 경조사 일정 중 장부에 낸 돈이 없는 것 — 홈 "장부에 적기".
+         */
+        get: operations["pending_events_api_v1_gifts_pending_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gifts/bulk": {
         parameters: {
             query?: never;
@@ -4652,6 +4672,10 @@ export interface components {
             reminder_minutes_before?: number | null;
             /** Assignee Id */
             assignee_id?: string | null;
+            /** Gift Person Name */
+            gift_person_name?: string | null;
+            /** Gift Event Kind */
+            gift_event_kind?: ("wedding" | "funeral" | "first_birthday" | "other") | null;
         };
         /** EventListOut */
         EventListOut: {
@@ -4704,6 +4728,10 @@ export interface components {
             occurrence_start: string;
             /** Occurrence End */
             occurrence_end?: string | null;
+            /** Gift Person Name */
+            gift_person_name?: string | null;
+            /** Gift Event Kind */
+            gift_event_kind?: ("wedding" | "funeral" | "first_birthday" | "other") | null;
         };
         /** EventUpdateIn */
         EventUpdateIn: {
@@ -4737,6 +4765,10 @@ export interface components {
             reminder_minutes_before?: number | null;
             /** Assignee Id */
             assignee_id?: string | null;
+            /** Gift Person Name */
+            gift_person_name?: string | null;
+            /** Gift Event Kind */
+            gift_event_kind?: ("wedding" | "funeral" | "first_birthday" | "other") | null;
         };
         /** ExpenseProjectAssignIn */
         ExpenseProjectAssignIn: {
@@ -5190,6 +5222,32 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * GiftPendingEventOut
+         * @description 지난 경조사 일정 중 장부에 낸 돈이 아직 없는 것 — 합계는 그 사람의 지금까지 기록 전부.
+         */
+        GiftPendingEventOut: {
+            /** Event Id */
+            event_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Person Name */
+            person_name: string;
+            /**
+             * Event Kind
+             * @enum {string}
+             */
+            event_kind: "wedding" | "funeral" | "first_birthday" | "other";
+            /** Given Total */
+            given_total: string;
+            /** Received Total */
+            received_total: string;
         };
         /**
          * GiftPersonOut
@@ -14825,6 +14883,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GiftHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_events_api_v1_gifts_pending_events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftPendingEventOut"][];
                 };
             };
             /** @description Validation Error */

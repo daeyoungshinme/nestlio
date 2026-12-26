@@ -14,10 +14,12 @@ from app.schemas.gift import (
     GiftDirection,
     GiftHistoryOut,
     GiftOut,
+    GiftPendingEventOut,
     GiftPersonOut,
     GiftUpdateIn,
 )
 from app.services import gift_ledger_service
+from app.utils.dates import today_kst
 
 router = APIRouter(prefix="/gifts", tags=["gifts"])
 
@@ -46,6 +48,12 @@ def person_history(
     name: str = Query(min_length=1, max_length=50), db: Session = Depends(get_db), _: User = Depends(get_current_user)
 ):
     return gift_ledger_service.history(db, name)
+
+
+@router.get("/pending-events", response_model=list[GiftPendingEventOut])
+def pending_events(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """지난 2주 안의 경조사 일정 중 장부에 낸 돈이 없는 것 — 홈 "장부에 적기"."""
+    return gift_ledger_service.pending_events(db, today=today_kst())
 
 
 @router.post("", response_model=GiftOut, status_code=status.HTTP_201_CREATED)
