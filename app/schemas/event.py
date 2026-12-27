@@ -9,7 +9,7 @@ from app.schemas.gift import GiftEventKind
 from app.schemas.recurring import RecurringOut
 from app.schemas.user import UserOut
 
-EventFrequency = Literal["once", "weekly", "monthly"]
+EventFrequency = Literal["once", "weekly", "monthly", "yearly"]
 
 
 class EventOut(BaseModel):

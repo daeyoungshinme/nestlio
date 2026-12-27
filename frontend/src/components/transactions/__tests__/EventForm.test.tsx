@@ -71,6 +71,25 @@ describe("EventForm end time", () => {
       expect.objectContaining({ start_at: "2026-07-01T10:00:00", end_at: "2026-07-01T11:00:00" }),
     );
   });
+
+  it("매년 반복을 고르면 반복 종료일과 함께 보낸다", () => {
+    const onSubmit = vi.fn();
+    render(
+      <EventForm
+        initialValues={{ ...emptyEventFormValues("2026-10-03"), title: "결혼기념일" }}
+        submitLabel="저장"
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("반복"), { target: { value: "yearly" } });
+    fireEvent.change(screen.getByLabelText("반복 종료일 (선택)"), { target: { value: "2036-12-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ frequency: "yearly", recurrence_end_date: "2036-12-31" }),
+    );
+  });
 });
 
 vi.mock("@/api/gifts", () => ({

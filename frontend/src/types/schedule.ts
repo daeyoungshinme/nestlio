@@ -3,7 +3,7 @@ import type { GiftEventKind } from "@/types/gifts";
 import type { RecurringOut } from "@/types/recurring";
 import type { UserOut } from "@/types/users";
 
-export type EventFrequency = "once" | "weekly" | "monthly";
+export type EventFrequency = "once" | "weekly" | "monthly" | "yearly";
 
 export interface EventOut {
   id: number;

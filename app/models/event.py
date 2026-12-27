@@ -21,7 +21,7 @@ class Event(Base):
     all_day: Mapped[bool] = mapped_column(Boolean, default=False)
     start_at: Mapped[datetime] = mapped_column(DateTime)
     end_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    frequency: Mapped[str] = mapped_column(String(10), default="once")  # 'once' | 'weekly' | 'monthly'
+    frequency: Mapped[str] = mapped_column(String(10), default="once")  # 'once' | 'weekly' | 'monthly' | 'yearly'(2월 29일은 평년 28일)
     recurrence_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     reminder_minutes_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 담당자 - None이면 "공동"(두 사람 모두 담당). 계좌/저축상품 등의 owner_user_id와 달리 접근 제어용이
