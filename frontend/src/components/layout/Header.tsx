@@ -15,7 +15,7 @@ import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
-import { accountsSectionLink, ledgerAskLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
+import { accountsSectionLink, giftPersonLink, ledgerAskLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { unreadCountBadgeClass } from "@/utils/colors";
 import { currentDateIso } from "@/utils/date";
@@ -104,6 +104,12 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   }
   if (n.notif_type === "loan_paid_off") {
     return { to: recurringManageLink(), label: "반복 내역 관리" };
+  }
+  // 경조사 전날 — 서버가 그 일정의 지금 사람 이름을 붙여 준다(지운 일정이면 없음 → 장부만)
+  if (n.notif_type === "gift_event_upcoming") {
+    return n.gift_person_name
+      ? { to: giftPersonLink(n.gift_person_name), label: "지난 기록 보기" }
+      : { to: ROUTES.gifts, label: "장부 보기" };
   }
   // 연말 결산 — 키가 그해(YYYY)
   if (n.notif_type === "year_review" && n.year_month && YEAR.test(n.year_month)) {

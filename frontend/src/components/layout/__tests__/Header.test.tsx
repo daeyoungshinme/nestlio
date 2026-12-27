@@ -263,4 +263,39 @@ describe("Header 알림함", () => {
     expect(within(inbox).getByText("연말 부부 결산")).toBeInTheDocument();
     expect(within(inbox).getByRole("link", { name: "결산 보기" })).toHaveAttribute("href", "/year-review?year=2026");
   });
+
+  it("경조사 전날 알림은 그 사람의 장부 기록으로, 지운 일정이면 장부로 가는 링크를 단다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /notifications": {
+        items: [
+          notification({
+            id: 1,
+            notif_type: "gift_event_upcoming",
+            year_month: "2026-07-16",
+            detail: "내일 김민준 결혼식 — 지난번 받은 돈 100,000원",
+            gift_person_name: "김민준",
+          }),
+          notification({
+            id: 2,
+            notif_type: "gift_event_upcoming",
+            year_month: "2026-07-17",
+            detail: "내일 이서연 장례식 — 처음 주고받는 분이에요",
+            gift_person_name: null,
+          }),
+        ],
+        unread_count: 2,
+      },
+    });
+    renderPage(<Header />, { route: "/" });
+
+    await user.click(await screen.findByRole("button", { name: "알림, 읽지 않음 2건" }));
+    const inbox = screen.getByRole("dialog", { name: "알림" });
+    expect(within(inbox).getAllByText("내일 경조사")).toHaveLength(2);
+    expect(within(inbox).getByRole("link", { name: "지난 기록 보기" })).toHaveAttribute(
+      "href",
+      `/gifts?person=${encodeURIComponent("김민준")}`,
+    );
+    expect(within(inbox).getByRole("link", { name: "장부 보기" })).toHaveAttribute("href", "/gifts");
+  });
 });
