@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QUERY_KEYS } from "@/constants/queryKeys";
 import { apiWrites, mockApi, resetApiMock } from "@/test/apiMock";
 import { PARTNER, REFERENCE_ROUTES } from "@/test/fixtures";
 import { renderPage } from "@/test/renderPage";
@@ -249,6 +250,33 @@ describe("GiftLedgerPage", () => {
     expect(within(form).getByLabelText("행사")).toHaveValue("funeral");
     expect(within(form).getByLabelText(/^날짜/)).toHaveValue("2026-07-14");
     expect(within(form).getByLabelText("가계부에도 지출로 적기")).toBeChecked();
+  });
+
+  it("폼을 연 사이 그 일정이 목록에서 빠져도(배우자가 적거나 넘김) 폼을 닫지 않는다", async () => {
+    let pending = [
+      {
+        event_id: 7,
+        title: "이서연 부친상",
+        date: "2026-07-14",
+        person_name: "이서연",
+        event_kind: "funeral",
+        given_total: "0",
+        received_total: "0",
+      },
+    ];
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": ({ name }: { name: string }) => ({ name, given_total: "0", received_total: "0", records: [] }),
+      "GET /gifts/pending-events": () => pending,
+    });
+    const { queryClient } = renderPage(<GiftLedgerPage />, { route: "/gifts?from_event=7" });
+    const form = await screen.findByRole("dialog", { name: "경조사 기록하기" });
+
+    pending = [];
+    await act(() => queryClient.refetchQueries({ queryKey: QUERY_KEYS.giftPendingEvents }));
+
+    expect(screen.getByRole("dialog", { name: "경조사 기록하기" })).toBe(form);
+    expect(within(form).getByLabelText(/누구에게 냈나요/)).toHaveValue("이서연");
   });
 
   it("그새 장부에 적어 목록에 없는 일정이면 폼을 열지 않는다", async () => {
