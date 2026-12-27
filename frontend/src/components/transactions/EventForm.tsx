@@ -255,6 +255,7 @@ export default function EventForm({ initialValues, submitLabel, submitting, user
             <option value="once">한 번</option>
             <option value="weekly">매주</option>
             <option value="monthly">매월</option>
+            <option value="yearly">매년</option>
           </select>
         </div>
         {form.frequency !== "once" && (

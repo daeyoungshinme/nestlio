@@ -640,3 +640,45 @@ def test_notify_other_spouse_swallows_settings_lookup_failure(mock_send, seeded_
         )
     mock_send.assert_not_called()
     assert db.query(NotificationLog).count() == 0
+
+
+def test_occurrences_yearly_keeps_feb_29_on_leap_years(seeded_db):
+    user = seeded_db["user"]
+    event = event_service.create_event(
+        seeded_db["db"],
+        created_by=user.id,
+        title="결혼기념일",
+        start_at=datetime(2024, 2, 29, 19, 0),
+        frequency="yearly",
+    )
+
+    occurrences = event_service.occurrences_in_range(event, date(2025, 1, 1), date(2028, 12, 31))
+
+    # 평년엔 28일, 윤년엔 다시 29일
+    assert occurrences == [
+        datetime(2025, 2, 28, 19, 0),
+        datetime(2026, 2, 28, 19, 0),
+        datetime(2027, 2, 28, 19, 0),
+        datetime(2028, 2, 29, 19, 0),
+    ]
+
+
+def test_list_events_includes_yearly_event_started_long_ago(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    # 태어난 날로 적은 생일 — 오래전에 시작해도 그해 회차가 나온다
+    birthday = event_service.create_event(
+        db, created_by=user.id, title="엄마 생일", start_at=datetime(1960, 7, 20), all_day=True, frequency="yearly"
+    )
+    # 반복 종료일이 지난 매년 일정은 나오지 않는다
+    event_service.create_event(
+        db,
+        created_by=user.id,
+        title="끝난 모임",
+        start_at=datetime(2020, 7, 10, 12, 0),
+        frequency="yearly",
+        recurrence_end_date=date(2025, 12, 31),
+    )
+
+    results = event_service.list_events(db, date(2026, 7, 1), date(2026, 7, 31))
+
+    assert [(r["id"], r["occurrence_start"]) for r in results] == [(birthday.id, datetime(2026, 7, 20))]

@@ -261,3 +261,27 @@ def test_gift_event_fields_must_come_together_on_one_off_events(client, fields, 
     resp = client.post("/api/v1/events", json={"title": "결혼식", "start_at": "2026-07-18T12:00:00", **fields})
     assert resp.status_code == 422
     assert message in resp.json()["detail"][0]["msg"]
+
+
+def test_yearly_event_round_trip_and_gift_fields_rejected(client):
+    res = client.post(
+        "/api/v1/events",
+        json={"title": "결혼기념일", "start_at": "2025-10-03T00:00:00", "all_day": True, "frequency": "yearly"},
+    )
+    assert res.status_code == 201
+    assert res.json()["frequency"] == "yearly"
+
+    listed = client.get("/api/v1/events", params={"date_from": "2026-10-01", "date_to": "2026-10-31"}).json()["items"]
+    assert [(e["title"], e["occurrence_start"]) for e in listed] == [("결혼기념일", "2026-10-03T00:00:00")]
+
+    gift = client.post(
+        "/api/v1/events",
+        json={
+            "title": "결혼식",
+            "start_at": "2026-10-03T12:00:00",
+            "frequency": "yearly",
+            "gift_person_name": "김민준",
+            "gift_event_kind": "wedding",
+        },
+    )
+    assert gift.status_code == 422

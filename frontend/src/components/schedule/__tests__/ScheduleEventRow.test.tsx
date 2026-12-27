@@ -31,6 +31,17 @@ describe("ScheduleEventRow", () => {
     expect(screen.getByText(/신분증 챙기기/)).toBeInTheDocument();
   });
 
+  it("매년 반복 일정에 '매년' 배지를 단다", () => {
+    render(
+      <ScheduleEventRow
+        event={{ ...base, title: "결혼기념일", frequency: "yearly", all_day: true }}
+        onToggleComplete={vi.fn()}
+        readOnly
+      />,
+    );
+    expect(screen.getByText("매년")).toBeInTheDocument();
+  });
+
   it("여러 날 일정은 그 날이 며칠째인지 보인다", () => {
     const trip = {
       ...base,

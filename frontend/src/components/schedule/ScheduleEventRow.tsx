@@ -5,7 +5,7 @@ import type { EventFrequency, EventOut } from "@/types";
 import { neutralBadgeClass } from "@/utils/colors";
 import { eventTimeLabel } from "@/utils/eventSpan";
 
-const FREQUENCY_LABEL: Record<EventFrequency, string> = { once: "한 번", weekly: "매주", monthly: "매월" };
+const FREQUENCY_LABEL: Record<EventFrequency, string> = { once: "한 번", weekly: "매주", monthly: "매월", yearly: "매년" };
 
 interface Props {
   event: EventOut;

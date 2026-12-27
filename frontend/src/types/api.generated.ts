@@ -4689,7 +4689,7 @@ export interface components {
              * @default once
              * @enum {string}
              */
-            frequency: "once" | "weekly" | "monthly";
+            frequency: "once" | "weekly" | "monthly" | "yearly";
             /** Recurrence End Date */
             recurrence_end_date?: string | null;
             /** Reminder Minutes Before */
@@ -4736,7 +4736,7 @@ export interface components {
              * Frequency
              * @enum {string}
              */
-            frequency: "once" | "weekly" | "monthly";
+            frequency: "once" | "weekly" | "monthly" | "yearly";
             /** Recurrence End Date */
             recurrence_end_date?: string | null;
             /** Reminder Minutes Before */
@@ -4782,7 +4782,7 @@ export interface components {
              * @default once
              * @enum {string}
              */
-            frequency: "once" | "weekly" | "monthly";
+            frequency: "once" | "weekly" | "monthly" | "yearly";
             /** Recurrence End Date */
             recurrence_end_date?: string | null;
             /** Reminder Minutes Before */
