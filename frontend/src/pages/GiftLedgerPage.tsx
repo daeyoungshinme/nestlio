@@ -23,7 +23,7 @@ import { cautionTextClass } from "@/utils/colors";
 import { formatDate, formatKrw } from "@/utils/format";
 import { groupGiftsByYear, matchesGiftName, owedAmount } from "@/utils/gifts";
 import { sumAmounts } from "@/utils/amount";
-import type { GiftDirection, GiftOut, GiftPersonOut } from "@/types";
+import type { GiftDirection, GiftOut, GiftPendingEventOut, GiftPersonOut } from "@/types";
 
 type DirectionFilter = "all" | GiftDirection;
 const DIRECTION_FILTERS: { value: DirectionFilter; label: string }[] = [
@@ -74,7 +74,8 @@ export default function GiftLedgerPage() {
   const { data: users } = useUsers();
   const peopleQuery = useQuery({ queryKey: QUERY_KEYS.giftPeople, queryFn: () => fetchGiftPeople() });
   // ?from_event=<일정 id> — 그 경조사 일정으로 채운 낸 돈 폼을 연다. 폼을 닫을 때 파라미터를 지운다(replace).
-  // 그새 장부에 적어 목록에 없으면 폼 없이 장부만 보인다.
+  // 그새 장부에 적어 목록에 없으면 폼 없이 장부만 보인다. 한 번 찾은 일정은 붙잡아 둔다 — 폼을 연 사이 배우자가 적거나
+  // 넘겨 다시 받은 목록에서 빠져도 입력 중인 폼이 닫히지 않게(렌더 중 파생 상태, effect 아님).
   const [searchParams, setSearchParams] = useSearchParams();
   const fromEventId = Number(searchParams.get(FROM_EVENT_PARAM)) || null;
   const pendingQuery = useQuery({
@@ -82,8 +83,12 @@ export default function GiftLedgerPage() {
     queryFn: fetchGiftPendingEvents,
     enabled: fromEventId !== null,
   });
-  const fromEvent = fromEventId !== null ? pendingQuery.data?.find((row) => row.event_id === fromEventId) : undefined;
-  const closeFromEvent = () =>
+  const [openedEvent, setOpenedEvent] = useState<GiftPendingEventOut | null>(null);
+  const foundEvent = fromEventId !== null ? pendingQuery.data?.find((row) => row.event_id === fromEventId) : undefined;
+  if (foundEvent && openedEvent?.event_id !== foundEvent.event_id) setOpenedEvent(foundEvent);
+  const fromEvent = openedEvent !== null && openedEvent.event_id === fromEventId ? openedEvent : undefined;
+  const closeFromEvent = () => {
+    setOpenedEvent(null);
     setSearchParams(
       (params) => {
         params.delete(FROM_EVENT_PARAM);
@@ -91,6 +96,7 @@ export default function GiftLedgerPage() {
       },
       { replace: true },
     );
+  };
   const giftsQuery = useQuery({
     queryKey: QUERY_KEYS.gifts,
     queryFn: () => fetchGifts(),
