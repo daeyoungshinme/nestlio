@@ -111,6 +111,36 @@ describe("YearReviewPage", () => {
     expect(screen.queryByRole("link", { name: /계획 세우기/ })).not.toBeInTheDocument();
   });
 
+  it("그해 경조사 장부를 한 칸으로 보이고, 기록이 없으면 칸이 없다", async () => {
+    const gifts = {
+      given_total: "300000",
+      given_count: 3,
+      received_total: "100000",
+      received_count: 1,
+      people_count: 3,
+      by_kind: [
+        { event_kind: "wedding" as const, count: 3, given_total: "200000", received_total: "100000" },
+        { event_kind: "funeral" as const, count: 1, given_total: "100000", received_total: "0" },
+      ],
+    };
+    mockApi({
+      ...REFERENCE_ROUTES,
+      "GET /reports/year-review": ({ year }: { year: number }) => review({ year, gifts: year === THIS_YEAR - 1 ? gifts : null }),
+    });
+    const { unmount } = renderPage(<YearReviewPage />, { route: `/year-review?year=${THIS_YEAR - 1}` });
+
+    const section = (await screen.findByRole("heading", { name: "경조사" })).closest("section")!;
+    expect(section).toHaveTextContent("낸 돈 3번300,000원");
+    expect(section).toHaveTextContent("받은 돈 1번100,000원");
+    expect(section).toHaveTextContent("3분과 주고받음 · 결혼식 3번 · 장례식 1번");
+    expect(within(section).getByRole("link", { name: "장부 보기" })).toHaveAttribute("href", "/gifts");
+    unmount();
+
+    renderPage(<YearReviewPage />, { route: `/year-review?year=${THIS_YEAR - 2}` });
+    expect(await screen.findByRole("heading", { name: `${THIS_YEAR - 2}년 한눈에` })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "경조사" })).not.toBeInTheDocument();
+  });
+
   it("올해 결산 제목에는 집계한 마지막 날을 적는다", async () => {
     mockApi({
       ...REFERENCE_ROUTES,

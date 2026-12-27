@@ -283,3 +283,11 @@ def test_weekly_html_has_month_so_far_section_only_with_lines():
     with_lines = email_templates.build_weekly_summary_html(start, end, totals, breakdown, month_lines=["a<b"])
     assert "이번 달 지금까지" in with_lines and "a&lt;b" in with_lines
     assert "이번 달 지금까지" not in email_templates.build_weekly_summary_html(start, end, totals, breakdown)
+
+
+def test_year_review_gifts_line():
+    assert email_templates.year_review_gifts_line(None) is None
+    gifts = {"given_total": Decimal("300000"), "given_count": 3, "received_total": Decimal("0"), "received_count": 0}
+    assert email_templates.year_review_gifts_line(gifts) == "경조사 낸 돈 300,000원(3번)"
+    gifts.update(received_total=Decimal("100000"), received_count=1)
+    assert email_templates.year_review_gifts_line(gifts) == "경조사 낸 돈 300,000원(3번) · 받은 돈 100,000원(1번)"

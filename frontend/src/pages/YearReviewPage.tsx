@@ -10,15 +10,17 @@ import { ReviewLink } from "@/components/review/SavingsReviewLinkCard";
 import { fetchYearReview } from "@/api/reports";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { SECTIONS } from "@/constants/planSections";
-import { annualPlanLink, goalDetailLink, ledgerTagLink } from "@/constants/routes";
+import { ROUTES, annualPlanLink, goalDetailLink, ledgerTagLink } from "@/constants/routes";
 import { useMe } from "@/hooks/useReferenceData";
 import { amountToneClass } from "@/utils/colors";
 import { currentYearMonth } from "@/utils/date";
 import { formatDate, formatKrw, formatKrwCompact, formatMonthOnly } from "@/utils/format";
+import { GIFT_EVENT_KIND_LABEL } from "@/utils/gifts";
 import { netExpenseCompactLabel, netExpenseLabel } from "@/utils/refund";
 import type {
   CashflowSection,
   OwnerTotalsOut,
+  YearReviewGiftsOut,
   YearReviewOut,
   YearReviewPlanCategoryOut,
   YearReviewPlanOut,
@@ -200,12 +202,48 @@ function YearReview({ data }: { data: YearReviewOut }) {
         </section>
       )}
 
+      {data.gifts && <GiftsSection gifts={data.gifts} />}
+
       {data.settled_months > 0 && (
         <p className={`card ${MUTED}`}>
           부부 정산 {data.settled_months}번 · 보낸 돈 {formatKrw(data.settled_total)}
         </p>
       )}
     </div>
+  );
+}
+
+/** 그해 경조사 장부 — 낸 돈·받은 돈 합과 건수, 몇 분과 주고받았는지, 행사 종류별 건수. */
+function GiftsSection({ gifts }: { gifts: YearReviewGiftsOut }) {
+  return (
+    <section className="card space-y-1" aria-labelledby="year-review-gifts">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="year-review-gifts" className={SECTION_TITLE}>
+          경조사
+        </h2>
+        <Link to={ROUTES.gifts} className="shrink-0 text-xs font-medium text-primary-600 hover:underline dark:text-primary-400">
+          장부 보기
+        </Link>
+      </div>
+      <ul className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+        {gifts.given_count > 0 && (
+          <li className="flex justify-between gap-3">
+            <span>낸 돈 {gifts.given_count}번</span>
+            <span>{formatKrw(gifts.given_total)}</span>
+          </li>
+        )}
+        {gifts.received_count > 0 && (
+          <li className="flex justify-between gap-3">
+            <span>받은 돈 {gifts.received_count}번</span>
+            <span>{formatKrw(gifts.received_total)}</span>
+          </li>
+        )}
+      </ul>
+      <p className={MUTED}>
+        {gifts.people_count}분과 주고받음 ·{" "}
+        {gifts.by_kind.map((k) => `${GIFT_EVENT_KIND_LABEL[k.event_kind]} ${k.count}번`).join(" · ")}
+      </p>
+    </section>
   );
 }
 

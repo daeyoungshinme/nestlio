@@ -359,3 +359,22 @@ def test_dismiss_rejects_events_without_gift_fields(seeded_db):
     assert gift_ledger_service.dismiss_pending_event(db, plain.id) is False
     assert gift_ledger_service.undismiss_pending_event(db, plain.id) is False
     assert gift_ledger_service.dismiss_pending_event(db, 999_999) is False
+
+
+def test_period_summary_sums_the_period_by_direction_and_kind(seeded_db):
+    db, user = seeded_db["db"], seeded_db["user"]
+    _gift(db, user, person_name="김철수", direction="given", event_date=date(2026, 3, 1), amount=Decimal("100000"))
+    _gift(db, user, person_name="김철수 ", direction="given", event_date=date(2026, 9, 1), amount=Decimal("50000"))
+    _gift(db, user, person_name="이서연", direction="given", event_kind="funeral", event_date=date(2026, 5, 1))
+    _gift(db, user, person_name="박지훈", direction="received", event_date=date(2026, 12, 31), amount=Decimal("30000"))
+    _gift(db, user, person_name="최유나", direction="given", event_date=date(2025, 12, 31))  # 기간 밖
+
+    summary = gift_ledger_service.period_summary(db, date(2026, 1, 1), date(2026, 12, 31))
+
+    assert summary["given_total"] == Decimal("250000") and summary["given_count"] == 3
+    assert summary["received_total"] == Decimal("30000") and summary["received_count"] == 1
+    assert summary["people_count"] == 3  # 김철수는 공백이 달라도 한 사람
+    assert [(k["event_kind"], k["count"]) for k in summary["by_kind"]] == [("wedding", 3), ("funeral", 1)]
+    wedding = summary["by_kind"][0]
+    assert (wedding["given_total"], wedding["received_total"]) == (Decimal("150000"), Decimal("30000"))
+    assert gift_ledger_service.period_summary(db, date(2027, 1, 1), date(2027, 12, 31)) is None

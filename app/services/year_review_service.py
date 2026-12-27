@@ -15,6 +15,7 @@ from app.models.financial_goal import FinancialGoal
 from app.models.net_worth_snapshot import NetWorthSnapshot
 from app.services import (
     annual_plan_service,
+    gift_ledger_service,
     request_cache,
     settlement_service,
     tag_service,
@@ -179,6 +180,8 @@ def build(db: Session, year: int, *, today: date) -> dict:
         "net_worth": _net_worth_change(db, year),
         "settled_months": len(settled),
         "settled_total": sum((s["amount"] for s in settled), Decimal("0")),
+        # 그해 경조사 장부(장부 날짜 기준, 올해면 오늘까지) — 기록이 없으면 None
+        "gifts": gift_ledger_service.period_summary(db, start, end),
         "plan": _plan_vs_actual(db, year, today),
         # 올해(진행 중)면 지난해도 오늘의 1년 전 날까지
         "previous_year": _previous_year(db, year, end),

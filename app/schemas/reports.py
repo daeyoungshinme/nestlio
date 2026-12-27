@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.schemas.cashflow_plan import CashflowSection
 from app.schemas.common import CategoryAmountOut, CategoryBenchmarkRowOut, OwnerTotalsOut, TotalsOut
+from app.schemas.gift import GiftEventKind
 from app.schemas.tag import TagSummaryOut
 
 
@@ -224,6 +225,24 @@ class YearReviewPreviousOut(BaseModel):
     savings_rate_pct: Decimal | None = None
 
 
+class YearReviewGiftKindOut(BaseModel):
+    event_kind: GiftEventKind
+    count: int
+    given_total: Decimal
+    received_total: Decimal
+
+
+class YearReviewGiftsOut(BaseModel):
+    """그해 경조사 장부(장부 날짜 기준) — 낸 돈·받은 돈 합과 건수, 주고받은 사람 수, 행사 종류별(건수 많은 순)."""
+
+    given_total: Decimal
+    given_count: int
+    received_total: Decimal
+    received_count: int
+    people_count: int
+    by_kind: list[YearReviewGiftKindOut]
+
+
 class YearReviewOut(BaseModel):
     """연말 부부 결산 — 한 해 요약(`year_review_service.build`). 올해면 오늘까지(`in_progress`)."""
 
@@ -247,6 +266,8 @@ class YearReviewOut(BaseModel):
     net_worth: YearReviewNetWorthOut | None = None
     settled_months: int
     settled_total: Decimal
+    # 그해 경조사 장부 — 기록이 없으면 null
+    gifts: YearReviewGiftsOut | None = None
     # 그해 연간계획 대비 실적 — 계획이 없으면 null
     plan: YearReviewPlanOut | None = None
     # 지난해 같은 기간 — 그 기간 기록이 없으면 null

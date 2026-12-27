@@ -2,6 +2,7 @@
 import type { BenchmarkGroup } from "@/types/categories";
 import type { CategoryAmountOut, OwnerTotalsOut, TotalsOut } from "@/types/dashboard";
 import type { CashflowSection } from "@/types/plan";
+import type { GiftEventKind } from "@/types/gifts";
 import type { TagSummaryOut } from "@/types/tags";
 
 export interface YearlyMonthRowOut {
@@ -92,6 +93,23 @@ export interface YearReviewPlanOut {
 }
 
 /** 결산의 지난해 비교 — 진행 중인 올해면 지난해 1월 1일 ~ 1년 전 오늘(같은 기간), 아니면 지난해 한 해. */
+export interface YearReviewGiftKindOut {
+  event_kind: GiftEventKind;
+  count: number;
+  given_total: string;
+  received_total: string;
+}
+
+/** 그해 경조사 장부(장부 날짜 기준) — 낸 돈·받은 돈 합과 건수, 주고받은 사람 수, 행사 종류별(건수 많은 순). */
+export interface YearReviewGiftsOut {
+  given_total: string;
+  given_count: number;
+  received_total: string;
+  received_count: number;
+  people_count: number;
+  by_kind: YearReviewGiftKindOut[];
+}
+
 export interface YearReviewPreviousOut {
   start: string;
   end: string;
@@ -124,6 +142,8 @@ export interface YearReviewOut {
   net_worth: YearReviewNetWorthOut | null;
   settled_months: number;
   settled_total: string;
+  /** 그해 경조사 장부 — 기록이 없으면 null(칸이 없던 옛 응답은 undefined) */
+  gifts?: YearReviewGiftsOut | null;
   /** 그해 연간계획 대비 실적 — 계획이 없으면 null */
   plan: YearReviewPlanOut | null;
   /** 지난해 같은 기간 — 그 기간 기록이 없으면 null */
