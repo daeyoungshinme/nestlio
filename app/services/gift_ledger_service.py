@@ -382,3 +382,28 @@ def undismiss_pending_event(db: Session, event_id: int) -> bool:
         event.gift_followup_dismissed_at = None
         db.commit()
     return True
+
+
+def period_summary(db: Session, start: date, end: date) -> dict | None:
+    """기간(장부 날짜 `event_date`, 둘 다 포함) 동안 낸 돈·받은 돈 합과 건수, 주고받은 사람 수(`name_key`), 행사 종류별 —
+    연말 결산. 기록이 없으면 None. 한 번 읽는다."""
+    rows = list(db.scalars(select(GiftRecord).where(GiftRecord.event_date >= start, GiftRecord.event_date <= end)))
+    if not rows:
+        return None
+    summary = {"given_total": Decimal("0"), "given_count": 0, "received_total": Decimal("0"), "received_count": 0}
+    kinds: dict[str, dict] = {}
+    for g in rows:
+        summary[f"{g.direction}_total"] += g.amount
+        summary[f"{g.direction}_count"] += 1
+        kind = kinds.setdefault(
+            g.event_kind,
+            {"event_kind": g.event_kind, "count": 0, "given_total": Decimal("0"), "received_total": Decimal("0")},
+        )
+        kind["count"] += 1
+        kind[f"{g.direction}_total"] += g.amount
+    order = {k: i for i, k in enumerate(EVENT_KINDS)}
+    return {
+        **summary,
+        "people_count": len({name_key(g.person_name) for g in rows}),
+        "by_kind": sorted(kinds.values(), key=lambda k: (-k["count"], order.get(k["event_kind"], len(order)))),
+    }

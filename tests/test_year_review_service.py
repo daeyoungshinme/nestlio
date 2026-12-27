@@ -6,7 +6,13 @@ from decimal import Decimal
 from app.models.category import Category
 from app.models.financial_goal import FinancialGoal
 from app.models.net_worth_snapshot import NetWorthSnapshot
-from app.services import account_service, annual_plan_service, settlement_service, year_review_service
+from app.services import (
+    account_service,
+    annual_plan_service,
+    gift_ledger_service,
+    settlement_service,
+    year_review_service,
+)
 from tests.factories import make_transaction, make_user
 
 TODAY = date(2026, 12, 20)
@@ -177,3 +183,35 @@ def test_empty_past_year(seeded_db):
     assert result["savings_rate_pct"] is None and result["biggest_expense_month"] is None
     assert result["monthly_average_expense"] is None and result["net_worth"] is None
     assert result["top_tags"] == [] and result["goals_achieved"] == []
+
+
+def _gift(db, user, direction, day, amount):
+    return gift_ledger_service.create_gift(
+        db,
+        direction=direction,
+        person_name="김민준",
+        relation=None,
+        event_kind="wedding",
+        event_date=day,
+        amount=Decimal(amount),
+        side_user_id=None,
+        memo=None,
+        transaction_id=None,
+        record_transaction=False,
+        category_id=None,
+        created_by=user.id,
+    )
+
+
+def test_year_review_gifts_count_the_ledger_up_to_today(seeded_db):
+    db, me = seeded_db["db"], seeded_db["user"]
+    _gift(db, me, "given", date(2026, 4, 11), "100000")
+    _gift(db, me, "received", date(2026, 12, 19), "50000")
+    _gift(db, me, "given", date(2026, 12, 27), "70000")  # 오늘(12-20) 뒤 — 진행 중 결산엔 빠진다
+
+    gifts = year_review_service.build(db, 2026, today=TODAY)["gifts"]
+
+    assert (gifts["given_total"], gifts["given_count"]) == (Decimal("100000"), 1)
+    assert (gifts["received_total"], gifts["received_count"]) == (Decimal("50000"), 1)
+    assert year_review_service.build(db, 2026, today=date(2027, 1, 1))["gifts"]["given_count"] == 2
+    assert year_review_service.build(db, 2025, today=TODAY)["gifts"] is None

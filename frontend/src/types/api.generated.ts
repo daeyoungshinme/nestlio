@@ -8444,6 +8444,38 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** YearReviewGiftKindOut */
+        YearReviewGiftKindOut: {
+            /**
+             * Event Kind
+             * @enum {string}
+             */
+            event_kind: "wedding" | "funeral" | "first_birthday" | "other";
+            /** Count */
+            count: number;
+            /** Given Total */
+            given_total: string;
+            /** Received Total */
+            received_total: string;
+        };
+        /**
+         * YearReviewGiftsOut
+         * @description 그해 경조사 장부(장부 날짜 기준) — 낸 돈·받은 돈 합과 건수, 주고받은 사람 수, 행사 종류별(건수 많은 순).
+         */
+        YearReviewGiftsOut: {
+            /** Given Total */
+            given_total: string;
+            /** Given Count */
+            given_count: number;
+            /** Received Total */
+            received_total: string;
+            /** Received Count */
+            received_count: number;
+            /** People Count */
+            people_count: number;
+            /** By Kind */
+            by_kind: components["schemas"]["YearReviewGiftKindOut"][];
+        };
         /** YearReviewGoalOut */
         YearReviewGoalOut: {
             /** Goal Id */
@@ -8523,6 +8555,7 @@ export interface components {
             settled_months: number;
             /** Settled Total */
             settled_total: string;
+            gifts?: components["schemas"]["YearReviewGiftsOut"] | null;
             plan?: components["schemas"]["YearReviewPlanOut"] | null;
             previous_year?: components["schemas"]["YearReviewPreviousOut"] | null;
         };

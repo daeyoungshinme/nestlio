@@ -589,7 +589,22 @@ def _year_review_highlights(r: dict) -> list[str]:
         )
     if r["settled_months"]:
         lines.append(f"부부 정산 {r['settled_months']}번, 보낸 돈 {format_won(r['settled_total'])}")
+    gift_line = year_review_gifts_line(r.get("gifts"))
+    if gift_line:
+        lines.append(gift_line)
     return lines
+
+
+def year_review_gifts_line(gifts: dict | None) -> str | None:
+    """연말 결산 경조사 한 줄 — "경조사 낸 돈 30만원(3번) · 받은 돈 10만원(1번)". 기록이 없으면 None."""
+    if not gifts:
+        return None
+    parts = []
+    if gifts["given_count"]:
+        parts.append(f"낸 돈 {format_won(gifts['given_total'])}({gifts['given_count']}번)")
+    if gifts["received_count"]:
+        parts.append(f"받은 돈 {format_won(gifts['received_total'])}({gifts['received_count']}번)")
+    return "경조사 " + " · ".join(parts)
 
 
 def _year_review_people(r: dict) -> list[tuple[str, str]]:

@@ -711,6 +711,7 @@ def test_year_review_mail_goes_out_once_in_january_for_last_year(mock_send, seed
     assert "수입의 96.7%" in body and "가장 많이 쓴 달은 8월" in body and "#제주여행" in body
     assert "지난해 대비 수입 +1,000,000원 · 지출 -400,000원 · 저축률 75.0% → 96.7%" in body
     assert f"계획보다 많이 쓴 카테고리: {food.name} +88,000원" in body
+    assert "경조사" not in body  # 장부 기록이 없으면 줄이 없다
     assert "/year-review?year=2026" in body
     assert "/year-review?year=2026" in mock_send.call_args.kwargs["html_body"]
     # 1월인데 올해(2027) 연간계획이 비어 있다 — 새해 계획으로 이어 준다
