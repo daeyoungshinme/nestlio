@@ -23,6 +23,7 @@ const allOff: NotificationPrefsOut = {
   todo: false,
   transaction_question: false,
   big_expense: false,
+  gift_event_upcoming: false,
 };
 const settingsWith = (prefs: NotificationPrefsOut) =>
   ({ notification_prefs: prefs, notify_emails: ["a@example.com"], google_connected: true }) as SettingsOut;

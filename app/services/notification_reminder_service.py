@@ -1,4 +1,4 @@
-"""날짜가 다가오면 알리는 것들 — 월말 저축·지난달 정산·반복 내역·보험 갱신·예적금 만기·대출 만기·통장 잔액 부족·대출 완납·
+"""날짜가 다가오면 알리는 것들 — 월말 저축·지난달 정산·반복 내역·경조사 전날·보험 갱신·예적금 만기·대출 만기·통장 잔액 부족·대출 완납·
 연말 공제 마감. 매일 20시 안전망 잡(`daily_threshold_safety_net`)이 부른다.
 
 메일은 `notification_service.send_email_best_effort`로만 보낸다(이 모듈 → notification_service 단방향). 대상마다 한 번씩
@@ -20,6 +20,7 @@ from app.services import (
     balance_forecast_service,
     deduction_deadline_service,
     email_messages,
+    gift_ledger_service,
     insurance_service,
     loan_projection_service,
     loan_service,
@@ -169,6 +170,32 @@ def check_recurring_reminders(db: Session, today: date | None = None) -> int:
                 )
                 items.append((recurring.id, day.isoformat(), message))
     return _notify_each_once(db, "recurring_reminder", "반복 내역 미리 알림", "recurring_expense", items, today, email=False)
+
+
+def check_gift_event_upcoming(db: Session, today: date | None = None, closed_day: date | None = None) -> int:
+    """`closed_day`(20시 안전망이 마감하는 날 — 없으면 오늘) 다음 날의 경조사 일정을 일정마다 한 번 알림함에 알린다.
+    그 사람에게 지난번 받은 돈(없으면 낸 돈)을 함께 적는다. 메일은 보내지 않는다. 같은 사람에게 낸 돈을 이미 장부에
+    적었으면 빠진다. 잡이 자정을 넘겨 밀려 돌면 행사가 오늘이 되므로 문구도 "오늘"로 바꾼다. 키가 행사 날짜라 일정 날짜를
+    옮기면 새 날 전날에 다시 알린다."""
+    today = today or today_kst()
+    if not notification_settings_service.is_enabled(db, "gift_event_upcoming"):
+        return 0
+    day = (closed_day or today) + timedelta(days=1)
+    items = [
+        (
+            row["event_id"],
+            day.isoformat(),
+            email_messages.gift_event_upcoming_message(
+                row["person_name"],
+                gift_ledger_service.EVENT_KIND_OCCASION.get(row["event_kind"], "경조사"),
+                (day - today).days,
+                row["last_received_amount"],
+                row["last_given_amount"],
+            ),
+        )
+        for row in gift_ledger_service.upcoming_events(db, day)
+    ]
+    return _notify_each_once(db, "gift_event_upcoming", "경조사 전날 알림", "event", items, today, email=False)
 
 
 # 잡이 며칠 밀려도 만기 당일 알림은 이 기간까지 보낸다. 더 오래된 만기(처음부터 지난 날짜로 넣은 것)는 화면 안내로 충분하다.

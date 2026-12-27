@@ -37,6 +37,7 @@ export type NotifType =
   | "google_reauth"
   | "app_error"
   | "year_review"
+  | "gift_event_upcoming"
   | "other";
 
 export interface NotificationOut {
@@ -49,6 +50,8 @@ export interface NotificationOut {
   detail: string | null;
   is_read: boolean;
   reactions: NotificationReactionOut[];
+  /** 경조사 전날 알림만 — 그 일정의 지금 사람 이름(지운 일정이면 null) */
+  gift_person_name?: string | null;
 }
 
 export interface NotificationListOut {

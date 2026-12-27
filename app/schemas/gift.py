@@ -120,6 +120,8 @@ class GiftPendingEventOut(BaseModel):
     event_kind: GiftEventKind
     given_total: Decimal
     received_total: Decimal
+    # 그 사람에게 마지막으로 받은 금액(없으면 null) — 낸 돈 폼이 "지난번 받은 만큼"으로 미리 채운다
+    last_received_amount: Decimal | None = None
 
 
 class GiftHistoryOut(BaseModel):

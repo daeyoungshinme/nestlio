@@ -137,6 +137,21 @@ def test_safety_net_injects_kst_today_into_every_dated_step(seeded_db, monkeypat
     assert seen == {"ym": "2026-09", "goal": date(2026, 9, 28), "spending": date(2026, 9, 28)}
 
 
+def test_safety_net_gift_reminder_targets_the_day_after_the_closed_day(seeded_db, monkeypatch):
+    """자정을 넘겨 밀려 돌면 마감하는 날은 어제 — 경조사 전날 알림은 어제의 다음 날(오늘) 행사를 본다."""
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(
+        jobs.notification_reminder_service,
+        "check_gift_event_upcoming",
+        lambda db, today, closed_day: seen.update(today=today, closed=closed_day),
+    )
+    monkeypatch.setattr(jobs, "now_kst", lambda: datetime(2026, 9, 29, 1, 0))
+
+    jobs.daily_threshold_safety_net()
+
+    assert seen == {"today": date(2026, 9, 29), "closed": date(2026, 9, 28)}
+
+
 def test_safety_net_logs_partner_daily_spending_once_per_day(seeded_db, monkeypatch):
     """20:00 안전망이 오늘 배우자가 기록한 지출을 요약해 남기고, 재실행해도 하루 한 번만."""
     from app.services import transaction_service

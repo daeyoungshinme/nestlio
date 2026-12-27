@@ -5272,6 +5272,8 @@ export interface components {
             given_total: string;
             /** Received Total */
             received_total: string;
+            /** Last Received Amount */
+            last_received_amount?: string | null;
         };
         /**
          * GiftPersonOut
@@ -6635,7 +6637,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "gift_event_upcoming" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -6656,6 +6658,8 @@ export interface components {
              * @default []
              */
             reactions: components["schemas"]["NotificationReactionOut"][];
+            /** Gift Person Name */
+            gift_person_name?: string | null;
         };
         /** NotificationPrefsIn */
         NotificationPrefsIn: {
@@ -6736,6 +6740,11 @@ export interface components {
              * @default true
              */
             big_expense: boolean;
+            /**
+             * Gift Event Upcoming
+             * @default true
+             */
+            gift_event_upcoming: boolean;
         };
         /** NotificationPrefsOut */
         NotificationPrefsOut: {
@@ -6816,6 +6825,11 @@ export interface components {
              * @default true
              */
             big_expense: boolean;
+            /**
+             * Gift Event Upcoming
+             * @default true
+             */
+            gift_event_upcoming: boolean;
         };
         /** NotificationReactionIn */
         NotificationReactionIn: {

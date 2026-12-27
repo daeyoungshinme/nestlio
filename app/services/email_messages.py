@@ -132,6 +132,26 @@ def recurring_reminder_message(
     return f"[가계부] {name} {when}", detail, detail
 
 
+def gift_event_upcoming_message(
+    person_name: str,
+    occasion: str,
+    days_left: int,
+    last_received: Decimal | None,
+    last_given: Decimal | None,
+) -> tuple[str, str, str]:
+    """경조사 전날 알림의 (제목, 메일 본문, 알림함 문구) — 메일은 보내지 않지만 다른 알림과 모양을 맞춘다. 그 사람에게
+    지난번 받은 돈을, 받은 적이 없으면 낸 돈을 함께 적는다."""
+    if last_received is not None:
+        hint = f"지난번 받은 돈 {format_won(last_received)}"
+    elif last_given is not None:
+        hint = f"받은 기록은 없고 지난번 낸 돈 {format_won(last_given)}"
+    else:
+        hint = "처음 주고받는 분이에요"
+    when = "오늘" if days_left <= 0 else "내일"
+    detail = f"{when} {person_name} {occasion} — {hint}"
+    return f"[가계부] {when} {person_name} {occasion}", detail, detail
+
+
 def savings_section_link(base_url: str) -> str:
     """자산 › 저축·투자 — 프론트 `accountsSectionLink("저축·투자")`."""
     return f"{base_url.rstrip('/')}/accounts?section={quote('저축·투자')}"

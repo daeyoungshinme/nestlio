@@ -53,6 +53,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   google_reauth: "Gmail 연동 만료",
   app_error: "앱 오류",
   year_review: "연말 부부 결산",
+  gift_event_upcoming: "내일 경조사",
   other: "알림",
 };
 

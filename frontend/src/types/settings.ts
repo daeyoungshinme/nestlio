@@ -90,6 +90,7 @@ export interface NotificationPrefsOut {
   todo: boolean;
   transaction_question: boolean;
   big_expense: boolean;
+  gift_event_upcoming: boolean;
 }
 
 export type NotificationPrefsIn = NotificationPrefsOut;

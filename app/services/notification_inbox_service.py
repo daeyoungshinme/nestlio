@@ -4,11 +4,12 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import not_
+from sqlalchemy import not_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import DomainError, NotFoundError, UnprocessableError
+from app.models.event import Event
 from app.models.notification_log import NotificationLog
 from app.models.notification_reaction import NotificationReaction
 from app.models.notification_read import NotificationRead
@@ -40,6 +41,9 @@ class InvalidReactionError(NotificationError, UnprocessableError):
 
 # 목표 마일스톤 축하 알림에 배우자가 남길 수 있는 짧은 응원 반응 — 자유 입력이 아니라 정해진
 # 이모지 중에서만 고르게 해 스팸/오남용 여지를 없앤다.
+# 경조사 전날 알림 — 알림함이 그 일정의 사람 이름을 함께 준다(`_gift_person_names`)
+GIFT_EVENT_UPCOMING = "gift_event_upcoming"
+
 REACTION_EMOJIS = ("🎉", "👏", "❤️", "💪", "🥳")
 
 
@@ -84,6 +88,7 @@ def list_notifications(db: Session, user_id: uuid.UUID, limit: int = 50) -> list
     log_ids = [log.id for log in logs]
     read_ids = _read_log_ids(db, user_id, log_ids)
     reactions = _reactions_by_log(db, log_ids)
+    gift_names = _gift_person_names(db, logs)
     return [
         {
             "id": log.id,
@@ -95,9 +100,19 @@ def list_notifications(db: Session, user_id: uuid.UUID, limit: int = 50) -> list
             "detail": log.detail,
             "is_read": log.id in read_ids,
             "reactions": reactions.get(log.id, []),
+            "gift_person_name": gift_names.get(log.related_id) if log.notif_type == GIFT_EVENT_UPCOMING else None,
         }
         for log in logs
     ]
+
+
+def _gift_person_names(db: Session, logs: list[NotificationLog]) -> dict[int, str]:
+    """경조사 전날 알림의 일정 id → 그 일정의 지금 사람 이름. 그런 알림이 없으면 읽지 않는다."""
+    event_ids = {log.related_id for log in logs if log.notif_type == GIFT_EVENT_UPCOMING and log.related_id is not None}
+    if not event_ids:
+        return {}
+    rows = db.execute(select(Event.id, Event.gift_person_name).where(Event.id.in_(event_ids)))
+    return {event_id: name for event_id, name in rows if name}
 
 
 def add_reaction(
