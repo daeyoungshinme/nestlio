@@ -32,6 +32,8 @@ EVENT_KINDS = ("wedding", "funeral", "first_birthday", "other")
 DEFAULT_CATEGORY_NAME = "경조사비"
 # 가계부에 새로 적는 지출의 메모 끝말("홍길동 결혼식")
 EVENT_KIND_LABEL = {"wedding": "결혼식", "funeral": "조의", "first_birthday": "돌잔치", "other": "경조사"}
+# 알림 문구의 행사 이름("내일 김민준 장례식")
+EVENT_KIND_OCCASION = {"wedding": "결혼식", "funeral": "장례식", "first_birthday": "돌잔치", "other": "경조사"}
 HISTORY_LIMIT = 20
 # 경조사 일정이 지난 뒤 이만큼(오늘 포함 15일) 홈이 "장부에 적기"를 권한다
 PENDING_EVENT_DAYS = 14
@@ -314,31 +316,16 @@ def pending_events(db: Session, *, today: date) -> list[dict]:
 
     같은 사람(`name_key`)에게 행사일 ±`PENDING_RECORD_MARGIN_DAYS`일 안에 낸 돈 기록이 있으면 적은 것으로 본다(받은 돈은
     보지 않는다). 그 사람의 지금까지 낸 합·받은 합을 함께 준다. 일정 한 번 + 기록 한 번 읽는다."""
-    events = list(
-        db.scalars(
-            select(Event).where(
-                Event.gift_person_name.is_not(None),
-                Event.gift_event_kind.is_not(None),
-                Event.gift_followup_dismissed_at.is_(None),
-                Event.start_at >= datetime.combine(today - timedelta(days=PENDING_EVENT_DAYS), time.min),
-                Event.start_at < datetime.combine(today + timedelta(days=1), time.min),
-            )
-        )
+    events = _gift_events_between(
+        db, today - timedelta(days=PENDING_EVENT_DAYS), today, Event.gift_followup_dismissed_at.is_(None)
     )
-    if not events:
-        return []
-    lowered = {e.gift_person_name.lower() for e in events}
-    records: dict[str, list[GiftRecord]] = {}
-    for g in db.scalars(select(GiftRecord).where(func.lower(GiftRecord.person_name).in_(lowered))):
-        records.setdefault(name_key(g.person_name), []).append(g)
-
-    margin = timedelta(days=PENDING_RECORD_MARGIN_DAYS)
+    records = _records_by_person(db, events)
     result = []
     for event in events:
         key = name_key(event.gift_person_name)
         rows = records.get(key, [])
         day = event.start_at.date()
-        if any(g.direction == "given" and abs(g.event_date - day) <= margin for g in rows):
+        if _given_near(rows, day):
             continue
         summary = _summaries(rows).get(key)
         result.append(
@@ -350,9 +337,71 @@ def pending_events(db: Session, *, today: date) -> list[dict]:
                 "event_kind": event.gift_event_kind,
                 "given_total": summary["given_total"] if summary else Decimal("0"),
                 "received_total": summary["received_total"] if summary else Decimal("0"),
+                "last_received_amount": _last_amount(rows, "received"),
             }
         )
     return sorted(result, key=lambda r: (r["date"], r["event_id"]), reverse=True)
+
+
+def upcoming_events(db: Session, day: date) -> list[dict]:
+    """`day`에 있는 경조사 일정 — 전날 알림(`notification_reminder_service.check_gift_event_upcoming`)이 쓴다. 같은 사람에게
+    행사일 ±`PENDING_RECORD_MARGIN_DAYS`일 안에 낸 돈을 이미 적었으면 뺀다(미리 보낸 경우). 그 사람에게 마지막으로 받은
+    금액·낸 금액(없으면 None)을 함께 준다. 일정 한 번 + 기록 한 번 읽는다."""
+    events = _gift_events_between(db, day, day)
+    records = _records_by_person(db, events)
+    result = []
+    for event in events:
+        rows = records.get(name_key(event.gift_person_name), [])
+        if _given_near(rows, day):
+            continue
+        result.append(
+            {
+                "event_id": event.id,
+                "date": day,
+                "person_name": event.gift_person_name,
+                "event_kind": event.gift_event_kind,
+                "last_received_amount": _last_amount(rows, "received"),
+                "last_given_amount": _last_amount(rows, "given"),
+            }
+        )
+    return sorted(result, key=lambda r: r["event_id"])
+
+
+def _gift_events_between(db: Session, first: date, last: date, *conditions) -> list[Event]:
+    """`first`~`last`(둘 다 포함)에 시작하는 경조사 일정(이름·종류가 있는 것)."""
+    return list(
+        db.scalars(
+            select(Event).where(
+                Event.gift_person_name.is_not(None),
+                Event.gift_event_kind.is_not(None),
+                Event.start_at >= datetime.combine(first, time.min),
+                Event.start_at < datetime.combine(last + timedelta(days=1), time.min),
+                *conditions,
+            )
+        )
+    )
+
+
+def _records_by_person(db: Session, events: list[Event]) -> dict[str, list[GiftRecord]]:
+    """일정의 사람들(`name_key`)별 장부 기록 — 일정이 없으면 읽지 않는다."""
+    if not events:
+        return {}
+    lowered = {e.gift_person_name.lower() for e in events}
+    records: dict[str, list[GiftRecord]] = {}
+    for g in db.scalars(select(GiftRecord).where(func.lower(GiftRecord.person_name).in_(lowered))):
+        records.setdefault(name_key(g.person_name), []).append(g)
+    return records
+
+
+def _given_near(rows: list[GiftRecord], day: date) -> bool:
+    margin = timedelta(days=PENDING_RECORD_MARGIN_DAYS)
+    return any(g.direction == "given" and abs(g.event_date - day) <= margin for g in rows)
+
+
+def _last_amount(rows: list[GiftRecord], direction: str) -> Decimal | None:
+    """그 방향의 가장 최근 기록(행사일, 같은 날이면 나중에 적은 것) 금액 — 없으면 None."""
+    latest = max((g for g in rows if g.direction == direction), key=lambda g: (g.event_date, g.id), default=None)
+    return latest.amount if latest is not None else None
 
 
 def _gift_event(db: Session, event_id: int) -> Event | None:

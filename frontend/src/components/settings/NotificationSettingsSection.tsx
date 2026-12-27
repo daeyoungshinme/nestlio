@@ -24,6 +24,7 @@ export const NOTIF_PREF_GROUPS: { label: string; keys: (keyof NotificationPrefsO
       "savings_pace_reminder",
       "settlement_reminder",
       "recurring_reminder",
+      "gift_event_upcoming",
       "low_balance",
       "insurance_renewal",
       "savings_maturity",
@@ -67,6 +68,11 @@ export const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string
     key: "recurring_reminder",
     label: "반복 내역 미리 알림",
     hint: "반복 내역이 적히기 며칠 전(반복 내역마다 정한 날, 0이면 끔)에 알림함으로 알려줘요 — 주말·공휴일이면 옮긴 날 기준",
+  },
+  {
+    key: "gift_event_upcoming",
+    label: "경조사 전날 알림",
+    hint: "경조사 일정 전날 저녁, 그분께 지난번 받은 돈(없으면 낸 돈)을 알림함으로 알려줘요 — 장부에 이미 낸 돈을 적었으면 알리지 않아요",
   },
   {
     key: "insurance_renewal",

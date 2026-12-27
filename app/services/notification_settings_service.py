@@ -34,6 +34,7 @@ NOTIF_TYPES = (
     "settlement_reminder",
     "insurance_renewal",
     "recurring_reminder",
+    "gift_event_upcoming",
     "savings_maturity",
     "loan_maturity",
     "low_balance",

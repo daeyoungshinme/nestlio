@@ -295,6 +295,8 @@ def test_pending_events_lists_recent_gift_events_without_a_given_record(seeded_d
     )
     assert (kim["given_total"], kim["received_total"]) == (Decimal("50000"), Decimal("100000"))
     assert (rows[0]["given_total"], rows[0]["received_total"]) == (Decimal("0"), Decimal("0"))
+    # 마지막으로 받은 금액 — 낸 돈 폼이 "지난번 받은 만큼"으로 채운다
+    assert (kim["last_received_amount"], rows[0]["last_received_amount"]) == (Decimal("100000"), None)
 
 
 def test_pending_events_drops_events_with_a_given_record_near_the_day(seeded_db):

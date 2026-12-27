@@ -36,6 +36,7 @@ NotifType = Literal[
     "google_reauth",
     "app_error",
     "year_review",
+    "gift_event_upcoming",
     "other",
 ]
 _NOTIF_TYPES = frozenset(get_args(NotifType))
@@ -76,6 +77,8 @@ class NotificationOut(BaseModel):
     detail: str | None
     is_read: bool
     reactions: list[NotificationReactionOut] = []
+    # 경조사 전날 알림(gift_event_upcoming)만 — 그 일정의 지금 사람 이름(지운 일정이면 null). 알림함이 장부 그 사람 기록으로 잇는다.
+    gift_person_name: str | None = None
 
 
 class NotificationListOut(BaseModel):

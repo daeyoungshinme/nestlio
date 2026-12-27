@@ -85,6 +85,8 @@ export interface GiftPendingEventOut {
   event_kind: GiftEventKind;
   given_total: string;
   received_total: string;
+  /** 그 사람에게 마지막으로 받은 금액(없으면 null) */
+  last_received_amount?: string | null;
 }
 
 export interface GiftHistoryOut {
