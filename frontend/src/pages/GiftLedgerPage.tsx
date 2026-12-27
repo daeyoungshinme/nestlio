@@ -36,6 +36,7 @@ type FormState = { gift?: GiftOut; personName?: string } | null;
 
 /** 홈 "장부에 적기"(`giftFromEventLink`)가 붙이는 파라미터. */
 const FROM_EVENT_PARAM = "from_event";
+const PERSON_PARAM = "person";
 
 function PersonRow({ person, onClick }: { person: GiftPersonOut; onClick: () => void }) {
   const owed = owedAmount(person);
@@ -96,6 +97,20 @@ export default function GiftLedgerPage() {
       },
       { replace: true },
     );
+  };
+  // ?person=<이름> — 그 사람 기록 창을 연다(경조사 전날 알림). 닫으면 파라미터를 지운다(replace).
+  const openPersonName = personName ?? (searchParams.get(PERSON_PARAM) || null);
+  const closePerson = () => {
+    setPersonName(null);
+    if (searchParams.has(PERSON_PARAM)) {
+      setSearchParams(
+        (params) => {
+          params.delete(PERSON_PARAM);
+          return params;
+        },
+        { replace: true },
+      );
+    }
   };
   const giftsQuery = useQuery({
     queryKey: QUERY_KEYS.gifts,
@@ -210,13 +225,13 @@ export default function GiftLedgerPage() {
         </QueryBoundary>
       )}
 
-      {personName !== null && (
+      {openPersonName !== null && (
         <GiftPersonModal
-          name={personName}
+          name={openPersonName}
           users={users}
           onEdit={(gift) => setForm({ gift })}
           onAdd={(name) => setForm({ personName: name })}
-          onClose={() => setPersonName(null)}
+          onClose={closePerson}
         />
       )}
       {showPaste && <GiftPasteModal onClose={() => setShowPaste(false)} />}

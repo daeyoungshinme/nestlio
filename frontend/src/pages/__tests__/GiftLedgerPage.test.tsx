@@ -279,6 +279,84 @@ describe("GiftLedgerPage", () => {
     expect(within(form).getByLabelText(/누구에게 냈나요/)).toHaveValue("이서연");
   });
 
+  it("그분께 받은 기록이 있으면 낸 돈 폼에 지난번 받은 만큼 채우고, 고친 뒤 되돌릴 수 있다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": ({ name }: { name: string }) => ({ name, given_total: "0", received_total: "100000", records: [] }),
+      "GET /gifts/pending-events": [
+        {
+          event_id: 7,
+          title: "김민준 결혼식",
+          date: "2026-07-14",
+          person_name: "김민준",
+          event_kind: "wedding",
+          given_total: "0",
+          received_total: "100000",
+          last_received_amount: "100000.00",
+        },
+      ],
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts?from_event=7" });
+
+    const form = await screen.findByRole("dialog", { name: "경조사 기록하기" });
+    const amount = within(form).getByLabelText(/금액/, { selector: "input" });
+    expect(amount).toHaveValue("100,000");
+    expect(within(form).getByText("지난번 받은 만큼(100,000원) 채웠어요. 고쳐도 돼요.")).toBeInTheDocument();
+
+    await user.clear(amount);
+    await user.type(amount, "50000");
+    await user.click(within(form).getByRole("button", { name: "지난번 받은 만큼(100,000원)으로 되돌리기" }));
+    expect(amount).toHaveValue("100,000");
+  });
+
+  it("받은 기록이 없으면 금액을 채우지 않는다", async () => {
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": ({ name }: { name: string }) => ({ name, given_total: "0", received_total: "0", records: [] }),
+      "GET /gifts/pending-events": [
+        {
+          event_id: 7,
+          title: "이서연 부친상",
+          date: "2026-07-14",
+          person_name: "이서연",
+          event_kind: "funeral",
+          given_total: "0",
+          received_total: "0",
+          last_received_amount: null,
+        },
+      ],
+    });
+    renderPage(<GiftLedgerPage />, { route: "/gifts?from_event=7" });
+
+    const form = await screen.findByRole("dialog", { name: "경조사 기록하기" });
+    expect(within(form).getByLabelText(/금액/, { selector: "input" })).toHaveDisplayValue("0");
+    expect(within(form).queryByText(/지난번 받은 만큼/)).not.toBeInTheDocument();
+  });
+
+  it("?person=으로 열면 그 사람 기록 창을 열고, 닫으면 다시 열리지 않는다", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /gifts/people": [person()],
+      "GET /gifts/history": ({ name }: { name: string }) => ({
+        name,
+        given_total: "50000",
+        received_total: "100000",
+        records: [gift()],
+      }),
+    });
+    renderPage(<GiftLedgerPage />, { route: `/gifts?person=${encodeURIComponent("김민준")}` });
+
+    const personDialog = await screen.findByRole("dialog", { name: "김민준" });
+    expect(await within(personDialog).findByText("받은 것보다 50,000원 덜 드렸어요.")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // 목록의 사람 줄은 그대로 눌러 다시 열 수 있다
+    await user.click(screen.getByRole("button", { name: /김민준/ }));
+    expect(await screen.findByRole("dialog", { name: "김민준" })).toBeInTheDocument();
+  });
+
   it("그새 장부에 적어 목록에 없는 일정이면 폼을 열지 않는다", async () => {
     mockApi({ "GET /gifts/people": [person()], "GET /gifts/pending-events": [] });
     renderPage(<GiftLedgerPage />, { route: "/gifts?from_event=7" });

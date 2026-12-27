@@ -11,6 +11,7 @@ import OwnerSelect from "@/components/common/OwnerSelect";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import { INPUT_SM, LABEL_SM } from "@/constants/inputStyles";
 import { QUERY_KEYS, TRANSACTION_RELATED_KEYS } from "@/constants/queryKeys";
+import { TOUCH_TARGET_COMPACT_MOBILE_ONLY } from "@/constants/uiSizes";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useCategories, useUsers } from "@/hooks/useReferenceData";
 import { accentOutlineClass, errorMessageTextClass } from "@/utils/colors";
@@ -73,7 +74,9 @@ export default function GiftFormModal({ gift, prefill, personName, fromEvent, on
   const [eventDate, setEventDate] = useState(
     gift?.event_date ?? prefill?.event_date ?? fromEvent?.date ?? currentDateIso(),
   );
-  const [amount, setAmount] = useState(toAmountInputValue(gift?.amount ?? prefill?.amount ?? ""));
+  // 일정에서 연 낸 돈 폼은 그분께 지난번 받은 만큼 미리 채운다(고칠 수 있다)
+  const lastReceived = gift === undefined && prefill === undefined ? fromEvent?.last_received_amount ?? null : null;
+  const [amount, setAmount] = useState(toAmountInputValue(gift?.amount ?? prefill?.amount ?? lastReceived ?? ""));
   const [side, setSide] = useState(gift?.side_user_id ?? prefill?.side_user_id ?? "");
   const [memo, setMemo] = useState(gift?.memo ?? prefill?.memo ?? "");
   const [recordTransaction, setRecordTransaction] = useState(true);
@@ -221,6 +224,20 @@ export default function GiftFormModal({ gift, prefill, personName, fromEvent, on
         </div>
         <div className="space-y-2">
           <AmountInput id={`${fieldId}-amount`} label="금액" value={amount} required onChange={setAmount} />
+          {lastReceived !== null &&
+            (amount === toAmountInputValue(lastReceived) ? (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                지난번 받은 만큼({formatKrw(lastReceived)}) 채웠어요. 고쳐도 돼요.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAmount(toAmountInputValue(lastReceived))}
+                className={`text-xs ${TOUCH_TARGET_COMPACT_MOBILE_ONLY} font-medium text-primary-600 dark:text-primary-400 hover:underline`}
+              >
+                지난번 받은 만큼({formatKrw(lastReceived)})으로 되돌리기
+              </button>
+            ))}
           <div className="flex gap-2" role="group" aria-label="금액 빠르게 고르기">
             {GIFT_QUICK_AMOUNTS.map((value) => (
               <button

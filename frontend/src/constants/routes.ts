@@ -106,6 +106,11 @@ export function giftFromEventLink(eventId: number): string {
   return `${ROUTES.gifts}?from_event=${eventId}`;
 }
 
+/** 장부에서 한 사람의 기록 창을 연다(경조사 전날 알림) — GiftLedgerPage가 `person`을 소비한다. */
+export function giftPersonLink(name: string): string {
+  return `${ROUTES.gifts}?${new URLSearchParams({ person: name }).toString()}`;
+}
+
 export function expenseProjectLink(projectId: number): string {
   return `${ROUTES.expenseProjects}/${projectId}`;
 }
