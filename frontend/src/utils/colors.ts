@@ -166,13 +166,15 @@ export function connectionStatusLabel(status: ConnectionStatus): string {
 /** 재무목표/챌린지가 공유하는 진행 상태 배지 타입 — 두 리소스가 각자 손으로 구현하던
  * 배지 색상표(구 challengeStatusBadgeClass 등)를 하나로 합친 것. 목표는 goalStatus.ts가,
  * 챌린지는 각 컴포넌트가 자신의 status 값을 이 타입으로 매핑해 재사용한다. */
-export type ProgressStatus = "on_track" | "behind" | "achieved" | "expired" | "neutral";
+/** `exceeded`는 지출 상한 챌린지가 상한을 넘은 상태. */
+export type ProgressStatus = "on_track" | "behind" | "achieved" | "expired" | "exceeded" | "neutral";
 
 const PROGRESS_STATUS_BADGE: Record<ProgressStatus, string> = {
   on_track: "bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300",
   behind: "bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300",
   achieved: "bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300",
   expired: "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400",
+  exceeded: "bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300",
   neutral: "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400",
 };
 
@@ -181,6 +183,7 @@ const PROGRESS_STATUS_LABEL: Record<ProgressStatus, string> = {
   behind: "지연",
   achieved: "달성",
   expired: "기간종료",
+  exceeded: "넘었어요",
   neutral: "진행중",
 };
 

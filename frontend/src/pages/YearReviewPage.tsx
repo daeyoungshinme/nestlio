@@ -177,7 +177,11 @@ function YearReview({ data }: { data: YearReviewOut }) {
                 </Link>
                 <span className={`shrink-0 ${MUTED}`}>
                   {formatDate(g.achieved_on)} ·{" "}
-                  {g.target_days != null ? `무지출 ${g.target_days}일` : formatKrwCompact(Number(g.required_amount))}
+                  {g.target_days != null
+                    ? `무지출 ${g.target_days}일`
+                    : g.challenge_metric === "category_cap"
+                      ? `상한 ${formatKrwCompact(Number(g.required_amount))} 지킴`
+                      : formatKrwCompact(Number(g.required_amount))}
                 </span>
               </li>
             ))}

@@ -8,6 +8,9 @@ import GoalListCard from "@/components/financialPlan/GoalListCard";
 import type { FinancialGoalOut } from "@/types";
 
 vi.mock("@/api/goals", () => ({ updateGoal: vi.fn(), updateGoalMonthlyTarget: vi.fn() }));
+vi.mock("@/api/categories", () => ({
+  fetchCategories: vi.fn(async () => [{ id: 11, name: "외식", kind: "expense", is_active: true, is_savings: false }]),
+}));
 
 const goal = (g: Partial<FinancialGoalOut>) =>
   ({
@@ -89,6 +92,40 @@ describe("GoalListCard", () => {
     expect(screen.getByText("무지출 챌린지")).toBeInTheDocument();
     expect(screen.queryByText(/진행 금액/)).toBeNull();
     expect(screen.queryByText(/저축 0원/)).toBeNull();
+  });
+
+  const capGoal = (g: Partial<FinancialGoalOut>) =>
+    goal({
+      kind: "challenge",
+      challenge_metric: "category_cap",
+      name: "외식 줄이기",
+      required_amount: "300000",
+      current_amount: "240000",
+      remaining_amount: "60000",
+      progress_pct: "80",
+      monthly_targets: [],
+      effective_status: "active",
+      start_date: "2026-12-01",
+      target_date: "2026-12-31",
+      category_ids: [11, 99],
+      ...g,
+    } as Partial<FinancialGoalOut>);
+
+  it("지출 상한 챌린지는 쓴 돈·상한·남은 여유와 묶은 카테고리를 보이고 진행 금액 입력이 없다", async () => {
+    renderCard(capGoal({}));
+    expect(screen.getByText("쓴 돈 24만원 / 상한 30만원 · 남은 여유 6만원")).toBeInTheDocument();
+    expect(screen.getByText("지출 상한")).toBeInTheDocument();
+    expect(screen.getByText("정상")).toBeInTheDocument();
+    expect(screen.queryByText(/진행 금액/)).toBeNull();
+    const link = await screen.findByRole("link", { name: "외식" });
+    expect(link.getAttribute("href")).toMatch(/category=11&month=2026-12/);
+    expect(screen.getByText(/쓰지 않는 카테고리 1개/)).toBeInTheDocument();
+  });
+
+  it("상한을 넘은 챌린지는 넘었어요 배지와 넘은 금액을 보인다", () => {
+    renderCard(capGoal({ current_amount: "320000", remaining_amount: "0", progress_pct: "100", effective_status: "exceeded" }));
+    expect(screen.getByText("넘었어요")).toBeInTheDocument();
+    expect(screen.getByText("쓴 돈 32만원 / 상한 30만원 · 2만원 넘음")).toBeInTheDocument();
   });
 
   it("보관한 목표는 수정·빠른 입력을 숨긴다(백엔드가 409로 막는다)", () => {

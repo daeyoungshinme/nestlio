@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
+import CapCategoryLinks from "@/components/financialPlan/CapCategoryLinks";
 import CombinedMembersList from "@/components/financialPlan/CombinedMembersList";
 import GoalProgressCard from "@/components/financialPlan/GoalProgressCard";
 import type { GoalProgressCardBadge, GoalProgressCardExtraDetail } from "@/components/financialPlan/GoalProgressCard";
@@ -16,7 +17,7 @@ import { progressStatusBadgeClass, progressStatusLabel } from "@/utils/colors";
 import { currentYearMonth } from "@/utils/date";
 import { formatDate, formatKrw, formatKrwCompact, formatYearMonth, toAmountInputValue } from "@/utils/format";
 import { celebrateIfCrossed } from "@/utils/goalMilestone";
-import { computeCardStatus, formatDday } from "@/utils/goalStatus";
+import { capSpendStatus, capSpendSummary, computeCardStatus, formatDday, isCapChallenge } from "@/utils/goalStatus";
 import { toast } from "@/utils/toast";
 import type { FinancialGoalOut } from "@/types";
 
@@ -80,6 +81,8 @@ export default function GoalListCard({
   const isChallenge = goal.kind === "challenge";
   // 무지출 챌린지는 가계부에서 날 수를 저절로 센다 — 직접 입력할 진행 금액이 없다.
   const isNoSpend = isChallenge && goal.challenge_metric === "no_spend_days";
+  // 지출 상한 챌린지도 묶은 카테고리 지출을 저절로 센다 — 진행률은 쓴 비율이다.
+  const isCap = isCapChallenge(goal);
   const isNetWorth = goal.kind === "net_worth";
   const isCombined = goal.kind === "combined";
   const hasLoanSource = goal.funding_sources.some((fs) => fs.type === "loan");
@@ -116,6 +119,7 @@ export default function GoalListCard({
     !isNetWorth &&
     !isCombined &&
     !isNoSpend &&
+    !isCap &&
     goal.funding_sources.length === 0 &&
     goal.monthly_targets.length === 0 &&
     (isChallenge ? goal.effective_status === "active" : status !== "achieved");
@@ -124,7 +128,10 @@ export default function GoalListCard({
     { label: progressStatusLabel(status), toneClassName: progressStatusBadgeClass(status) },
   ];
   if (isChallenge) {
-    badges.push({ label: isNoSpend ? "무지출 챌린지" : "챌린지", toneClassName: progressStatusBadgeClass("neutral") });
+    badges.push({
+      label: isNoSpend ? "무지출 챌린지" : isCap ? "지출 상한" : "챌린지",
+      toneClassName: progressStatusBadgeClass("neutral"),
+    });
   }
   if (isNetWorth) {
     badges.push({ label: "순자산 목표", toneClassName: progressStatusBadgeClass("neutral") });
@@ -145,6 +152,9 @@ export default function GoalListCard({
         ab !== null ? ` · 목표일 대비 ${Math.abs(ab)}개월 ${ab >= 0 ? "빠름" : "늦음"}` : ""
       }`,
     });
+  }
+  if (isCap) {
+    extraDetails.push({ key: "categories", content: <CapCategoryLinks goal={goal} /> });
   }
   if (isCombined && goal.combined_members.length > 0) {
     extraDetails.push({
@@ -232,9 +242,12 @@ export default function GoalListCard({
         ) : undefined
       }
       pct={Number(goal.progress_pct)}
+      barTone={isCap ? capSpendStatus(goal) : undefined}
       primaryDetail={
         isNoSpend ? (
           <>무지출 {goal.current_days ?? 0}일 / 목표 {goal.target_days ?? 0}일</>
+        ) : isCap ? (
+          capSpendSummary(goal)
         ) : (
         <>
           {isCombined ? "합계" : goal.funding_sources.length > 0 ? "연동 잔액" : "저축"}{" "}

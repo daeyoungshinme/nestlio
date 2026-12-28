@@ -18,6 +18,8 @@ const { fetchAllowanceStatus } = vi.hoisted(() => ({ fetchAllowanceStatus: vi.fn
 vi.mock("@/api/dashboard", () => ({ fetchAllowanceStatus }));
 const { fetchExpenseProjects } = vi.hoisted(() => ({ fetchExpenseProjects: vi.fn() }));
 vi.mock("@/api/expenseProjects", () => ({ fetchExpenseProjects }));
+const { fetchGoals } = vi.hoisted(() => ({ fetchGoals: vi.fn() }));
+vi.mock("@/api/goals", () => ({ fetchGoals }));
 const { fetchLoans } = vi.hoisted(() => ({ fetchLoans: vi.fn() }));
 vi.mock("@/api/loans", () => ({ fetchLoans }));
 vi.mock("@/api/cards", () => ({
@@ -77,6 +79,7 @@ beforeEach(() => {
   fetchLoans.mockResolvedValue([]);
   fetchCashflowPlan.mockResolvedValue({ items: [], category_budgets: [] });
   fetchAllowanceStatus.mockResolvedValue([]);
+  fetchGoals.mockResolvedValue([]);
 });
 
 // 신규 입력에 카테고리를 미리 골라 두면 바꾸지 않고 저장해 오분류된다 — 고르기 전엔 제출되지 않아야 한다.
@@ -508,6 +511,33 @@ describe("TransactionForm loan repayment", () => {
 });
 
 describe("TransactionForm 남은 예산", () => {
+  it("고른 카테고리가 든 진행 중 지출 상한 챌린지의 남은 여유를 보인다", async () => {
+    const today = currentDateIso();
+    fetchGoals.mockResolvedValue([
+      {
+        kind: "challenge",
+        challenge_metric: "category_cap",
+        effective_status: "active",
+        archived_at: null,
+        category_ids: [1],
+        start_date: shiftDateIso(today, -3),
+        target_date: shiftDateIso(today, 3),
+        name: "외식 줄이기",
+        required_amount: "300000",
+        current_amount: "240000",
+      },
+    ]);
+    renderForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    expect(await screen.findByText("챌린지 '외식 줄이기' 상한이 60,000원 남았어요")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^금액/), { target: { value: "70000" } });
+    expect(screen.getByText("적으면 챌린지 '외식 줄이기' 상한을 10,000원 넘겨요")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "교통" }));
+    expect(screen.queryByText(/챌린지 '외식 줄이기'/)).not.toBeInTheDocument();
+  });
+
   it("고른 카테고리의 그 달 예산이 얼마 남는지 보이고, 예산이 없거나 수입이면 보이지 않는다", async () => {
     fetchCashflowPlan.mockResolvedValue({
       items: [],

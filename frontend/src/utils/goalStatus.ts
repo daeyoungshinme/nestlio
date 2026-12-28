@@ -1,15 +1,39 @@
 import type { FinancialGoalOut } from "@/types";
-import type { ProgressStatus } from "@/utils/colors";
+import type { PlanStatus, ProgressStatus } from "@/utils/colors";
 import { parseDateIso } from "@/utils/date";
+import { formatKrwCompact } from "@/utils/format";
 
-/** kind="challenge"(단기 부부 챌린지)의 effective_status(active/succeeded/expired)를 목표 카드가
+/** kind="challenge"(단기 부부 챌린지)의 effective_status(active/succeeded/expired/exceeded)를 목표 카드가
  * 공유하는 ProgressStatus로 매핑한다 — 챌린지는 "월 저축 페이스"라는 개념이 없어 아래
  * computeGoalStatus의 suggested_monthly_amount 기반 판정을 쓰면 안 맞는다(적립 목표가 아니라
  * 기간제 미션이므로). */
 function computeChallengeStatus(goal: FinancialGoalOut): ProgressStatus {
   if (goal.effective_status === "succeeded") return "achieved";
   if (goal.effective_status === "expired") return "expired";
+  if (goal.effective_status === "exceeded") return "exceeded";
   return "on_track";
+}
+
+/** 지출 상한 챌린지인지 — 진행률이 모은 비율이 아니라 쓴 비율이다. */
+export function isCapChallenge(goal: Pick<FinancialGoalOut, "kind" | "challenge_metric">): boolean {
+  return goal.kind === "challenge" && goal.challenge_metric === "category_cap";
+}
+
+/** 상한 챌린지 막대 색 — 넘었으면 위험, 80% 이상 쓰면 주의(서버 알림 `CAP_WARNING_PCT`와 같은 선). */
+export function capSpendStatus(goal: Pick<FinancialGoalOut, "effective_status" | "progress_pct">): PlanStatus {
+  if (goal.effective_status === "exceeded") return "critical";
+  return Number(goal.progress_pct) >= 80 ? "warn" : "ok";
+}
+
+/** 상한 챌린지 한 줄 — "쓴 돈 24만원 / 상한 30만원 · 남은 여유 6만원", 넘었으면 "… · 2만원 넘음". */
+export function capSpendSummary(
+  goal: Pick<FinancialGoalOut, "current_amount" | "required_amount" | "remaining_amount" | "effective_status">,
+): string {
+  const spent = Number(goal.current_amount);
+  const cap = Number(goal.required_amount);
+  const head = `쓴 돈 ${formatKrwCompact(spent)} / 상한 ${formatKrwCompact(cap)}`;
+  if (goal.effective_status === "exceeded") return `${head} · ${formatKrwCompact(spent - cap)} 넘음`;
+  return `${head} · 남은 여유 ${formatKrwCompact(Number(goal.remaining_amount ?? Math.max(cap - spent, 0)))}`;
 }
 
 /** 오늘부터 목표일까지 남은 일수 (음수면 이미 지난 목표일). */

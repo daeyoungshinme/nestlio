@@ -13,7 +13,7 @@ import {
   progressStatusLabel,
   savingsStreakBadgeStyle,
 } from "@/utils/colors";
-import { computeCardStatus, formatDday } from "@/utils/goalStatus";
+import { capSpendStatus, capSpendSummary, computeCardStatus, formatDday, isCapChallenge } from "@/utils/goalStatus";
 import { formatKrw, formatKrwCompact, formatYearMonth } from "@/utils/format";
 import type { CoupleContribution } from "@/utils/contribution";
 import type { FinancialGoalOut, NotificationReactionOut } from "@/types";
@@ -132,11 +132,19 @@ export default function HomeGoalHero({
           title={goal.name}
           badges={badges}
           pct={Number(goal.progress_pct)}
+          barTone={isCapChallenge(goal) ? capSpendStatus(goal) : undefined}
           primaryDetail={
+            // 1순위가 챌린지일 수 있다 — 상한 챌린지는 쓴 돈, 무지출 챌린지는 날 수로 센다.
+            isCapChallenge(goal) ? (
+              capSpendSummary(goal)
+            ) : goal.kind === "challenge" && goal.challenge_metric === "no_spend_days" ? (
+              <>무지출 {goal.current_days ?? 0}일 / 목표 {goal.target_days ?? 0}일</>
+            ) : (
             <>
               {formatKrwCompact(Number(goal.current_amount))} / {formatKrwCompact(Number(goal.required_amount))}
               {goal.eta_year_month && ` · 예상 달성 ${formatYearMonth(goal.eta_year_month)}`}
             </>
+            )
           }
           pinnedDetail={
             <>
