@@ -78,6 +78,8 @@ export default function GoalListCard({
   });
 
   const isChallenge = goal.kind === "challenge";
+  // 무지출 챌린지는 가계부에서 날 수를 저절로 센다 — 직접 입력할 진행 금액이 없다.
+  const isNoSpend = isChallenge && goal.challenge_metric === "no_spend_days";
   const isNetWorth = goal.kind === "net_worth";
   const isCombined = goal.kind === "combined";
   const hasLoanSource = goal.funding_sources.some((fs) => fs.type === "loan");
@@ -113,6 +115,7 @@ export default function GoalListCard({
     !isArchived &&
     !isNetWorth &&
     !isCombined &&
+    !isNoSpend &&
     goal.funding_sources.length === 0 &&
     goal.monthly_targets.length === 0 &&
     (isChallenge ? goal.effective_status === "active" : status !== "achieved");
@@ -121,7 +124,7 @@ export default function GoalListCard({
     { label: progressStatusLabel(status), toneClassName: progressStatusBadgeClass(status) },
   ];
   if (isChallenge) {
-    badges.push({ label: "챌린지", toneClassName: progressStatusBadgeClass("neutral") });
+    badges.push({ label: isNoSpend ? "무지출 챌린지" : "챌린지", toneClassName: progressStatusBadgeClass("neutral") });
   }
   if (isNetWorth) {
     badges.push({ label: "순자산 목표", toneClassName: progressStatusBadgeClass("neutral") });
@@ -230,12 +233,16 @@ export default function GoalListCard({
       }
       pct={Number(goal.progress_pct)}
       primaryDetail={
+        isNoSpend ? (
+          <>무지출 {goal.current_days ?? 0}일 / 목표 {goal.target_days ?? 0}일</>
+        ) : (
         <>
           {isCombined ? "합계" : goal.funding_sources.length > 0 ? "연동 잔액" : "저축"}{" "}
           {formatKrwCompact(Number(goal.current_amount))} / 목표 {formatKrwCompact(Number(goal.required_amount))}
           {!isChallenge && <> · 월 {formatKrwCompact(Number(goal.planned_monthly_amount))}</>}
           {hasLoanSource && " (대출 차감)"}
         </>
+        )
       }
       pinnedDetail={
         <Link

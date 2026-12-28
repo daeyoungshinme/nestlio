@@ -88,6 +88,30 @@ describe("GoalFormModal", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ kind: "challenge", name: "외식 줄이기" }));
   });
 
+  it("submits a no-spend challenge with target days instead of an amount", () => {
+    const onSubmit = renderModal({ initial: { ...emptyChallengeDraft(), start_date: "2026-12-01", target_date: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText(/^챌린지 제목/), { target: { value: "무지출 열흘" } });
+    fireEvent.click(screen.getByRole("button", { name: "무지출 날" }));
+
+    expect(screen.queryByLabelText(/^목표 금액/)).toBeNull();
+    const days = screen.getByLabelText(/^목표 무지출 날/);
+    expect(days).toHaveAttribute("max", "31");
+    expect(screen.getByText(/기간 31일 중/)).toBeInTheDocument();
+    fireEvent.change(days, { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ challenge_metric: "no_spend_days", target_days: "10" });
+  });
+
+  it("hides the challenge metric choice when editing", () => {
+    renderModal({
+      initial: { ...emptyChallengeDraft(), challenge_metric: "no_spend_days", target_days: "5" },
+      existingGoal: { id: 1, kind: "challenge" } as FinancialGoalOut,
+    });
+    expect(screen.queryByRole("button", { name: "무지출 날" })).toBeNull();
+    expect(screen.getByLabelText(/^목표 무지출 날/)).toHaveValue(5);
+    expect(screen.queryByLabelText(/^진행 금액/)).toBeNull();
+  });
+
   it("switching kind keeps the typed name but resets the other fields", () => {
     const onSubmit = renderModal();
     fireEvent.change(screen.getByLabelText(/^재무목표/), { target: { value: "여행 자금" } });
