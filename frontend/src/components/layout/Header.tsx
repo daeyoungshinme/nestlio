@@ -55,6 +55,8 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   year_review: "연말 부부 결산",
   gift_event_upcoming: "내일 경조사",
   cap_challenge_warning: "챌린지 지출 상한",
+  wish_item: "함께 사기",
+  wish_item_vote: "함께 사기 의견",
   other: "알림",
 };
 

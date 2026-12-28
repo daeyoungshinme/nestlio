@@ -43,6 +43,7 @@ export const NOTIF_PREF_GROUPS: { label: string; keys: (keyof NotificationPrefsO
       "big_expense",
       "todo",
       "transaction_question",
+      "wish_item",
     ],
   },
 ];
@@ -123,6 +124,11 @@ export const NOTIF_PREF_FIELDS: { key: keyof NotificationPrefsOut; label: string
     key: "transaction_question",
     label: "가계부 내역 물어보기",
     hint: "배우자가 내역을 물어보거나 내 질문에 답하면 알림함과 이메일로 알려줘요",
+  },
+  {
+    key: "wish_item",
+    label: "함께 사기 목록",
+    hint: "배우자가 사고 싶은 물건을 올리거나 내가 올린 물건에 의견을 남기면 알림함에 알려줘요",
   },
 ];
 

@@ -166,6 +166,10 @@ FIELD_LABELS: dict[str, str] = {
     "hospitalization": "입원",
     "death": "사망",
     "disability": "후유장해",
+    # 함께 사기
+    "price": "가격",
+    "url": "링크",
+    "bought_at": "산 날",
 }
 _NO_LABEL_TYPES = {"value_error", "assertion_error"}
 

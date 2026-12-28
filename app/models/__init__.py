@@ -38,6 +38,7 @@ from app.models.transaction import Transaction
 from app.models.transaction_question import TransactionQuestion
 from app.models.user import User
 from app.models.user_setting import UserSetting
+from app.models.wish_item import WishItem, WishItemVote
 
 __all__ = [
     "Account",
@@ -81,4 +82,6 @@ __all__ = [
     "TransactionQuestion",
     "User",
     "UserSetting",
+    "WishItem",
+    "WishItemVote",
 ]

@@ -66,6 +66,7 @@ export const SETTINGS: SettingsOut = {
     transaction_question: true,
     big_expense: true,
     gift_event_upcoming: true,
+    wish_item: true,
   },
   couple_photo_url: null,
   insurance_targets: { cancer: "0", stroke: "0", heart: "0", hospitalization: "0", death: "0", disability: "0" },
