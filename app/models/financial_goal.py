@@ -52,6 +52,10 @@ class FinancialGoal(Base):
     status: Mapped[str] = mapped_column(String(10), default="active")  # 'active' | 'succeeded'
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    # kind="challenge"만: "amount"(돈 모으기, 기본) | "no_spend_days"(무지출 챌린지 — 기간 중 생활비를 안 쓴 날 수가
+    # target_days에 닿으면 성공, 금액 칸은 쓰지 않는다; goal_progress_service.is_no_spend). 다른 kind는 항상 "amount".
+    challenge_metric: Mapped[str] = mapped_column(String(20), default="amount", server_default="amount")
+    target_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 진행금액이 목표금액에 처음 닿은 날(모든 kind). 한 번 채우면 진행금액이 다시 내려가도 지우지 않는다 —
     # "언제 이뤘나"는 기록이다(goal_service.record_achievement, 20:00 안전망과 저장 직후 마일스톤 확인이 채운다).
     achieved_on: Mapped[date | None] = mapped_column(Date, nullable=True)

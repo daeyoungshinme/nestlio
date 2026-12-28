@@ -57,6 +57,8 @@ export interface YearReviewGoalOut {
   kind: string;
   required_amount: string;
   achieved_on: string;
+  /** 무지출 챌린지만 — 금액 대신 목표 날 수 */
+  target_days?: number | null;
 }
 
 /** 시작은 지난해 12월(없으면 그해 첫 달) 스냅샷, 끝은 그해 마지막 스냅샷 */

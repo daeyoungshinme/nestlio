@@ -85,6 +85,7 @@ FIELD_LABELS: dict[str, str] = {
     "target_amount": "월 금액",
     "achieved_amount": "달성액",
     "required_amount": "목표 금액",
+    "target_days": "목표 날 수",
     "current_amount": "진행 금액",
     "monthly_saving_amount": "월 저축액",
     "monthly_target": "월 실적 목표",

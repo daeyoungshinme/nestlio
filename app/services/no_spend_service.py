@@ -5,6 +5,7 @@
 - 센 기간: 그 달 1일 ~ 어제(이번 달 — 오늘은 아직 끝나지 않았다) 또는 말일(지난 달). 가구의 첫 거래 날짜보다 앞선 날은
   세지 않는다 — 쓰기 시작한 달에 기록하기 전 날들이 무지출로 잡히지 않게.
 - 지난달 비교는 같은 길이(이번 달이면 1일 ~ 어제와 같은 날, 지난달이 짧으면 말일). 그 기간을 하나도 셀 수 없으면 None.
+- 무지출 챌린지(`goal_progress_service`)도 같은 기준으로 센다 — 기간은 `counted_span`, 셈은 `count_between`.
 """
 
 from datetime import date, timedelta
@@ -41,7 +42,26 @@ def _span(month_start: date, month_end: date, last_day: int | None, first_day: d
     return (start, end) if start <= end else None
 
 
-def _spent_days(db: Session, start: date, end: date) -> set[date]:
+def counted_span(start: date | None, end: date | None, *, today: date, first_day: date | None) -> tuple[date, date] | None:
+    """정한 기간(챌린지)에서 셀 날 — 시작일(가구 첫 거래보다 앞이면 첫 거래 날)부터 종료일과 어제 중 이른 날까지(오늘은
+    아직 끝나지 않았다). 셀 날이 없으면 None."""
+    if first_day is None or start is None or end is None:
+        return None
+    span_start, span_end = max(start, first_day), min(end, today - timedelta(days=1))
+    return (span_start, span_end) if span_start <= span_end else None
+
+
+def count_between(spent_days: set[date], start: date, end: date) -> int:
+    return len(compute(spent_days, start, end))
+
+
+def first_record_day(db: Session) -> date | None:
+    """가구의 첫 거래 날짜 — 그보다 앞선 날은 무지출로 세지 않는다."""
+    return db.query(func.min(Transaction.transaction_date)).scalar()
+
+
+def spent_days(db: Session, start: date, end: date) -> set[date]:
+    """`start`~`end`에 생활비(변동·비정기, 0보다 큰 지출 — 저축·환불 제외)를 쓴 날."""
     rows = (
         db.query(Transaction.transaction_date)
         .join(Category, Transaction.category_id == Category.id)
@@ -66,14 +86,14 @@ def build(db: Session, year_month: str, *, today: date) -> dict:
         return empty  # 이번 달은 어제까지 — 1일엔 셀 날이 없다
     last_day = today.day - 1 if current else None
     prev_start, prev_end = month_bounds(shift_month(month_start, -1))
-    first_day = db.query(func.min(Transaction.transaction_date)).scalar()
+    first_day = first_record_day(db)
 
     span = _span(month_start, month_end, last_day, first_day)
     prev_span = _span(prev_start, prev_end, last_day, first_day)
     spans = [s for s in (span, prev_span) if s is not None]
     if not spans:
         return empty
-    spent = _spent_days(db, min(s[0] for s in spans), max(s[1] for s in spans))
+    spent = spent_days(db, min(s[0] for s in spans), max(s[1] for s in spans))
 
     days = compute(spent, *span) if span else []
     previous = None

@@ -4965,6 +4965,14 @@ export interface components {
              * @default false
              */
             exclude_real_estate: boolean;
+            /**
+             * Challenge Metric
+             * @default amount
+             * @enum {string}
+             */
+            challenge_metric: "amount" | "no_spend_days";
+            /** Target Days */
+            target_days?: number | null;
         };
         /** FinancialGoalOut */
         FinancialGoalOut: {
@@ -5050,6 +5058,16 @@ export interface components {
              * @default false
              */
             exclude_real_estate: boolean;
+            /**
+             * Challenge Metric
+             * @default amount
+             * @enum {string}
+             */
+            challenge_metric: "amount" | "no_spend_days";
+            /** Target Days */
+            target_days?: number | null;
+            /** Current Days */
+            current_days?: number | null;
         };
         /** FinancialGoalUpdateIn */
         FinancialGoalUpdateIn: {
@@ -5089,6 +5107,8 @@ export interface components {
             growlio_user_ids?: string[] | null;
             /** Exclude Real Estate */
             exclude_real_estate?: boolean | null;
+            /** Target Days */
+            target_days?: number | null;
         };
         /** FundingSourceIn */
         FundingSourceIn: {
@@ -8505,6 +8525,8 @@ export interface components {
              * Format: date
              */
             achieved_on: string;
+            /** Target Days */
+            target_days?: number | null;
         };
         /** YearReviewMonthOut */
         YearReviewMonthOut: {

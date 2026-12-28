@@ -179,6 +179,8 @@ class YearReviewGoalOut(BaseModel):
     kind: str
     required_amount: Decimal
     achieved_on: date
+    # 무지출 챌린지만 — 금액 대신 목표 날 수
+    target_days: int | None = None
 
 
 class YearReviewNetWorthOut(BaseModel):

@@ -12,11 +12,57 @@ from app.services import (
     account_service,
     combined_goal_service,
     net_worth_service,
+    no_spend_service,
     real_estate_service,
     savings_product_plan_service,
 )
-from app.utils.dates import month_bounds, months_between, parse_year_month, shift_month, span_bounds, year_month_str
+from app.utils.dates import (
+    month_bounds,
+    months_between,
+    parse_year_month,
+    shift_month,
+    span_bounds,
+    today_kst,
+    year_month_str,
+)
 from app.utils.money import whole_won
+
+NO_SPEND_METRIC = "no_spend_days"
+
+
+def is_no_spend(goal: FinancialGoal) -> bool:
+    """무지출 챌린지 — 진행값이 금액이 아니라 기간 중 생활비를 안 쓴 날 수다(no_spend_service와 같은 기준)."""
+    return goal.kind == "challenge" and goal.challenge_metric == NO_SPEND_METRIC
+
+
+def target_value(goal: FinancialGoal) -> Decimal:
+    """진행값과 견줄 목표 — 무지출 챌린지는 목표 날 수, 그 밖엔 목표금액. 성공·달성·마일스톤 판정은 이것과 견준다."""
+    if is_no_spend(goal):
+        return Decimal(goal.target_days or 0)
+    return goal.required_amount
+
+
+def _no_spend_counts(db: Session, goals: list[FinancialGoal], today: date | None) -> dict[int, int]:
+    """무지출 챌린지 id → 기간 중 무지출 날 수. 챌린지가 여럿이어도 쓴 날은 기간 합집합으로 한 번만 읽는다. 보관한
+    챌린지는 보관 때 얼린 값(manual_current_amount)."""
+    targets = [goal for goal in goals if is_no_spend(goal)]
+    if not targets:
+        return {}
+    counts = {goal.id: int(goal.manual_current_amount) for goal in targets if goal.archived_at is not None}
+    live = [goal for goal in targets if goal.archived_at is None]
+    if not live:
+        return counts
+    today = today or today_kst()
+    first_day = no_spend_service.first_record_day(db)
+    spans = {
+        goal.id: no_spend_service.counted_span(goal.start_date, goal.target_date, today=today, first_day=first_day)
+        for goal in live
+    }
+    real = [span for span in spans.values() if span is not None]
+    spent = no_spend_service.spent_days(db, min(s[0] for s in real), max(s[1] for s in real)) if real else set()
+    for goal_id, span in spans.items():
+        counts[goal_id] = no_spend_service.count_between(spent, *span) if span is not None else 0
+    return counts
 
 
 def active_funding_sources(goal: FinancialGoal) -> list[GoalFundingSource]:
@@ -106,13 +152,16 @@ def net_worth_now(db: Session, exclude_real_estate: bool = False) -> Decimal:
     return net_worth - real_estate_service.real_estate_net(db) if exclude_real_estate else net_worth
 
 
-def compute_current_amount(db: Session, goal: FinancialGoal) -> Decimal:
+def compute_current_amount(db: Session, goal: FinancialGoal, today: date | None = None) -> Decimal:
     """연동된 저축상품·계좌 잔액 합에서 연동된 대출 잔액을 뺀 값. 연동이 하나도 없으면 수동 입력값.
     kind="goal"이 미연동이면서 monthly_targets이 있으면(월별 계획을 쓰는 신규 장기목표) 월별
     achieved_amount 합을 쓴다 — 연동된 목표는 잔액이 이미 진실의 원천이라(월별 합산과 어긋날
     수 있음, 이자 등 거래 외 변동 포함) 그대로 두고, monthly_targets이 아예 없는 기존 목표(이
     기능 도입 전에 만든 목표)는 하위호환을 위해 manual_current_amount를 그대로 쓴다.
-    kind="net_worth"는 가구 순자산 전체(exclude_real_estate면 부동산 순액 제외)."""
+    kind="net_worth"는 가구 순자산 전체(exclude_real_estate면 부동산 순액 제외). 무지출 챌린지는 금액이 아니라 무지출
+    날 수(`target_value`와 견주는 진행값)."""
+    if is_no_spend(goal):
+        return Decimal(_no_spend_counts(db, [goal], today)[goal.id])
     if goal.kind == "net_worth":
         return net_worth_now(db, goal.exclude_real_estate)
     if goal.kind == combined_goal_service.KIND:
@@ -290,6 +339,8 @@ class _Prefetched:
     # 순자산 목표 중 "부동산 제외"가 있을 때만 — 부동산 상품 잔액 − 짝 담보대출(real_estate_service.real_estate_net).
     real_estate_net: Decimal = Decimal("0")
     snapshots: dict = field(default_factory=dict)
+    # 무지출 챌린지 id → 무지출 날 수(그런 챌린지가 있을 때만)
+    no_spend_days: dict[int, int] = field(default_factory=dict)
 
     def net_worth_for(self, goal: FinancialGoal) -> Decimal:
         return self.net_worth - self.real_estate_net if goal.exclude_real_estate else self.net_worth
@@ -309,7 +360,9 @@ def _member_goals(goals: list[FinancialGoal]) -> list[FinancialGoal]:
     ]
 
 
-def _prefetch(db: Session, goals: list[FinancialGoal], include_linked_rows: bool) -> _Prefetched:
+def _prefetch(
+    db: Session, goals: list[FinancialGoal], include_linked_rows: bool, today: date | None = None
+) -> _Prefetched:
     linked_goals = [goal for goal in goals if _is_linked_goal(goal)] if include_linked_rows else []
     # 통합 목표의 구성 목표 계좌도 같이 — 상세(to_out 단건)는 구성 목표가 goals에 없다.
     balance_goals = goals + _member_goals(goals)
@@ -328,6 +381,7 @@ def _prefetch(db: Session, goals: list[FinancialGoal], include_linked_rows: bool
             else Decimal("0")
         ),
         snapshots=combined_goal_service.active_snapshots(db) if has_combined else {},
+        no_spend_days=_no_spend_counts(db, goals, today),
     )
 
 
@@ -422,12 +476,14 @@ def _combined_parts(
     }
 
 
-def current_amounts(db: Session, goals: list[FinancialGoal]) -> dict[int, Decimal]:
+def current_amounts(db: Session, goals: list[FinancialGoal], today: date | None = None) -> dict[int, Decimal]:
     """목표 id → compute_current_amount 값. 목표 수와 무관한 쿼리 수로 계산한다(마일스톤 일괄 확인용)."""
-    prefetched = _prefetch(db, goals, include_linked_rows=False)
+    prefetched = _prefetch(db, goals, include_linked_rows=False, today=today)
     amounts: dict[int, Decimal] = {}
     for goal in goals:
-        if goal.kind == "net_worth":
+        if is_no_spend(goal):
+            amounts[goal.id] = Decimal(prefetched.no_spend_days[goal.id])
+        elif goal.kind == "net_worth":
             amounts[goal.id] = prefetched.net_worth_for(goal)
         elif goal.kind == combined_goal_service.KIND:
             amounts[goal.id] = _combined_parts(db, goal, prefetched, {})["current_amount"]
@@ -442,7 +498,7 @@ def list_out(db: Session, goals: list[FinancialGoal], today: date) -> list[dict]
     """목표 목록 응답. 상품별 이번 달 계획액·계좌 잔액·연동 거래·순자산은 목표마다 조회하지 않고 한 번만
     가져와 모든 목표가 나눠 쓴다(쿼리 수가 목표 수와 무관 — tests/test_goal_service.py가 고정)."""
     planned_by_product = savings_product_plan_service.planned_by_product_for_month(db, year_month_str(today))
-    prefetched = _prefetch(db, goals, include_linked_rows=True)
+    prefetched = _prefetch(db, goals, include_linked_rows=True, today=today)
     return [to_out(db, goal, today, planned_by_product=planned_by_product, prefetched=prefetched) for goal in goals]
 
 
@@ -454,7 +510,7 @@ def to_out(
     prefetched: _Prefetched | None = None,
 ) -> dict:
     if prefetched is None:
-        prefetched = _prefetch(db, [goal], include_linked_rows=True)
+        prefetched = _prefetch(db, [goal], include_linked_rows=True, today=today)
     breakdown = funding_source_breakdown(db, goal, prefetched.account_balances)
     if planned_by_product is None:
         planned_by_product = savings_product_plan_service.planned_by_product_for_month(db, year_month_str(today))
@@ -476,6 +532,15 @@ def to_out(
         else {}
     )
     eta_year_month = compute_eta_year_month(today, current_amount, goal.required_amount, planned_monthly)
+    status_view = effective_status(goal, today)
+    no_spend = is_no_spend(goal)
+    current_days = prefetched.no_spend_days.get(goal.id, 0) if no_spend else None
+    if no_spend:
+        # 금액 칸·예상 도달은 쓰지 않는다 — 진행률은 날 수로. 저장된 상태는 저장·20시 안전망 때 바뀌므로 그 사이에 이미
+        # 다 채웠으면 성공으로 보인다(기간이 끝난 다음 날 아침에 "기간 지남"으로 보이지 않게).
+        current_amount, eta_year_month = Decimal("0"), None
+        if status_view != "succeeded" and goal.target_days and current_days >= goal.target_days:
+            status_view = "succeeded"
     return {
         "id": goal.id,
         "kind": goal.kind,
@@ -488,25 +553,32 @@ def to_out(
         "monthly_saving_amount": goal.monthly_saving_amount,
         "planned_monthly_amount": planned_monthly,
         "expected_annual_return_pct": goal.expected_annual_return_pct,
-        "eta_with_return_year_month": compute_eta_with_return(
+        "eta_with_return_year_month": None
+        if no_spend
+        else compute_eta_with_return(
             today, current_amount, goal.required_amount, planned_monthly, goal.expected_annual_return_pct
         ),
         "current_amount": current_amount,
-        "progress_pct": compute_progress_pct(current_amount, goal.required_amount),
+        "progress_pct": compute_progress_pct(
+            Decimal(current_days) if no_spend else current_amount, target_value(goal)
+        ),
+        "challenge_metric": goal.challenge_metric if goal.kind == "challenge" else "amount",
+        "target_days": goal.target_days if no_spend else None,
+        "current_days": current_days,
         "sort_order": goal.sort_order,
         "funding_sources": breakdown,
         "combined_members": combined["members"] if combined is not None else [],
         "overlap_amount": combined["overlap_amount"] if combined is not None else None,
         "exclude_real_estate": goal.exclude_real_estate,
         "months_remaining": months_remaining,
-        "suggested_monthly_amount": compute_suggested_monthly_amount(
-            current_amount, goal.required_amount, months_remaining
-        ),
+        "suggested_monthly_amount": None
+        if no_spend
+        else compute_suggested_monthly_amount(current_amount, goal.required_amount, months_remaining),
         "eta_year_month": eta_year_month,
         "ahead_behind_months": compute_ahead_behind_months(eta_year_month, goal.target_date),
         "start_date": goal.start_date,
         "status": goal.status,
-        "effective_status": effective_status(goal, today),
+        "effective_status": status_view,
         "created_by_id": goal.created_by_id,
         "completed_at": goal.completed_at,
         "achieved_on": goal.achieved_on,

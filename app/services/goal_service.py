@@ -216,8 +216,9 @@ def _apply_challenge_completion(
         return
     now = now or now_kst()
     if current_amount is None:
-        current_amount = goal_progress_service.compute_current_amount(db, goal)
-    if goal.status == "active" and goal.required_amount > 0 and current_amount >= goal.required_amount:
+        current_amount = goal_progress_service.compute_current_amount(db, goal, today=now.date())
+    target = goal_progress_service.target_value(goal)
+    if goal.status == "active" and target > 0 and current_amount >= target:
         goal.status = "succeeded"
         goal.completed_at = now
 
@@ -243,7 +244,16 @@ def create_goal(
     member_goal_ids: list[int] | None = None,
     growlio_user_ids: list[uuid.UUID] | None = None,
     exclude_real_estate: bool = False,
+    challenge_metric: str = "amount",
+    target_days: int | None = None,
 ) -> FinancialGoal:
+    no_spend = challenge_metric == goal_progress_service.NO_SPEND_METRIC
+    if no_spend:
+        if kind != "challenge":
+            raise NoSpendChallengeError("무지출 날 수는 챌린지에만 정할 수 있어요.")
+        _check_no_spend_period(start_date, target_date, target_days)
+        # 금액 칸은 쓰지 않는다 — 진행값은 무지출 날 수(goal_progress_service.target_value)
+        required_amount, current_amount, funding_sources, monthly_targets = Decimal("0"), Decimal("0"), None, None
     if kind == "net_worth":
         if db.query(FinancialGoal.id).filter(FinancialGoal.kind == "net_worth").first() is not None:
             raise NetWorthGoalExistsError("순자산 목표는 하나만 만들 수 있어요. 기존 목표를 수정해 주세요.")
@@ -268,6 +278,8 @@ def create_goal(
         # 만든 사람은 챌린지에만 남긴다("누가 건 챌린지" 표시) — 장기·순자산·통합 목표는 부부 공동이다.
         created_by_id=created_by_id if kind == "challenge" else None,
         exclude_real_estate=exclude_real_estate and kind == "net_worth",
+        challenge_metric=goal_progress_service.NO_SPEND_METRIC if no_spend else "amount",
+        target_days=target_days if no_spend else None,
     )
     _apply_funding_sources(db, goal, funding_sources)
     plan_targets.apply_monthly_targets(goal, monthly_targets, GoalMonthlyTarget)
@@ -304,6 +316,7 @@ def update_goal(
     member_goal_ids: list[int] | None = None,
     growlio_user_ids: list[uuid.UUID] | None = None,
     exclude_real_estate: bool | None = None,
+    target_days: int | None = None,
 ) -> FinancialGoal | None:
     """통합 목표의 구성은 member_goal_ids·growlio_user_ids가 둘 다 None이면 그대로 둔다. 어느 목표를 고쳐도 통합
     목표의 목표금액을 다시 맞춘다(구성 목표의 목표금액이 바뀔 수 있다). exclude_real_estate는 None이면 그대로(순자산 목표만)."""
@@ -313,6 +326,12 @@ def update_goal(
     _ensure_not_archived(goal)
     if goal.kind in _DERIVED_KINDS:
         funding_sources, monthly_targets, current_amount = None, None, Decimal("0")
+    if goal_progress_service.is_no_spend(goal):
+        # 무지출 챌린지는 무지출로 남는다(종류는 바꾸지 않는다). target_days를 생략하면 그대로.
+        target_days = goal.target_days if target_days is None else target_days
+        _check_no_spend_period(start_date, target_date, target_days)
+        goal.target_days = target_days
+        required_amount, current_amount, funding_sources, monthly_targets = Decimal("0"), Decimal("0"), None, None
     goal.priority = priority
     goal.name = name
     goal.target_age = target_age
@@ -340,6 +359,21 @@ def update_goal(
 ARCHIVABLE_KINDS = ("goal", "challenge")
 
 
+class NoSpendChallengeError(InvalidInputError):
+    pass
+
+
+def _check_no_spend_period(start_date: date | None, target_date: date | None, target_days: int | None) -> None:
+    """무지출 챌린지는 기간과 목표 날 수가 있어야 하고, 날 수가 기간보다 길 수 없다."""
+    if start_date is None or target_date is None:
+        raise NoSpendChallengeError("무지출 챌린지는 시작일과 종료일을 정해 주세요.")
+    if target_days is None:
+        raise NoSpendChallengeError("무지출 챌린지는 목표 날 수를 정해 주세요.")
+    period = (target_date - start_date).days + 1
+    if target_days > period:
+        raise NoSpendChallengeError(f"목표 날 수는 챌린지 기간({period}일)보다 길 수 없어요.")
+
+
 class GoalNotArchivableError(ConflictError):
     pass
 
@@ -358,9 +392,10 @@ def _ensure_not_archived(goal: FinancialGoal) -> None:
 def record_achievement(goal: FinancialGoal, current_amount: Decimal, today: date) -> bool:
     """진행금액이 목표금액에 처음 닿았으면 achieved_on을 채운다(커밋은 호출자). 이미 채웠거나 보관했거나 목표금액이
     없으면 그대로. 진행금액이 다시 내려가도 지우지 않는다 — 언제 이뤘는지는 기록이다. 바뀌었으면 True."""
-    if goal.achieved_on is not None or goal.archived_at is not None or not goal.required_amount:
+    target = goal_progress_service.target_value(goal)
+    if goal.achieved_on is not None or goal.archived_at is not None or not target:
         return False
-    if current_amount < goal.required_amount:
+    if current_amount < target:
         return False
     goal.achieved_on = today
     return True
@@ -380,7 +415,7 @@ def archive_goal(db: Session, goal_id: int, *, release_funding: bool, now: datet
         raise GoalNotArchivableError("순자산·통합 목표는 보관할 수 없어요. 목표 금액을 올려 이어가 보세요.")
     if goal.archived_at is not None:
         return goal
-    goal.manual_current_amount = goal_progress_service.compute_current_amount(db, goal)
+    goal.manual_current_amount = goal_progress_service.compute_current_amount(db, goal, today=now.date())
     if release_funding:
         goal.funding_sources.clear()
     goal.archived_at = now
@@ -455,7 +490,7 @@ def sync_challenge_statuses(db: Session, now: datetime) -> list[FinancialGoal]:
         .all()
     )
     # 챌린지마다 compute_current_amount를 돌리면 N+1 — 목표 목록과 같은 일괄 계산을 쓴다.
-    amounts = goal_progress_service.current_amounts(db, challenges)
+    amounts = goal_progress_service.current_amounts(db, challenges, today=now.date())
     for goal in challenges:
         _apply_challenge_completion(db, goal, now, amounts[goal.id])
         if goal.status == "succeeded":
