@@ -3202,6 +3202,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wish-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_api_v1_wish_items_get"];
+        put?: never;
+        /** Create Item */
+        post: operations["create_item_api_v1_wish_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wish-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Item */
+        put: operations["update_item_api_v1_wish_items__item_id__put"];
+        post?: never;
+        /** Delete Item */
+        delete: operations["delete_item_api_v1_wish_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wish-items/{item_id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vote
+         * @description 좋아요·다시 생각해요 — 지금 남긴 의견과 같으면 지운다.
+         */
+        post: operations["vote_api_v1_wish_items__item_id__vote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wish-items/{item_id}/buy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy
+         * @description 샀어요 — 가계부에도 적으면 그 지출을 만들어 잇는다.
+         */
+        post: operations["buy_api_v1_wish_items__item_id__buy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wish-items/{item_id}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop
+         * @description 안 사기로 했어요.
+         */
+        post: operations["drop_api_v1_wish_items__item_id__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wish-items/{item_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description 접은 것 되살리기.
+         */
+        post: operations["reopen_api_v1_wish_items__item_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wish-items/{item_id}/goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Goal
+         * @description 모아서 살 큰 물건 — 장기 목표를 만들어 잇는다(응답의 `goal_id`가 만든 목표).
+         */
+        post: operations["make_goal_api_v1_wish_items__item_id__goal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/jobs/tick": {
         parameters: {
             query?: never;
@@ -6668,7 +6804,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "gift_event_upcoming" | "cap_challenge_warning" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "gift_event_upcoming" | "cap_challenge_warning" | "wish_item" | "wish_item_vote" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -6776,6 +6912,11 @@ export interface components {
              * @default true
              */
             gift_event_upcoming: boolean;
+            /**
+             * Wish Item
+             * @default true
+             */
+            wish_item: boolean;
         };
         /** NotificationPrefsOut */
         NotificationPrefsOut: {
@@ -6861,6 +7002,11 @@ export interface components {
              * @default true
              */
             gift_event_upcoming: boolean;
+            /**
+             * Wish Item
+             * @default true
+             */
+            wish_item: boolean;
         };
         /** NotificationReactionIn */
         NotificationReactionIn: {
@@ -8488,6 +8634,132 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WishBuyIn
+         * @description 샀어요 — 가계부에도 적으면(기본) 지출 거래를 만들어 잇는다. 적지 않으면 산 날만 남긴다.
+         */
+        WishBuyIn: {
+            /**
+             * Record Transaction
+             * @default true
+             */
+            record_transaction: boolean;
+            /** Amount */
+            amount: number | string;
+            /**
+             * Bought At
+             * Format: date
+             */
+            bought_at: string;
+            /** Category Id */
+            category_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Card Id */
+            card_id?: number | null;
+            /** Payment Method */
+            payment_method?: ("cash" | "credit_card" | "debit_card" | "transfer" | "other") | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+        };
+        /** WishItemIn */
+        WishItemIn: {
+            /** Name */
+            name: string;
+            /** Price */
+            price: number | string;
+            /**
+             * Priority
+             * @default normal
+             * @enum {string}
+             */
+            priority: "high" | "normal" | "low";
+            /** Url */
+            url?: string | null;
+            /** Memo */
+            memo?: string | null;
+        };
+        /** WishItemOut */
+        WishItemOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Price */
+            price: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "high" | "normal" | "low";
+            /** Url */
+            url: string | null;
+            /** Memo */
+            memo: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "bought" | "dropped";
+            /** Bought At */
+            bought_at: string | null;
+            /** Transaction Id */
+            transaction_id: number | null;
+            /** Goal Id */
+            goal_id: number | null;
+            /**
+             * Created By Id
+             * Format: uuid
+             */
+            created_by_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Votes */
+            votes: components["schemas"]["WishVoteOut"][];
+        };
+        /**
+         * WishListOut
+         * @description 열린 것(우선순위 → 올린 순), 산 것(최근 산 순), 접은 것(최근 접은 순)과 열린 것을 모두 살 때 드는 돈.
+         */
+        WishListOut: {
+            /** Open */
+            open: components["schemas"]["WishItemOut"][];
+            /** Bought */
+            bought: components["schemas"]["WishItemOut"][];
+            /** Dropped */
+            dropped: components["schemas"]["WishItemOut"][];
+            /** Open Total */
+            open_total: string;
+        };
+        /** WishVoteIn */
+        WishVoteIn: {
+            /**
+             * Vote
+             * @enum {string}
+             */
+            vote: "like" | "rethink";
+        };
+        /** WishVoteOut */
+        WishVoteOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Vote
+             * @enum {string}
+             */
+            vote: "like" | "rethink";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** YearReviewGiftKindOut */
         YearReviewGiftKindOut: {
@@ -15530,6 +15802,313 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_items_api_v1_wish_items_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_item_api_v1_wish_items_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_api_v1_wish_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_wish_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vote_api_v1_wish_items__item_id__vote_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishVoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buy_api_v1_wish_items__item_id__buy_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishBuyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_api_v1_wish_items__item_id__drop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_api_v1_wish_items__item_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_goal_api_v1_wish_items__item_id__goal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishItemOut"];
                 };
             };
             /** @description Validation Error */

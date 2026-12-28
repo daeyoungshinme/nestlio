@@ -106,6 +106,7 @@ class NotificationPrefsOut(BaseModel):
     transaction_question: bool = True
     big_expense: bool = True
     gift_event_upcoming: bool = True
+    wish_item: bool = True
 
 
 class NotificationPrefsIn(NotificationPrefsOut):

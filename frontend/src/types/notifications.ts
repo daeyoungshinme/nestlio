@@ -39,6 +39,8 @@ export type NotifType =
   | "year_review"
   | "gift_event_upcoming"
   | "cap_challenge_warning"
+  | "wish_item"
+  | "wish_item_vote"
   | "other";
 
 export interface NotificationOut {

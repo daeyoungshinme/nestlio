@@ -91,6 +91,8 @@ export interface NotificationPrefsOut {
   transaction_question: boolean;
   big_expense: boolean;
   gift_event_upcoming: boolean;
+  /** 함께 사기 목록 — 배우자가 올리거나 내 물건에 의견을 남기면. */
+  wish_item: boolean;
 }
 
 export type NotificationPrefsIn = NotificationPrefsOut;

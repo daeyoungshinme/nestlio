@@ -337,3 +337,16 @@ def event_summary_text(event, when: datetime, header: str | None = None) -> str:
         lines.append("")
         lines.append(event.description)
     return "\n".join(lines)
+
+
+def wish_item_added_message(actor_name: str, item) -> str:
+    """함께 사기 목록에 올렸을 때 배우자 알림함 문구."""
+    return f"{actor_name}님이 함께 사기 목록에 올렸어요: {item.name} {format_won(item.price)} — 좋아요나 다시 생각해요를 남겨 주세요"
+
+
+WISH_VOTE_PHRASE = {"like": "좋아요를 남겼어요", "rethink": "다시 생각해 보자고 했어요"}
+
+
+def wish_item_vote_message(actor_name: str, item, vote: str) -> str:
+    """함께 사기 의견을 남겼을 때 올린 사람 알림함 문구."""
+    return f"{actor_name}님이 '{item.name}'에 {WISH_VOTE_PHRASE[vote]}"

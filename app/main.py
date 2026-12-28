@@ -36,6 +36,7 @@ from app.routers import (
     transaction_questions,
     transactions,
     users,
+    wish_items,
 )
 
 API_PREFIX = "/api/v1"
@@ -68,6 +69,7 @@ API_ROUTERS = (
     gifts.router,
     tags.router,
     settlement.router,
+    wish_items.router,
 )
 
 
