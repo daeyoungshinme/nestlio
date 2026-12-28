@@ -3,6 +3,7 @@ import type { BenchmarkGroup } from "@/types/categories";
 import type { CategoryAmountOut, OwnerTotalsOut, TotalsOut } from "@/types/dashboard";
 import type { CashflowSection } from "@/types/plan";
 import type { GiftEventKind } from "@/types/gifts";
+import type { ChallengeMetric } from "@/types/goals";
 import type { TagSummaryOut } from "@/types/tags";
 
 export interface YearlyMonthRowOut {
@@ -59,6 +60,8 @@ export interface YearReviewGoalOut {
   achieved_on: string;
   /** 무지출 챌린지만 — 금액 대신 목표 날 수 */
   target_days?: number | null;
+  /** 지출 상한 챌린지면 "category_cap" — required_amount는 지킨 상한. 구 캐시엔 없을 수 있다. */
+  challenge_metric?: ChallengeMetric;
 }
 
 /** 시작은 지난해 12월(없으면 그해 첫 달) 스냅샷, 끝은 그해 마지막 스냅샷 */

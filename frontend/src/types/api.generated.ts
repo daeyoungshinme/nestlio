@@ -4970,9 +4970,11 @@ export interface components {
              * @default amount
              * @enum {string}
              */
-            challenge_metric: "amount" | "no_spend_days";
+            challenge_metric: "amount" | "no_spend_days" | "category_cap";
             /** Target Days */
             target_days?: number | null;
+            /** Category Ids */
+            category_ids?: number[] | null;
         };
         /** FinancialGoalOut */
         FinancialGoalOut: {
@@ -5032,7 +5034,7 @@ export interface components {
              */
             status: "active" | "succeeded";
             /** Effective Status */
-            effective_status?: ("active" | "succeeded" | "expired") | null;
+            effective_status?: ("active" | "succeeded" | "expired" | "exceeded") | null;
             /** Created By Id */
             created_by_id?: string | null;
             /** Completed At */
@@ -5063,11 +5065,18 @@ export interface components {
              * @default amount
              * @enum {string}
              */
-            challenge_metric: "amount" | "no_spend_days";
+            challenge_metric: "amount" | "no_spend_days" | "category_cap";
             /** Target Days */
             target_days?: number | null;
             /** Current Days */
             current_days?: number | null;
+            /**
+             * Category Ids
+             * @default []
+             */
+            category_ids: number[];
+            /** Remaining Amount */
+            remaining_amount?: string | null;
         };
         /** FinancialGoalUpdateIn */
         FinancialGoalUpdateIn: {
@@ -5109,6 +5118,8 @@ export interface components {
             exclude_real_estate?: boolean | null;
             /** Target Days */
             target_days?: number | null;
+            /** Category Ids */
+            category_ids?: number[] | null;
         };
         /** FundingSourceIn */
         FundingSourceIn: {
@@ -6657,7 +6668,7 @@ export interface components {
              * Notif Type
              * @enum {string}
              */
-            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "gift_event_upcoming" | "other";
+            notif_type: "email_weekly" | "email_monthly" | "threshold_alert" | "goal_milestone" | "challenge_success" | "event_reminder" | "event_change" | "goal_cheer" | "savings_pace_reminder" | "partner_saving" | "allowance_alert" | "settlement_reminder" | "insurance_renewal" | "recurring_reminder" | "savings_maturity" | "loan_maturity" | "low_balance" | "deduction_deadline" | "loan_paid_off" | "partner_daily_spending" | "todo" | "transaction_question" | "transaction_answer" | "big_expense" | "google_reauth" | "app_error" | "year_review" | "gift_event_upcoming" | "cap_challenge_warning" | "other";
             /** Related Type */
             related_type: string | null;
             /** Related Id */
@@ -8527,6 +8538,12 @@ export interface components {
             achieved_on: string;
             /** Target Days */
             target_days?: number | null;
+            /**
+             * Challenge Metric
+             * @default amount
+             * @enum {string}
+             */
+            challenge_metric: "amount" | "no_spend_days" | "category_cap";
         };
         /** YearReviewMonthOut */
         YearReviewMonthOut: {

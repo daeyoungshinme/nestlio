@@ -15,7 +15,7 @@ import { useMe } from "@/hooks/useReferenceData";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { PAGE_TITLE_ID } from "@/constants/layout";
 import { pageTitleFor } from "@/constants/nav";
-import { accountsSectionLink, giftPersonLink, ledgerAskLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
+import { accountsSectionLink, giftPersonLink, goalDetailLink, ledgerAskLink, ledgerQuestionLink, recurringManageLink, ROUTES, savingsReviewLink, yearReviewLink } from "@/constants/routes";
 import { TOUCH_TARGET_COMPACT_MOBILE_ONLY, TOUCH_TARGET_MIN, TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { unreadCountBadgeClass } from "@/utils/colors";
 import { currentDateIso } from "@/utils/date";
@@ -54,6 +54,7 @@ const NOTIF_TYPE_LABEL: Record<NotifType, string> = {
   app_error: "앱 오류",
   year_review: "연말 부부 결산",
   gift_event_upcoming: "내일 경조사",
+  cap_challenge_warning: "챌린지 지출 상한",
   other: "알림",
 };
 
@@ -110,6 +111,10 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
     return n.gift_person_name
       ? { to: giftPersonLink(n.gift_person_name), label: "지난 기록 보기" }
       : { to: ROUTES.gifts, label: "장부 보기" };
+  }
+  // 지출 상한 챌린지 경고 — related_id가 목표 id
+  if (n.notif_type === "cap_challenge_warning" && n.related_id) {
+    return { to: goalDetailLink(n.related_id), label: "챌린지 보기" };
   }
   // 연말 결산 — 키가 그해(YYYY)
   if (n.notif_type === "year_review" && n.year_month && YEAR.test(n.year_month)) {

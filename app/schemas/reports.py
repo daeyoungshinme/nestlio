@@ -181,6 +181,8 @@ class YearReviewGoalOut(BaseModel):
     achieved_on: date
     # 무지출 챌린지만 — 금액 대신 목표 날 수
     target_days: int | None = None
+    # 지출 상한 챌린지면 "category_cap" — required_amount는 지킨 상한이다
+    challenge_metric: Literal["amount", "no_spend_days", "category_cap"] = "amount"
 
 
 class YearReviewNetWorthOut(BaseModel):

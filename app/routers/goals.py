@@ -83,6 +83,7 @@ def create_goal(
         exclude_real_estate=payload.exclude_real_estate,
         challenge_metric=payload.challenge_metric,
         target_days=payload.target_days,
+        category_ids=payload.category_ids,
     )
     notification_service.celebrate_goal_milestone_best_effort(db, goal.id, today)
     return goal_progress_service.to_out(db, goal, today)
@@ -117,6 +118,7 @@ def update_goal(
         growlio_user_ids=payload.growlio_user_ids,
         exclude_real_estate=payload.exclude_real_estate,
         target_days=payload.target_days,
+        category_ids=payload.category_ids,
     )
     if goal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="목표를 찾을 수 없습니다.")

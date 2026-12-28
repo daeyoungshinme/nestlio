@@ -37,6 +37,7 @@ NotifType = Literal[
     "app_error",
     "year_review",
     "gift_event_upcoming",
+    "cap_challenge_warning",
     "other",
 ]
 _NOTIF_TYPES = frozenset(get_args(NotifType))

@@ -10,8 +10,11 @@ from app.schemas.common import DbInt, KrwAmount, KrwBalance, Pct, YearMonth, bou
 FundingSourceType = Literal["savings_product", "account", "loan"]
 GoalKind = Literal["goal", "challenge", "net_worth", "combined"]
 CombinedMemberType = Literal["goal", "growlio"]
-# kind="challenge"만 — 금액 챌린지 | 무지출 챌린지(기간 중 생활비를 안 쓴 날 수)
-ChallengeMetric = Literal["amount", "no_spend_days"]
+# kind="challenge"만 — 금액 챌린지 | 무지출 챌린지(기간 중 생활비를 안 쓴 날 수) | 지출 상한 챌린지(묶은 카테고리 지출 합이
+# 상한을 넘지 않은 채 기간을 마치면 성공)
+ChallengeMetric = Literal["amount", "no_spend_days", "category_cap"]
+# 상한 챌린지가 묶을 카테고리 — 개수 상한은 goal_service.MAX_CAP_CATEGORIES와 같다
+CapCategoryIds = Annotated[list[DbInt], Field(max_length=20)]
 # 무지출 챌린지의 목표 날 수 — 기간보다 길 수 없는 건 서비스가 본다(goal_service._check_no_spend_period)
 NoSpendTargetDays = Annotated[int, Field(ge=1, le=366)]
 
@@ -127,7 +130,8 @@ class FinancialGoalOut(BaseModel):
     # 아래 5개는 kind="challenge"(단기 부부 챌린지)일 때만 채워진다.
     start_date: date | None = None
     status: Literal["active", "succeeded"] = "active"
-    effective_status: Literal["active", "succeeded", "expired"] | None = None
+    # exceeded: 지출 상한 챌린지가 상한을 넘었다(저장하지 않고 매번 계산)
+    effective_status: Literal["active", "succeeded", "expired", "exceeded"] | None = None
     created_by_id: uuid.UUID | None = None
     completed_at: datetime | None = None
     # 진행금액이 목표금액에 처음 닿은 날(모든 kind) — 한 번 채우면 유지된다.
@@ -146,6 +150,10 @@ class FinancialGoalOut(BaseModel):
     challenge_metric: ChallengeMetric = "amount"
     target_days: int | None = None
     current_days: int | None = None
+    # 지출 상한 챌린지만: 묶은 카테고리, 상한(required_amount)까지 남은 돈(0 바닥). current_amount = 기간 중 쓴 돈,
+    # progress_pct = 쓴 비율(100 상한) — 다른 목표와 반대로 높을수록 나쁘다.
+    category_ids: list[int] = []
+    remaining_amount: Decimal | None = None
 
 
 # 목표 나이(세) — 0·음수·수백 살은 목표 카드에 "-3세까지"처럼 그대로 보인다.
@@ -185,6 +193,8 @@ class FinancialGoalCreateIn(_GoalPeriodIn):
     # kind="challenge"만: "no_spend_days"면 무지출 챌린지(시작일·종료일·target_days 필수, 금액 칸은 무시). 만든 뒤 바꿀 수 없다.
     challenge_metric: ChallengeMetric = "amount"
     target_days: NoSpendTargetDays | None = None
+    # "category_cap"만: 묶을 지출 카테고리(하나 이상), 상한은 required_amount.
+    category_ids: CapCategoryIds | None = None
 
 
 class FinancialGoalUpdateIn(_GoalPeriodIn):
@@ -207,6 +217,8 @@ class FinancialGoalUpdateIn(_GoalPeriodIn):
     exclude_real_estate: bool | None = None
     # 무지출 챌린지만: None이면 그대로 둔다. 다른 목표는 무시.
     target_days: NoSpendTargetDays | None = None
+    # 지출 상한 챌린지만: None이면 묶은 카테고리를 그대로 둔다.
+    category_ids: CapCategoryIds | None = None
 
 
 class GrowlioGoalSettingsOut(BaseModel):

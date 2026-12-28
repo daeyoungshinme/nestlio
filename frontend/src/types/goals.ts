@@ -18,8 +18,9 @@ export interface FundingSourceIn {
  * combined = 부부 통합 목표(장기 목표 + 부부 각자의 growlio 투자목표의 합, 가구당 하나). */
 export type GoalKind = "goal" | "challenge" | "net_worth" | "combined";
 
-/** kind==="challenge"만 — 금액 챌린지 | 무지출 챌린지(기간 중 생활비를 안 쓴 날 수가 target_days에 닿으면 성공). */
-export type ChallengeMetric = "amount" | "no_spend_days";
+/** kind==="challenge"만 — 금액 챌린지 | 무지출 챌린지(기간 중 생활비를 안 쓴 날 수가 target_days에 닿으면 성공) |
+ * 지출 상한 챌린지(묶은 카테고리의 기간 중 지출 합이 상한 required_amount를 넘지 않은 채 기간을 마치면 성공). */
+export type ChallengeMetric = "amount" | "no_spend_days" | "category_cap";
 
 /** 부부 통합 목표의 구성 하나. growlio 값이 저장 전이거나 growlio에 목표가 없으면 금액이 null(합계에서 빠짐). */
 export interface CombinedMemberOut {
@@ -73,7 +74,8 @@ export interface FinancialGoalOut {
   // 아래 4개는 kind==="challenge"(단기 부부 챌린지)일 때만 의미가 있다.
   start_date: string | null;
   status: "active" | "succeeded";
-  effective_status: "active" | "succeeded" | "expired" | null;
+  /** exceeded: 지출 상한 챌린지가 상한을 넘었다(서버가 매번 계산). */
+  effective_status: "active" | "succeeded" | "expired" | "exceeded" | null;
   created_by_id: string | null;
   completed_at: string | null;
   /** 진행금액이 목표금액에 처음 닿은 날(YYYY-MM-DD) — 한 번 채우면 유지된다. */
@@ -91,6 +93,9 @@ export interface FinancialGoalOut {
   challenge_metric: ChallengeMetric;
   target_days: number | null;
   current_days: number | null;
+  /** 지출 상한 챌린지만: 묶은 카테고리, 상한까지 남은 돈(0 바닥) — current_amount는 쓴 돈, progress_pct는 쓴 비율. */
+  category_ids: number[];
+  remaining_amount: string | null;
 }
 
 export interface FinancialGoalCreateIn {
@@ -115,6 +120,8 @@ export interface FinancialGoalCreateIn {
   /** kind==="challenge"만 — 무지출 챌린지는 시작일·종료일·target_days 필수(금액 칸은 무시), 만든 뒤 바꿀 수 없다. */
   challenge_metric?: ChallengeMetric;
   target_days?: number | null;
+  /** challenge_metric==="category_cap"만 — 묶을 지출 카테고리(하나 이상, 수정 때 생략하면 그대로). */
+  category_ids?: number[] | null;
 }
 
 /** 종류(kind·challenge_metric)는 만든 뒤 바꾸지 않는다 — target_days는 무지출 챌린지만, 생략하면 그대로. */
