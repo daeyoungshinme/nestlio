@@ -38,6 +38,7 @@ export type NotifType =
   | "app_error"
   | "year_review"
   | "gift_event_upcoming"
+  | "cap_challenge_warning"
   | "other";
 
 export interface NotificationOut {

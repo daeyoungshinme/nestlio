@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session, joinedload, lazyload, selectinload
 from app.constants.sort_order import DEFAULT_SORT_ORDER
 from app.errors import ConflictError, InvalidInputError, NotFoundError
 from app.models.account import Account
+from app.models.category import Category
 from app.models.combined_goal_member import CombinedGoalMember
 from app.models.financial_goal import FinancialGoal
+from app.models.goal_cap_category import GoalCapCategory
 from app.models.goal_funding_source import GoalFundingSource
 from app.models.goal_monthly_target import GoalMonthlyTarget
 from app.models.loan import Loan
@@ -146,6 +148,21 @@ def list_goals(db: Session, *, include_archived: bool = False) -> list[Financial
     return query.order_by(FinancialGoal.priority, FinancialGoal.sort_order).all()
 
 
+def active_cap_challenges(db: Session) -> list[FinancialGoal]:
+    """진행 중(저장 상태 active·보관 안 함)인 지출 상한 챌린지 — 거래를 저장할 때마다 상한 알림이 보므로 목표 목록 전체를
+    읽지 않는다(컬렉션은 관계 기본값 selectin — 챌린지 수와 무관한 IN 쿼리)."""
+    return (
+        db.query(FinancialGoal)
+        .filter(
+            FinancialGoal.kind == "challenge",
+            FinancialGoal.challenge_metric == goal_progress_service.CATEGORY_CAP_METRIC,
+            FinancialGoal.status == "active",
+            FinancialGoal.archived_at.is_(None),
+        )
+        .all()
+    )
+
+
 def get_goal(db: Session, goal_id: int) -> FinancialGoal | None:
     return db.get(FinancialGoal, goal_id)
 
@@ -217,8 +234,7 @@ def _apply_challenge_completion(
     now = now or now_kst()
     if current_amount is None:
         current_amount = goal_progress_service.compute_current_amount(db, goal, today=now.date())
-    target = goal_progress_service.target_value(goal)
-    if goal.status == "active" and target > 0 and current_amount >= target:
+    if goal.status == "active" and goal_progress_service.reached_target(goal, current_amount, now.date()):
         goal.status = "succeeded"
         goal.completed_at = now
 
@@ -246,14 +262,28 @@ def create_goal(
     exclude_real_estate: bool = False,
     challenge_metric: str = "amount",
     target_days: int | None = None,
+    category_ids: list[int] | None = None,
 ) -> FinancialGoal:
     no_spend = challenge_metric == goal_progress_service.NO_SPEND_METRIC
+    cap = challenge_metric == goal_progress_service.CATEGORY_CAP_METRIC
     if no_spend:
         if kind != "challenge":
             raise NoSpendChallengeError("무지출 날 수는 챌린지에만 정할 수 있어요.")
         _check_no_spend_period(start_date, target_date, target_days)
         # 금액 칸은 쓰지 않는다 — 진행값은 무지출 날 수(goal_progress_service.target_value)
         required_amount, current_amount, funding_sources, monthly_targets = Decimal("0"), Decimal("0"), None, None
+    if cap:
+        if kind != "challenge":
+            raise CapChallengeError("지출 상한은 챌린지에만 정할 수 있어요.")
+        _check_cap(start_date, target_date, required_amount)
+        if target_date < (now or now_kst()).date():
+            # 지난 기간으로 만들면 만들자마자 "성공"이 된다 — 상한 챌린지는 앞으로의 약속이다.
+            raise CapChallengeError("종료일이 지난 지출 상한 챌린지는 만들 수 없어요.")
+        category_ids = _cap_categories(db, category_ids, existing=set())
+        # 진행값은 묶은 카테고리의 지출 합(goal_progress_service._cap_spent) — 자금원·월별 목표·직접 진행금액은 없다
+        current_amount, funding_sources, monthly_targets = Decimal("0"), None, None
+    elif category_ids:
+        raise CapChallengeError("카테고리는 지출 상한 챌린지에만 정할 수 있어요.")
     if kind == "net_worth":
         if db.query(FinancialGoal.id).filter(FinancialGoal.kind == "net_worth").first() is not None:
             raise NetWorthGoalExistsError("순자산 목표는 하나만 만들 수 있어요. 기존 목표를 수정해 주세요.")
@@ -278,7 +308,7 @@ def create_goal(
         # 만든 사람은 챌린지에만 남긴다("누가 건 챌린지" 표시) — 장기·순자산·통합 목표는 부부 공동이다.
         created_by_id=created_by_id if kind == "challenge" else None,
         exclude_real_estate=exclude_real_estate and kind == "net_worth",
-        challenge_metric=goal_progress_service.NO_SPEND_METRIC if no_spend else "amount",
+        challenge_metric=challenge_metric if no_spend or cap else "amount",
         target_days=target_days if no_spend else None,
     )
     _apply_funding_sources(db, goal, funding_sources)
@@ -289,6 +319,8 @@ def create_goal(
     db.flush()  # 완료 판정(compute_current_amount)이 funding_sources 관계를 조회하려면 goal/fs가
     # 먼저 세션에 반영(pending -> flushed)되어 있어야 한다 — transient 상태에서는 관계 lazy-load가
     # 동작하지 않는다.
+    if cap:
+        _replace_cap_categories(db, goal.id, category_ids)
     _apply_challenge_completion(db, goal, now)
     if kind == combined_goal_service.KIND:
         combined_goal_service.recompute_required(db)
@@ -317,6 +349,7 @@ def update_goal(
     growlio_user_ids: list[uuid.UUID] | None = None,
     exclude_real_estate: bool | None = None,
     target_days: int | None = None,
+    category_ids: list[int] | None = None,
 ) -> FinancialGoal | None:
     """통합 목표의 구성은 member_goal_ids·growlio_user_ids가 둘 다 None이면 그대로 둔다. 어느 목표를 고쳐도 통합
     목표의 목표금액을 다시 맞춘다(구성 목표의 목표금액이 바뀔 수 있다). exclude_real_estate는 None이면 그대로(순자산 목표만)."""
@@ -332,6 +365,16 @@ def update_goal(
         _check_no_spend_period(start_date, target_date, target_days)
         goal.target_days = target_days
         required_amount, current_amount, funding_sources, monthly_targets = Decimal("0"), Decimal("0"), None, None
+    cap = goal_progress_service.is_category_cap(goal)
+    if cap:
+        # 상한 챌린지는 상한 챌린지로 남는다. category_ids를 생략하면 묶은 카테고리를 그대로 둔다.
+        _check_cap(start_date, target_date, required_amount)
+        existing = goal_progress_service.cap_category_ids(db, [goal.id])[goal.id]
+        if category_ids is not None:
+            category_ids = _cap_categories(db, category_ids, existing=set(existing))
+        current_amount, funding_sources, monthly_targets = Decimal("0"), None, None
+    elif category_ids:
+        raise CapChallengeError("카테고리는 지출 상한 챌린지에만 정할 수 있어요.")
     goal.priority = priority
     goal.name = name
     goal.target_age = target_age
@@ -348,6 +391,8 @@ def update_goal(
     plan_targets.apply_monthly_targets(goal, monthly_targets, GoalMonthlyTarget)
     if goal.kind == combined_goal_service.KIND and (member_goal_ids is not None or growlio_user_ids is not None):
         combined_goal_service.apply_members(db, goal, member_goal_ids or [], growlio_user_ids or [])
+    if cap and category_ids is not None:
+        _replace_cap_categories(db, goal.id, category_ids)
     db.flush()
     _apply_challenge_completion(db, goal, now)
     combined_goal_service.recompute_required(db)
@@ -374,6 +419,47 @@ def _check_no_spend_period(start_date: date | None, target_date: date | None, ta
         raise NoSpendChallengeError(f"목표 날 수는 챌린지 기간({period}일)보다 길 수 없어요.")
 
 
+class CapChallengeError(InvalidInputError):
+    pass
+
+
+# 상한 챌린지 하나에 묶을 수 있는 카테고리 수(스키마 max_length와 같다)
+MAX_CAP_CATEGORIES = 20
+
+
+def _check_cap(start_date: date | None, target_date: date | None, cap_amount: Decimal) -> None:
+    """상한 챌린지는 기간과 0원보다 큰 상한이 있어야 한다."""
+    if start_date is None or target_date is None:
+        raise CapChallengeError("지출 상한 챌린지는 시작일과 종료일을 정해 주세요.")
+    if cap_amount <= 0:
+        raise CapChallengeError("지출 상한은 0원보다 크게 정해 주세요.")
+
+
+def _cap_categories(db: Session, category_ids: list[int] | None, *, existing: set[int]) -> list[int]:
+    """묶을 카테고리 검사 — 하나 이상, 지출 카테고리(저축 아님)만. 이미 묶인 카테고리는 그 사이 비활성화했어도 그대로
+    둘 수 있고, 새로 묶는 것은 활성 카테고리만. 중복은 한 번으로."""
+    ids = list(dict.fromkeys(category_ids or []))
+    if not ids:
+        raise CapChallengeError("지출 상한 챌린지는 카테고리를 하나 이상 골라 주세요.")
+    if len(ids) > MAX_CAP_CATEGORIES:
+        raise CapChallengeError(f"카테고리는 {MAX_CAP_CATEGORIES}개까지 고를 수 있어요.")
+    found = {c.id: c for c in db.query(Category).filter(Category.id.in_(ids))}
+    for category_id in ids:
+        category = found.get(category_id)
+        if category is None:
+            raise CapChallengeError("고른 카테고리를 찾을 수 없어요.")
+        if category.kind != "expense" or category.is_savings:
+            raise CapChallengeError(f"'{category.name}'은(는) 지출 카테고리가 아니라 상한을 정할 수 없어요.")
+        if not category.is_active and category_id not in existing:
+            raise CapChallengeError(f"'{category.name}'은(는) 쓰지 않는 카테고리라 고를 수 없어요.")
+    return ids
+
+
+def _replace_cap_categories(db: Session, goal_id: int, category_ids: list[int]) -> None:
+    db.query(GoalCapCategory).filter(GoalCapCategory.goal_id == goal_id).delete(synchronize_session=False)
+    db.add_all(GoalCapCategory(goal_id=goal_id, category_id=category_id) for category_id in category_ids)
+
+
 class GoalNotArchivableError(ConflictError):
     pass
 
@@ -392,10 +478,9 @@ def _ensure_not_archived(goal: FinancialGoal) -> None:
 def record_achievement(goal: FinancialGoal, current_amount: Decimal, today: date) -> bool:
     """진행금액이 목표금액에 처음 닿았으면 achieved_on을 채운다(커밋은 호출자). 이미 채웠거나 보관했거나 목표금액이
     없으면 그대로. 진행금액이 다시 내려가도 지우지 않는다 — 언제 이뤘는지는 기록이다. 바뀌었으면 True."""
-    target = goal_progress_service.target_value(goal)
-    if goal.achieved_on is not None or goal.archived_at is not None or not target:
+    if goal.achieved_on is not None or goal.archived_at is not None:
         return False
-    if current_amount < target:
+    if not goal_progress_service.reached_target(goal, current_amount, today):
         return False
     goal.achieved_on = today
     return True

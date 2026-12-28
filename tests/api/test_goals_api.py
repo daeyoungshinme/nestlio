@@ -111,6 +111,41 @@ def test_no_spend_challenge_round_trip(client, seeded_db, frozen_today):
     assert (updated["target_days"], updated["status"]) == (10, "succeeded")
 
 
+def test_cap_challenge_round_trip(client, seeded_db, frozen_today):
+    # frozen_today = 2026-07-15 — 7월 식비 상한 10만원에 7/3 식비 3만원, 고정비는 세지 않는다
+    from tests.factories import make_transaction
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    make_transaction(db, user, seeded_db["food"], "30000", frozen_today.replace(day=3))
+    make_transaction(db, user, seeded_db["rent"], "500000", frozen_today.replace(day=1))
+    payload = {"kind": "challenge", "name": "식비 줄이기", "challenge_metric": "category_cap",
+               "required_amount": "100000", "category_ids": [seeded_db["food"].id],
+               "start_date": "2026-07-01", "target_date": "2026-07-31"}
+    resp = client.post("/api/v1/financial-goals", json=payload)
+    assert resp.status_code == 201
+    body = resp.json()
+    assert (body["challenge_metric"], body["category_ids"], body["effective_status"]) == (
+        "category_cap", [seeded_db["food"].id], "active",
+    )
+    assert (body["current_amount"], body["remaining_amount"]) == ("30000.00", "70000.00")
+    assert float(body["progress_pct"]) == 30
+
+    income = client.post("/api/v1/financial-goals", json={**payload, "category_ids": [seeded_db["salary"].id]})
+    assert income.status_code == 400
+    assert income.json()["detail"] == "'급여'은(는) 지출 카테고리가 아니라 상한을 정할 수 없어요."
+    too_many = client.post("/api/v1/financial-goals", json={**payload, "category_ids": list(range(1, 22))})
+    assert too_many.status_code == 422
+    assert too_many.json()["detail"][0]["msg"].startswith("카테고리: ")
+
+    # 상한을 낮추면 바로 넘었어요, 카테고리를 생략하면 그대로
+    update = {"priority": 1, "name": "식비 줄이기", "target_age": None, "required_amount": "20000",
+              "monthly_saving_amount": "0", "start_date": "2026-07-01", "target_date": "2026-07-31"}
+    updated = client.put(f"/api/v1/financial-goals/{body['id']}", json=update).json()
+    assert (updated["effective_status"], updated["category_ids"], updated["status"]) == (
+        "exceeded", [seeded_db["food"].id], "active",
+    )
+
+
 def test_update_challenge_progress_reaching_target_succeeds(client, seeded_db):
     created = client.post(
         "/api/v1/financial-goals",

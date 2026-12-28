@@ -75,6 +75,7 @@ def _goals_achieved(db: Session, start: date, end: date) -> list[dict]:
             "achieved_on": g.achieved_on,
             # 무지출 챌린지만 — 금액 대신 "무지출 N일"
             "target_days": g.target_days if g.kind == "challenge" and g.challenge_metric == "no_spend_days" else None,
+            "challenge_metric": g.challenge_metric if g.kind == "challenge" else "amount",
         }
         for g in goals
     ]

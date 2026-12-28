@@ -339,10 +339,16 @@ def _celebrate_goal_milestone(
     # 달성 기록은 알림 켜짐과 무관하게 남긴다(목표 화면의 "달성" 배너·보관 흐름이 이 값을 본다).
     if goal_service.record_achievement(goal, current_amount, today):
         db.commit()
-    progress_pct = goal_progress_service.compute_progress_pct(current_amount, goal_progress_service.target_value(goal))
-    milestone = notification_log_service.highest_crossed_milestone(
-        progress_pct, milestones=(100,) if is_challenge else notification_log_service.MILESTONES
-    )
+    if goal_progress_service.is_category_cap(goal):
+        # 상한 챌린지의 진행률은 쓴 비율이라 100%는 실패 쪽이다 — 상한을 지킨 채 기간을 마쳤을 때만 축하한다.
+        milestone = 100 if goal_progress_service.reached_target(goal, current_amount, today) else None
+    else:
+        progress_pct = goal_progress_service.compute_progress_pct(
+            current_amount, goal_progress_service.target_value(goal)
+        )
+        milestone = notification_log_service.highest_crossed_milestone(
+            progress_pct, milestones=(100,) if is_challenge else notification_log_service.MILESTONES
+        )
     if milestone is None:
         return False
     notif_type = "challenge_success" if is_challenge else "goal_milestone"
@@ -427,6 +433,52 @@ def check_allowance_alert(db: Session, owner_user_id, year_month: str) -> bool:
     return True
 
 
+CAP_CHALLENGE_NOTIF_TYPE = "cap_challenge_warning"
+
+
+def check_cap_challenge_alerts(db: Session, *, today: date, category_id: int | None = None) -> int:
+    """진행 중인 지출 상한 챌린지가 상한의 80%를 처음 넘었거나 상한을 넘었으면 알림함에 한 번씩 남긴다(메일 없음 — 예산
+    경고와 같은 `threshold_alert` 토글). `category_id`를 주면(거래 저장 직후) 그 카테고리를 묶은 챌린지만 본다. 기간 밖
+    (시작 전·끝난 뒤)은 보지 않는다. 남긴 수를 돌려준다."""
+    if not notification_settings_service.is_enabled(db, "threshold_alert"):
+        return 0
+    goals = [
+        g
+        for g in goal_service.active_cap_challenges(db)
+        if g.start_date is not None
+        and g.target_date is not None
+        and g.start_date <= today <= g.target_date
+        and g.required_amount > 0
+    ]
+    if category_id is not None and goals:
+        categories = goal_progress_service.cap_category_ids(db, [g.id for g in goals])
+        goals = [g for g in goals if category_id in categories[g.id]]
+    if not goals:
+        return 0
+    spent = goal_progress_service.current_amounts(db, goals, today=today)
+    sent = 0
+    for goal in goals:
+        exceeded = spent[goal.id] > goal.required_amount
+        if not exceeded and spent[goal.id] * 100 < goal.required_amount * goal_progress_service.CAP_WARNING_PCT:
+            continue
+        # 단계마다 한 번 — 넘은 뒤에 80% 경고를 따로 보내지 않는다(넘었다는 알림이 더 크다)
+        period_key = "cap:over" if exceeded else "cap:warn"
+        if notification_log_service.already_sent(db, CAP_CHALLENGE_NOTIF_TYPE, period_key, goal.id):
+            continue
+        if not exceeded and notification_log_service.already_sent(db, CAP_CHALLENGE_NOTIF_TYPE, "cap:over", goal.id):
+            continue
+        notification_log_service.log_sent(
+            db,
+            CAP_CHALLENGE_NOTIF_TYPE,
+            period_key,
+            related_id=goal.id,
+            related_type="goal",
+            detail=email_messages.cap_challenge_alert_message(goal, spent[goal.id], exceeded),
+        )
+        sent += 1
+    return sent
+
+
 def alert_budget_after_transaction_save(db: Session, tx, background_tasks: BackgroundTasks | None = None) -> None:
     """지출 거래 저장 직후 그 카테고리 예산 임계치 알림 — 실패해도 거래는 이미 저장됐으니 로그만 남긴다
     (check_and_alert_budget_threshold가 실패 시 롤백까지 하므로 호출자는 같은 세션으로 응답을 만들 수 있다).
@@ -444,6 +496,11 @@ def alert_budget_after_transaction_save(db: Session, tx, background_tasks: Backg
     except Exception:
         db.rollback()  # 같은 세션으로 응답을 직렬화하므로 오염된 세션을 남기지 않는다
         logger.exception("용돈 알림 기록 실패 (거래는 정상 저장됨)")
+    try:
+        check_cap_challenge_alerts(db, today=today_kst(), category_id=tx.category_id)
+    except Exception:
+        db.rollback()
+        logger.exception("지출 상한 챌린지 알림 기록 실패 (거래는 정상 저장됨)")
 
 
 def celebrate_goal_milestone_best_effort(db: Session, goal_id: int, today: date | None = None) -> None:

@@ -30,6 +30,13 @@ def goal_milestone_message(goal, milestone: int, current_amount: Decimal, today:
             f"무지출 {int(current_amount)}일 / 목표 {goal.target_days}일"
         )
         return f"[Nestlio] 챌린지 성공 - {goal.name}", body
+    if goal.kind == "challenge" and goal.challenge_metric == "category_cap":
+        body = (
+            f'\U0001F389 "{goal.name}" 지출 상한 챌린지 성공! \U0001F389\n\n'
+            f"상한 {format_won(goal.required_amount)}을 넘기지 않고 기간을 마쳤어요!\n\n"
+            f"쓴 돈 {format_won(current_amount)} / 상한 {format_won(goal.required_amount)}"
+        )
+        return f"[Nestlio] 챌린지 성공 - {goal.name}", body
     if goal.kind == "challenge":
         body = (
             f'\U0001F389 "{goal.name}" 챌린지 성공! \U0001F389\n\n'
@@ -52,6 +59,20 @@ def goal_milestone_message(goal, milestone: int, current_amount: Decimal, today:
         if remaining_days > 0:
             body += f"\n목표일까지 D-{remaining_days}, 이제 {format_won(remaining_amount)}만 더 모으면 돼요."
     return f"[Nestlio] 우리 부부 목표 달성 축하 - {goal.name} {milestone}%", body
+
+
+def cap_challenge_alert_message(goal, spent: Decimal, exceeded: bool) -> str:
+    """지출 상한 챌린지 경고 한 줄(알림함) — 상한의 80%를 넘었을 때와 상한을 넘었을 때."""
+    cap = goal.required_amount
+    if exceeded:
+        return (
+            f'"{goal.name}" 챌린지 상한을 넘었어요 — 쓴 돈 {format_won(spent)} / 상한 {format_won(cap)} '
+            f"({format_won(spent - cap)} 넘음)"
+        )
+    return (
+        f'"{goal.name}" 챌린지 상한의 {spent / cap * 100:.0f}%를 썼어요 — '
+        f"남은 여유 {format_won(cap - spent)} (쓴 돈 {format_won(spent)} / 상한 {format_won(cap)})"
+    )
 
 
 def savings_pace_reminder_message(planned: Decimal, remaining: Decimal, streak: int) -> tuple[str, str]:

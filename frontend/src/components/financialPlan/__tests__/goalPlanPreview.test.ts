@@ -57,6 +57,8 @@ function makeGoal(overrides: Partial<FinancialGoalOut>): FinancialGoalOut {
     challenge_metric: "amount",
     target_days: null,
     current_days: null,
+    category_ids: [],
+    remaining_amount: null,
     ...overrides,
   };
 }

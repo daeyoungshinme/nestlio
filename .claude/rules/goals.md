@@ -31,6 +31,13 @@ paths:
 - 응답(`to_out`)은 `current_amount`=0·예상 도달 없음, `progress_pct` = `current_days` / `target_days`. 저장된 상태가 아직 active여도 날 수를 다 채웠으면 `effective_status`는 succeeded(20시 안전망 전에 "기간 지남"으로 보이지 않게).
 - 무지출 챌린지가 여럿이어도 쓴 날은 기간 합집합으로 한 번 읽는다(`_no_spend_counts`). 보관하면 그때 날 수를 `manual_current_amount`에 얼린다.
 
+## 지출 상한 챌린지 (kind="challenge", challenge_metric="category_cap")
+
+- 묶은 카테고리(연결 표 `financial_goal_categories` — 하나 이상, 저축 아닌 지출 카테고리, 새로 묶는 것은 활성만, 20개까지)의 시작일 ~ 종료일과 오늘 중 이른 날 지출 합(예산 실적과 같은 기준 — 환불 차감·저축 제외, 부부 합쳐, 오늘 쓴 돈 포함·미래 날짜로 미리 적은 것 제외 — `goal_progress_service._cap_spent`)이 진행값이고 상한은 `required_amount`다. 시작일·종료일·0원 넘는 상한 필수, 종료일이 지난 챌린지는 만들 수 없다(만들자마자 성공이 된다). 자금원·월별 목표·직접 진행금액은 버린다. 수정에서 `category_ids`를 생략하면 묶은 카테고리를 그대로 둔다.
+- **진행률이 다른 목표와 반대 방향**(`progress_pct` = 쓴 비율)이라 "진행값 ≥ 목표"로 판정하면 상한을 다 쓴 순간 성공이 된다 — 성공·달성 기록·축하는 모두 `goal_progress_service.reached_target`(상한 챌린지면 `cap_outcome`이 succeeded일 때만)으로 본다. 새 판정을 만들 때도 이것을 쓴다.
+- 상태(`cap_outcome`): 저장된 성공은 그대로, 상한을 넘었으면 `exceeded`(**저장하지 않는다** — 지출을 지우거나 환불하면 다시 진행 중; 저장 상태 Literal을 늘리면 롤백한 옛 코드가 직렬화에서 500), 넘지 않은 채 종료일이 지났으면 `succeeded`(다음 날 20시 안전망 `sync_challenge_statuses`가 저장·축하). 성공으로 저장된 뒤 기간 안 지출을 늦게 적어도 성공은 그대로다.
+- 응답 `current_amount` = 쓴 돈, `remaining_amount` = 상한 − 쓴 돈(0 바닥), `category_ids`, 예상 도달·필요 월 저축 없음. 여러 상한 챌린지의 지출은 카테고리·기간 합집합으로 한 번 읽는다. 보관하면 쓴 돈을 `manual_current_amount`에 얼린다. 경고 알림은 [notifications.md](notifications.md).
+
 ## 순자산 목표 (FinancialGoal.kind="net_worth")
 
 - 부부 자산증식 목표.
