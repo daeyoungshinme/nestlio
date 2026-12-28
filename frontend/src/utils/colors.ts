@@ -509,3 +509,13 @@ const ACCOUNT_SLOT_STATUS_BADGE: Record<AccountSlotStatus, string> = {
 export function accountSlotStatusBadgeClass(status: AccountSlotStatus): string {
   return ACCOUNT_SLOT_STATUS_BADGE[status];
 }
+
+const WISH_VOTE_BADGE: Record<"like" | "rethink", string> = {
+  like: "bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300",
+  rethink: "bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300",
+};
+
+/** 함께 사기 목록의 배우자 의견 배지 — 좋아요는 accent, 다시 생각해요는 amber. */
+export function wishVoteBadgeClass(vote: "like" | "rethink"): string {
+  return WISH_VOTE_BADGE[vote];
+}

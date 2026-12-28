@@ -23,6 +23,8 @@ export const ROUTES = {
   monthClose: "/month-close",
   /** 경조사 장부 — 주 메뉴에 없고 가계부 상단 버튼·경조사비 거래의 수정 폼에서 들어간다. */
   gifts: "/gifts",
+  /** 함께 사기 목록 — 주 메뉴에 없고 목표 화면 위 버튼·알림함에서 들어간다. */
+  wishlist: "/wishlist",
   login: "/login",
   inviteAccept: "/invite/accept",
   authCallback: "/auth/callback",

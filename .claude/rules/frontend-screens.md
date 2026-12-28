@@ -15,13 +15,16 @@ paths:
   - "frontend/src/pages/ExpenseProject*.tsx"
   - "frontend/src/pages/GiftLedgerPage.tsx"
   - "frontend/src/utils/gifts.ts"
+  - "frontend/src/components/wishItems/**"
+  - "frontend/src/pages/WishListPage.tsx"
+  - "frontend/src/utils/wishItems.ts"
   - "frontend/src/pages/SettingsPage.tsx"
   - "frontend/src/hooks/useAssetSection.ts"
   - "frontend/src/hooks/useTodoActions.tsx"
   - "frontend/src/utils/todos.ts"
 ---
 
-# 홈·자산·절감 점검·할일·지출 묶음·경조사 장부·설정 화면
+# 홈·자산·절감 점검·할일·지출 묶음·경조사 장부·함께 사기·설정 화면
 
 ## 홈 (`/`)
 
@@ -99,6 +102,10 @@ paths:
 ## 경조사 장부 (`/gifts`)
 
 누구에게 얼마를 냈고 받았는지. 주 메뉴에 없고 가계부 상단 "경조사" 버튼으로 진입. `[사람별 | 기록]`(`?tab=`) — 사람별은 `GET /gifts/people` 한 번을 받아 이름 찾기는 화면이 거르고(`matchesGiftName` — 서버 `name_key`처럼 공백·대소문자 무시), 받은 합이 낸 합보다 크면 "N원 덜 드림". 사람을 누르면 그 사람의 기록 창(`GiftPersonModal`, `GET /gifts/history`) — 기록마다 고치기, "이 분과의 기록 더하기". 기록 탭(`GET /gifts`, 그 탭일 때만)은 해마다 접는 묶음(가장 최근 해만 펼침)에 [전체 | 낸 돈 | 받은 돈] — 합계는 하나로 거를 때만(섞어 더하면 뜻이 없다). 폼(`GiftFormModal`)은 이름을 적으면(300ms 디바운스) 그 이름과 주고받은 합과 최근 기록 3줄을 보이고, 새 낸 돈은 "가계부에도 지출로 적기"(기본 켬, 카테고리를 안 고르면 서버가 경조사비 — 없으면 화면이 막는다). 수정은 `transaction_id`를 보내지 않아 가계부 연결을 그대로 둔다(금액·날짜를 고쳐도 가계부 내역은 그대로라고 안내). 가계부 수정 폼의 "경조사 장부에 적기"(`utils/gifts.canRecordGift` — 이름에 "경조사"가 든 카테고리의 지출, 환불·저축 제외)는 그 거래의 금액·날짜·메모·쓴 사람으로 채운 낸 돈 폼을 연다(수정 폼은 남긴다, 이미 다른 기록과 이은 지출이면 서버 409). 저장은 `giftsAll`을, 가계부에 적거나 이으면 `TRANSACTION_RELATED_KEYS`도 무효화한다. "명단 붙여넣기"(`GiftPasteModal`, `POST /gifts/bulk` — 받은 돈만, 행사·날짜·누구 쪽 손님은 모든 줄 공통)는 엑셀 복사(탭)·쉼표·띄어쓰기 줄을 `utils/giftPaste.ts`가 읽어(금액은 서버 `parse_won`과 같은 규칙의 `parseWon`, 첫 줄 머리글은 건너뜀, 맨 앞 번호 칸("1"·"1."·"2)" — 뒤에 금액 칸이 또 있을 때만)은 뺌, 띄어 쓴 줄은 첫 낱말이 이름) 미리보기에 틀린 줄을 보이고, 하나라도 틀리면 저장을 막는다(서버도 한 줄이라도 틀리면 아무것도 저장하지 않고 422 "N번째 줄 …"). 같은 이름은 표시만 한다. 파일 열기는 UTF-8이 아니면 EUC-KR(엑셀 CSV)로 읽는다. 500줄까지. `?from_event=<일정 id>`(홈 "장부에 적기")는 `GET /gifts/pending-events`에서 그 일정을 찾아 이름·행사·날짜로 채운 낸 돈 폼("가계부에도 적기" 켬 — 그분께 받은 기록이 있으면 금액도 지난번 받은 만큼 `last_received_amount`로 채우고 "지난번 받은 만큼 채웠어요", 고친 뒤엔 "되돌리기")을 열고, 폼을 닫을 때 파라미터를 지운다(replace) — 그새 적어 목록에 없으면 폼 없이 장부만. 한 번 찾은 일정은 붙잡아 두어, 폼을 연 사이 배우자가 적거나 넘겨 다시 받은 목록에서 빠져도 폼이 닫히지 않는다. `?person=<이름>`(알림함의 경조사 전날 알림 "지난 기록 보기" — `giftPersonLink`, 서버가 알림에 붙인 그 일정의 지금 이름 `gift_person_name`, 지운 일정이면 링크는 장부)은 그 사람 기록 창을 열고 닫을 때 파라미터를 지운다(replace). 컴포넌트는 `components/gifts/`
+
+## 함께 사기 (`/wishlist`)
+
+부부가 사고 싶은 물건 목록. 주 메뉴에 없고 목표 화면 위 "함께 사기" 버튼과 알림함(`wish_item`·`wish_item_vote` → "목록 보기")으로 진입. `GET /wish-items` 한 번(키 `wishItems`)으로 그린다 — 맨 위 "열린 것 N개, 모두 사면 X원"(`open_total`), 열린 것은 우선순위 묶음([먼저 사요 · 보통 · 언젠가] — 서버 순서 그대로, `utils/wishItems.groupWishItemsByPriority`), 그 아래 "산 것"·"접은 것"은 접힌 묶음. 카드(`WishItemCard`)는 가격·올린 사람·배우자 의견 배지(`wishVoteBadgeClass` — 올린 사람의 의견은 없다)·링크·메모, 목표로 만든 물건은 목표 목록 캐시(`useGoals`)에서 찾은 진행률 링크. 열린 것만 버튼이 있다 — 배우자가 올린 물건엔 [좋아요 | 다시 생각해요](같은 의견을 다시 누르면 서버가 지운다), "샀어요"·"목표로 만들기"(이미 이었으면 숨김)·"접기"; 접은 것은 "되살리기". 카드 이름을 누르면 고치기 폼(`WishItemFormModal` — 이름·가격·우선순위·링크·메모, 링크는 http(s)만 — 서버 422와 같은 조건을 화면이 먼저 알린다, 지우기는 이은 가계부 내역·목표를 남긴다). "샀어요"(`WishBuyModal`)는 산 금액(가격으로 채움)·산 날(오늘)과 "가계부에도 지출로 적기"(기본 켬 — 카테고리 필수, 쓴 사람 `OwnerSegment` 기본 나, 결제·계좌는 거래 폼의 `PaymentSelect`·`AccountSelect`·`transactionPayment.ts`, 메모는 물건 이름)를 보내고, 적었으면 `TRANSACTION_RELATED_KEYS`도 무효화한다. "목표로 만들기"는 확인 뒤 `POST /wish-items/{id}/goal`, 목표 키(`financialGoals`·`dashboardBootstrap`·`dashboardAll`)를 무효화하고 응답의 `goal_id` 상세로 간다. 컴포넌트는 `components/wishItems/`
 
 ## 설정 (`/settings`)
 

@@ -118,6 +118,10 @@ function notificationLink(n: NotificationOut): { to: string; label: string } | n
   if (n.notif_type === "cap_challenge_warning" && n.related_id) {
     return { to: goalDetailLink(n.related_id), label: "챌린지 보기" };
   }
+  // 함께 사기 — 배우자가 올렸거나 내가 올린 물건에 의견을 남겼다
+  if (n.notif_type === "wish_item" || n.notif_type === "wish_item_vote") {
+    return { to: ROUTES.wishlist, label: "목록 보기" };
+  }
   // 연말 결산 — 키가 그해(YYYY)
   if (n.notif_type === "year_review" && n.year_month && YEAR.test(n.year_month)) {
     return { to: yearReviewLink(Number(n.year_month)), label: "결산 보기" };
