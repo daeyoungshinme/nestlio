@@ -68,6 +68,11 @@ def _category_breakdown_by_month(db: Session, month_starts: list[date], type_: s
     return {ym: sorted(bucket.values(), key=lambda r: r["amount"], reverse=True) for ym, bucket in by_month.items()}
 
 
+def category_breakdown_by_month(db: Session, months: list[date], type_: str = "expense") -> dict[str, list[dict]]:
+    """여러 달의 카테고리별 합(`YYYY-MM` → 행 목록, 큰 순) — 한 쿼리. 기록이 없는 달은 빈 목록."""
+    return _category_breakdown_by_month(db, months, type_)
+
+
 def _active_count(per_month, has_data) -> int:
     """데이터가 있는 달 수(최소 1 — 전부 비면 합계도 0이라 나눠도 0)."""
     return max(sum(1 for m in per_month if has_data(m)), 1)

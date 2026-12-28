@@ -1,12 +1,16 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_bearer_token, get_current_user
 from app.models.user import User
-from app.schemas.common import DbIntPath, YearMonth
+from app.schemas.common import DbInt, DbIntPath, YearMonth
 from app.schemas.financial_goal import (
+    CapSuggestionOut,
     FinancialGoalCreateIn,
     FinancialGoalOut,
     FinancialGoalUpdateIn,
@@ -19,6 +23,7 @@ from app.schemas.financial_goal import (
     GrowlioGoalSnapshotOut,
 )
 from app.services import (
+    cap_suggestion_service,
     goal_progress_service,
     goal_service,
     growlio_goal_snapshot_service,
@@ -34,6 +39,18 @@ router = APIRouter(prefix="/financial-goals", tags=["financial-goals"])
 def get_growlio_goal(bearer_token: str = Depends(get_bearer_token), _: User = Depends(get_current_user)):
     """재무목표 신규 작성 폼을 미리 채우기 위해 growlio 투자목표 설정값을 프록시로 조회한다."""
     return goal_service.fetch_growlio_goal_settings(bearer_token)
+
+
+@router.get("/cap-suggestion", response_model=CapSuggestionOut)
+def cap_suggestion(
+    category_ids: Annotated[list[DbInt], Query(min_length=1, max_length=20)],
+    start_date: date,
+    end_date: date,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """지출 상한 챌린지 폼의 상한 제안 — `?category_ids=1&category_ids=2&start_date=&end_date=`. 저장하지 않는다."""
+    return cap_suggestion_service.build(db, category_ids, start_date, end_date, today=today_kst())
 
 
 @router.post("/growlio-snapshot/refresh", response_model=GrowlioGoalSnapshotOut)
