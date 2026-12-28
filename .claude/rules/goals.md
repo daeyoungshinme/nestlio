@@ -23,6 +23,14 @@ paths:
   - 보관 중인 목표는 고칠 수 없다 — `update_goal`·`update_monthly_target_achieved`가 `GoalArchivedError` 409(얼린 값이 덮이고, 풀어 둔 상품을 다시 묶는 것을 막는다; 목표 카드도 보관 목표의 수정·빠른 입력을 숨긴다).
 - `goal_service.list_goals`는 기본으로 보관 목표를 뺀다(홈 bootstrap·코칭·저축 페이스·마일스톤 알림·주간/월간 요약) — 보관함까지 필요한 목표 화면 목록(`GET /financial-goals`)만 `include_archived=True`. `sync_challenge_statuses`도 보관 챌린지를 건너뛴다. 달성·보관한 목표는 저축 페이스 폴백(`savings_coaching_service.goals_monthly_total`)에서도 빠진다.
 
+## 무지출 챌린지 (kind="challenge", challenge_metric="no_spend_days")
+
+- 진행값은 금액이 아니라 챌린지 기간(시작일 ~ 종료일과 어제 중 이른 날, 가구 첫 거래 전 날 제외 — `no_spend_service.counted_span`) 중 생활비(변동·비정기, 0보다 큰 지출 — 고정비·저축·환불만 있는 날은 무지출)를 안 쓴 날 수다(`no_spend_service`와 같은 기준, 부부 합쳐). 오늘은 아직 끝나지 않아 세지 않는다.
+- 목표는 `target_days`(1~366, 기간 일수 이하 — `goal_service._check_no_spend_period` 400). 시작일·종료일 필수. 금액 칸(`required_amount`·진행금액·자금원·월별 목표)은 생성·수정 때 0·없음으로 버린다. 종류는 만든 뒤 바꾸지 않는다.
+- 성공·달성·마일스톤은 모두 `goal_progress_service.target_value`(무지출이면 `target_days`, 아니면 `required_amount`)와 진행값(`compute_current_amount`/`current_amounts` — 무지출이면 날 수)을 견준다 — `required_amount`를 직접 보는 새 판정을 만들지 않는다. 축하 문구는 날 수(`email_messages.goal_milestone_message`).
+- 응답(`to_out`)은 `current_amount`=0·예상 도달 없음, `progress_pct` = `current_days` / `target_days`. 저장된 상태가 아직 active여도 날 수를 다 채웠으면 `effective_status`는 succeeded(20시 안전망 전에 "기간 지남"으로 보이지 않게).
+- 무지출 챌린지가 여럿이어도 쓴 날은 기간 합집합으로 한 번 읽는다(`_no_spend_counts`). 보관하면 그때 날 수를 `manual_current_amount`에 얼린다.
+
 ## 순자산 목표 (FinancialGoal.kind="net_worth")
 
 - 부부 자산증식 목표.

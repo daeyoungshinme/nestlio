@@ -18,6 +18,9 @@ export interface FundingSourceIn {
  * combined = 부부 통합 목표(장기 목표 + 부부 각자의 growlio 투자목표의 합, 가구당 하나). */
 export type GoalKind = "goal" | "challenge" | "net_worth" | "combined";
 
+/** kind==="challenge"만 — 금액 챌린지 | 무지출 챌린지(기간 중 생활비를 안 쓴 날 수가 target_days에 닿으면 성공). */
+export type ChallengeMetric = "amount" | "no_spend_days";
+
 /** 부부 통합 목표의 구성 하나. growlio 값이 저장 전이거나 growlio에 목표가 없으면 금액이 null(합계에서 빠짐). */
 export interface CombinedMemberOut {
   type: "goal" | "growlio";
@@ -84,6 +87,10 @@ export interface FinancialGoalOut {
   overlap_amount: string | null;
   /** kind==="net_worth"만: true면 진행금액에서 부동산과 그 짝 담보대출을 뺀다(growlio 투자자산 기준). */
   exclude_real_estate: boolean;
+  /** 무지출 챌린지면 current_amount는 0, progress_pct는 current_days / target_days. 다른 목표는 "amount"·null. */
+  challenge_metric: ChallengeMetric;
+  target_days: number | null;
+  current_days: number | null;
 }
 
 export interface FinancialGoalCreateIn {
@@ -105,9 +112,13 @@ export interface FinancialGoalCreateIn {
   growlio_user_ids?: string[] | null;
   /** kind==="net_worth"만 — 다른 kind는 백엔드가 false로 저장한다. */
   exclude_real_estate?: boolean | null;
+  /** kind==="challenge"만 — 무지출 챌린지는 시작일·종료일·target_days 필수(금액 칸은 무시), 만든 뒤 바꿀 수 없다. */
+  challenge_metric?: ChallengeMetric;
+  target_days?: number | null;
 }
 
-export type FinancialGoalUpdateIn = Omit<FinancialGoalCreateIn, "kind">;
+/** 종류(kind·challenge_metric)는 만든 뒤 바꾸지 않는다 — target_days는 무지출 챌린지만, 생략하면 그대로. */
+export type FinancialGoalUpdateIn = Omit<FinancialGoalCreateIn, "kind" | "challenge_metric">;
 
 export interface GoalArchiveIn {
   release_funding?: boolean;

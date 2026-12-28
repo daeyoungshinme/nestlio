@@ -54,6 +54,9 @@ function makeGoal(overrides: Partial<FinancialGoalOut>): FinancialGoalOut {
     combined_members: [],
     overlap_amount: null,
     exclude_real_estate: false,
+    challenge_metric: "amount",
+    target_days: null,
+    current_days: null,
     ...overrides,
   };
 }

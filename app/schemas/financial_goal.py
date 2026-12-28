@@ -10,6 +10,10 @@ from app.schemas.common import DbInt, KrwAmount, KrwBalance, Pct, YearMonth, bou
 FundingSourceType = Literal["savings_product", "account", "loan"]
 GoalKind = Literal["goal", "challenge", "net_worth", "combined"]
 CombinedMemberType = Literal["goal", "growlio"]
+# kind="challenge"만 — 금액 챌린지 | 무지출 챌린지(기간 중 생활비를 안 쓴 날 수)
+ChallengeMetric = Literal["amount", "no_spend_days"]
+# 무지출 챌린지의 목표 날 수 — 기간보다 길 수 없는 건 서비스가 본다(goal_service._check_no_spend_period)
+NoSpendTargetDays = Annotated[int, Field(ge=1, le=366)]
 
 
 class FundingSourceIn(BaseModel):
@@ -137,6 +141,11 @@ class FinancialGoalOut(BaseModel):
     overlap_amount: Decimal | None = None
     # kind="net_worth"만: True면 진행금액에서 부동산과 그 짝 담보대출을 뺀다(growlio 투자자산 기준).
     exclude_real_estate: bool = False
+    # kind="challenge"만: 무지출 챌린지면 금액 대신 날 수 — current_amount·progress_pct·예상 도달은 날 수 기준이 아니고
+    # current_amount는 0, progress_pct는 current_days / target_days다.
+    challenge_metric: ChallengeMetric = "amount"
+    target_days: int | None = None
+    current_days: int | None = None
 
 
 # 목표 나이(세) — 0·음수·수백 살은 목표 카드에 "-3세까지"처럼 그대로 보인다.
@@ -173,6 +182,9 @@ class FinancialGoalCreateIn(_GoalPeriodIn):
     growlio_user_ids: list[uuid.UUID] | None = Field(default=None, max_length=2)
     # kind="net_worth"만 의미가 있다(다른 kind는 False로 저장).
     exclude_real_estate: bool = False
+    # kind="challenge"만: "no_spend_days"면 무지출 챌린지(시작일·종료일·target_days 필수, 금액 칸은 무시). 만든 뒤 바꿀 수 없다.
+    challenge_metric: ChallengeMetric = "amount"
+    target_days: NoSpendTargetDays | None = None
 
 
 class FinancialGoalUpdateIn(_GoalPeriodIn):
@@ -193,6 +205,8 @@ class FinancialGoalUpdateIn(_GoalPeriodIn):
     growlio_user_ids: list[uuid.UUID] | None = Field(default=None, max_length=2)
     # None이면 그대로 둔다. kind="net_worth"가 아니면 무시(항상 False).
     exclude_real_estate: bool | None = None
+    # 무지출 챌린지만: None이면 그대로 둔다. 다른 목표는 무시.
+    target_days: NoSpendTargetDays | None = None
 
 
 class GrowlioGoalSettingsOut(BaseModel):

@@ -85,6 +85,32 @@ def test_challenge_period_cannot_end_before_start(client, seeded_db):
     assert client.put(f"/api/v1/financial-goals/{created.json()['id']}", json=update).status_code == 422
 
 
+def test_no_spend_challenge_round_trip(client, seeded_db, frozen_today):
+    # frozen_today = 2026-07-15 — 7/1부터 어제(7/14)까지 14일, 기록은 7/1 하나(고정비)뿐이라 모두 무지출
+    from tests.factories import make_transaction
+
+    make_transaction(seeded_db["db"], seeded_db["user"], seeded_db["rent"], "500000", frozen_today.replace(day=1))
+    payload = {"kind": "challenge", "name": "무지출 챌린지", "challenge_metric": "no_spend_days", "target_days": 20,
+               "start_date": "2026-07-01", "target_date": "2026-07-31"}
+    resp = client.post("/api/v1/financial-goals", json=payload)
+    assert resp.status_code == 201
+    body = resp.json()
+    assert (body["challenge_metric"], body["target_days"], body["current_days"]) == ("no_spend_days", 20, 14)
+    assert float(body["progress_pct"]) == 70
+    assert body["required_amount"] == "0.00"
+
+    # 목표 날 수 범위와 기간보다 긴 날 수
+    assert client.post("/api/v1/financial-goals", json={**payload, "target_days": 0}).status_code == 422
+    too_long = client.post("/api/v1/financial-goals", json={**payload, "target_days": 40})
+    assert too_long.status_code == 400
+    assert too_long.json()["detail"] == "목표 날 수는 챌린지 기간(31일)보다 길 수 없어요."
+
+    update = {"priority": 1, "name": "무지출 챌린지", "target_age": None, "required_amount": "0",
+              "monthly_saving_amount": "0", "start_date": "2026-07-01", "target_date": "2026-07-31", "target_days": 10}
+    updated = client.put(f"/api/v1/financial-goals/{body['id']}", json=update).json()
+    assert (updated["target_days"], updated["status"]) == (10, "succeeded")
+
+
 def test_update_challenge_progress_reaching_target_succeeds(client, seeded_db):
     created = client.post(
         "/api/v1/financial-goals",

@@ -329,17 +329,17 @@ def _celebrate_goal_milestone(
     축하하고, 챌린지(kind="challenge")는 옛 Challenge 모델과 동일하게 100% 한 번만 축하한다.
     current_amount는 일괄 확인(check_all_goal_milestones)이 미리 계산해 넘기는 값이다."""
     today = today or today_kst()
-    if goal is None or not goal.required_amount:
+    if goal is None or not goal_progress_service.target_value(goal):
         return False
     is_challenge = goal.kind == "challenge"
     if goal.archived_at is not None:
         return False  # 보관한 목표는 더 축하하지 않는다
     if current_amount is None:
-        current_amount = goal_progress_service.compute_current_amount(db, goal)
+        current_amount = goal_progress_service.compute_current_amount(db, goal, today=today)
     # 달성 기록은 알림 켜짐과 무관하게 남긴다(목표 화면의 "달성" 배너·보관 흐름이 이 값을 본다).
     if goal_service.record_achievement(goal, current_amount, today):
         db.commit()
-    progress_pct = goal_progress_service.compute_progress_pct(current_amount, goal.required_amount)
+    progress_pct = goal_progress_service.compute_progress_pct(current_amount, goal_progress_service.target_value(goal))
     milestone = notification_log_service.highest_crossed_milestone(
         progress_pct, milestones=(100,) if is_challenge else notification_log_service.MILESTONES
     )
@@ -370,7 +370,7 @@ def check_and_celebrate_goal_milestone(db: Session, goal_id: int, today: date | 
 def check_all_goal_milestones(db: Session, today: date | None = None) -> int:
     goals = goal_service.list_goals(db)
     # 진행금액은 한 번에 계산한다(goal_progress_service.current_amounts) — 목표마다 조회하면 N+1이 된다.
-    amounts = goal_progress_service.current_amounts(db, goals)
+    amounts = goal_progress_service.current_amounts(db, goals, today=today)
     sent = failed = 0
     for goal in goals:
         try:

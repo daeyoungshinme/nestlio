@@ -21,7 +21,15 @@ def threshold_alert_message(row: dict) -> tuple[str, str]:
 
 
 def goal_milestone_message(goal, milestone: int, current_amount: Decimal, today: date) -> tuple[str, str]:
-    """(제목, 본문) — 챌린지는 100% 성공 한 번, 일반 목표는 25/50/75/100% 마일스톤마다."""
+    """(제목, 본문) — 챌린지는 100% 성공 한 번, 일반 목표는 25/50/75/100% 마일스톤마다. 무지출 챌린지의
+    `current_amount`는 무지출 날 수다."""
+    if goal.kind == "challenge" and goal.challenge_metric == "no_spend_days":
+        body = (
+            f'\U0001F389 "{goal.name}" 무지출 챌린지 성공! \U0001F389\n\n'
+            f"생활비를 안 쓴 날 {goal.target_days}일을 두 분이 함께 채웠어요!\n\n"
+            f"무지출 {int(current_amount)}일 / 목표 {goal.target_days}일"
+        )
+        return f"[Nestlio] 챌린지 성공 - {goal.name}", body
     if goal.kind == "challenge":
         body = (
             f'\U0001F389 "{goal.name}" 챌린지 성공! \U0001F389\n\n'
