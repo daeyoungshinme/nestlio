@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyChallengeDraft, emptyCombinedDraft, emptyNetWorthDraft, toPayload } from "@/components/financialPlan/goalDraft";
+import {
+  challengePeriodDays,
+  emptyChallengeDraft,
+  emptyCombinedDraft,
+  emptyNetWorthDraft,
+  toPayload,
+} from "@/components/financialPlan/goalDraft";
 
 describe("emptyChallengeDraft", () => {
   afterEach(() => vi.useRealTimers());
@@ -58,5 +64,41 @@ describe("exclude_real_estate", () => {
   it("is sent only for the net worth goal", () => {
     expect(toPayload({ ...emptyNetWorthDraft(), exclude_real_estate: true })).toMatchObject({ exclude_real_estate: true });
     expect(toPayload({ ...emptyCombinedDraft([]), exclude_real_estate: true })).toMatchObject({ exclude_real_estate: false });
+  });
+});
+
+describe("no-spend challenge drafts", () => {
+  it("sends the metric and target days and zeroes the amount fields", () => {
+    const payload = toPayload({
+      ...emptyChallengeDraft(),
+      name: "무지출 10일",
+      challenge_metric: "no_spend_days",
+      target_days: "10",
+      required_amount: "50000",
+      current_amount: "300",
+    });
+    expect(payload).toMatchObject({
+      kind: "challenge",
+      challenge_metric: "no_spend_days",
+      target_days: 10,
+      required_amount: "0",
+      current_amount: "0",
+    });
+  });
+
+  it("keeps amount challenges as they were, without target days", () => {
+    const payload = toPayload({ ...emptyChallengeDraft(), required_amount: "50000", target_days: "10" });
+    expect(payload).toMatchObject({ challenge_metric: "amount", target_days: null, required_amount: "50000" });
+  });
+
+  it("does not send a metric for other kinds", () => {
+    expect(toPayload(emptyNetWorthDraft())).not.toHaveProperty("challenge_metric");
+  });
+
+  it("counts both ends of the period", () => {
+    expect(challengePeriodDays("2026-12-01", "2026-12-31")).toBe(31);
+    expect(challengePeriodDays("2026-12-01", "2026-12-01")).toBe(1);
+    expect(challengePeriodDays("2026-12-02", "2026-12-01")).toBeNull();
+    expect(challengePeriodDays("", "2026-12-01")).toBeNull();
   });
 });

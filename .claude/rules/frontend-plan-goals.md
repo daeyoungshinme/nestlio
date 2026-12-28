@@ -39,5 +39,6 @@ paths:
 - 목표 vs 계획 분리 기준: 계획은 가구 전체의 **달력월** 기준, 목표는 각자의 목표일 기준이다. 또 흡수/분리를 고민할 때는 "같은 달력월 기준으로 계획 대비 실적을 비교하는가"로 판단한다.
 - 목표 폼(`GoalFormModal` — 초안·유형 토글·저장 판정만, 입력 화면은 `financialPlan/goalForm/`의 유형별 `*GoalFields`(장기 목표는 단계별 `LongTermBasicsStep`/`LongTermFundingStep`/`LongTermPlanStep`), 공용 `goalFormShared`(growlio 불러오기 훅·자금원 후보), 필요 월 저축액 미리보기 `goalPlanPreview`): 장기 목표는 3단계, 챌린지·순자산·통합 목표는 한 화면(순자산 목표는 진행금액=가구 순자산(“부동산 제외” 체크 시 부동산·짝 담보대출 제외, 표시값은 `utils/netWorth.ts::realEstateNetForGoal`), 월 계획=저축·투자 상품 계획 합이라 연동·월별 계획·직접 입력이 없다. 자금원 선택지에는 부동산·짝 담보대출이 없다. 통합 목표는 장기 목표·가구 구성원 growlio 목표 체크리스트로 구성만 고르고 금액은 백엔드가 합산 — 만든 직후 내 growlio 값을 `refreshGrowlioGoalSnapshot`으로 불러온다).
   - 장기목표/챌린지 토글은 **신규 생성 시에만** 뜬다(백엔드 `FinancialGoalUpdateIn`에 `kind`가 없다).
+  - 챌린지는 만들 때만 [금액 | 무지출 날]을 고른다(`Draft.challenge_metric` — 백엔드가 만든 뒤 바꾸지 않는다). 무지출이면 목표 금액·진행 금액 칸 대신 "목표 무지출 날"(상한 = 기간 일수 `goalDraft.challengePeriodDays`)이고 `toPayload`가 금액 칸을 0으로 보낸다. 카드·상세 요약·연말 결산의 이룬 목표는 금액 대신 "무지출 N일 / M일"이고, 카드에 진행 금액 빠른 입력이 없다(가계부에서 저절로 센다 — 규칙은 [goals.md](goals.md)).
   - 연동 목표의 월 달성액은 자동 계산(`is_auto_computed`), 미연동은 직접 입력.
   - 균등분배는 프론트의 `utils/monthRange.ts::distributeAmountEvenly`.

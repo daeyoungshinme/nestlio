@@ -176,7 +176,8 @@ function YearReview({ data }: { data: YearReviewOut }) {
                   {g.name}
                 </Link>
                 <span className={`shrink-0 ${MUTED}`}>
-                  {formatDate(g.achieved_on)} · {formatKrwCompact(Number(g.required_amount))}
+                  {formatDate(g.achieved_on)} ·{" "}
+                  {g.target_days != null ? `무지출 ${g.target_days}일` : formatKrwCompact(Number(g.required_amount))}
                 </span>
               </li>
             ))}

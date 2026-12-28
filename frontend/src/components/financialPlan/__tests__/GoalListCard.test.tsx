@@ -70,6 +70,27 @@ describe("GoalListCard", () => {
     expect(screen.queryByText(/이번 달 자동계산/)).toBeNull();
   });
 
+  it("무지출 챌린지는 금액 대신 날 수를 보이고 진행 금액 입력이 없다", () => {
+    renderCard(
+      goal({
+        kind: "challenge",
+        challenge_metric: "no_spend_days",
+        target_days: 10,
+        current_days: 7,
+        required_amount: "0",
+        current_amount: "0",
+        progress_pct: "70",
+        monthly_targets: [],
+        effective_status: "active",
+        start_date: "2026-12-01",
+      } as Partial<FinancialGoalOut>),
+    );
+    expect(screen.getByText("무지출 7일 / 목표 10일")).toBeInTheDocument();
+    expect(screen.getByText("무지출 챌린지")).toBeInTheDocument();
+    expect(screen.queryByText(/진행 금액/)).toBeNull();
+    expect(screen.queryByText(/저축 0원/)).toBeNull();
+  });
+
   it("보관한 목표는 수정·빠른 입력을 숨긴다(백엔드가 409로 막는다)", () => {
     renderCard(goal({ archived_at: "2026-10-01T09:00:00" }));
     expect(screen.queryByRole("button", { name: "수정" })).toBeNull();
