@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/services/*goal*.py"
+  - "app/services/cap_suggestion_service.py"
   - "app/services/real_estate_service.py"
   - "app/services/net_worth_service.py"
   - "app/routers/goals.py"
@@ -37,6 +38,7 @@ paths:
 - **진행률이 다른 목표와 반대 방향**(`progress_pct` = 쓴 비율)이라 "진행값 ≥ 목표"로 판정하면 상한을 다 쓴 순간 성공이 된다 — 성공·달성 기록·축하는 모두 `goal_progress_service.reached_target`(상한 챌린지면 `cap_outcome`이 succeeded일 때만)으로 본다. 새 판정을 만들 때도 이것을 쓴다.
 - 상태(`cap_outcome`): 저장된 성공은 그대로, 상한을 넘었으면 `exceeded`(**저장하지 않는다** — 지출을 지우거나 환불하면 다시 진행 중; 저장 상태 Literal을 늘리면 롤백한 옛 코드가 직렬화에서 500), 넘지 않은 채 종료일이 지났으면 `succeeded`(다음 날 20시 안전망 `sync_challenge_statuses`가 저장·축하). 성공으로 저장된 뒤 기간 안 지출을 늦게 적어도 성공은 그대로다.
 - 응답 `current_amount` = 쓴 돈, `remaining_amount` = 상한 − 쓴 돈(0 바닥), `category_ids`, 예상 도달·필요 월 저축 없음. 여러 상한 챌린지의 지출은 카테고리·기간 합집합으로 한 번 읽는다. 보관하면 쓴 돈을 `manual_current_amount`에 얼린다. 경고 알림은 [notifications.md](notifications.md).
+- 상한 제안(`GET /financial-goals/cap-suggestion`, `cap_suggestion_service` — 저장 안 함): 오늘이 든 달 **앞** 3개월의 고른 카테고리 지출(예산 실적 기준)을 가구에 지출 기록이 있는 달만 세어 하루 평균을 내고, 챌린지 기간 일수로 환산한다(기록 있는 달에 그 카테고리를 안 썼으면 0원). 칩은 [평균만큼 | 10% 덜 | 20% 덜]을 천 원 단위로 내림, 0원이 되는 칩은 뺀다. 묶기 검사와 달리 쓰지 않게 된 카테고리도 받는다(다시 하기에서 예전 카테고리의 평균을 볼 수 있게). `category_ids`는 반복 쿼리(`?category_ids=1&category_ids=2`)다.
 
 ## 순자산 목표 (FinancialGoal.kind="net_worth")
 

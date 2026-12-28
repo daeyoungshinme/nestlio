@@ -730,3 +730,47 @@ def test_archived_goal_edit_returns_409(client, seeded_db):
         json={"name": "바꿈", "required_amount": "1", "monthly_saving_amount": "0", "priority": 1, "target_age": None},
     )
     assert put.status_code == 409
+
+
+def test_cap_suggestion_takes_repeated_category_ids(client, seeded_db, frozen_today):
+    # frozen_today = 2026-07-15 — 센 달은 4·5·6월, 6월(30일)만 기록이 있다
+    from tests.factories import make_transaction
+
+    db, user = seeded_db["db"], seeded_db["user"]
+    make_transaction(db, user, seeded_db["food"], "20000", frozen_today.replace(month=6, day=3))
+    make_transaction(db, user, seeded_db["events"], "10000", frozen_today.replace(month=6, day=4))
+    food, events = seeded_db["food"].id, seeded_db["events"].id
+
+    resp = client.get(
+        f"/api/v1/financial-goals/cap-suggestion?category_ids={food}&category_ids={events}"
+        "&start_date=2026-08-01&end_date=2026-08-10"
+    )
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "months_counted": 1,
+        "period_days": 10,
+        "average_amount": "10000",  # 하루 1000원 × 10일
+        "options": [
+            {"off_pct": 0, "amount": "10000"},
+            {"off_pct": 10, "amount": "9000"},
+            {"off_pct": 20, "amount": "8000"},
+        ],
+    }
+
+
+def test_cap_suggestion_rejects_bad_input(client, seeded_db, frozen_today):
+    base = "/api/v1/financial-goals/cap-suggestion?start_date=2026-08-01&end_date=2026-08-31"
+
+    assert client.get(base).status_code == 422  # 카테고리 없음
+    assert client.get(f"{base}&category_ids={2**31}").status_code == 422
+    too_many = "".join(f"&category_ids={i}" for i in range(1, 22))
+    assert client.get(base + too_many).status_code == 422
+    income = client.get(f"{base}&category_ids={seeded_db['salary'].id}")
+    assert income.status_code == 400
+    assert income.json()["detail"] == "'급여'은(는) 지출 카테고리가 아니라 상한을 정할 수 없어요."
+    reversed_period = client.get(
+        f"/api/v1/financial-goals/cap-suggestion?category_ids={seeded_db['food'].id}"
+        "&start_date=2026-08-31&end_date=2026-08-01"
+    )
+    assert reversed_period.status_code == 400

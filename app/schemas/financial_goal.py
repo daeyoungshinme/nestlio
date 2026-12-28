@@ -221,6 +221,22 @@ class FinancialGoalUpdateIn(_GoalPeriodIn):
     category_ids: CapCategoryIds | None = None
 
 
+class CapSuggestionOptionOut(BaseModel):
+    # 평균보다 이만큼(%) 덜 쓰는 상한 — 0이면 평균만큼
+    off_pct: Literal[0, 10, 20]
+    amount: Decimal
+
+
+class CapSuggestionOut(BaseModel):
+    """지출 상한 챌린지의 상한 제안 — 고른 카테고리의 지난 3개월 하루 평균을 기간 일수로 환산한 값과 칩(천 원 내림).
+    지출 기록이 있는 달이 없으면 `average_amount`는 null, `options`는 빈 목록."""
+
+    months_counted: int
+    period_days: int
+    average_amount: Decimal | None
+    options: list[CapSuggestionOptionOut]
+
+
 class GrowlioGoalSettingsOut(BaseModel):
     """growlio `/api/v1/external/goal` 응답을 그대로 전달하는 프록시용 스키마 — 재무목표
     신규 작성 폼을 미리 채우는 용도. is_configured가 False면 나머지 필드는 모두 None이다.

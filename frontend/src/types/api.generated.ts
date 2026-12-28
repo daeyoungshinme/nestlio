@@ -1902,6 +1902,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/financial-goals/cap-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cap Suggestion
+         * @description 지출 상한 챌린지 폼의 상한 제안 — `?category_ids=1&category_ids=2&start_date=&end_date=`. 저장하지 않는다.
+         */
+        get: operations["cap_suggestion_api_v1_financial_goals_cap_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/financial-goals/growlio-snapshot/refresh": {
         parameters: {
             query?: never;
@@ -3948,6 +3968,31 @@ export interface components {
         BulkEditOut: {
             /** Updated */
             updated: number;
+        };
+        /** CapSuggestionOptionOut */
+        CapSuggestionOptionOut: {
+            /**
+             * Off Pct
+             * @enum {integer}
+             */
+            off_pct: 0 | 10 | 20;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * CapSuggestionOut
+         * @description 지출 상한 챌린지의 상한 제안 — 고른 카테고리의 지난 3개월 하루 평균을 기간 일수로 환산한 값과 칩(천 원 내림).
+         *     지출 기록이 있는 달이 없으면 `average_amount`는 null, `options`는 빈 목록.
+         */
+        CapSuggestionOut: {
+            /** Months Counted */
+            months_counted: number;
+            /** Period Days */
+            period_days: number;
+            /** Average Amount */
+            average_amount: string | null;
+            /** Options */
+            options: components["schemas"]["CapSuggestionOptionOut"][];
         };
         /** CardCreateIn */
         CardCreateIn: {
@@ -12953,6 +12998,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GrowlioGoalSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cap_suggestion_api_v1_financial_goals_cap_suggestion_get: {
+        parameters: {
+            query: {
+                category_ids: number[];
+                start_date: string;
+                end_date: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapSuggestionOut"];
                 };
             };
             /** @description Validation Error */
