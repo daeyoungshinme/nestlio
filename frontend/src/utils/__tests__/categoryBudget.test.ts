@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { allowanceLeft, categoryBudgetLeft, countsAsAllowance } from "@/utils/categoryBudget";
+import { allowanceLeft, capChallengeLeft, categoryBudgetLeft, countsAsAllowance } from "@/utils/categoryBudget";
+import type { FinancialGoalOut } from "@/types";
 
 const row = (budget: string, actual: string) => ({ name: "식비", budget, actual });
 
@@ -51,5 +52,40 @@ describe("allowanceLeft", () => {
     expect(countsAsAllowance({ type: "fixed", is_savings: false })).toBe(false);
     expect(countsAsAllowance({ type: "variable", is_savings: true })).toBe(false);
     expect(countsAsAllowance(undefined)).toBe(false);
+  });
+});
+
+describe("capChallengeLeft", () => {
+  const cap = (overrides: Partial<FinancialGoalOut> = {}) =>
+    ({
+      kind: "challenge",
+      challenge_metric: "category_cap",
+      effective_status: "active",
+      archived_at: null,
+      category_ids: [11, 12],
+      start_date: "2026-12-01",
+      target_date: "2026-12-31",
+      name: "외식 줄이기",
+      required_amount: "300000",
+      current_amount: "240000",
+      ...overrides,
+    }) as FinancialGoalOut;
+
+  it("고른 카테고리가 든 진행 중 챌린지의 남은 여유를 말한다", () => {
+    expect(capChallengeLeft([cap()], "11", "2026-12-28", "")).toEqual([
+      { text: "챌린지 '외식 줄이기' 상한이 60,000원 남았어요", over: false },
+    ]);
+    expect(capChallengeLeft([cap()], "12", "2026-12-28", "70000")).toEqual([
+      { text: "적으면 챌린지 '외식 줄이기' 상한을 10,000원 넘겨요", over: true },
+    ]);
+  });
+
+  it("다른 카테고리·기간 밖·끝난 챌린지·보관·다른 종류는 뺀다", () => {
+    expect(capChallengeLeft([cap()], "13", "2026-12-28", "")).toEqual([]);
+    expect(capChallengeLeft([cap()], "11", "2027-01-01", "")).toEqual([]);
+    expect(capChallengeLeft([cap()], "11", "2026-11-30", "")).toEqual([]);
+    expect(capChallengeLeft([cap({ effective_status: "exceeded" })], "11", "2026-12-28", "")).toEqual([]);
+    expect(capChallengeLeft([cap({ archived_at: "2026-12-20T09:00:00" })], "11", "2026-12-28", "")).toEqual([]);
+    expect(capChallengeLeft([cap({ challenge_metric: "amount" })], "11", "2026-12-28", "")).toEqual([]);
   });
 });

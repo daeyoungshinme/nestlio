@@ -14,6 +14,8 @@ export function crossedMilestone(oldPct: number, newPct: number, kind: GoalKind)
 
 /** 저장으로 마일스톤을 넘었으면 축하 토스트를 띄운다. */
 export function celebrateIfCrossed(oldPct: number, goal: FinancialGoalOut) {
+  // 지출 상한 챌린지의 진행률은 쓴 비율이라 100%는 상한에 닿았다는 뜻이다 — 성공은 기간을 마친 다음 날 서버가 축하한다.
+  if (goal.challenge_metric === "category_cap") return;
   const milestone = crossedMilestone(oldPct, Number(goal.progress_pct), goal.kind);
   if (milestone !== null) {
     const label = goal.kind === "challenge" ? "챌린지" : "목표";

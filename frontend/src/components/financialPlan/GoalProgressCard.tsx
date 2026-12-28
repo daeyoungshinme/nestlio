@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import ProgressBar from "@/components/common/ProgressBar";
 import RowActionButtons from "@/components/common/RowActionButtons";
 import StatusBadge from "@/components/common/StatusBadge";
+import { planStatusBarClass, planStatusTextClass, type PlanStatus } from "@/utils/colors";
 import { formatPercent } from "@/utils/format";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
@@ -24,6 +25,8 @@ interface Props {
   badges?: GoalProgressCardBadge[];
   subtitle?: ReactNode;
   pct: number;
+  /** 막대·퍼센트 색을 상태로 — 지출 상한 챌린지처럼 많이 찰수록 나쁜 막대. 없으면 accent. */
+  barTone?: PlanStatus;
   primaryDetail?: ReactNode;
   /** primaryDetail 바로 아래, 접이식 extraDetails와 무관하게 항상 보이는 고정 정보 — 중요도가
    * 높아 "더보기" 뒤에 숨기면 안 되는 것만 담는다(남용하면 카드가 다시 길어진다). */
@@ -45,6 +48,7 @@ export default function GoalProgressCard({
   badges,
   subtitle,
   pct,
+  barTone,
   primaryDetail,
   pinnedDetail,
   extraDetails,
@@ -74,9 +78,13 @@ export default function GoalProgressCard({
 
       <div className="flex items-center gap-3">
         <div className="flex-1">
-          <ProgressBar pct={pct} />
+          <ProgressBar pct={pct} barClassName={barTone ? planStatusBarClass(barTone) : undefined} />
         </div>
-        <span className="text-xs font-semibold text-primary-600 dark:text-primary-400 shrink-0">
+        <span
+          className={`text-xs font-semibold shrink-0 ${
+            barTone ? planStatusTextClass(barTone) : "text-primary-600 dark:text-primary-400"
+          }`}
+        >
           {formatPercent(pct)}
         </span>
       </div>

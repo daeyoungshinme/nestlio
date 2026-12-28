@@ -1,5 +1,14 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
-import { computeCardStatus, computeGoalStatus, daysUntil, formatDday, isGoalAchieved, isGoalDone } from "@/utils/goalStatus";
+import {
+  capSpendStatus,
+  capSpendSummary,
+  computeCardStatus,
+  computeGoalStatus,
+  daysUntil,
+  formatDday,
+  isGoalAchieved,
+  isGoalDone,
+} from "@/utils/goalStatus";
 import type { FinancialGoalOut } from "@/types";
 import { currentDateIso, shiftDateIso } from "@/utils/date";
 
@@ -144,6 +153,44 @@ describe("computeCardStatus", () => {
     expect(computeCardStatus(active)).toBe("on_track");
     expect(computeCardStatus(succeeded)).toBe("achieved");
     expect(computeCardStatus(expired)).toBe("expired");
+  });
+});
+
+describe("지출 상한 챌린지", () => {
+  const cap = (overrides: Partial<FinancialGoalOut>) =>
+    makeGoal({
+      kind: "challenge",
+      challenge_metric: "category_cap",
+      required_amount: "300000",
+      current_amount: "240000",
+      remaining_amount: "60000",
+      progress_pct: "80",
+      effective_status: "active",
+      ...overrides,
+    });
+
+  it("넘으면 넘었어요 상태이고 달성 묶음으로 옮기지 않는다", () => {
+    const exceeded = cap({ effective_status: "exceeded", progress_pct: "100", current_amount: "320000" });
+    expect(computeCardStatus(exceeded)).toBe("exceeded");
+    expect(isGoalAchieved(exceeded)).toBe(false);
+    expect(isGoalDone(exceeded)).toBe(false);
+  });
+
+  it("상한에 닿아도(진행률 100%) 기간을 마치기 전엔 달성이 아니다", () => {
+    expect(isGoalDone(cap({ progress_pct: "100", current_amount: "300000", remaining_amount: "0" }))).toBe(false);
+  });
+
+  it("막대 색은 80%부터 주의, 넘으면 위험", () => {
+    expect(capSpendStatus(cap({ progress_pct: "79.9" }))).toBe("ok");
+    expect(capSpendStatus(cap({ progress_pct: "80" }))).toBe("warn");
+    expect(capSpendStatus(cap({ effective_status: "exceeded", progress_pct: "100" }))).toBe("critical");
+  });
+
+  it("쓴 돈·상한·남은 여유 한 줄, 넘었으면 넘은 금액", () => {
+    expect(capSpendSummary(cap({}))).toBe("쓴 돈 24만원 / 상한 30만원 · 남은 여유 6만원");
+    expect(capSpendSummary(cap({ effective_status: "exceeded", current_amount: "320000", remaining_amount: "0" }))).toBe(
+      "쓴 돈 32만원 / 상한 30만원 · 2만원 넘음",
+    );
   });
 });
 

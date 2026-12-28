@@ -12,6 +12,7 @@ import {
   emptyCombinedDraft,
   emptyNetWorthDraft,
   EMPTY_GOAL_DRAFT,
+  isCapDraft,
   type Draft,
 } from "@/components/financialPlan/goalDraft";
 import type { AccountWithBalanceOut, FinancialGoalOut, GoalKind, LoanOut, SavingsProductOut, UserOut } from "@/types";
@@ -80,6 +81,8 @@ export default function GoalFormModal({
 }) {
   const [draft, setDraft] = useState<Draft>(initial);
   const [step, setStep] = useState(0);
+  // 지출 상한 챌린지를 카테고리 없이 저장하려 했는지 — 칩 아래 안내를 켠다(백엔드도 400).
+  const [capCategoryMissing, setCapCategoryMissing] = useState(false);
   // 렌더 중 new Date()는 비순수 호출이라(oxlint) 모달이 열린 시점을 한 번만 잡는다.
   const [openedAt] = useState(() => new Date());
   const { availableSavingsProducts, availableLoans } = fundingSourceOptions(savingsProducts, loans, existingGoal);
@@ -112,6 +115,10 @@ export default function GoalFormModal({
       setStep(0);
       return;
     }
+    if (isCapDraft(draft) && draft.category_ids.length === 0) {
+      setCapCategoryMissing(true);
+      return;
+    }
     // 챌린지·순자산·통합 목표는 한 화면 폼이라 바로 저장. 장기 목표는 마지막 단계에서만 저장하고, 그 전 Enter/다음은 다음 단계로.
     if (draft.kind === "goal" && step !== GOAL_STEPS.length - 1) {
       setStep((current) => current + 1);
@@ -134,7 +141,11 @@ export default function GoalFormModal({
             loans={loans}
           />
         ) : draft.kind === "challenge" ? (
-          <ChallengeGoalFields {...shared} isEditing={existingGoal !== null} />
+          <ChallengeGoalFields
+            {...shared}
+            isEditing={existingGoal !== null}
+            showCategoryError={capCategoryMissing}
+          />
         ) : (
           <LongTermGoalFields
             {...shared}

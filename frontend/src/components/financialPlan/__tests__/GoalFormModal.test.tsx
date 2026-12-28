@@ -8,10 +8,17 @@ vi.mock("@/api/goals", () => ({ fetchGrowlioGoalSettings: vi.fn() }));
 vi.mock("@/api/netWorth", () => ({
   fetchNetWorth: vi.fn(async () => ({ current: { net_worth: "100000000" }, history: [] })),
 }));
+vi.mock("@/api/categories", () => ({
+  fetchCategories: vi.fn(async () => [
+    { id: 11, name: "외식", kind: "expense", type: "variable", is_active: true, is_savings: false, sort_order: 1 },
+    { id: 12, name: "카페", kind: "expense", type: "variable", is_active: true, is_savings: false, sort_order: 2 },
+    { id: 13, name: "적금", kind: "expense", type: "fixed", is_active: true, is_savings: true, sort_order: 3 },
+  ]),
+}));
 vi.mock("@/api/savingsProducts", () => ({ fetchSavingsProductsPlan: vi.fn(async () => ({ items: [] })) }));
 
 const { default: GoalFormModal } = await import("@/components/financialPlan/GoalFormModal");
-const { EMPTY_GOAL_DRAFT, emptyChallengeDraft } = await import("@/components/financialPlan/goalDraft");
+const { EMPTY_GOAL_DRAFT, emptyChallengeDraft, toPayload } = await import("@/components/financialPlan/goalDraft");
 
 type Props = Parameters<typeof GoalFormModal>[0];
 
@@ -100,6 +107,41 @@ describe("GoalFormModal", () => {
     fireEvent.change(days, { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ challenge_metric: "no_spend_days", target_days: "10" });
+  });
+
+  it("submits a spending-cap challenge with the picked categories and cap", async () => {
+    const onSubmit = renderModal({ initial: { ...emptyChallengeDraft(), start_date: "2026-12-01", target_date: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText(/^챌린지 제목/), { target: { value: "외식 줄이기" } });
+    fireEvent.click(screen.getByRole("button", { name: "지출 상한" }));
+
+    // 저축 카테고리는 지출로 세지 않아 고를 수 없다.
+    expect(await screen.findByRole("button", { name: "외식" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "적금" })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^상한 금액/), { target: { value: "300,000" } });
+
+    // 카테고리 없이 저장하면 막는다.
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("카테고리를 하나 이상 골라주세요");
+
+    fireEvent.click(screen.getByRole("button", { name: "외식" }));
+    fireEvent.click(screen.getByRole("button", { name: "카페" }));
+    fireEvent.click(screen.getByRole("button", { name: "카페" }));
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    const draft = onSubmit.mock.calls[0][0];
+    expect(draft).toMatchObject({ challenge_metric: "category_cap", category_ids: ["11"], required_amount: "300000" });
+    expect(toPayload(draft)).toMatchObject({ category_ids: [11], required_amount: "300000", current_amount: "0" });
+  });
+
+  it("edits a spending-cap challenge without a progress amount and keeps inactive linked categories", async () => {
+    renderModal({
+      initial: { ...emptyChallengeDraft(), challenge_metric: "category_cap", category_ids: ["11", "99"], required_amount: "300000" },
+      existingGoal: { id: 1, kind: "challenge" } as FinancialGoalOut,
+    });
+    expect(await screen.findByRole("button", { name: "외식" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/쓰지 않는 카테고리 1개도 묶여 있어요/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^진행 금액/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "지출 상한" })).toBeNull();
   });
 
   it("hides the challenge metric choice when editing", () => {
