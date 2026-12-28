@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Archive, Plus, Target, Trophy } from "lucide-react";
+import { Archive, Plus, ShoppingBag, Target, Trophy } from "lucide-react";
 import Button from "@/components/common/Button";
 import CollapsibleGroup from "@/components/common/CollapsibleGroup";
 import CollapsibleHint from "@/components/common/CollapsibleHint";
@@ -14,7 +14,8 @@ import GoalSectionHeader from "@/components/financialPlan/GoalSectionHeader";
 import { EMPTY_GOAL_DRAFT, draftFromGoal, toPayload, type Draft } from "@/components/financialPlan/goalDraft";
 import { createGoal, deleteGoal, refreshGrowlioGoalSnapshot, updateGoal } from "@/api/goals";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import { planViewLink } from "@/constants/routes";
+import { planViewLink, ROUTES } from "@/constants/routes";
+import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
 import { useAccounts, useGoals, useLoans, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
@@ -119,12 +120,22 @@ export default function GoalsTab() {
           formTarget === "new-goal" ? EMPTY_GOAL_DRAFT : formTarget !== null ? draftFromGoal(formTarget) : null;
         return (
           <div className="space-y-6">
-            <Link
-              to={planViewLink("연간")}
-              className="block text-xs text-gray-500 dark:text-gray-400 hover:text-primary dark:hover:text-primary-400"
-            >
-              올해 저축 계획·실적은 연간 탭에서 →
-            </Link>
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                to={planViewLink("연간")}
+                className="text-xs text-gray-500 dark:text-gray-400 hover:text-primary dark:hover:text-primary-400"
+              >
+                올해 저축 계획·실적은 연간 탭에서 →
+              </Link>
+              {/* 함께 사기 목록 — 큰 물건은 거기서 "목표로 만들기"로 이 화면에 온다 */}
+              <Link
+                to={ROUTES.wishlist}
+                className={`shrink-0 flex items-center gap-1.5 px-3 ${TOUCH_TARGET_MIN_HEIGHT} text-sm font-medium text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors`}
+              >
+                <ShoppingBag size={16} aria-hidden="true" />
+                함께 사기
+              </Link>
+            </div>
 
             <GoalSectionHeader
               title="목표"
