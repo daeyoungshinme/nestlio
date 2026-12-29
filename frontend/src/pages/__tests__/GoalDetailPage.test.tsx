@@ -39,6 +39,36 @@ describe("GoalDetailPage", () => {
     expect((await screen.findAllByText("배달 끊기")).length).toBeGreaterThan(0);
   });
 
+  it("끝난 챌린지에만 지난번 결과와 다시 하기 링크가 있다", async () => {
+    mockApi({
+      "GET /financial-goals": [
+        goal({ id: 8, kind: "challenge", name: "배달 끊기" }),
+        goal({
+          id: 10,
+          kind: "challenge",
+          name: "무지출 열흘",
+          start_date: "2020-03-01",
+          target_date: "2020-03-31",
+          challenge_metric: "no_spend_days",
+          current_days: 12,
+          target_days: 10,
+          status: "succeeded",
+          effective_status: "succeeded",
+        } as Parameters<typeof goal>[0]),
+      ],
+    });
+    renderDetail(10);
+
+    expect(await screen.findByRole("link", { name: "다시 하기" })).toHaveAttribute("href", "/goals?repeat=10");
+    expect(screen.getByText("지난번 무지출 12일 / 10일 · 성공했어요")).toBeInTheDocument();
+  });
+
+  it("진행 중인 챌린지엔 다시 하기가 없다", async () => {
+    renderDetail(8);
+    await screen.findAllByText("배달 끊기");
+    expect(screen.queryByRole("link", { name: "다시 하기" })).not.toBeInTheDocument();
+  });
+
   it("다른 목표로 옮겨 가면 쓰던 응원 문구가 따라오지 않는다", async () => {
     const user = userEvent.setup();
     renderPage(

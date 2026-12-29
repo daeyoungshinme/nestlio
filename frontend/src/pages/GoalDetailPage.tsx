@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Target } from "lucide-react";
+import { ArrowLeft, RotateCcw, Target } from "lucide-react";
 import EmptyState from "@/components/common/EmptyState";
 import QueryBoundary from "@/components/common/QueryBoundary";
 import SkeletonCard from "@/components/common/SkeletonCard";
+import { canRepeatChallenge, repeatResultLine } from "@/components/financialPlan/challengeRepeat";
 import CombinedMembersCard from "@/components/financialPlan/goalDetail/CombinedMembersCard";
 import GoalAchievedBanner from "@/components/financialPlan/goalDetail/GoalAchievedBanner";
 import GoalCheerCard from "@/components/financialPlan/goalDetail/GoalCheerCard";
@@ -12,9 +14,10 @@ import GoalScenarioCard from "@/components/financialPlan/goalDetail/GoalScenario
 import GoalSummaryCard from "@/components/financialPlan/goalDetail/GoalSummaryCard";
 import GrowlioInsightCard from "@/components/financialPlan/goalDetail/GrowlioInsightCard";
 import { GROWLIO_APP_URL } from "@/constants/growlio";
-import { ROUTES } from "@/constants/routes";
+import { goalRepeatLink, ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { useGoals } from "@/hooks/useReferenceData";
+import { currentDateIso } from "@/utils/date";
 import type { FinancialGoalOut } from "@/types";
 
 export default function GoalDetailPage() {
@@ -51,6 +54,8 @@ export default function GoalDetailPage() {
  * 월별 달성 기록, 연동 자금원. 카드는 `components/financialPlan/goalDetail/`. */
 function GoalDetail({ goal }: { goal: FinancialGoalOut }) {
   const isChallenge = goal.kind === "challenge";
+  // 렌더 중 날짜 읽기는 비순수 호출이라(oxlint) 화면을 연 날을 한 번만 잡는다.
+  const [today] = useState(currentDateIso);
   return (
     <div className="space-y-4">
       <Link
@@ -62,6 +67,18 @@ function GoalDetail({ goal }: { goal: FinancialGoalOut }) {
       </Link>
       <GoalAchievedBanner goal={goal} />
       <GoalSummaryCard goal={goal} />
+      {canRepeatChallenge(goal, today) && (
+        <div className="card flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-gray-500 dark:text-gray-400">{repeatResultLine(goal)}</p>
+          <Link
+            to={goalRepeatLink(goal.id)}
+            className={`inline-flex items-center gap-1.5 ${TOUCH_TARGET_MIN_HEIGHT} text-sm font-semibold text-primary-600 dark:text-primary-400 hover:underline`}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            다시 하기
+          </Link>
+        </div>
+      )}
       {!isChallenge && <GoalScenarioCard goal={goal} />}
       {!isChallenge && GROWLIO_APP_URL && <GrowlioInsightCard goalId={goal.id} />}
       <GoalCheerCard goalId={goal.id} />

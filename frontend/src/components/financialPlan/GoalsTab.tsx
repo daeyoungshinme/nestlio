@@ -12,21 +12,40 @@ import GoalFormModal from "@/components/financialPlan/GoalFormModal";
 import GoalListCard from "@/components/financialPlan/GoalListCard";
 import GoalSectionHeader from "@/components/financialPlan/GoalSectionHeader";
 import { EMPTY_GOAL_DRAFT, draftFromGoal, toPayload, type Draft } from "@/components/financialPlan/goalDraft";
+import { repeatDraft, repeatResultLine } from "@/components/financialPlan/challengeRepeat";
 import { createGoal, deleteGoal, refreshGrowlioGoalSnapshot, updateGoal } from "@/api/goals";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { planViewLink, ROUTES } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { useConsumeSearchParam } from "@/hooks/useConsumeSearchParam";
 import { useCrudMutations } from "@/hooks/useCrudMutations";
-import { useAccounts, useGoals, useLoans, useMe, useSavingsProducts, useUsers } from "@/hooks/useReferenceData";
+import {
+  useAccounts,
+  useCategories,
+  useGoals,
+  useLoans,
+  useMe,
+  useSavingsProducts,
+  useUsers,
+} from "@/hooks/useReferenceData";
+import { toDateIso } from "@/utils/date";
 import { celebrateIfCrossed } from "@/utils/goalMilestone";
 import { isGoalDone } from "@/utils/goalStatus";
 import { GOAL_SORT_LABELS, pinHouseholdGoalsFirst, sortGoals, type GoalSortLabel } from "@/utils/goalSort";
 import type { FinancialGoalOut } from "@/types";
 
+/** 끝난 챌린지 "다시 하기" — 그 챌린지로 채운 새 챌린지 폼. */
+type RepeatTarget = { repeatOf: FinancialGoalOut };
+type FormTarget = "new-goal" | FinancialGoalOut | RepeatTarget;
+
+function isRepeatTarget(target: FormTarget | null): target is RepeatTarget {
+  return target !== null && typeof target === "object" && "repeatOf" in target;
+}
+
 /** 수정 모달 제목 — 목표 유형마다 다르다. */
-function goalFormTitle(formTarget: "new-goal" | FinancialGoalOut): string {
+function goalFormTitle(formTarget: FormTarget): string {
   if (formTarget === "new-goal") return "목표 추가";
+  if (isRepeatTarget(formTarget)) return "챌린지 다시 하기";
   if (formTarget.kind === "challenge") return "챌린지 수정";
   if (formTarget.kind === "net_worth") return "순자산 목표 수정";
   if (formTarget.kind === "combined") return "통합 목표 수정";
@@ -37,12 +56,18 @@ function goalFormTitle(formTarget: "new-goal" | FinancialGoalOut): string {
  * 계획)과는 별개의 독립 탭이다: 개별 목표는 각자 다른 기간(목표일)을 기준으로 한 "전체 목표
  * 설정 → 월별 계획 → 월별 달성 확인" 루프를 갖기 때문(.claude/rules/frontend-plan-goals.md 참고). */
 export default function GoalsTab() {
-  const [formTarget, setFormTarget] = useState<"new-goal" | FinancialGoalOut | null>(null);
+  const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
+  // 목표 상세의 "다시 하기"(?repeat=<id>) — 목표 목록이 오면 그 챌린지로 폼을 연다.
+  const [repeatId, setRepeatId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [sortOption, setSortOption] = useState<GoalSortLabel>("우선순위순");
   // 목표 상세의 "다음 목표 만들기"(?new=goal)는 새 목표 폼을 바로 연다.
   useConsumeSearchParam("new", (value) => {
     if (value === "goal") setFormTarget("new-goal");
+  });
+  useConsumeSearchParam("repeat", (value) => {
+    const id = Number(value);
+    if (Number.isInteger(id) && id > 0) setRepeatId(id);
   });
 
   const goalsQuery = useGoals();
@@ -53,6 +78,15 @@ export default function GoalsTab() {
   const { data: me } = useMe();
   // 렌더 중 new Date()는 비순수 호출이라(oxlint) 화면을 연 시점을 한 번만 잡는다(동기화 오래됨 판정용).
   const [openedAt] = useState(() => new Date());
+  const today = toDateIso(openedAt);
+  const repeatFromLink =
+    repeatId !== null
+      ? (goalsQuery.data ?? []).find((g) => g.id === repeatId && g.kind === "challenge")
+      : undefined;
+  const repeatOf = isRepeatTarget(formTarget) ? formTarget.repeatOf : (repeatFromLink ?? null);
+  // 상한 챌린지를 다시 할 때만 — 지금 쓰는 카테고리만 묶어 채운다(새로 묶는 건 활성만, 서버 400).
+  const repeatsCap = repeatOf?.challenge_metric === "category_cap";
+  const { data: expenseCategories } = useCategories("expense", { enabled: repeatsCap });
   const { createMutation, updateMutation, removeMutation: deleteMutation, invalidate } = useCrudMutations({
     // 목표 연동이 바뀌면 저축상품의 linked_goal_id/linked_goal_name(자산·계획 탭 배지)도 바뀌므로 저축상품
     // 관련 쿼리도 함께 무효화한다(savingsProducts는 계획·연간계획 키의 공통 프리픽스). 대시보드 본문의 목표
@@ -67,6 +101,7 @@ export default function GoalsTab() {
     messages: { create: "추가했습니다.", update: "저장했습니다.", remove: "삭제했습니다." },
     onCreateSuccess: (goal) => {
       setFormTarget(null);
+      setRepeatId(null);
       // 통합 목표를 막 만들었으면 내 growlio 목표 값을 바로 불러와 합계에 넣는다(배우자 값은 배우자가 앱을 열 때).
       // 실패(growlio 미설정·접속 실패)해도 목표는 이미 저장됐으니 조용히 넘어간다 — 다음 화면 로드 때 다시 시도한다.
       if (goal.kind === "combined") {
@@ -93,10 +128,13 @@ export default function GoalsTab() {
         const activeGoals = pinHouseholdGoalsFirst(sortGoals(activeGoalsByPriority, sortOption));
 
         const handleSubmit = (draft: Draft) => {
-          const oldPct = formTarget !== null && typeof formTarget === "object" ? Number(formTarget.progress_pct) : 0;
-          if (formTarget === "new-goal") {
+          const oldPct =
+            formTarget !== null && typeof formTarget === "object" && !isRepeatTarget(formTarget)
+              ? Number(formTarget.progress_pct)
+              : 0;
+          if (formTarget === "new-goal" || repeatOf !== null) {
             createMutation.mutate(toPayload(draft), { onSuccess: (goal) => celebrateIfCrossed(oldPct, goal) });
-          } else if (formTarget) {
+          } else if (formTarget && !isRepeatTarget(formTarget)) {
             updateMutation.mutate(
               { id: formTarget.id, payload: toPayload(draft) },
               { onSuccess: (goal) => celebrateIfCrossed(oldPct, goal) },
@@ -112,12 +150,32 @@ export default function GoalsTab() {
             openedAt={openedAt}
             onEdit={() => setFormTarget(goal)}
             onDelete={() => setDeleteTarget(goal.id)}
+            onRepeat={() => setFormTarget({ repeatOf: goal })}
             onSaved={invalidate}
           />
         );
 
+        // 다시 하기는 상한 챌린지면 카테고리 목록이 온 뒤에 연다(초안은 폼이 열릴 때 한 번만 읽힌다).
+        const repeat =
+          repeatOf !== null && (!repeatsCap || expenseCategories !== undefined)
+            ? repeatDraft(
+                repeatOf,
+                today,
+                new Set((expenseCategories ?? []).filter((c) => !c.is_savings).map((c) => String(c.id))),
+              )
+            : null;
         const modalInitial =
-          formTarget === "new-goal" ? EMPTY_GOAL_DRAFT : formTarget !== null ? draftFromGoal(formTarget) : null;
+          repeatOf !== null
+            ? (repeat?.draft ?? null)
+            : formTarget === "new-goal"
+              ? EMPTY_GOAL_DRAFT
+              : formTarget !== null
+                ? draftFromGoal(formTarget as FinancialGoalOut)
+                : null;
+        const closeForm = () => {
+          setFormTarget(null);
+          setRepeatId(null);
+        };
         return (
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-2">
@@ -212,18 +270,29 @@ export default function GoalsTab() {
             {modalInitial && (
               <GoalFormModal
                 initial={modalInitial}
-                title={goalFormTitle(formTarget!)}
-                submitLabel={formTarget === "new-goal" ? "추가" : "저장"}
+                title={repeatOf !== null ? "챌린지 다시 하기" : goalFormTitle(formTarget!)}
+                submitLabel={repeatOf !== null ? "만들기" : formTarget === "new-goal" ? "추가" : "저장"}
                 submitting={isSaving}
                 savingsProducts={savingsProducts ?? []}
                 accounts={accounts ?? []}
                 loans={loans ?? []}
-                existingGoal={typeof formTarget === "object" ? formTarget : null}
+                existingGoal={repeatOf === null && typeof formTarget === "object" ? (formTarget as FinancialGoalOut) : null}
+                lockKind={repeatOf !== null}
+                notice={
+                  repeatOf !== null && repeat ? (
+                    <div className="space-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+                      <p>{repeatResultLine(repeatOf)}</p>
+                      {repeat.droppedCategories > 0 && (
+                        <p>쓰지 않는 카테고리 {repeat.droppedCategories}개는 빼고 채웠어요.</p>
+                      )}
+                    </div>
+                  ) : undefined
+                }
                 canCreateNetWorth={!(goalsQuery.data ?? []).some((g) => g.kind === "net_worth")}
                 canCreateCombined={!(goalsQuery.data ?? []).some((g) => g.kind === "combined")}
                 goals={goalsQuery.data ?? []}
                 users={users ?? []}
-                onClose={() => setFormTarget(null)}
+                onClose={closeForm}
                 onSubmit={handleSubmit}
               />
             )}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import AmountInput from "@/components/common/AmountInput";
 import Button from "@/components/common/Button";
 import CapCategoryLinks from "@/components/financialPlan/CapCategoryLinks";
@@ -9,12 +9,13 @@ import CombinedMembersList from "@/components/financialPlan/CombinedMembersList"
 import GoalProgressCard from "@/components/financialPlan/GoalProgressCard";
 import type { GoalProgressCardBadge, GoalProgressCardExtraDetail } from "@/components/financialPlan/GoalProgressCard";
 import { draftFromGoal, toPayload } from "@/components/financialPlan/goalDraft";
+import { canRepeatChallenge } from "@/components/financialPlan/challengeRepeat";
 import { updateGoal, updateGoalMonthlyTarget } from "@/api/goals";
 import { INLINE_BUTTON_OFFSET } from "@/constants/inputStyles";
 import { goalDetailLink } from "@/constants/routes";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 import { progressStatusBadgeClass, progressStatusLabel } from "@/utils/colors";
-import { currentYearMonth } from "@/utils/date";
+import { currentYearMonth, toDateIso } from "@/utils/date";
 import { formatDate, formatKrw, formatKrwCompact, formatYearMonth, toAmountInputValue } from "@/utils/format";
 import { celebrateIfCrossed } from "@/utils/goalMilestone";
 import { capSpendStatus, capSpendSummary, computeCardStatus, formatDday, isCapChallenge } from "@/utils/goalStatus";
@@ -30,6 +31,7 @@ export default function GoalListCard({
   openedAt,
   onEdit,
   onDelete,
+  onRepeat,
   onSaved,
 }: {
   goal: FinancialGoalOut;
@@ -38,6 +40,8 @@ export default function GoalListCard({
   openedAt: Date;
   onEdit: () => void;
   onDelete: () => void;
+  /** 끝난 챌린지 "다시 하기" — 채워진 새 챌린지 폼을 연다. */
+  onRepeat?: () => void;
   /** 빠른 입력 저장 뒤 목표 관련 쿼리 무효화. */
   onSaved: () => void;
 }) {
@@ -87,6 +91,7 @@ export default function GoalListCard({
   const isCombined = goal.kind === "combined";
   const hasLoanSource = goal.funding_sources.some((fs) => fs.type === "loan");
   const status = computeCardStatus(goal);
+  const repeatable = onRepeat !== undefined && canRepeatChallenge(goal, toDateIso(openedAt));
 
   // 아직 달성 못한 가장 이른 달 — 연동 목표는 거래내역 기반 자동계산값(is_auto_computed)이라
   // 저장 버튼 없이 읽기 전용으로 보여주고, 미연동 목표는 인라인 입력을 쓴다
@@ -269,7 +274,11 @@ export default function GoalListCard({
       onEdit={isArchived ? undefined : onEdit}
       onDelete={onDelete}
       footer={
-        (showProgressUpdateWidget || monthlyEntryMonth !== null) && !entryOpen ? (
+        repeatable ? (
+          <Button size="sm" variant="secondary" icon={<RotateCcw size={14} />} onClick={onRepeat}>
+            다시 하기
+          </Button>
+        ) : (showProgressUpdateWidget || monthlyEntryMonth !== null) && !entryOpen ? (
           <>
             <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setEntryOpen(true)} className="sm:hidden">
               {showProgressUpdateWidget ? "진행 금액 기록" : `${activeMonthLabel} 저축액 기록`}

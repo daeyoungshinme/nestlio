@@ -1,5 +1,6 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/api/client";
 import type {
+  CapSuggestionOut,
   FinancialGoalCreateIn,
   FinancialGoalOut,
   FinancialGoalUpdateIn,
@@ -12,6 +13,13 @@ import type {
 } from "@/types";
 
 export const fetchGoals = () => apiGet<FinancialGoalOut[]>("/financial-goals");
+
+/** 지출 상한 챌린지 폼의 상한 제안 — 서버는 `category_ids=1&category_ids=2` 반복 쿼리로 받는다(axios 기본 `[]` 표기 대신). */
+export const fetchCapSuggestion = (categoryIds: string[], startDate: string, endDate: string) =>
+  apiGet<CapSuggestionOut>("/financial-goals/cap-suggestion", {
+    params: { category_ids: categoryIds.map(Number), start_date: startDate, end_date: endDate },
+    paramsSerializer: { indexes: null },
+  });
 
 export const fetchGrowlioGoalSettings = () => apiGet<GrowlioGoalSettingsOut>("/financial-goals/growlio-goal");
 

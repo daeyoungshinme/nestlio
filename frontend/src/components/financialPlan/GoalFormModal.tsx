@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import Modal from "@/components/common/Modal";
 import Tabs from "@/components/common/Tabs";
 import ChallengeGoalFields from "@/components/financialPlan/goalForm/ChallengeGoalFields";
@@ -57,6 +57,8 @@ export default function GoalFormModal({
   canCreateCombined = true,
   goals = [],
   users = [],
+  lockKind = false,
+  notice,
   onClose,
   onSubmit,
 }: {
@@ -76,6 +78,10 @@ export default function GoalFormModal({
   goals?: FinancialGoalOut[];
   /** growlio 목표를 합산할 가구 구성원. */
   users?: UserOut[];
+  /** 유형 토글을 숨긴다 — 다시 하기처럼 유형이 정해진 새 목표. */
+  lockKind?: boolean;
+  /** 폼 맨 위 안내(다시 하기의 지난번 결과 등). */
+  notice?: ReactNode;
   onClose: () => void;
   onSubmit: (draft: Draft) => void;
 }) {
@@ -95,7 +101,7 @@ export default function GoalFormModal({
   // 유형 변경이 불가능) — 수정 모드에서는 토글을 숨기고 기존 kind별 폼만 보여준다. 이름은 유형을
   // 바꿔도 다시 입력하지 않도록 보존하고, 나머지 필드는 빈 초안으로 리셋한다(필드 구성이 크게 다름).
   const kindToggle =
-    existingGoal === null ? (
+    existingGoal === null && !lockKind ? (
       <Tabs
         tabs={kindTabs}
         activeTab={KIND_TO_GOAL_KIND_TAB[draft.kind]}
@@ -130,6 +136,7 @@ export default function GoalFormModal({
   return (
     <Modal onClose={onClose} title={title}>
       <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex flex-col gap-3">
+        {notice}
         {kindToggle}
         {draft.kind === "combined" ? (
           <CombinedGoalFields {...shared} existingGoal={existingGoal} goals={goals} users={users} />
