@@ -12,7 +12,10 @@ vi.mock("@/api/transactions", () => ({
   fetchMemoSuggestions: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan: vi.fn().mockResolvedValue({ items: [], category_budgets: [] }) }));
-vi.mock("@/api/dashboard", () => ({ fetchAllowanceStatus: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/api/dashboard", () => ({
+  fetchAllowanceStatus: vi.fn().mockResolvedValue([]),
+  fetchWeekBudget: vi.fn().mockResolvedValue(null),
+}));
 vi.mock("@/api/expenseProjects", () => ({ fetchExpenseProjects: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/api/loans", () => ({ fetchLoans: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/api/cards", () => ({ fetchCards: vi.fn().mockResolvedValue([]) }));

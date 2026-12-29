@@ -26,9 +26,11 @@ vi.mock("@/api/events", () => ({
   completeEvent: vi.fn(),
 }));
 const fetchNoSpend = vi.fn();
+const fetchWeekBudget = vi.fn();
 vi.mock("@/api/dashboard", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/dashboard")>()),
   fetchNoSpend: (...args: unknown[]) => fetchNoSpend(...args),
+  fetchWeekBudget: (...args: unknown[]) => fetchWeekBudget(...args),
 }));
 const ME = { id: "u-1", display_name: "나" };
 vi.mock("@/hooks/useReferenceData", () => {
@@ -118,6 +120,7 @@ beforeEach(() => {
   fetchTransactions.mockResolvedValue(listOut([tx()]));
   fetchEvents.mockResolvedValue({ items: [], recurring_due: [] });
   fetchNoSpend.mockResolvedValue({ year_month: TODAY.slice(0, 7), days: [], count: 0, counted_days: 0, previous: null });
+  fetchWeekBudget.mockResolvedValue(null);
 });
 
 // 분할(PR M) 전 안전망 — 가계부의 월 합계·내역 목록·일정 보기·조회 실패 표시를 고정한다.
@@ -131,6 +134,42 @@ describe("TransactionsPage", () => {
     expect(screen.getByText("300만원")).toBeInTheDocument();
     const [filters] = fetchTransactions.mock.calls[0];
     expect(filters.date_from.slice(0, 7)).toBe(TODAY.slice(0, 7));
+  });
+
+  it("이번 달을 볼 때만 요약 아래에 이번 주 쓴 생활비와 몫을 보인다", async () => {
+    fetchWeekBudget.mockResolvedValue({
+      basis: "average",
+      week_start: TODAY,
+      week_end: TODAY,
+      month_budget: "900000",
+      budget: "210000",
+      spent: "60000",
+      left: "150000",
+      days_left: 1,
+      daily_left: "150000",
+    });
+    renderAt();
+    expect(await screen.findByText("이번 주 6만원 썼어요 / 이번 주 몫 21만원")).toBeInTheDocument();
+    expect(screen.getByText("(지난 3개월 평균)")).toBeInTheDocument();
+
+  });
+
+  it("지난 달을 보면 이번 주 생활비 줄이 없다", async () => {
+    fetchWeekBudget.mockResolvedValue({
+      basis: "plan",
+      week_start: TODAY,
+      week_end: TODAY,
+      month_budget: "900000",
+      budget: "210000",
+      spent: "60000",
+      left: "150000",
+      days_left: 1,
+      daily_left: "150000",
+    });
+    renderAt(`/transactions?month=${shiftYearMonth(TODAY.slice(0, 7), -1)}`);
+    await screen.findAllByText("점심 김밥");
+    expect(screen.queryByText(/이번 주 .* 썼어요/)).not.toBeInTheDocument();
+    expect(fetchWeekBudget).not.toHaveBeenCalled();
   });
 
   // 달을 상태로만 쥐어 다른 화면에 다녀오거나 새로고침하면 이번 달로 돌아갔다.

@@ -1,5 +1,6 @@
-import type { AllowanceStatusOut, BudgetRowOut, CategoryOut, FinancialGoalOut } from "@/types";
+import type { AllowanceStatusOut, BudgetRowOut, CategoryOut, FinancialGoalOut, WeekBudgetOut } from "@/types";
 import { formatKrw, formatMonthOnly } from "@/utils/format";
+import { inWeek } from "@/utils/weekBudget";
 
 export interface LeftMessage {
   text: string;
@@ -50,6 +51,19 @@ export function capChallengeLeft(
         (!g.target_date || transactionDate <= g.target_date),
     )
     .map((g) => leftMessage(`챌린지 '${g.name}' 상한`, g.required_amount, g.current_amount, amount));
+}
+
+/** 새 지출을 적을 때 이번 주 생활비 몫이 얼마 남는지 — 변동 카테고리(저축 제외)이고 거래 날짜가 이번 주(이번 달 안으로
+ * 자른 월~일)일 때만(서버 `week_budget_service`와 같은 기준). 아니면 null. */
+export function weekBudgetLeft(
+  week: Pick<WeekBudgetOut, "week_start" | "week_end" | "budget" | "spent"> | null | undefined,
+  category: Pick<CategoryOut, "type" | "is_savings"> | undefined,
+  transactionDate: string,
+  amount: string,
+): LeftMessage | null {
+  if (!week || !category || category.is_savings || category.type !== "variable") return null;
+  if (!inWeek(week, transactionDate)) return null;
+  return leftMessage("이번 주 생활비 몫", week.budget, week.spent, amount);
 }
 
 /** 이 카테고리의 지출이 쓴 사람의 용돈에서 빠지는지 — 변동·비정기만, 저축 제외(서버 `allowance_service`와 같은 기준). */

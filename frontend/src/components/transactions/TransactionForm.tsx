@@ -254,6 +254,7 @@ export default function TransactionForm({
       {isNew && uiType === "expense" && values.category_id && (
         <CategoryBudgetLine
           categoryId={values.category_id}
+          category={categories.find((c) => String(c.id) === values.category_id)}
           transactionDate={values.transaction_date}
           amount={values.amount}
         />

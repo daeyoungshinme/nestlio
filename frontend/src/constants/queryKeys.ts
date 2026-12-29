@@ -164,6 +164,8 @@ export const QUERY_KEYS = {
   monthOutlook: (today: string) => ["dashboard", "month-outlook", today] as const,
   /** dashboardAll 하위 — 거래 저장이 함께 무효화한다. `today`가 있어 날이 바뀌면 다시 받는다. */
   monthPace: (today: string) => ["dashboard", "month-pace", today] as const,
+  /** 이번 주 생활비 — dashboardAll 하위라 거래·계획 저장이 함께 무효화한다. 홈·거래 폼·가계부가 같은 캐시를 쓰고, `today`로 날이 바뀌면 다시 받는다. */
+  weekBudget: (today: string) => ["dashboard", "week-budget", today] as const,
   /** 그 달 무지출 날 — dashboardAll 하위라 거래·카테고리 저장이 함께 무효화한다. 이번 달은 어제까지 세므로 `today`로 날이 바뀌면 다시 받는다. */
   noSpend: (yearMonth: string, today: string) => ["dashboard", "no-spend", yearMonth, today] as const,
   /** 일주일 안에 모자라게 될 통장 — dashboardAll 하위라 거래·반복거래·계좌·카드 저장이 함께 무효화한다. */

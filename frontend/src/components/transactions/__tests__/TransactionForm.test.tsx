@@ -14,8 +14,11 @@ vi.mock("@/api/transactions", () => ({
 }));
 const { fetchCashflowPlan } = vi.hoisted(() => ({ fetchCashflowPlan: vi.fn() }));
 vi.mock("@/api/cashflowPlan", () => ({ fetchCashflowPlan }));
-const { fetchAllowanceStatus } = vi.hoisted(() => ({ fetchAllowanceStatus: vi.fn() }));
-vi.mock("@/api/dashboard", () => ({ fetchAllowanceStatus }));
+const { fetchAllowanceStatus, fetchWeekBudget } = vi.hoisted(() => ({
+  fetchAllowanceStatus: vi.fn(),
+  fetchWeekBudget: vi.fn(),
+}));
+vi.mock("@/api/dashboard", () => ({ fetchAllowanceStatus, fetchWeekBudget }));
 const { fetchExpenseProjects } = vi.hoisted(() => ({ fetchExpenseProjects: vi.fn() }));
 vi.mock("@/api/expenseProjects", () => ({ fetchExpenseProjects }));
 const { fetchGoals } = vi.hoisted(() => ({ fetchGoals: vi.fn() }));
@@ -79,6 +82,7 @@ beforeEach(() => {
   fetchLoans.mockResolvedValue([]);
   fetchCashflowPlan.mockResolvedValue({ items: [], category_budgets: [] });
   fetchAllowanceStatus.mockResolvedValue([]);
+  fetchWeekBudget.mockResolvedValue(null);
   fetchGoals.mockResolvedValue([]);
 });
 
@@ -555,6 +559,33 @@ describe("TransactionForm 남은 예산", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "교통" }));
     expect(screen.queryByText(/예산[이을] /)).not.toBeInTheDocument();
+  });
+});
+
+describe("TransactionForm 이번 주 생활비", () => {
+  it("변동 카테고리를 이번 주 날짜로 적을 때 이번 주 몫이 얼마 남는지 보이고, 이번 주 밖이면 보이지 않는다", async () => {
+    const today = currentDateIso();
+    // 이번 주가 오늘 하루뿐인 응답 — 어제는 이번 주 밖이다(오늘이 1일이면 어제는 지난달이라 묻지도 않는다)
+    fetchWeekBudget.mockResolvedValue({
+      basis: "plan",
+      week_start: today,
+      week_end: today,
+      month_budget: "900000",
+      budget: "150000",
+      spent: "30000",
+      left: "120000",
+      days_left: 1,
+      daily_left: "120000",
+    });
+    renderForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "식비" }));
+    expect(await screen.findByText("이번 주 생활비 몫이 120,000원 남았어요")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^금액/), { target: { value: "130000" } });
+    expect(screen.getByText("적으면 이번 주 생활비 몫을 10,000원 넘겨요")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "어제" }));
+    expect(screen.queryByText(/이번 주 생활비/)).not.toBeInTheDocument();
   });
 });
 

@@ -41,6 +41,7 @@ import { meFirst, personLabel } from "@/utils/ownerSpending";
 import { useAuthStore } from "@/stores/authStore";
 import LedgerOwnerChips from "@/components/transactions/LedgerOwnerChips";
 import LedgerSettlementCard from "@/components/transactions/LedgerSettlementCard";
+import LedgerWeekBudgetLine from "@/components/transactions/LedgerWeekBudgetLine";
 import type { TransactionOut } from "@/types";
 import { TOUCH_TARGET_MIN_HEIGHT } from "@/constants/uiSizes";
 
@@ -225,6 +226,7 @@ export default function TransactionsPage() {
             ]}
           />
         )}
+        {month.totals && <LedgerWeekBudgetLine yearMonth={yearMonth} />}
         {month.totals && showUser && users && (
           <LedgerOwnerChips
             items={month.items}
