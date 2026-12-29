@@ -100,6 +100,9 @@ export const QUERY_KEYS = {
   financialGoals: ["financial-goals"] as const,
   /** financialGoals 하위라 목표 저장 시 financialGoals 무효화에 함께 걸린다. */
   financialGoalGrowlioInsight: (goalId: number) => ["financial-goals", goalId, "growlio-insight"] as const,
+  /** 상한 제안 — financialGoals 하위라 거래 저장(TRANSACTION_RELATED_KEYS)이 함께 무효화한다. */
+  capSuggestion: (categoryIds: readonly string[], startDate: string, endDate: string) =>
+    ["financial-goals", "cap-suggestion", [...categoryIds].sort(), startDate, endDate] as const,
   annualPlan: (year: number) => ["annual-plan", year] as const,
   /** Prefix for invalidating every annual-plan year variant at once. */
   annualPlanAll: ["annual-plan"] as const,

@@ -188,6 +188,20 @@ export interface GrowlioGoalInsightOut {
   direct_deposits: GrowlioDirectDepositOut[];
 }
 
+/** 지출 상한 챌린지 상한 제안 칩 — 평균보다 off_pct(%)만큼 덜 쓰는 상한(천 원 내림). */
+export interface CapSuggestionOptionOut {
+  off_pct: 0 | 10 | 20;
+  amount: string;
+}
+
+/** 고른 카테고리의 지난 3개월 하루 평균 × 챌린지 기간 일수. 기록 있는 달이 없으면 average_amount null·options 빈 목록. */
+export interface CapSuggestionOut {
+  months_counted: number;
+  period_days: number;
+  average_amount: string | null;
+  options: CapSuggestionOptionOut[];
+}
+
 export interface GrowlioGoalSettingsOut {
   is_configured: boolean;
   goal_amount: number | null;

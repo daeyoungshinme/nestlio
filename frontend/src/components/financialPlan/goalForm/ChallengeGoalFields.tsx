@@ -5,6 +5,7 @@ import { CategoryMultiChipPicker } from "@/components/common/CategoryChipPicker"
 import FormInput from "@/components/common/FormInput";
 import SegmentedControl from "@/components/common/SegmentedControl";
 import { challengePeriodDays } from "@/components/financialPlan/goalDraft";
+import CapSuggestionChips from "@/components/financialPlan/goalForm/CapSuggestionChips";
 import type { GoalFieldsProps } from "@/components/financialPlan/goalForm/goalFormShared";
 import { FORM_LABEL, TEXTAREA_SM } from "@/constants/inputStyles";
 import { useCategories } from "@/hooks/useReferenceData";
@@ -93,6 +94,15 @@ export default function ChallengeGoalFields({
           value={draft.required_amount}
           onChange={(value) => setDraft((d) => ({ ...d, required_amount: value }))}
           className="w-full"
+        />
+      )}
+      {isCap && !isEditing && (
+        <CapSuggestionChips
+          categoryIds={draft.category_ids}
+          startDate={draft.start_date}
+          endDate={draft.target_date}
+          value={draft.required_amount}
+          onPick={(required_amount) => setDraft((d) => ({ ...d, required_amount }))}
         />
       )}
       <div className="grid grid-cols-2 gap-3">

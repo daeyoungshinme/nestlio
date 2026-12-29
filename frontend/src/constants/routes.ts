@@ -131,6 +131,11 @@ export function yearReviewLink(year: number): string {
   return `${ROUTES.yearReview}?year=${year}`;
 }
 
+/** 끝난 챌린지 다시 하기 — GoalsTab이 `?repeat=`을 소비해 채워진 새 챌린지 폼을 연다. */
+export function goalRepeatLink(goalId: number): string {
+  return `${ROUTES.goals}?repeat=${goalId}`;
+}
+
 export function goalDetailLink(goalId: number): string {
   return `${ROUTES.goals}/${goalId}`;
 }
