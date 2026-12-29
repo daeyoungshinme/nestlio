@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowanceLeft, capChallengeLeft, categoryBudgetLeft, countsAsAllowance } from "@/utils/categoryBudget";
+import { allowanceLeft, capChallengeLeft, categoryBudgetLeft, countsAsAllowance, weekBudgetLeft } from "@/utils/categoryBudget";
 import type { FinancialGoalOut } from "@/types";
 
 const row = (budget: string, actual: string) => ({ name: "식비", budget, actual });
@@ -87,5 +87,23 @@ describe("capChallengeLeft", () => {
     expect(capChallengeLeft([cap({ effective_status: "exceeded" })], "11", "2026-12-28", "")).toEqual([]);
     expect(capChallengeLeft([cap({ archived_at: "2026-12-20T09:00:00" })], "11", "2026-12-28", "")).toEqual([]);
     expect(capChallengeLeft([cap({ challenge_metric: "amount" })], "11", "2026-12-28", "")).toEqual([]);
+  });
+});
+
+describe("weekBudgetLeft", () => {
+  const week = { week_start: "2026-12-28", week_end: "2026-12-31", budget: "100000", spent: "40000" };
+  const variable = { type: "variable" as const, is_savings: false };
+
+  it("변동 카테고리를 이번 주 날짜로 적을 때만 이번 주 몫을 말한다", () => {
+    expect(weekBudgetLeft(week, variable, "2026-12-31", "10000")).toEqual({
+      text: "적으면 이번 주 생활비 몫이 50,000원 남아요",
+      over: false,
+    });
+    expect(weekBudgetLeft(week, variable, "2026-12-28", "")?.text).toBe("이번 주 생활비 몫이 60,000원 남았어요");
+    expect(weekBudgetLeft(week, variable, "2026-12-27", "")).toBeNull(); // 지난주
+    expect(weekBudgetLeft(week, { type: "fixed", is_savings: false }, "2026-12-29", "")).toBeNull();
+    expect(weekBudgetLeft(week, { type: "variable", is_savings: true }, "2026-12-29", "")).toBeNull();
+    expect(weekBudgetLeft(null, variable, "2026-12-29", "")).toBeNull();
+    expect(weekBudgetLeft(week, undefined, "2026-12-29", "")).toBeNull();
   });
 });

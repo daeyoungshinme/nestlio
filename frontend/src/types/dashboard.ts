@@ -156,6 +156,22 @@ export interface MonthPaceOut {
   increases: MonthPaceCategoryOut[];
 }
 
+/** 이번 주 생활비 — 이번 달 변동비 예산(계획, 없으면 직전 3개월 평균)을 남은 날에 나눈 이번 주(월~일, 이번 달 안으로
+ * 자름) 몫. 몫은 주 시작 시점에 고정이라 이번 주에 더 써도 그대로고 `left`가 준다(음수 = 넘침). */
+export interface WeekBudgetOut {
+  basis: "plan" | "average";
+  week_start: string;
+  week_end: string;
+  month_budget: string;
+  budget: string;
+  spent: string;
+  left: string;
+  /** 오늘 포함 이번 주 남은 날 */
+  days_left: number;
+  /** 남은 돈이 0 이하면 null */
+  daily_left: string | null;
+}
+
 /** 그 달 생활비(변동·비정기 지출)를 안 쓴 날 — 이번 달은 어제까지, 가구 첫 거래 전 날 제외. */
 export interface NoSpendPreviousOut {
   count: number;
