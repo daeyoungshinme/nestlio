@@ -281,6 +281,23 @@ def month_outlook_line(outlook: dict | None) -> str | None:
     return line
 
 
+def week_budget_line(week: dict | None) -> str | None:
+    """이번 주 생활비 한 줄(`week_budget_service.build`, 홈 이번 달 흐름과 같은 값). 월요일 발송이면 보통 쓴 돈이 없어
+    몫만 적는다. 변동비 계획도 지난 기록도 없으면 None."""
+    if not week:
+        return None
+    basis = " (지난 3개월 평균 기준)" if week["basis"] == "average" else ""
+    if week["left"] < 0:
+        return f"이번 주 생활비 {format_won(week['budget'])}에서 {format_won(-week['left'])} 넘었어요{basis}"
+    if week["budget"] <= 0 and week["spent"] <= 0:
+        return f"이번 달 생활비 {format_won(week['month_budget'])}을 이미 다 썼어요{basis}"
+    daily = f"하루 {format_won(week['daily_left'])}" if week["daily_left"] is not None else None
+    if week["spent"] > 0:
+        detail = ", ".join(part for part in (f"몫 {format_won(week['budget'])}", daily) if part)
+        return f"이번 주 생활비 {format_won(week['left'])} 남았어요 ({detail}){basis}"
+    return f"이번 주 생활비 {format_won(week['budget'])}" + (f" ({daily})" if daily else "") + basis
+
+
 def _month_so_far_section(lines: list[str] | None) -> str:
     if not lines:
         return ""

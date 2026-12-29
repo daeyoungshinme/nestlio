@@ -47,6 +47,8 @@ BUDGETS = {
     "/api/v1/gifts/pending-events": 2,
     # 2026-12-26 홈 무지출 한 줄·가계부 달력 — 첫 거래 날 + 두 달의 쓴 날짜
     "/api/v1/dashboard/no-spend": 2,
+    # 2026-12-29 이번 주 생활비(처음 넣은 상한) — 그 달 계획 + 이번 주 전·이번 주 변동 지출(평균 폴백이면 +1)
+    "/api/v1/dashboard/week-budget": 4,
     # 큰 지출 알림의 "물어보기"가 여는 거래 하나
     "/api/v1/transactions/1": 2,
 }

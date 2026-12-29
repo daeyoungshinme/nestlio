@@ -21,6 +21,7 @@ from app.schemas.dashboard import (
     MonthPaceOut,
     NoSpendOut,
     UpcomingExpensesOut,
+    WeekBudgetOut,
 )
 from app.schemas.housing_deduction import HousingDeductionOut
 from app.schemas.medical_credit import MedicalCreditOut
@@ -42,6 +43,7 @@ from app.services import (
     pension_credit_service,
     tax_simplified_service,
     upcoming_expense_service,
+    week_budget_service,
 )
 from app.utils.dates import now_kst, today_kst, year_month_str
 
@@ -95,6 +97,12 @@ def month_outlook(db: Session = Depends(get_db), _: User = Depends(get_current_u
 def month_pace(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     """지난달 같은 날까지와 견준 이번 달 생활비(월초 이틀·지난달 기록 없으면 null)."""
     return month_pace_service.build(db, today_kst())
+
+
+@router.get("/week-budget", response_model=WeekBudgetOut | None)
+def week_budget(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """이번 주 생활비 — 이번 달 변동비 예산(계획, 없으면 직전 3개월 평균)의 이번 주 몫과 남은 돈(둘 다 없으면 null)."""
+    return week_budget_service.build(db, today_kst())
 
 
 @router.get("/no-spend", response_model=NoSpendOut)

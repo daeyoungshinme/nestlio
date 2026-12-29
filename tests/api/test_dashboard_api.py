@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from app.services import goal_service, transaction_service
+from app.services import cashflow_plan_service, goal_service, transaction_service
 from app.utils.dates import month_bounds, shift_month, year_month_str
 
 
@@ -325,3 +325,21 @@ def test_no_spend_defaults_to_this_month_until_yesterday(client, seeded_db, froz
     past = client.get("/api/v1/dashboard/no-spend", params={"year_month": "2026-06"}).json()
     assert (past["count"], past["counted_days"]) == (27, 28)
     assert client.get("/api/v1/dashboard/no-spend", params={"year_month": "2026-13"}).status_code == 422
+
+
+def test_week_budget_api(client, seeded_db, frozen_today):
+    db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
+    assert client.get("/api/v1/dashboard/week-budget").json() is None
+
+    ym = frozen_today.strftime("%Y-%m")
+    cashflow_plan_service.upsert_item(db, None, "variable", None, "식비", Decimal("310000"), 0, ym, user.id, category_id=food.id)
+    body = client.get("/api/v1/dashboard/week-budget").json()
+
+    # 2026-07-15(수) — 7-13 ~ 7-19, 7-13 ~ 7-31은 19일: 310,000 × 7 / 19
+    assert body["basis"] == "plan"
+    assert (body["week_start"], body["week_end"], body["budget"], body["days_left"]) == (
+        "2026-07-13",
+        "2026-07-19",
+        "114211",
+        5,
+    )

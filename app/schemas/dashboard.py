@@ -1,6 +1,7 @@
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -63,6 +64,21 @@ class MonthPaceOut(BaseModel):
     last_total: Decimal
     diff: Decimal
     increases: list[MonthPaceCategoryOut]
+
+
+class WeekBudgetOut(BaseModel):
+    """이번 주 생활비(변동 지출) — 달 변동비 예산을 남은 날에 나눈 이번 주 몫과 남은 돈. 주는 월~일을 이번 달 안으로
+    자른다. `left`가 음수면 넘쳤다. 남은 돈이 0 이하면 `daily_left`는 null."""
+
+    basis: Literal["plan", "average"]  # plan = 이번 달 변동비 계획, average = 직전 3개월 변동비 평균
+    week_start: date
+    week_end: date
+    month_budget: Decimal
+    budget: Decimal  # 이번 주 몫(주 시작 시점에 고정)
+    spent: Decimal  # 주 시작 ~ 오늘
+    left: Decimal
+    days_left: int  # 오늘 포함 이번 주 남은 날
+    daily_left: Decimal | None
 
 
 class NoSpendPreviousOut(BaseModel):

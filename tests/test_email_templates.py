@@ -255,6 +255,26 @@ def test_monthly_html_big_expenses_escaped():
     assert "나갈 큰 지출" not in email_templates.build_monthly_summary_html(*period, totals, [], [])
 
 
+def test_week_budget_line_wording():
+    week = {
+        "basis": "plan",
+        "month_budget": Decimal("900000"),
+        "budget": Decimal("210000"),
+        "spent": Decimal("0"),
+        "left": Decimal("210000"),
+        "daily_left": Decimal("30000"),
+    }
+    assert email_templates.week_budget_line(week) == "이번 주 생활비 210,000원 (하루 30,000원)"
+    assert email_templates.week_budget_line({**week, "basis": "average"}).endswith("(지난 3개월 평균 기준)")
+    spent = {**week, "spent": Decimal("60000"), "left": Decimal("150000")}
+    assert email_templates.week_budget_line(spent) == "이번 주 생활비 150,000원 남았어요 (몫 210,000원, 하루 30,000원)"
+    over = {**week, "spent": Decimal("250000"), "left": Decimal("-40000"), "daily_left": None}
+    assert email_templates.week_budget_line(over) == "이번 주 생활비 210,000원에서 40,000원 넘었어요"
+    used_up = {**week, "budget": Decimal("0"), "left": Decimal("0"), "daily_left": None}
+    assert email_templates.week_budget_line(used_up) == "이번 달 생활비 900,000원을 이미 다 썼어요"
+    assert email_templates.week_budget_line(None) is None
+
+
 def test_month_pace_line_wording():
     pace = {
         "day": 15,
