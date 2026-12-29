@@ -54,6 +54,8 @@ def test_weekly_summary_adds_this_month_so_far(mock_send, seeded_db, gmail_conne
     body, html = mock_send.call_args.args[1], mock_send.call_args.kwargs["html_body"]
     assert "지난달 10일까지보다 생활비를 80,000원 더 썼어요 (식비 +80,000원)" in body
     assert "이번 달 앞으로 쓸 수 있는 돈 2,820,000원" in body
+    # 변동비 계획이 없어 7월 평균(100,000원) 기준 — 8월에 이미 180,000원을 써서 이번 주 몫이 없다
+    assert "이번 달 생활비 100,000원을 이미 다 썼어요 (지난 3개월 평균 기준)" in body
     assert "이번 달 지금까지" in html
 
 
@@ -90,6 +92,20 @@ def test_weekly_summary_lists_recurring_due_this_week(mock_send, seeded_db, gmai
 def test_weekly_summary_skips_month_lines_without_a_comparison(mock_send, seeded_db, gmail_connected):
     db, user, food = seeded_db["db"], seeded_db["user"], seeded_db["food"]
     make_transaction(db, user, food, "50000", date(2026, 7, 28))
+
+    assert notification_service.send_weekly_summary(db, today=date(2026, 8, 3)) is True
+
+    # 월초 이틀 뒤가 아니고 수입 계획도 없어 두 줄은 빠진다 — 이번 주 생활비는 7월 평균으로 남는다
+    body = mock_send.call_args.args[1]
+    assert "지난달" not in body
+    assert "앞으로 쓸 수 있는 돈" not in body
+    assert "이번 주 생활비 12,069원 (하루 1,724원) (지난 3개월 평균 기준)" in body
+
+
+@patch("app.services.notification_service.gmail_service.send_email")
+def test_weekly_summary_skips_this_month_so_far_without_any_basis(mock_send, seeded_db, gmail_connected):
+    db, user, rent = seeded_db["db"], seeded_db["user"], seeded_db["rent"]
+    make_transaction(db, user, rent, "500000", date(2026, 7, 28))  # 고정비만 — 견줄 생활비도 평균도 없다
 
     assert notification_service.send_weekly_summary(db, today=date(2026, 8, 3)) is True
 

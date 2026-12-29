@@ -3,6 +3,7 @@ paths:
   - "app/services/*plan*.py"
   - "app/services/budget_service.py"
   - "app/services/month_outlook_service.py"
+  - "app/services/week_budget_service.py"
   - "app/services/upcoming_expense_service.py"
   - "app/services/irregular_spending_service.py"
   - "app/routers/*plan*.py"
@@ -48,3 +49,9 @@ paths:
 
 - 비정기는 그 달에 한 번 나갈 목돈만 뺀다(`upcoming_expense_service.planned_lump_sums` — 매달 나눠 잡은 예산·할부 제외). 섹션 합이 아니라 **카테고리별**로 낸 돈·남은 반복거래와 견준다(`remaining_irregular`) — 경조사비를 썼다고 명절비 몫이 사라지지 않게.
 - 계획과 남은 반복거래는 같은 돈일 때가 많아(월세 = 고정비 계획) 더하지 않고 **큰 쪽**만 뺀다. 저축 계획을 채운 금액 = 저축 거래 전체 − 계획 밖 상품(비상금·부동산) 납입(`outside_plan_deposits_for_month` — 활성 여부가 아니라 상품 유형으로 가른다. 이번 달 납입한 적금을 비활성화해도 그 납입은 계획을 채운 것으로 남는다). 남은 반복 회차는 다음 기한부터 세므로 자동 기록된 거래의 날짜를 고쳐도 다시 세지 않는다. 하루 금액은 **내림**(`whole_won(floor=True)` — 하루 금액 × 남은 일수가 쓸 수 있는 돈을 넘지 않게). 고정비 계획을 채운 금액은 환불을 빼지 않은 낸 돈이다(`_fixed_paid` — 순액이면 고정비 환불만큼 "아직 낼 고정비"가 다시 생겨 돌려받은 돈이 반영되지 않는다). 한계: 반복거래로 등록된 월세·월급을 기한 전에 손으로 먼저 적으면 반복거래와 연결되지 않아 남은 회차로도 한 번 더 센다.
+
+## 이번 주 생활비 (week_budget_service)
+
+- 달 예산은 이번 달 계획의 **변동비 섹션 합**, 없으면 직전 3개월 변동비 평균(기록 있는 달만 — `trailing_average_by_section(active_months_only=True)`, 응답 `basis` `plan`/`average`). 실적은 변동 카테고리 지출(`period_totals`의 `variable` — 환불 차감·저축 제외, 부부 합쳐, 오늘 뒤 날짜 제외). 고정비·비정기는 내는 날이 정해져 있어 주로 나누지 않는다.
+- 주는 월~일(`week_bounds`, 주간 메일과 같은 기준)을 이번 달 안으로 자른다. 이번 주 몫 = (달 예산 − 이번 주 전까지 쓴 돈, 0 바닥) × 이번 주 날 수 ÷ 주 시작부터 말일까지 날 수 — **주 시작 시점에 고정**이라 이번 주에 더 써도 몫은 그대로고 남은 돈(음수 = 넘침)이 준다. 넘친 만큼은 다음 주 몫이 준다. 하루 금액은 남은 돈 ÷ 오늘 포함 남은 날(내림, 남은 돈이 0 이하면 null).
+- 계획 예산과 달리 카테고리별 상한(이월 포함)은 보지 않는다 — 변동비 전체를 한 덩어리로 나눈다.

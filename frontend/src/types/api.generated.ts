@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/week-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Week Budget
+         * @description 이번 주 생활비 — 이번 달 변동비 예산(계획, 없으면 직전 3개월 평균)의 이번 주 몫과 남은 돈(둘 다 없으면 null).
+         */
+        get: operations["week_budget_api_v1_dashboard_week_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/no-spend": {
         parameters: {
             query?: never;
@@ -8681,6 +8701,40 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * WeekBudgetOut
+         * @description 이번 주 생활비(변동 지출) — 달 변동비 예산을 남은 날에 나눈 이번 주 몫과 남은 돈. 주는 월~일을 이번 달 안으로
+         *     자른다. `left`가 음수면 넘쳤다. 남은 돈이 0 이하면 `daily_left`는 null.
+         */
+        WeekBudgetOut: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "plan" | "average";
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /**
+             * Week End
+             * Format: date
+             */
+            week_end: string;
+            /** Month Budget */
+            month_budget: string;
+            /** Budget */
+            budget: string;
+            /** Spent */
+            spent: string;
+            /** Left */
+            left: string;
+            /** Days Left */
+            days_left: number;
+            /** Daily Left */
+            daily_left: string | null;
+        };
+        /**
          * WishBuyIn
          * @description 샀어요 — 가계부에도 적으면(기본) 지출 거래를 만들어 잇는다. 적지 않으면 산 날만 남긴다.
          */
@@ -9478,6 +9532,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthPaceOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    week_budget_api_v1_dashboard_week_budget_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekBudgetOut"] | null;
                 };
             };
             /** @description Validation Error */
