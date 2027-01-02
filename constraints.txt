@@ -1,7 +1,7 @@
 # requirements.txt의 전이 의존성 고정 — 직접 고치지 말고 `python scripts/update_constraints.py`로 재생성한다.
 # 설치는 항상 `-c constraints.txt`와 함께(render.yaml·CI·dev.sh/dev.bat). requirements.txt에 적힌 패키지는 넣지 않는다.
 annotated-doc==0.0.7
-annotated-types==0.8.0
+annotated-types==0.9.0
 certifi==2026.11.20
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
 charset-normalizer==3.5.3
@@ -22,7 +22,7 @@ pyasn1==0.6.5
 pyasn1-modules==0.4.2
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
 pyparsing==3.3.4
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pyyaml==6.0.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5
